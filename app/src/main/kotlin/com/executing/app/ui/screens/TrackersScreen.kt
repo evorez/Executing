@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -23,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,19 +35,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.executing.app.core.DateLedger
-import com.executing.app.core.MoodDefaults
 import com.executing.app.core.MoodLabelSet
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
@@ -53,6 +60,7 @@ import com.executing.app.data.AppContainer
 import com.executing.app.data.DailyNoteEntity
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.GridHairlines
+import com.executing.app.ui.components.InfoTooltip
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
@@ -60,6 +68,7 @@ import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.StatBadge
 import com.executing.app.ui.components.WaterDroplet
 import com.executing.app.ui.components.ledgerContainer
+import com.executing.app.ui.theme.LedgerPalette
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
@@ -82,8 +91,8 @@ fun TrackersScreen(
         dao.observeNotesInRange(bounds.first, bounds.last)
     }.collectAsState(initial = emptyList())
     val labels = MoodLabels.decode(settings.moodLabelsJson)
-    val levels = MoodLabels.levels(settings.moodScale, labels)
-    val moodMax = MoodLabels.max(settings.moodScale)
+    val moodLevels = MoodScale.levels(settings.moodScale, labels)
+    val moodMax = MoodScale.max(settings.moodScale)
     val scope = rememberCoroutineScope()
     var moodDay by remember { mutableStateOf<Long?>(null) }
     var sleepDay by remember { mutableStateOf<Long?>(null) }
@@ -93,6 +102,9 @@ fun TrackersScreen(
     val moodValues = notes.mapNotNull { it.moodScore?.toDouble() }
     val sleepValues = notes.mapNotNull { it.sleepHours }
     val moodAverage = if (moodValues.isEmpty()) "–" else "%.1f".format(moodValues.average())
+    val averageMoodLevel = if (moodValues.isEmpty()) null else {
+        MoodScale.levelForAverage(settings.moodScale, moodValues.average(), labels)
+    }
     val sleepAverage = if (sleepValues.isEmpty()) "–" else "%.1f h".format(sleepValues.average())
     val waterDaysAtGoal = notes.count { it.waterGlasses >= settings.waterGoal }
 
@@ -128,15 +140,17 @@ fun TrackersScreen(
             }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Monthly average: $moodAverage / $moodMax", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(
+                    "Monthly average: ${averageMoodLevel?.let { "${it.emoji} " } ?: ""}$moodAverage / $moodMax",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
                 SmallAction("Edit raw labels", { showMoodLabels = true }, tone = PillTone.PINK)
             }
             Spacer(Modifier.height(9.dp))
             MoodChart(
                 month = month,
-                max = moodMax,
-                levels = levels,
-                faces = MoodLabels.faces(settings.moodScale),
+                levels = moodLevels,
                 notes = notes,
                 onDayTap = { moodDay = it },
             )
@@ -189,9 +203,7 @@ fun TrackersScreen(
         val current = noteByDay[day]?.moodScore
         MoodEntryDialog(
             day = DateLedger.fromEpochDay(day),
-            max = moodMax,
-            levels = levels,
-            faces = MoodLabels.faces(settings.moodScale),
+            levels = moodLevels,
             current = current,
             onDismiss = { moodDay = null },
             onSave = { score ->
@@ -241,29 +253,26 @@ fun TrackersScreen(
 @Composable
 private fun MoodChart(
     month: YearMonth,
-    max: Int,
-    levels: List<String>,
-    faces: List<String>,
+    levels: List<MoodScale.Level>,
     notes: List<DailyNoteEntity>,
     onDayTap: (Long) -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
     val days = month.lengthOfMonth()
-    val cellWidth = 22.dp
+    val cellWidth = 24.dp
     val chartHeight = 210.dp
     val chartWidth = cellWidth * days
-    val bandColors = listOf(palette.mint, palette.cyan, palette.sky, palette.peach, palette.pink, palette.lavender)
-    val scrollState = rememberScrollState()
+    val axisWidth = 76.dp
+    val max = levels.size
+    val today = remember { LocalDate.now() }
+    val todayEpoch = today.toEpochDay()
+    val currentMonth = YearMonth.from(today) == month
+    var highlightedDay by remember(month) { mutableStateOf<Long?>(null) }
+    val scrollState = rememberChartScroll(month, cellWidth)
     Row(Modifier.fillMaxWidth()) {
-        Column(Modifier.width(116.dp).height(chartHeight)) {
-            levels.forEachIndexed { index, label ->
-                val score = max - index
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    Column {
-                        Text("${faces.getOrNull(score - 1) ?: ""} $score", fontFamily = NumericFont, style = MaterialTheme.typography.labelMedium)
-                        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = palette.muted)
-                    }
-                }
+        Column(Modifier.width(axisWidth).height(chartHeight)) {
+            levels.forEach { level ->
+                MoodAxisLabel(level = level, modifier = Modifier.weight(1f))
             }
         }
         Column(Modifier.weight(1f).horizontalScroll(scrollState)) {
@@ -271,27 +280,61 @@ private fun MoodChart(
                 Modifier
                     .width(chartWidth)
                     .height(chartHeight)
-                    .pointerInput(days, max) {
+                    .pointerInput(month, days) {
                         detectTapGestures { offset ->
                             val cell = cellWidth.toPx()
                             val day = (offset.x / cell).toInt() + 1
-                            onDayTap(month.atDay(day.coerceIn(1, days)).toEpochDay())
+                            val epochDay = month.atDay(day.coerceIn(1, days)).toEpochDay()
+                            highlightedDay = epochDay
+                            onDayTap(epochDay)
                         }
                     },
             ) {
                 val bandHeight = size.height / max
                 val cell = cellWidth.toPx()
-                for (row in 0 until max) {
+                if (currentMonth) {
+                    val todayLeft = (today.dayOfMonth - 1) * cell
                     drawRect(
-                        color = bandColors[row % bandColors.size].copy(alpha = if (palette.ink == androidx.compose.ui.graphics.Color(0xFFF1F3F5)) 0.22f else 0.34f),
+                        color = palette.now.copy(alpha = 0.05f),
+                        topLeft = Offset(todayLeft, 0f),
+                        size = Size(cell, size.height),
+                    )
+                    if (highlightedDay == todayEpoch) {
+                        drawRect(
+                            color = palette.now.copy(alpha = 0.12f),
+                            topLeft = Offset(todayLeft, 0f),
+                            size = Size(cell, size.height),
+                        )
+                    }
+                }
+                levels.forEachIndexed { row, level ->
+                    drawRect(
+                        color = moodBandColor(level.band, palette).copy(
+                            alpha = if (palette.ink == Color(0xFFF1F3F5)) 0.22f else 0.34f,
+                        ),
                         topLeft = Offset(0f, row * bandHeight),
                         size = Size(size.width, bandHeight),
                     )
-                    drawLine(palette.grid, Offset(0f, row * bandHeight), Offset(size.width, row * bandHeight), 1.dp.toPx())
+                    drawLine(
+                        palette.grid,
+                        Offset(0f, row * bandHeight),
+                        Offset(size.width, row * bandHeight),
+                        1.dp.toPx(),
+                    )
                 }
-                drawLine(palette.grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                drawLine(
+                    palette.grid,
+                    Offset(0f, size.height),
+                    Offset(size.width, size.height),
+                    1.dp.toPx(),
+                )
                 for (column in 0..days) {
-                    drawLine(palette.grid, Offset(column * cell, 0f), Offset(column * cell, size.height), 1.dp.toPx())
+                    drawLine(
+                        palette.grid,
+                        Offset(column * cell, 0f),
+                        Offset(column * cell, size.height),
+                        1.dp.toPx(),
+                    )
                 }
                 val points = notes.mapNotNull { note ->
                     val score = note.moodScore ?: return@mapNotNull null
@@ -310,25 +353,97 @@ private fun MoodChart(
                             cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
                         }
                     }
-                    drawPath(path, color = palette.ink, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(
+                        path,
+                        color = palette.ink,
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                    )
                 }
                 points.forEach { point ->
                     drawCircle(palette.surface, radius = 4.2.dp.toPx(), center = point)
                     drawCircle(palette.ink, radius = 2.8.dp.toPx(), center = point)
                 }
             }
-            Row(Modifier.width(chartWidth).height(18.dp)) {
-                repeat(days) { index ->
-                    Text(
-                        "${index + 1}",
-                        modifier = Modifier.width(cellWidth),
-                        fontFamily = NumericFont,
-                        fontSize = 7.sp,
-                        textAlign = TextAlign.Center,
-                        color = palette.muted,
-                    )
+            ChartDayLabels(days = days, cellWidth = cellWidth, chartWidth = chartWidth)
+        }
+    }
+}
+
+@Composable
+private fun MoodAxisLabel(level: MoodScale.Level, modifier: Modifier = Modifier) {
+    val palette = LocalLedgerPalette.current
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val fits = remember(level.label, constraints.maxWidth, labelStyle) {
+            val measured = textMeasurer.measure(
+                text = AnnotatedString(level.label),
+                style = labelStyle,
+                constraints = Constraints(maxWidth = constraints.maxWidth),
+                maxLines = 1,
+            )
+            !measured.hasVisualOverflow
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            InfoTooltip(text = level.label, showOnTap = true) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(level.emoji, fontSize = 15.sp)
+                    Spacer(Modifier.width(3.dp))
+                    Text(level.score.toString(), fontFamily = NumericFont, style = MaterialTheme.typography.labelMedium)
                 }
             }
+            if (fits) {
+                Text(
+                    level.label,
+                    style = labelStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    color = palette.muted,
+                )
+            }
+        }
+    }
+}
+
+private fun moodBandColor(band: MoodScale.Band, palette: LedgerPalette): Color = when (band) {
+    MoodScale.Band.MINT -> palette.mint
+    MoodScale.Band.CYAN -> palette.cyan
+    MoodScale.Band.SKY -> palette.sky
+    MoodScale.Band.PEACH -> palette.peach
+    MoodScale.Band.PINK -> palette.pink
+    MoodScale.Band.LAVENDER -> palette.lavender
+}
+
+@Composable
+private fun rememberChartScroll(month: YearMonth, cellWidth: Dp): ScrollState {
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val viewport = scrollState.viewportSize
+    LaunchedEffect(month, viewport) {
+        val today = LocalDate.now()
+        val target = if (YearMonth.from(today) == month && viewport > 0) {
+            val cell = with(density) { cellWidth.toPx() }
+            ((today.dayOfMonth - 1) * cell - (viewport - cell) / 2f).roundToInt()
+        } else {
+            0
+        }
+        scrollState.scrollTo(target.coerceAtLeast(0))
+    }
+    return scrollState
+}
+
+@Composable
+private fun ChartDayLabels(days: Int, cellWidth: Dp, chartWidth: Dp) {
+    Row(Modifier.width(chartWidth).height(18.dp)) {
+        repeat(days) { index ->
+            Text(
+                "${index + 1}",
+                modifier = Modifier.width(cellWidth),
+                fontFamily = NumericFont,
+                fontSize = 8.sp,
+                textAlign = TextAlign.Center,
+                color = LocalLedgerPalette.current.muted,
+            )
         }
     }
 }
@@ -342,10 +457,14 @@ private fun SleepChart(
 ) {
     val palette = LocalLedgerPalette.current
     val days = month.lengthOfMonth()
-    val cellWidth = 22.dp
+    val cellWidth = 24.dp
     val chartHeight = 210.dp
     val chartWidth = cellWidth * days
-    val scrollState = rememberScrollState()
+    val today = remember { LocalDate.now() }
+    val todayEpoch = today.toEpochDay()
+    val currentMonth = YearMonth.from(today) == month
+    var highlightedDay by remember(month) { mutableStateOf<Long?>(null) }
+    val scrollState = rememberChartScroll(month, cellWidth)
     Row(Modifier.fillMaxWidth()) {
         Column(
             Modifier.width(36.dp).height(chartHeight),
@@ -361,22 +480,44 @@ private fun SleepChart(
                 Modifier
                     .width(chartWidth)
                     .height(chartHeight)
-                    .pointerInput(days) {
+                    .pointerInput(month, days) {
                         detectTapGestures { offset ->
                             val cell = cellWidth.toPx()
                             val day = (offset.x / cell).toInt() + 1
-                            onDayTap(month.atDay(day.coerceIn(1, days)).toEpochDay())
+                            val epochDay = month.atDay(day.coerceIn(1, days)).toEpochDay()
+                            highlightedDay = epochDay
+                            onDayTap(epochDay)
                         }
                     },
             ) {
                 val cell = cellWidth.toPx()
                 val barWidth = cell * 0.60f
+                if (currentMonth) {
+                    val todayLeft = (today.dayOfMonth - 1) * cell
+                    drawRect(
+                        color = palette.now.copy(alpha = 0.05f),
+                        topLeft = Offset(todayLeft, 0f),
+                        size = Size(cell, size.height),
+                    )
+                    if (highlightedDay == todayEpoch) {
+                        drawRect(
+                            color = palette.now.copy(alpha = 0.12f),
+                            topLeft = Offset(todayLeft, 0f),
+                            size = Size(cell, size.height),
+                        )
+                    }
+                }
                 for (hour in 0..12 step 2) {
                     val y = size.height - (hour / 12f) * size.height
                     drawLine(palette.grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                 }
                 for (column in 0..days) {
-                    drawLine(palette.grid.copy(alpha = 0.55f), Offset(column * cell, 0f), Offset(column * cell, size.height), 1.dp.toPx())
+                    drawLine(
+                        palette.grid.copy(alpha = 0.55f),
+                        Offset(column * cell, 0f),
+                        Offset(column * cell, size.height),
+                        1.dp.toPx(),
+                    )
                 }
                 val targetY = size.height - (targetHours.coerceIn(0f, 12f) / 12f) * size.height
                 drawLine(
@@ -384,7 +525,10 @@ private fun SleepChart(
                     Offset(0f, targetY),
                     Offset(size.width, targetY),
                     1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 7.dp.toPx()), 0f),
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(8.dp.toPx(), 7.dp.toPx()),
+                        0f,
+                    ),
                 )
                 notes.forEach { note ->
                     val hours = note.sleepHours ?: return@forEach
@@ -393,23 +537,15 @@ private fun SleepChart(
                     val barHeight = (clamped / 12f) * size.height
                     drawRect(
                         color = palette.sleepBar,
-                        topLeft = Offset((day - 1) * cell + (cell - barWidth) / 2f, size.height - barHeight),
+                        topLeft = Offset(
+                            (day - 1) * cell + (cell - barWidth) / 2f,
+                            size.height - barHeight,
+                        ),
                         size = Size(barWidth, barHeight),
                     )
                 }
             }
-            Row(Modifier.width(chartWidth).height(18.dp)) {
-                repeat(days) { index ->
-                    Text(
-                        "${index + 1}",
-                        modifier = Modifier.width(cellWidth),
-                        fontFamily = NumericFont,
-                        fontSize = 7.sp,
-                        textAlign = TextAlign.Center,
-                        color = palette.muted,
-                    )
-                }
-            }
+            ChartDayLabels(days = days, cellWidth = cellWidth, chartWidth = chartWidth)
         }
     }
 }
@@ -463,9 +599,7 @@ private fun WaterHalfGrid(
 @Composable
 private fun MoodEntryDialog(
     day: LocalDate,
-    max: Int,
-    levels: List<String>,
-    faces: List<String>,
+    levels: List<MoodScale.Level>,
     current: Int?,
     onDismiss: () -> Unit,
     onSave: (Int?) -> Unit,
@@ -475,12 +609,11 @@ private fun MoodEntryDialog(
         title = { Text("Mood · ${DateLedger.formatShort(day)}") },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                levels.forEachIndexed { index, level ->
-                    val score = max - index
+                levels.forEach { level ->
                     FilterChip(
-                        selected = current == score,
-                        onClick = { onSave(score) },
-                        label = { Text("$score  ${faces.getOrNull(score - 1) ?: ""}  $level") },
+                        selected = current == level.score,
+                        onClick = { onSave(level.score) },
+                        label = { Text("${level.score}  ${level.emoji}  ${level.label}") },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     )
                 }
@@ -519,12 +652,6 @@ private fun MoodLabelsDialog(
                     )
                     Spacer(Modifier.height(5.dp))
                 }
-                SmallAction(
-                    "Use notebook labels (including F***ed up)",
-                    { labels = labels.copy(raw = MoodDefaults.NOTEBOOK_RAW) },
-                    tone = PillTone.PINK,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         },
         confirmButton = { Button(onClick = { onSave(labels) }) { Text("Save labels") } },
