@@ -1,10 +1,11 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.executing.app.ui.screens
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -186,12 +187,21 @@ fun ReviewScreen(
         }
         Spacer(Modifier.height(8.dp))
         PaperCard("Auto-computed week scorecard", PillTone.PEACH) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                StatBadge("habit execution", "${scorecard.habitExecutionPercent}%", PillTone.MINT, Modifier.width(112.dp))
-                StatBadge("top streak", "${scorecard.topStreak} d", PillTone.SKY, Modifier.width(98.dp))
-                StatBadge("avg sleep", if (scorecard.avgSleep == 0.0) "–" else formatDecimal(scorecard.avgSleep) + "h", PillTone.LAVENDER, Modifier.width(98.dp))
-                StatBadge("avg mood", averageMoodText, PillTone.PINK, Modifier.width(98.dp))
-                StatBadge("top 3 tasks", "${scorecard.topThreeCompleted}/${scorecard.topThreePossible}", PillTone.CYAN, Modifier.width(108.dp))
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = 7.dp
+                val tileWidth = (maxWidth - gap * 2) / 3
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                    maxItemsInEachRow = 3,
+                ) {
+                    StatBadge("habit execution", "${scorecard.habitExecutionPercent}%", PillTone.MINT, Modifier.width(tileWidth))
+                    StatBadge("top streak", "${scorecard.topStreak} d", PillTone.SKY, Modifier.width(tileWidth))
+                    StatBadge("avg sleep", if (scorecard.avgSleep == 0.0) "–" else formatDecimal(scorecard.avgSleep) + "h", PillTone.LAVENDER, Modifier.width(tileWidth))
+                    StatBadge("avg mood", averageMoodText, PillTone.PINK, Modifier.width(tileWidth))
+                    StatBadge("top 3 tasks", "${scorecard.topThreeCompleted}/${scorecard.topThreePossible}", PillTone.CYAN, Modifier.width(tileWidth))
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -205,7 +215,9 @@ fun ReviewScreen(
                             saveCounters(counters.map { if (it.id == counter.id) it.copy(label = value) else it })
                         },
                         label = { Text("Counter") },
-                        singleLine = true,
+                        singleLine = false,
+                        minLines = 1,
+                        maxLines = 2,
                         modifier = Modifier.weight(1.5f),
                     )
                     Spacer(Modifier.width(6.dp))
