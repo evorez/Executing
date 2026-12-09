@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.executing.app.core.AppFontStyle
+import com.executing.app.core.AppTextSize
 import com.executing.app.core.HabitViewMode
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
@@ -29,6 +31,8 @@ private val Context.executingDataStore: DataStore<Preferences> by preferencesDat
 
 data class Settings(
     val themeMode: String = ThemeMode.PAPER,
+    val fontStyle: String = AppFontStyle.MODERN,
+    val textSize: String = AppTextSize.DEFAULT,
     val habitViewMode: String = HabitViewMode.SPLIT,
     val moodScale: String = MoodScale.CLEAN_5,
     val moodLabelsJson: String = MoodLabels.DEFAULT_JSON,
@@ -53,6 +57,8 @@ data class Settings(
 
 fun Settings.toSnapshot(): SettingsSnapshot = SettingsSnapshot(
     themeMode = themeMode,
+    fontStyle = fontStyle,
+    textSize = textSize,
     habitViewMode = habitViewMode,
     moodScale = moodScale,
     moodLabelsJson = moodLabelsJson,
@@ -78,6 +84,8 @@ fun Settings.toSnapshot(): SettingsSnapshot = SettingsSnapshot(
 class SettingsRepository(private val context: Context) {
     private object Keys {
         val THEME = stringPreferencesKey("theme")
+        val FONT_STYLE = stringPreferencesKey("font_style")
+        val TEXT_SIZE = stringPreferencesKey("text_size")
         val HABIT_VIEW = stringPreferencesKey("habit_view")
         val MOOD_SCALE = stringPreferencesKey("mood_scale")
         val MOOD_LABELS = stringPreferencesKey("mood_labels")
@@ -107,6 +115,8 @@ class SettingsRepository(private val context: Context) {
         .map { prefs ->
             Settings(
                 themeMode = prefs[Keys.THEME] ?: ThemeMode.PAPER,
+                fontStyle = prefs[Keys.FONT_STYLE] ?: AppFontStyle.MODERN,
+                textSize = prefs[Keys.TEXT_SIZE] ?: AppTextSize.DEFAULT,
                 habitViewMode = prefs[Keys.HABIT_VIEW] ?: HabitViewMode.SPLIT,
                 moodScale = prefs[Keys.MOOD_SCALE] ?: MoodScale.CLEAN_5,
                 moodLabelsJson = prefs[Keys.MOOD_LABELS] ?: MoodLabels.DEFAULT_JSON,
@@ -133,6 +143,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun current(): Settings = settings.first()
 
     suspend fun setThemeMode(value: String) = edit { it[Keys.THEME] = value }
+    suspend fun setFontStyle(value: String) = edit { it[Keys.FONT_STYLE] = value }
+    suspend fun setTextSize(value: String) = edit { it[Keys.TEXT_SIZE] = value }
     suspend fun setHabitViewMode(value: String) = edit { it[Keys.HABIT_VIEW] = value }
     suspend fun setMoodScale(value: String) = edit { it[Keys.MOOD_SCALE] = value }
     suspend fun setMoodLabelsJson(value: String) = edit { it[Keys.MOOD_LABELS] = value }
@@ -167,6 +179,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun restore(snapshot: SettingsSnapshot) = dataStore.edit { prefs ->
         prefs.clear()
         prefs[Keys.THEME] = snapshot.themeMode
+        prefs[Keys.FONT_STYLE] = snapshot.fontStyle
+        prefs[Keys.TEXT_SIZE] = snapshot.textSize
         prefs[Keys.HABIT_VIEW] = snapshot.habitViewMode
         prefs[Keys.MOOD_SCALE] = snapshot.moodScale
         prefs[Keys.MOOD_LABELS] = snapshot.moodLabelsJson

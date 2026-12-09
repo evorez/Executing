@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -48,9 +50,8 @@ import com.executing.app.ExecutingApplication
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
 import com.executing.app.data.AppContainer
-import com.executing.app.ui.theme.BodyFont
-import com.executing.app.ui.theme.HandwritingFont
 import com.executing.app.ui.theme.LocalLedgerPalette
+import com.executing.app.ui.theme.MidnightPalette
 import com.executing.app.ui.theme.NumericFont
 import java.time.LocalDate
 import java.time.YearMonth
@@ -76,12 +77,12 @@ fun BlockTagColor(tag: String): Color {
     val palette = LocalLedgerPalette.current
     return when (BlockColorTag.from(tag)) {
         BlockColorTag.ROUTINE -> palette.mint
-        BlockColorTag.PERSONAL -> Color(0xFFFFF0A8)
+        BlockColorTag.PERSONAL -> Color(0xFFF1E3B8)
         BlockColorTag.DEEP_WORK -> palette.sky
         BlockColorTag.BREAK -> palette.peach
         BlockColorTag.CREATIVE -> palette.cyan
         BlockColorTag.NIGHT -> palette.lavender
-    }.let { if (palette.ink == Color(0xFFF1F3F5)) it.copy(alpha = 0.55f) else it }
+    }.let { if (palette === MidnightPalette) it.copy(alpha = 0.55f) else it }
 }
 
 @Composable
@@ -98,27 +99,29 @@ fun PillHeader(
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val palette = LocalLedgerPalette.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(50),
-        color = LedgerPaletteColor(tone),
-        contentColor = palette.pillText,
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title.uppercase(),
-                fontFamily = HandwritingFont,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (trailing != null) {
-                Spacer(Modifier.width(8.dp))
-                trailing()
-            }
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(21.dp)
+                .background(LedgerPaletteColor(tone), RoundedCornerShape(3.dp)),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            color = palette.ink,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (trailing != null) {
+            Spacer(Modifier.width(10.dp))
+            trailing()
         }
     }
 }
@@ -135,14 +138,14 @@ fun PaperCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, palette.grid, RoundedCornerShape(14.dp)),
-        shape = RoundedCornerShape(14.dp),
+            .border(1.dp, palette.grid.copy(alpha = 0.82f), RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = palette.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(16.dp)) {
             PillHeader(title = title, tone = tone, trailing = trailing)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             content()
         }
     }
@@ -228,7 +231,7 @@ fun DebouncedTextField(
         singleLine = singleLine,
         minLines = minLines,
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
     )
 }
 
@@ -244,7 +247,7 @@ fun MonthSwitcher(
         }
         Text(
             text = DateLedger.formatMonth(month),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
         IconButton(onClick = { onMonthChange(month.plusMonths(1)) }) {
@@ -265,7 +268,7 @@ fun DateSwitcher(
         }
         Text(
             text = DateLedger.formatDate(date),
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
         IconButton(onClick = { onDateChange(date.plusDays(1)) }) {
@@ -276,15 +279,32 @@ fun DateSwitcher(
 
 @Composable
 fun StatBadge(label: String, value: String, tone: PillTone, modifier: Modifier = Modifier) {
+    val palette = LocalLedgerPalette.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = LedgerPaletteColor(tone),
-        contentColor = LocalLedgerPalette.current.pillText,
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surface,
+        contentColor = palette.ink,
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.grid),
     ) {
-        Column(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontFamily = NumericFont, style = MaterialTheme.typography.titleMedium)
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Column(
+            Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(value, fontFamily = NumericFont, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Spacer(Modifier.height(5.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).background(LedgerPaletteColor(tone), CircleShape))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.muted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -295,9 +315,9 @@ fun EmptyHint(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.surface, RoundedCornerShape(10.dp))
-            .border(1.dp, palette.grid, RoundedCornerShape(10.dp))
-            .padding(14.dp),
+            .background(palette.background, RoundedCornerShape(14.dp))
+            .border(1.dp, palette.grid, RoundedCornerShape(14.dp))
+            .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = palette.muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
@@ -334,8 +354,8 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier,
-        fontFamily = HandwritingFont,
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
         color = LocalLedgerPalette.current.ink,
     )
 }
@@ -349,14 +369,15 @@ fun SmallAction(
 ) {
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(12.dp),
         color = LedgerPaletteColor(tone),
         contentColor = LocalLedgerPalette.current.pillText,
     ) {
         Text(
             text,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
         )
     }

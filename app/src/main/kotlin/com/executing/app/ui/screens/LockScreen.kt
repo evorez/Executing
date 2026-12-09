@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
-import com.executing.app.ui.theme.ScriptFont
+import com.executing.app.ui.theme.LocalAppFontFamily
 
 @Composable
 fun AppLockScreen(
@@ -45,7 +45,7 @@ fun AppLockScreen(
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("EXECUTING", fontFamily = ScriptFont, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+            Text("EXECUTING", fontFamily = LocalAppFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
             Spacer(Modifier.height(8.dp))
             Text("Ledger locked", style = MaterialTheme.typography.titleLarge, color = palette.ink)
             Spacer(Modifier.height(18.dp))

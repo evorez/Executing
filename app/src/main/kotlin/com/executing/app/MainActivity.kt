@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.executing.app.core.AppFontStyle
+import com.executing.app.core.AppTextSize
 import com.executing.app.core.ThemeMode
 import com.executing.app.data.Settings
 import com.executing.app.security.PinHasher
@@ -35,7 +37,7 @@ import com.executing.app.ui.screens.ExecutingRoot
 import com.executing.app.ui.screens.OnboardingScreen
 import com.executing.app.ui.theme.ExecutingTheme
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.ScriptFont
+import com.executing.app.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,7 +150,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            ExecutingTheme(current?.themeMode ?: ThemeMode.PAPER) {
+            ExecutingTheme(
+                themeMode = current?.themeMode ?: ThemeMode.PAPER,
+                fontStyle = current?.fontStyle ?: AppFontStyle.MODERN,
+                textSize = current?.textSize ?: AppTextSize.DEFAULT,
+            ) {
                 when {
                     current == null -> LoadingLedger()
                     !current.onboardingDone -> OnboardingScreen(container, Modifier.fillMaxSize())
@@ -183,6 +189,6 @@ private fun LoadingLedger() {
         Modifier.fillMaxSize().background(palette.background),
         contentAlignment = Alignment.Center,
     ) {
-        Text("EXECUTING", fontFamily = ScriptFont, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+        Text("EXECUTING", fontFamily = LocalAppFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
     }
 }

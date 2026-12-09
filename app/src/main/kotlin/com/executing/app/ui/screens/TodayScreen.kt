@@ -94,7 +94,7 @@ import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.ledgerContainer
-import com.executing.app.ui.theme.BodyFont
+import com.executing.app.ui.theme.LocalAppFontFamily
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.delay
@@ -491,7 +491,7 @@ private fun LinedNotesField(
             modifier = Modifier.fillMaxSize().padding(start = 20.dp, top = 2.dp, end = 6.dp),
             textStyle = LocalTextStyle.current.copy(
                 color = palette.ink,
-                fontFamily = BodyFont,
+                fontFamily = LocalAppFontFamily.current,
                 lineHeight = 26.sp,
             ),
             cursorBrush = SolidColor(palette.ink),

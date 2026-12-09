@@ -61,7 +61,7 @@ fun InfoTooltip(
                 onDismissRequest = { visible = false },
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = palette.ink,
                     contentColor = palette.surface,
                     shadowElevation = 4.dp,

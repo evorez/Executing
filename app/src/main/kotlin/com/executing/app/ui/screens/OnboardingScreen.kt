@@ -22,7 +22,7 @@ import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.ScriptFont
+import com.executing.app.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,7 +46,7 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("EXECUTING", fontFamily = ScriptFont, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+            Text("EXECUTING", fontFamily = LocalAppFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
             Spacer(Modifier.height(5.dp))
             Text(
                 "Your private, offline daily execution ledger.",

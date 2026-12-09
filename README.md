@@ -31,6 +31,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - **Trackers:** clean 5-level or customizable raw 6-level mood dot-line canvas, 0–12h sleep bars with target line, split droplet water grids.
 - **Review:** ISO-week scorecard, custom counters, reflection fields, categorized ₹/custom-unit goals, settings and data ownership.
 - **Wide screens:** optional two-page spread with the habit grid on the left and Today/Trackers on the right.
+- **Appearance:** Paper, Midnight or system theme; Modern, Android default, Serif, Notebook or Script fonts; compact/default/large reading sizes; and a floating bottom navigation pill. Preferences persist locally and in JSON backups.
 
 ## Fonts and licensing
 

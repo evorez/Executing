@@ -3,6 +3,8 @@ package com.executing.app
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.executing.app.core.AppFontStyle
+import com.executing.app.core.AppTextSize
 import com.executing.app.core.BackupCodec
 import com.executing.app.core.BackupPayload
 import com.executing.app.core.BlockColorTag
@@ -105,6 +107,20 @@ class PersistenceTest {
         assertEquals(7.5, stored.sleepHours ?: 0.0, 0.001)
         assertEquals(9, stored.waterGlasses)
         assertEquals("Steady day", stored.notesText)
+    }
+
+    @Test
+    fun appearanceChoicesPersistInLocalSettings() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val settingsRepository = SettingsRepository(context)
+
+        settingsRepository.setFontStyle(AppFontStyle.SERIF)
+        settingsRepository.setTextSize(AppTextSize.LARGE)
+        val stored = settingsRepository.current()
+
+        assertEquals(AppFontStyle.SERIF, stored.fontStyle)
+        assertEquals(AppTextSize.LARGE, stored.textSize)
+        settingsRepository.restore(SettingsSnapshot())
     }
 
     @Test

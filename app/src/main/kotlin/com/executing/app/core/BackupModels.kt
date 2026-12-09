@@ -15,6 +15,8 @@ import kotlinx.serialization.encodeToString
 @Serializable
 data class SettingsSnapshot(
     val themeMode: String = ThemeMode.PAPER,
+    val fontStyle: String = AppFontStyle.MODERN,
+    val textSize: String = AppTextSize.DEFAULT,
     val habitViewMode: String = HabitViewMode.SPLIT,
     val moodScale: String = MoodScale.CLEAN_5,
     val moodLabelsJson: String = MoodLabels.DEFAULT_JSON,

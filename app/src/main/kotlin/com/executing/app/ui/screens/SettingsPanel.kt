@@ -3,16 +3,27 @@
 package com.executing.app.ui.screens
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.executing.app.core.AppFontStyle
+import com.executing.app.core.AppTextSize
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.TimeLedger
 import com.executing.app.data.AppContainer
@@ -38,6 +51,7 @@ import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SectionTitle
 import com.executing.app.ui.components.SmallAction
+import com.executing.app.ui.theme.LocalAppFontFamily
 import com.executing.app.ui.theme.LocalLedgerPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,31 +81,9 @@ fun SettingsPanel(
     var showPinDialog by remember { mutableStateOf(false) }
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
-    PaperCard("Settings • privacy & ownership", PillTone.LAVENDER, modifier = modifier) {
+    PaperCard("Settings & preferences", PillTone.LAVENDER, modifier = modifier) {
         Column(Modifier.fillMaxWidth()) {
-            SectionTitle("Theme")
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf(ThemeMode.PAPER to "Paper", ThemeMode.MIDNIGHT to "Midnight", ThemeMode.SYSTEM to "System").forEach { (mode, label) ->
-                    FilterChip(
-                        selected = settings.themeMode == mode,
-                        onClick = { scope.launch { container.settings.setThemeMode(mode) } },
-                        label = { Text(label) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            SettingsDivider()
-
-            SectionTitle("Two-page spread")
-            Spacer(Modifier.height(5.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Use side-by-side notebook pages on landscape / tablet (>720dp)", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Switch(
-                    checked = settings.spreadMode,
-                    onCheckedChange = { scope.launch { container.settings.setSpreadMode(it) } },
-                )
-            }
+            AppearanceFolder(settings = settings, container = container)
             SettingsDivider()
 
             SectionTitle("Tracker defaults")
@@ -246,6 +238,167 @@ fun SettingsPanel(
             },
         )
     }
+}
+
+@Composable
+private fun AppearanceFolder(
+    settings: Settings,
+    container: AppContainer,
+) {
+    val scope = rememberCoroutineScope()
+    val palette = LocalLedgerPalette.current
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    val summary = listOf(
+        when (settings.themeMode) {
+            ThemeMode.MIDNIGHT -> "Midnight"
+            ThemeMode.SYSTEM -> "System"
+            else -> "Paper"
+        },
+        AppFontStyle.label(settings.fontStyle),
+        AppTextSize.label(settings.textSize),
+    ).joinToString(" · ")
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = palette.background,
+        border = BorderStroke(1.dp, palette.grid),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
+                    contentDescription = null,
+                    tint = palette.done,
+                )
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Appearance",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.ink,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.muted,
+                        maxLines = 1,
+                    )
+                }
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(
+                        if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (expanded) "Collapse appearance" else "Expand appearance",
+                    )
+                }
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 15.dp)) {
+                    AppearanceLabel("Theme")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            ThemeMode.PAPER to "Paper",
+                            ThemeMode.MIDNIGHT to "Midnight",
+                            ThemeMode.SYSTEM to "System",
+                        ).forEach { (mode, label) ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { scope.launch { container.settings.setThemeMode(mode) } },
+                                label = { Text(label, maxLines = 1) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    AppearanceLabel("Font family")
+                    AppFontStyle.choices.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { font ->
+                                FilterChip(
+                                    selected = settings.fontStyle == font,
+                                    onClick = { scope.launch { container.settings.setFontStyle(font) } },
+                                    label = { Text(AppFontStyle.label(font), maxLines = 1) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    AppearanceLabel("Text size")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AppTextSize.choices.forEach { size ->
+                            FilterChip(
+                                selected = settings.textSize == size,
+                                onClick = { scope.launch { container.settings.setTextSize(size) } },
+                                label = { Text(AppTextSize.label(size), maxLines = 1) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Two-page spread", style = MaterialTheme.typography.bodyMedium, color = palette.ink)
+                            Text(
+                                "Side-by-side pages on landscape and tablets",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.muted,
+                            )
+                        }
+                        Switch(
+                            checked = settings.spreadMode,
+                            onCheckedChange = { scope.launch { container.settings.setSpreadMode(it) } },
+                        )
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.surface,
+                        border = BorderStroke(1.dp, palette.grid),
+                    ) {
+                        Column(Modifier.padding(13.dp)) {
+                            Text(
+                                "Make today count.",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = LocalAppFontFamily.current,
+                                color = palette.ink,
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "A clear plan, consistently executed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.muted,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalLedgerPalette.current.muted,
+        modifier = Modifier.padding(bottom = 6.dp),
+    )
 }
 
 @Composable

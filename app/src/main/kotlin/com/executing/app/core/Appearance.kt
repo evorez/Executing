@@ -1,0 +1,41 @@
+package com.executing.app.core
+
+/** User-selectable typography families. Stored as stable keys in DataStore and backups. */
+object AppFontStyle {
+    const val MODERN = "MODERN"
+    const val SYSTEM = "SYSTEM"
+    const val SERIF = "SERIF"
+    const val NOTEBOOK = "NOTEBOOK"
+    const val SCRIPT = "SCRIPT"
+
+    val choices = listOf(MODERN, SYSTEM, SERIF, NOTEBOOK, SCRIPT)
+
+    fun label(value: String): String = when (value) {
+        SYSTEM -> "Android default"
+        SERIF -> "Serif"
+        NOTEBOOK -> "Notebook"
+        SCRIPT -> "Script"
+        else -> "Modern · Inter"
+    }
+}
+
+/** Reading-size presets applied to the app typography scale. */
+object AppTextSize {
+    const val COMPACT = "COMPACT"
+    const val DEFAULT = "DEFAULT"
+    const val LARGE = "LARGE"
+
+    val choices = listOf(COMPACT, DEFAULT, LARGE)
+
+    fun factor(value: String): Float = when (value) {
+        COMPACT -> 0.92f
+        LARGE -> 1.10f
+        else -> 1.0f
+    }
+
+    fun label(value: String): String = when (value) {
+        COMPACT -> "Compact"
+        LARGE -> "Large"
+        else -> "Default"
+    }
+}

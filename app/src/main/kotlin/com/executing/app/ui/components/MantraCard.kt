@@ -26,12 +26,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.PresetQuotes
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
+import com.executing.app.ui.theme.LocalAppFontFamily
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.ScriptFont
 import kotlinx.coroutines.launch
 
 @Composable
@@ -54,8 +55,9 @@ fun MantraCard(
         ) {
             Text(
                 text = "“${settings.quoteText}”",
-                fontFamily = ScriptFont,
-                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = LocalAppFontFamily.current,
+                fontStyle = FontStyle.Italic,
+                style = MaterialTheme.typography.titleLarge,
                 color = palette.ink,
             )
             Spacer(Modifier.height(8.dp))

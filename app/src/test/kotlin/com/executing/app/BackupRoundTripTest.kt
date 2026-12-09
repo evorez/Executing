@@ -1,5 +1,7 @@
 package com.executing.app
 
+import com.executing.app.core.AppFontStyle
+import com.executing.app.core.AppTextSize
 import com.executing.app.core.BackupCodec
 import com.executing.app.core.BackupPayload
 import com.executing.app.core.BlockColorTag
@@ -32,6 +34,8 @@ class BackupRoundTripTest {
             exportedAtEpochMilli = 1_750_000_000_000L,
             settings = SettingsSnapshot(
                 themeMode = ThemeMode.MIDNIGHT,
+                fontStyle = AppFontStyle.SERIF,
+                textSize = AppTextSize.LARGE,
                 habitViewMode = "CONTINUOUS",
                 moodScale = MoodScale.RAW_6,
                 waterGoal = 10,
@@ -92,6 +96,8 @@ class BackupRoundTripTest {
 
         assertEquals(BackupCodec.withoutExportTime(payload), BackupCodec.withoutExportTime(restored))
         assertEquals(1, restored.schemaVersion)
+        assertEquals(AppFontStyle.SERIF, restored.settings.fontStyle)
+        assertEquals(AppTextSize.LARGE, restored.settings.textSize)
         assertEquals("6:30", restored.habitLogs.single().shortValue)
         assertEquals("₹", restored.goals.single().unit)
         assertEquals(10, restored.dailyNotes.single().waterGlasses)

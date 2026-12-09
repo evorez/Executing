@@ -44,9 +44,9 @@ fun BlankLoadingCard(modifier: Modifier = Modifier) {
     val palette = LocalLedgerPalette.current
     Card(
         modifier = modifier.fillMaxWidth().height(180.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = palette.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Spacer(Modifier.fillMaxWidth())
     }
