@@ -308,9 +308,9 @@ object HabitStats {
         return longest
     }
 
-    fun rowDoneCount(habit: HabitEntity, logs: List<HabitLogEntity>, days: IntRange): Int =
+    fun rowDoneCount(habit: HabitEntity, logs: List<HabitLogEntity>, days: LongRange): Int =
         logs.count { log ->
-            log.habitId == habit.id && log.status == HabitStatus.DONE && log.epochDay.toInt() in days
+            log.habitId == habit.id && log.status == HabitStatus.DONE && log.epochDay in days
         }
 }
 

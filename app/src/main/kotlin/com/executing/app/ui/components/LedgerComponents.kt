@@ -1,0 +1,355 @@
+package com.executing.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.executing.app.ExecutingApplication
+import com.executing.app.core.BlockColorTag
+import com.executing.app.core.DateLedger
+import com.executing.app.data.AppContainer
+import com.executing.app.ui.theme.BodyFont
+import com.executing.app.ui.theme.HandwritingFont
+import com.executing.app.ui.theme.LocalLedgerPalette
+import com.executing.app.ui.theme.NumericFont
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.delay
+
+enum class PillTone { PINK, SKY, MINT, LAVENDER, PEACH, CYAN }
+
+@Composable
+fun LedgerPaletteColor(tone: PillTone): Color {
+    val palette = LocalLedgerPalette.current
+    return when (tone) {
+        PillTone.PINK -> palette.pink
+        PillTone.SKY -> palette.sky
+        PillTone.MINT -> palette.mint
+        PillTone.LAVENDER -> palette.lavender
+        PillTone.PEACH -> palette.peach
+        PillTone.CYAN -> palette.cyan
+    }
+}
+
+@Composable
+fun BlockTagColor(tag: String): Color {
+    val palette = LocalLedgerPalette.current
+    return when (BlockColorTag.from(tag)) {
+        BlockColorTag.ROUTINE -> palette.mint
+        BlockColorTag.PERSONAL -> Color(0xFFFFF0A8)
+        BlockColorTag.DEEP_WORK -> palette.sky
+        BlockColorTag.BREAK -> palette.peach
+        BlockColorTag.CREATIVE -> palette.cyan
+        BlockColorTag.NIGHT -> palette.lavender
+    }.let { if (palette.ink == Color(0xFFF1F3F5)) it.copy(alpha = 0.55f) else it }
+}
+
+@Composable
+fun ledgerContainer(): AppContainer {
+    val context = LocalContext.current
+    return remember(context) { (context.applicationContext as ExecutingApplication).container }
+}
+
+@Composable
+fun PillHeader(
+    title: String,
+    tone: PillTone,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    val palette = LocalLedgerPalette.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = LedgerPaletteColor(tone),
+        contentColor = palette.pillText,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title.uppercase(),
+                fontFamily = HandwritingFont,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
+        }
+    }
+}
+
+@Composable
+fun PaperCard(
+    title: String,
+    tone: PillTone,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val palette = LocalLedgerPalette.current
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, palette.grid, RoundedCornerShape(14.dp)),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            PillHeader(title = title, tone = tone, trailing = trailing)
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+fun GridHairlines(
+    columns: Int,
+    rows: Int,
+    cellWidth: Dp,
+    rowHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val lineColor = LocalLedgerPalette.current.grid
+    androidx.compose.foundation.Canvas(
+        modifier = modifier
+            .width(cellWidth * columns)
+            .height(rowHeight * rows),
+    ) {
+        val cw = cellWidth.toPx()
+        val rh = rowHeight.toPx()
+        val stroke = 1.dp.toPx()
+        for (column in 0..columns) {
+            val x = column * cw
+            drawLine(lineColor, Offset(x, 0f), Offset(x, rows * rh), stroke)
+        }
+        for (row in 0..rows) {
+            val y = row * rh
+            drawLine(lineColor, Offset(0f, y), Offset(columns * cw, y), stroke)
+        }
+    }
+}
+
+@Composable
+fun PaperLines(
+    lines: Int,
+    lineHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val lineColor = LocalLedgerPalette.current.grid
+    androidx.compose.foundation.Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(lineHeight * lines),
+    ) {
+        val lh = lineHeight.toPx()
+        for (index in 1..lines) {
+            val y = index * lh
+            drawLine(lineColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+        }
+    }
+}
+
+@Composable
+fun DebouncedTextField(
+    value: String,
+    onDebouncedChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    placeholder: String = "",
+) {
+    var text by rememberSaveable(value) { mutableStateOf(value) }
+    LaunchedEffect(text) {
+        if (text == value) return@LaunchedEffect
+        delay(450L)
+        onDebouncedChange(text)
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { Text(label) },
+        placeholder = if (placeholder.isBlank()) null else ({ Text(placeholder) }),
+        singleLine = singleLine,
+        minLines = minLines,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+    )
+}
+
+@Composable
+fun MonthSwitcher(
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        IconButton(onClick = { onMonthChange(month.minusMonths(1)) }) {
+            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
+        }
+        Text(
+            text = DateLedger.formatMonth(month),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+        )
+        IconButton(onClick = { onMonthChange(month.plusMonths(1)) }) {
+            Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
+        }
+    }
+}
+
+@Composable
+fun DateSwitcher(
+    date: LocalDate,
+    onDateChange: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        IconButton(onClick = { onDateChange(date.minusDays(1)) }) {
+            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous day")
+        }
+        Text(
+            text = DateLedger.formatDate(date),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+        )
+        IconButton(onClick = { onDateChange(date.plusDays(1)) }) {
+            Icon(Icons.Default.ChevronRight, contentDescription = "Next day")
+        }
+    }
+}
+
+@Composable
+fun StatBadge(label: String, value: String, tone: PillTone, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = LedgerPaletteColor(tone),
+        contentColor = LocalLedgerPalette.current.pillText,
+    ) {
+        Column(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, fontFamily = NumericFont, style = MaterialTheme.typography.titleMedium)
+            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+fun EmptyHint(text: String, modifier: Modifier = Modifier) {
+    val palette = LocalLedgerPalette.current
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(palette.surface, RoundedCornerShape(10.dp))
+            .border(1.dp, palette.grid, RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = palette.muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun WaterDroplet(
+    fill: Float,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalLedgerPalette.current
+    val fillColor = palette.cyan
+    val outline = palette.ink
+    androidx.compose.foundation.Canvas(modifier = modifier.size(27.dp, 33.dp)) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w / 2f, 0f)
+            cubicTo(w * 0.96f, h * 0.44f, w * 0.92f, h, w / 2f, h)
+            cubicTo(w * 0.08f, h, w * 0.04f, h * 0.44f, w / 2f, 0f)
+            close()
+        }
+        drawPath(path, color = outline.copy(alpha = 0.16f))
+        clipRect(top = h * (1f - fill.coerceIn(0f, 1f)), bottom = h) {
+            drawPath(path, color = fillColor)
+        }
+        drawPath(path, color = outline.copy(alpha = 0.65f), style = Stroke(width = 1.dp.toPx()))
+    }
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier,
+        fontFamily = HandwritingFont,
+        style = MaterialTheme.typography.titleLarge,
+        color = LocalLedgerPalette.current.ink,
+    )
+}
+
+@Composable
+fun SmallAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: PillTone = PillTone.SKY,
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = LedgerPaletteColor(tone),
+        contentColor = LocalLedgerPalette.current.pillText,
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
