@@ -284,6 +284,9 @@ class ExecutingRepository(
             settings.setDefaultWeeklyCountersJson(WeeklyMetrics.DEFAULT_JSON)
         }
         settings.setOnboardingDone(true)
+        // First-launch convenience: seed today's correct weekday/weekend plan without
+        // touching any blocks the user has already created or edited.
+        loadTemplateForDay(today.toEpochDay(), overwrite = false)
     }
 
     suspend fun startBlankLedger() {
