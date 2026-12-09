@@ -54,6 +54,12 @@ object GoalScope {
     const val LIFE = "LIFE"
 }
 
+object WeeklyReviewField {
+    const val WORKED_WELL = "workedWell"
+    const val CHALLENGES = "challenges"
+    const val NEXT_WEEK_FOCUS = "nextWeekFocus"
+}
+
 object MoodScale {
     const val CLEAN_5 = "CLEAN_5"
     const val RAW_6 = "RAW_6"

@@ -232,6 +232,30 @@ class ExecutingRepository(
 
     suspend fun saveWeeklyReview(review: WeeklyReviewEntity) = dao.upsertWeeklyReview(review)
 
+    /** Field-level writes prevent one debounced reflection field from clobbering another. */
+    suspend fun updateWeeklyReviewText(isoYear: Int, isoWeek: Int, field: String, value: String) {
+        ensureWeeklyReview(isoYear, isoWeek)
+        val current = dao.weeklyReviewOnce(isoYear, isoWeek)
+            ?: WeeklyReviewEntity(isoYear, isoWeek, customMetricsJson = settings.current().defaultWeeklyCountersJson)
+        val updated = when (field) {
+            com.executing.app.core.WeeklyReviewField.WORKED_WELL -> current.copy(workedWell = value)
+            com.executing.app.core.WeeklyReviewField.CHALLENGES -> current.copy(challenges = value)
+            com.executing.app.core.WeeklyReviewField.NEXT_WEEK_FOCUS -> current.copy(nextWeekFocus = value)
+            else -> current
+        }
+        dao.upsertWeeklyReview(updated)
+    }
+
+    suspend fun updateWeeklyCounters(isoYear: Int, isoWeek: Int, counters: List<com.executing.app.core.WeeklyCounter>) {
+        ensureWeeklyReview(isoYear, isoWeek)
+        val current = dao.weeklyReviewOnce(isoYear, isoWeek)
+            ?: WeeklyReviewEntity(isoYear, isoWeek, customMetricsJson = settings.current().defaultWeeklyCountersJson)
+        dao.upsertWeeklyReview(current.copy(customMetricsJson = WeeklyMetrics.encode(counters)))
+    }
+
+    suspend fun saveCountersAsDefault(counters: List<com.executing.app.core.WeeklyCounter>) =
+        settings.setDefaultWeeklyCountersJson(WeeklyMetrics.encode(counters))
+
     suspend fun addGoal(goal: GoalEntity) {
         dao.upsertGoal(goal.copy(sortOrder = dao.maxGoalSortOrder() + 1))
     }

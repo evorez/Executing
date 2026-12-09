@@ -1,0 +1,188 @@
+package com.executing.app
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import com.executing.app.core.ThemeMode
+import com.executing.app.data.Settings
+import com.executing.app.security.PinHasher
+import com.executing.app.ui.screens.AppLockScreen
+import com.executing.app.ui.screens.ExecutingRoot
+import com.executing.app.ui.screens.OnboardingScreen
+import com.executing.app.ui.theme.ExecutingTheme
+import com.executing.app.ui.theme.LocalLedgerPalette
+import com.executing.app.ui.theme.ScriptFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val activity = this
+        val container = (application as ExecutingApplication).container
+        setContent {
+            val settings: Settings? by container.settings.settings.collectAsState(initial = null)
+            val scope = rememberCoroutineScope()
+            var initialized by rememberSaveable { mutableStateOf(false) }
+            var unlocked by rememberSaveable { mutableStateOf(false) }
+            val current = settings
+
+            LaunchedEffect(current) {
+                if (!initialized && current != null) {
+                    unlocked = !current.appLockEnabled
+                    initialized = true
+                }
+            }
+            LaunchedEffect(current?.secureFlag) {
+                val value = current?.secureFlag ?: return@LaunchedEffect
+                if (value) {
+                    window.setFlags(
+                        WindowManager.LayoutParams.FLAG_SECURE,
+                        WindowManager.LayoutParams.FLAG_SECURE,
+                    )
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
+            val exportLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("application/json"),
+            ) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                scope.launch {
+                    val result = runCatching { container.backupManager.exportTo(uri) }
+                    Toast.makeText(
+                        activity,
+                        result.fold(
+                            onSuccess = { "Exported $it ledger records to JSON." },
+                            onFailure = { "Export failed: ${it.message}" },
+                        ),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+            val importLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                scope.launch {
+                    val result = runCatching { container.backupManager.importFrom(uri) }
+                    if (result.isSuccess) {
+                        container.reminderScheduler.schedule(container.settings.current())
+                    }
+                    Toast.makeText(
+                        activity,
+                        result.fold(
+                            onSuccess = { "Imported $it ledger records. Your ledger is restored." },
+                            onFailure = { "Import failed: ${it.message}" },
+                        ),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { granted ->
+                if (!granted) {
+                    Toast.makeText(activity, "Notifications stay disabled without permission.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            fun requestNotificationPermission() {
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            fun showBiometricPrompt() {
+                try {
+                    val prompt = BiometricPrompt(
+                        activity,
+                        ContextCompat.getMainExecutor(activity),
+                        object : BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                unlocked = true
+                            }
+
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                Toast.makeText(activity, errString, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                    val info = BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Unlock EXECUTING")
+                        .setSubtitle("Use your device credential or biometrics")
+                        .setDeviceCredentialAllowed(true)
+                        .setConfirmationRequired(false)
+                        .build()
+                    prompt.authenticate(info)
+                } catch (error: Exception) {
+                    Toast.makeText(activity, "Device credential unavailable: ${error.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            ExecutingTheme(current?.themeMode ?: ThemeMode.PAPER) {
+                when {
+                    current == null -> LoadingLedger()
+                    !current.onboardingDone -> OnboardingScreen(container, Modifier.fillMaxSize())
+                    !unlocked -> AppLockScreen(
+                        onPin = { pin ->
+                            withContext(Dispatchers.Default) {
+                                val active = current
+                                active != null && PinHasher.verify(pin, active.pinSalt, active.pinHash)
+                            }
+                        },
+                        onBiometric = ::showBiometricPrompt,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    else -> ExecutingRoot(
+                        container = container,
+                        settings = current,
+                        onExport = { exportLauncher.launch("executing-backup.json") },
+                        onImport = { importLauncher.launch(arrayOf("application/json")) },
+                        onRequestNotificationPermission = ::requestNotificationPermission,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingLedger() {
+    val palette = LocalLedgerPalette.current
+    Box(
+        Modifier.fillMaxSize().background(palette.background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("EXECUTING", fontFamily = ScriptFont, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+    }
+}

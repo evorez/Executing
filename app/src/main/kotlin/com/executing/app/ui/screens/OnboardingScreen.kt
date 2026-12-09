@@ -1,0 +1,103 @@
+package com.executing.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.executing.app.data.AppContainer
+import com.executing.app.ui.components.PaperCard
+import com.executing.app.ui.components.PillTone
+import com.executing.app.ui.components.ledgerContainer
+import com.executing.app.ui.theme.LocalLedgerPalette
+import com.executing.app.ui.theme.ScriptFont
+import kotlinx.coroutines.launch
+
+@Composable
+fun OnboardingScreen(
+    container: AppContainer = ledgerContainer(),
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalLedgerPalette.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.background)
+            .padding(20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("EXECUTING", fontFamily = ScriptFont, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Your private, offline daily execution ledger.",
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = palette.muted,
+            )
+            Spacer(Modifier.height(22.dp))
+            PaperCard("Choose your first page", PillTone.SKY) {
+                Text(
+                    "One choice, no account, no setup wizard. Everything you choose stays editable and deletable.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = {
+                        busy = true
+                        scope.launch { container.repository.seedFullDisciplineTemplate() }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Load Full Discipline Template") }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "18 numbered habits (Wake up 5:00 AM is value-capable), the full 5:00 AM–11:15 PM 16-block weekday plan, an editable weekend template, weekly output counters and starter ₹ goals. No sample logs are created.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted,
+                )
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = {
+                        busy = true
+                        scope.launch { container.repository.startBlankLedger() }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Start with Blank Ledger") }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "A completely clean slate: add your own habits, time blocks, counters and goals when you are ready.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "No network permission · no analytics · no ads · Room + DataStore · JSON export/import owned by you",
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                color = palette.muted,
+            )
+        }
+    }
+}
