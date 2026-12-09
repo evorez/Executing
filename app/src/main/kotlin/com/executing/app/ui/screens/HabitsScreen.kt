@@ -2,7 +2,9 @@
 
 package com.executing.app.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +54,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.executing.app.core.DateLedger
@@ -64,7 +73,7 @@ import com.executing.app.data.HabitEntity
 import com.executing.app.data.HabitLogEntity
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.EmptyHint
-import com.executing.app.ui.components.GridHairlines
+import com.executing.app.ui.components.InfoTooltip
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
@@ -74,6 +83,7 @@ import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -256,61 +266,65 @@ private fun HabitTable(
 ) {
     val palette = LocalLedgerPalette.current
     val days = range.toList()
-    val cellWidth = 34.dp
-    val rowHeight = 38.dp
-    val leftWidth = if (compact) 126.dp else 156.dp
-    val summaryWidth = if (compact) 42.dp else 48.dp
+    val cellWidth = 44.dp
+    val rowHeight = 52.dp
+    val leftWidth = if (compact) 136.dp else 164.dp
+    val summaryWidth = if (compact) 44.dp else 52.dp
     val gridWidth = cellWidth * days.size
+    val tableHeight = rowHeight * (habits.size + 1)
     val logsByKey = logs.associateBy { it.habitId to it.epochDay }
     val todayEpoch = LocalDate.now().toEpochDay()
     val dayStart = month.atDay(range.first).toEpochDay()
     val dayEnd = month.atDay(range.last).toEpochDay()
-    val scrollState = rememberScrollState(range.first)
+    val scrollState = rememberHabitGridScroll(month, range, cellWidth)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(rowHeight * (habits.size + 1)),
-    ) {
-        Column(Modifier.width(leftWidth)) {
-            Box(
-                Modifier
-                    .width(leftWidth)
-                    .height(rowHeight)
-                    .background(palette.surface)
-                    .border(1.dp, palette.grid),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text("  #  Habit", fontFamily = NumericFont, style = MaterialTheme.typography.labelMedium)
-            }
-            habits.forEachIndexed { index, habit ->
+    Box(Modifier.fillMaxWidth().height(tableHeight)) {
+        Row(Modifier.fillMaxSize()) {
+            Column(Modifier.width(leftWidth).fillMaxHeight()) {
                 Box(
                     Modifier
                         .width(leftWidth)
                         .height(rowHeight)
-                        .border(1.dp, palette.grid)
+                        .background(palette.surface)
                         .padding(horizontal = 5.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
-                        "${index + 1}. ${habit.icon} ${habit.title}",
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = if (habit.isArchived) palette.muted else palette.ink,
+                        "  #  Habit",
+                        fontFamily = NumericFont,
+                        style = MaterialTheme.typography.labelMedium,
                     )
                 }
+                habits.forEachIndexed { index, habit ->
+                    Box(
+                        Modifier
+                            .width(leftWidth)
+                            .height(rowHeight)
+                            .padding(horizontal = 5.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        InfoTooltip(
+                            text = habit.title,
+                            showOnLongPress = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                "${index + 1}. ${habit.icon} ${habit.title}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    lineHeight = 15.sp,
+                                ),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (habit.isArchived) palette.muted else palette.ink,
+                            )
+                        }
+                    }
+                }
             }
-        }
-        Row(Modifier.weight(1f).horizontalScroll(scrollState)) {
-            Box(Modifier.width(gridWidth).height(rowHeight * (habits.size + 1))) {
-                GridHairlines(
-                    columns = days.size,
-                    rows = habits.size + 1,
-                    cellWidth = cellWidth,
-                    rowHeight = rowHeight,
-                )
-                Column(Modifier.width(gridWidth)) {
+            Row(Modifier.weight(1f).horizontalScroll(scrollState)) {
+                Box(Modifier.width(gridWidth).fillMaxHeight()) {
+                    Column(Modifier.width(gridWidth)) {
                     Row(Modifier.width(gridWidth).height(rowHeight)) {
                         days.forEach { day ->
                             val isToday = month.atDay(day).toEpochDay() == todayEpoch
@@ -318,7 +332,13 @@ private fun HabitTable(
                                 Modifier
                                     .width(cellWidth)
                                     .height(rowHeight)
-                                    .then(if (isToday) Modifier.background(palette.now.copy(alpha = 0.16f)) else Modifier),
+                                    .then(
+                                        if (isToday) {
+                                            Modifier.background(palette.now.copy(alpha = 0.16f))
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -346,38 +366,88 @@ private fun HabitTable(
                                 )
                             }
                         }
+                        }
                     }
                 }
             }
-        }
-        Column(Modifier.width(summaryWidth)) {
-            Box(
-                Modifier
-                    .width(summaryWidth)
-                    .height(rowHeight)
-                    .background(palette.surface)
-                    .border(1.dp, palette.grid),
-                contentAlignment = Alignment.Center,
-            ) { Text("Σ", fontFamily = NumericFont) }
-            habits.forEach { habit ->
-                val done = HabitStats.rowDoneCount(habit, logs, dayStart..dayEnd)
+            Column(Modifier.width(summaryWidth).fillMaxHeight()) {
                 Box(
                     Modifier
                         .width(summaryWidth)
                         .height(rowHeight)
-                        .border(1.dp, palette.grid),
+                        .background(palette.surface),
                     contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "$done/${days.size}",
-                        fontFamily = NumericFont,
-                        fontSize = 10.sp,
-                        color = palette.ink,
-                    )
+                ) { Text("Σ", fontFamily = NumericFont) }
+                habits.forEach { habit ->
+                    val done = HabitStats.rowDoneCount(habit, logs, dayStart..dayEnd)
+                    Box(
+                        Modifier
+                            .width(summaryWidth)
+                            .height(rowHeight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "$done/${days.size}",
+                            fontFamily = NumericFont,
+                            fontSize = 10.sp,
+                            color = palette.ink,
+                        )
+                    }
                 }
             }
         }
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = 1.dp.toPx()
+            val left = leftWidth.toPx()
+            val summary = summaryWidth.toPx()
+            val cell = cellWidth.toPx()
+            val row = rowHeight.toPx()
+            val centerRight = (size.width - summary).coerceAtLeast(left)
+            val line = palette.grid
+            drawLine(line, Offset(0f, 0f), Offset(0f, size.height), stroke)
+            drawLine(line, Offset(left, 0f), Offset(left, size.height), stroke)
+            drawLine(line, Offset(centerRight, 0f), Offset(centerRight, size.height), stroke)
+            drawLine(line, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+            if (centerRight > left) {
+                val scroll = scrollState.value.toFloat()
+                clipRect(left = left, top = 0f, right = centerRight, bottom = size.height) {
+                    for (column in 1 until days.size) {
+                        val x = left + column * cell - scroll
+                        if (x > left && x < centerRight) {
+                            drawLine(line, Offset(x, 0f), Offset(x, size.height), stroke)
+                        }
+                    }
+                }
+            }
+            for (rowIndex in 0..habits.size) {
+                val y = rowIndex * row
+                drawLine(line, Offset(0f, y), Offset(size.width, y), stroke)
+            }
+        }
     }
+}
+
+@Composable
+private fun rememberHabitGridScroll(
+    month: YearMonth,
+    range: IntRange,
+    cellWidth: Dp,
+): ScrollState {
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val viewport = scrollState.viewportSize
+    LaunchedEffect(month, range, viewport) {
+        val today = LocalDate.now()
+        val target = if (YearMonth.from(today) == month && today.dayOfMonth in range && viewport > 0) {
+            val cell = with(density) { cellWidth.toPx() }
+            val index = today.dayOfMonth - range.first
+            (index * cell - (viewport - cell) / 2f).roundToInt()
+        } else {
+            0
+        }
+        scrollState.scrollTo(target.coerceAtLeast(0))
+    }
+    return scrollState
 }
 
 @Composable
