@@ -86,13 +86,13 @@ import com.executing.app.ui.components.BlockTagColor
 import com.executing.app.ui.components.DateSwitcher
 import com.executing.app.ui.components.DebouncedTextField
 import com.executing.app.ui.components.EmptyHint
-import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.MantraCard
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PaperLines
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.collectAsLoadState
+import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.BodyFont
 import com.executing.app.ui.theme.LocalLedgerPalette
@@ -122,11 +122,11 @@ fun TodayScreen(
     val noteState = remember(epochDay) { dao.observeNote(epochDay) }.collectAsLoadState()
     val isWeekend = DateLedger.isWeekend(epochDay)
     val templatesState = remember(isWeekend) { dao.observeTemplates(isWeekend) }.collectAsLoadState()
-    val settingsReady = settingsState as? LoadState.Ready<Settings>
-    val blocksReady = blocksState as? LoadState.Ready<List<DailyTimeBlockEntity>>
-    val tasksReady = tasksState as? LoadState.Ready<List<DailyTaskEntity>>
-    val noteReady = noteState as? LoadState.Ready<DailyNoteEntity?>
-    val templatesReady = templatesState as? LoadState.Ready<List<TimeBlockTemplateEntity>>
+    val settingsReady = settingsState.readyState()
+    val blocksReady = blocksState.readyState()
+    val tasksReady = tasksState.readyState()
+    val noteReady = noteState.readyState()
+    val templatesReady = templatesState.readyState()
     if (
         settingsReady == null || blocksReady == null || tasksReady == null ||
         noteReady == null || templatesReady == null

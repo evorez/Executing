@@ -74,13 +74,13 @@ import com.executing.app.data.HabitLogEntity
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.EmptyHint
-import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.InfoTooltip
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.collectAsLoadState
+import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.StatBadge
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LocalLedgerPalette
@@ -112,10 +112,10 @@ fun HabitsScreen(
     val today = LocalDate.now()
     val streakLogsState = dao.observeHabitLogs(today.minusDays(60).toEpochDay(), today.toEpochDay())
         .collectAsLoadState()
-    val settingsReady = settingsState as? LoadState.Ready<Settings>
-    val allHabitsReady = allHabitsState as? LoadState.Ready<List<HabitEntity>>
-    val logsReady = logsState as? LoadState.Ready<List<HabitLogEntity>>
-    val streakLogsReady = streakLogsState as? LoadState.Ready<List<HabitLogEntity>>
+    val settingsReady = settingsState.readyState()
+    val allHabitsReady = allHabitsState.readyState()
+    val logsReady = logsState.readyState()
+    val streakLogsReady = streakLogsState.readyState()
     if (settingsReady == null || allHabitsReady == null || logsReady == null || streakLogsReady == null) {
         Column(
             modifier = modifier

@@ -62,13 +62,13 @@ import com.executing.app.data.Settings
 import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.GridHairlines
 import com.executing.app.ui.components.InfoTooltip
-import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.StatBadge
 import com.executing.app.ui.components.collectAsLoadState
+import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.WaterDroplet
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LedgerPalette
@@ -93,8 +93,8 @@ fun TrackersScreen(
     val notesState = remember(bounds.first, bounds.last) {
         dao.observeNotesInRange(bounds.first, bounds.last)
     }.collectAsLoadState()
-    val settingsReady = settingsState as? LoadState.Ready<Settings>
-    val notesReady = notesState as? LoadState.Ready<List<DailyNoteEntity>>
+    val settingsReady = settingsState.readyState()
+    val notesReady = notesState.readyState()
     if (settingsReady == null || notesReady == null) {
         Column(
             modifier = modifier

@@ -58,7 +58,6 @@ import com.executing.app.data.WeeklyReviewEntity
 import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.DebouncedTextField
 import com.executing.app.ui.components.EmptyHint
-import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.MantraCard
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
@@ -66,6 +65,7 @@ import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.StatBadge
 import com.executing.app.ui.components.collectAsLoadState
+import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
@@ -107,12 +107,12 @@ fun ReviewScreen(
     val notesState = remember(startDay, endDay) { dao.observeNotesInRange(startDay, endDay) }
         .collectAsLoadState()
     val goalsState = dao.observeGoals().collectAsLoadState()
-    val reviewReady = reviewState as? LoadState.Ready<WeeklyReviewEntity?>
-    val habitsReady = habitsState as? LoadState.Ready<List<com.executing.app.data.HabitEntity>>
-    val logsReady = logsState as? LoadState.Ready<List<com.executing.app.data.HabitLogEntity>>
-    val tasksReady = tasksState as? LoadState.Ready<List<com.executing.app.data.DailyTaskEntity>>
-    val notesReady = notesState as? LoadState.Ready<List<com.executing.app.data.DailyNoteEntity>>
-    val goalsReady = goalsState as? LoadState.Ready<List<GoalEntity>>
+    val reviewReady = reviewState.readyState()
+    val habitsReady = habitsState.readyState()
+    val logsReady = logsState.readyState()
+    val tasksReady = tasksState.readyState()
+    val notesReady = notesState.readyState()
+    val goalsReady = goalsState.readyState()
     if (
         reviewReady == null || habitsReady == null || logsReady == null ||
         tasksReady == null || notesReady == null || goalsReady == null

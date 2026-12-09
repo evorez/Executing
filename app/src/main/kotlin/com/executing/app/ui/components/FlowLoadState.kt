@@ -22,6 +22,10 @@ sealed interface LoadState<out T> {
     data class Ready<out T>(val value: T) : LoadState<T>
 }
 
+/** Read the wrapper first; casting the State object itself silently leaves screens stuck loading. */
+fun <T> State<LoadState<T>>.readyState(): LoadState.Ready<T>? =
+    value as? LoadState.Ready<T>
+
 /** A Flow state whose initial value is LOADING, never an empty domain collection. */
 @Composable
 fun <T> Flow<T>.collectAsLoadState(): State<LoadState<T>> {
