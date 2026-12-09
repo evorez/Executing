@@ -72,4 +72,7 @@ dependencies {
 
     // Vendored so the complete test gate also works in the sandbox's offline Gradle cache.
     testImplementation(files("libs/junit-4.13.2.jar", "libs/hamcrest-core-1.3.jar"))
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
