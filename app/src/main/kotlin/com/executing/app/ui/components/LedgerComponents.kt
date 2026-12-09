@@ -181,6 +181,7 @@ fun PaperLines(
     lines: Int,
     lineHeight: Dp,
     modifier: Modifier = Modifier,
+    bullets: Boolean = false,
 ) {
     val lineColor = LocalLedgerPalette.current.grid
     androidx.compose.foundation.Canvas(
@@ -192,6 +193,13 @@ fun PaperLines(
         for (index in 1..lines) {
             val y = index * lh
             drawLine(lineColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            if (bullets) {
+                drawCircle(
+                    color = lineColor,
+                    radius = 1.6.dp.toPx(),
+                    center = Offset(8.dp.toPx(), y - lh / 2f),
+                )
+            }
         }
     }
 }
@@ -219,7 +227,7 @@ fun DebouncedTextField(
         placeholder = if (placeholder.isBlank()) null else ({ Text(placeholder) }),
         singleLine = singleLine,
         minLines = minLines,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = RoundedCornerShape(10.dp),
     )
 }
