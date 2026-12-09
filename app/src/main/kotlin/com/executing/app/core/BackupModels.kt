@@ -1,0 +1,74 @@
+package com.executing.app.core
+
+import com.executing.app.data.DailyNoteEntity
+import com.executing.app.data.DailyTaskEntity
+import com.executing.app.data.DailyTimeBlockEntity
+import com.executing.app.data.GoalEntity
+import com.executing.app.data.HabitEntity
+import com.executing.app.data.HabitLogEntity
+import com.executing.app.data.TimeBlockTemplateEntity
+import com.executing.app.data.WeeklyReviewEntity
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+
+@Serializable
+data class SettingsSnapshot(
+    val themeMode: String = ThemeMode.PAPER,
+    val habitViewMode: String = HabitViewMode.SPLIT,
+    val moodScale: String = MoodScale.CLEAN_5,
+    val moodLabelsJson: String = MoodLabels.DEFAULT_JSON,
+    val waterGoal: Int = 8,
+    val sleepTarget: Double = 8.0,
+    val autoMarkWaterHabit: Boolean = true,
+    val spreadMode: Boolean = true,
+    val onboardingDone: Boolean = false,
+    val quoteText: String = PresetQuotes.WAKE_UP,
+    val appLockEnabled: Boolean = false,
+    val pinHash: String = "",
+    val pinSalt: String = "",
+    val secureFlag: Boolean = false,
+    val morningReminderEnabled: Boolean = false,
+    val morningHour: Int = 7,
+    val morningMinute: Int = 0,
+    val nightReminderEnabled: Boolean = false,
+    val nightHour: Int = 21,
+    val nightMinute: Int = 30,
+    val defaultWeeklyCountersJson: String = WeeklyMetrics.DEFAULT_JSON,
+)
+
+@Serializable
+data class BackupPayload(
+    val schemaVersion: Int = 1,
+    val exportedAtEpochMilli: Long = 0L,
+    val settings: SettingsSnapshot = SettingsSnapshot(),
+    val habits: List<HabitEntity> = emptyList(),
+    val habitLogs: List<HabitLogEntity> = emptyList(),
+    val timeBlockTemplates: List<TimeBlockTemplateEntity> = emptyList(),
+    val dailyTimeBlocks: List<DailyTimeBlockEntity> = emptyList(),
+    val dailyTasks: List<DailyTaskEntity> = emptyList(),
+    val dailyNotes: List<DailyNoteEntity> = emptyList(),
+    val weeklyReviews: List<WeeklyReviewEntity> = emptyList(),
+    val goals: List<GoalEntity> = emptyList(),
+) {
+    val recordCount: Int
+        get() = habits.size + habitLogs.size + timeBlockTemplates.size + dailyTimeBlocks.size +
+            dailyTasks.size + dailyNotes.size + weeklyReviews.size + goals.size
+}
+
+object BackupCodec {
+    const val SCHEMA_VERSION = 1
+
+    fun encode(payload: BackupPayload): String = LedgerJson.encodeToString(payload)
+
+    fun decode(json: String): BackupPayload {
+        val payload = LedgerJson.decodeFromString<BackupPayload>(json)
+        require(payload.schemaVersion <= SCHEMA_VERSION) {
+            "This backup was created by a newer EXECUTING version (${payload.schemaVersion})."
+        }
+        return payload
+    }
+
+    /** Export time is metadata; stripping it makes round-trip equality deterministic. */
+    fun withoutExportTime(payload: BackupPayload): BackupPayload = payload.copy(exportedAtEpochMilli = 0L)
+}

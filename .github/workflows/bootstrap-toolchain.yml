@@ -1,0 +1,45 @@
+name: Bootstrap offline toolchain
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+      - name: Resolve and build dependencies
+        continue-on-error: true
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Package portable toolchain
+        run: |
+          mkdir -p bundle/gradle-home bundle/android-sdk
+          cp -a "$JAVA_HOME" bundle/jdk
+          cp -a "$HOME/.gradle/wrapper" bundle/gradle-home/ || true
+          mkdir -p bundle/gradle-home/caches
+          cp -a "$HOME/.gradle/caches/modules-2" bundle/gradle-home/caches/ || true
+          cp -a "$HOME/.gradle/caches/jars-9" bundle/gradle-home/caches/ || true
+          cp -a "$HOME/.gradle/caches/build-cache-1" bundle/gradle-home/caches/ || true
+          mkdir -p bundle/android-sdk/platforms bundle/android-sdk/build-tools
+          cp -a "$ANDROID_HOME/platforms/android-34" bundle/android-sdk/platforms/
+          cp -a "$ANDROID_HOME/build-tools/34.0.0" bundle/android-sdk/build-tools/
+          cp -a "$ANDROID_HOME/platform-tools" bundle/android-sdk/ || true
+          cp -a "$ANDROID_HOME/licenses" bundle/android-sdk/ || true
+          tar -czf executing-toolchain.tar.gz -C bundle .
+          du -h executing-toolchain.tar.gz
+      - name: Upload portable toolchain
+        uses: actions/upload-artifact@v4
+        with:
+          name: executing-toolchain
+          path: executing-toolchain.tar.gz
+          if-no-files-found: error
+          retention-days: 2
