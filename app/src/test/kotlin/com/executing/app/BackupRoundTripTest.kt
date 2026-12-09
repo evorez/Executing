@@ -12,6 +12,9 @@ import com.executing.app.core.MoodScale
 import com.executing.app.core.SettingsSnapshot
 import com.executing.app.core.TaskSlot
 import com.executing.app.core.ThemeMode
+import com.executing.app.core.GlassQuality
+import com.executing.app.core.UiSettings
+import com.executing.app.core.UiTheme
 import com.executing.app.core.WeeklyCounter
 import com.executing.app.core.WeeklyMetrics
 import com.executing.app.data.DailyNoteEntity
@@ -53,6 +56,16 @@ class BackupRoundTripTest {
                 nightHour = 22,
                 nightMinute = 15,
                 defaultWeeklyCountersJson = WeeklyMetrics.encode(listOf(WeeklyCounter("videos", "Videos", "4"))),
+                uiSettings = UiSettings(
+                    theme = UiTheme.GRAPHITE,
+                    accentArgb = 0xFF4C8DFF,
+                    glassQuality = GlassQuality.LITE,
+                    fontFamily = AppFontStyle.TECH_MONO,
+                    fontScale = 1.1f,
+                    ambientBackground = false,
+                    autoResolvedQuality = GlassQuality.LITE,
+                    autoQualityMeasured = true,
+                ),
             ),
             habits = listOf(
                 HabitEntity(

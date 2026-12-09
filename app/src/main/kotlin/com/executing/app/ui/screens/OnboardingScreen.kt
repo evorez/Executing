@@ -1,6 +1,5 @@
 package com.executing.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,8 +20,9 @@ import com.executing.app.data.AppContainer
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.ledgerContainer
+import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.LocalAppFontFamily
+import com.executing.app.ui.theme.LocalDisplayFontFamily
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,20 +33,23 @@ fun OnboardingScreen(
     val palette = LocalLedgerPalette.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .padding(20.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AmbientBackground()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("EXECUTING", fontFamily = LocalAppFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+            Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
             Spacer(Modifier.height(5.dp))
             Text(
                 "Your private, offline daily execution ledger.",
@@ -98,6 +101,7 @@ fun OnboardingScreen(
                 textAlign = TextAlign.Center,
                 color = palette.muted,
             )
+        }
         }
     }
 }

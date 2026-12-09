@@ -1,32 +1,39 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.executing.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.RateReview
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,23 +41,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.executing.app.core.DateLedger
+import com.executing.app.core.GlassQuality
+import com.executing.app.core.UiSettings
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
-import com.executing.app.ui.components.PillTone
-import com.executing.app.ui.components.SmallAction
-import com.executing.app.ui.theme.LocalAppFontFamily
-import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.MidnightPalette
+import com.executing.app.ui.glass.AmbientBackground
+import com.executing.app.ui.glass.GlassBackdropHost
+import com.executing.app.ui.glass.l1Glass
+import com.executing.app.ui.glass.l3Glass
+import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.LocalDisplayFontFamily
+import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+
+private data class LedgerTab(val label: String, val icon: ImageVector)
 
 @Composable
 fun ExecutingRoot(
@@ -60,66 +85,74 @@ fun ExecutingRoot(
     onImport: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     modifier: Modifier = Modifier,
+    uiSettings: UiSettings? = null,
+    effectiveGlassQuality: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
     val isWide = configuration.screenWidthDp > 720
+    val visual = uiSettings ?: UiSettings()
+    val quality = effectiveGlassQuality ?: when {
+        visual.glassQuality == GlassQuality.AUTO && visual.autoQualityMeasured -> visual.autoResolvedQuality
+        visual.glassQuality == GlassQuality.AUTO -> GlassQuality.FULL
+        else -> visual.glassQuality
+    }
     var tab by rememberSaveable { mutableStateOf(0) }
+    var customizeOpen by rememberSaveable { mutableStateOf(false) }
     var spreadRightTab by rememberSaveable { mutableStateOf(0) }
     var date by remember { mutableStateOf(LocalDate.now()) }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var week by remember { mutableStateOf(DateLedger.isoWeek(LocalDate.now())) }
-    val useSpread = isWide && settings.spreadMode && tab != 3
-    LaunchedEffect(tab) {
+    val useSpread = isWide && settings.spreadMode && tab != 3 && !customizeOpen
+    val scrollOffset = remember { mutableFloatStateOf(0f) }
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val collapsed by remember { derivedStateOf { scrollOffset.floatValue > 30f } }
+    val tabs = remember {
+        listOf(
+            LedgerTab("Today", LucideIcons.CalendarDays),
+            LedgerTab("Habits", LucideIcons.ListChecks),
+            LedgerTab("Trackers", LucideIcons.ChartSpline),
+            LedgerTab("Review", LucideIcons.NotebookTabs),
+        )
+    }
+
+    LaunchedEffect(tab, customizeOpen) {
+        scrollOffset.floatValue = 0f
         if (tab == 0) spreadRightTab = 0
         if (tab == 2) spreadRightTab = 1
     }
-    val tabs = listOf(
-        "Today" to Icons.Default.Today,
-        "Habits" to Icons.Default.Checklist,
-        "Trackers" to Icons.Default.ShowChart,
-        "Review" to Icons.Default.RateReview,
-    )
-    Scaffold(
+    val nestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                scrollOffset.floatValue = (scrollOffset.floatValue - available.y).coerceIn(0f, 120f)
+                return Offset.Zero
+            }
+        }
+    }
+
+    GlassBackdropHost(
+        captureEnabled = quality == GlassQuality.FULL,
         modifier = modifier,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        "EXECUTING",
-                        fontFamily = LocalAppFontFamily.current,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.4.sp,
-                    )
-                },
-                actions = {
-                    if (isWide) {
-                        SmallAction(
-                            if (settings.spreadMode) "Two-page spread" else "Single page",
-                            { scope.launch { container.settings.setSpreadMode(!settings.spreadMode) } },
-                            tone = if (settings.spreadMode) PillTone.MINT else PillTone.LAVENDER,
-                            modifier = Modifier.padding(end = 12.dp),
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = LocalLedgerPalette.current.background,
-                    titleContentColor = LocalLedgerPalette.current.ink,
-                ),
-            )
-        },
-        bottomBar = {
-            FloatingLedgerNavigation(
-                tabs = tabs,
-                selected = tab,
-                onSelect = { tab = it },
-            )
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            if (useSpread) {
-                TwoPageSpread(
+        content = {
+        AmbientBackground(glowEnabled = visual.ambientBackground)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .nestedScroll(nestedScroll)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 80.dp, bottom = 96.dp),
+        ) {
+            when {
+                customizeOpen -> CustomizeScreen(
+                    settings = visual,
+                    effectiveGlassQuality = quality,
+                    onUpdate = { transform ->
+                        scope.launch { container.uiSettings.update(transform) }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                useSpread -> TwoPageSpread(
                     left = {
                         HabitsScreen(
                             month = month,
@@ -131,7 +164,10 @@ fun ExecutingRoot(
                     },
                     right = {
                         Column(Modifier.fillMaxSize()) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
                                 FilterChip(
                                     selected = spreadRightTab == 0,
                                     onClick = { spreadRightTab = 0 },
@@ -168,8 +204,7 @@ fun ExecutingRoot(
                         }
                     },
                 )
-            } else {
-                when (tab) {
+                else -> when (tab) {
                     0 -> TodayScreen(
                         date = date,
                         onDateChange = { date = it },
@@ -204,63 +239,208 @@ fun ExecutingRoot(
                 }
             }
         }
+        },
+        floating = {
+        GlassHeader(
+            title = if (customizeOpen) "CUSTOMIZE" else "EXECUTING",
+            subtitle = if (customizeOpen) "Appearance & glass" else tabs[tab].label,
+            collapsed = collapsed,
+            customizeOpen = customizeOpen,
+            onToggleCustomize = { customizeOpen = !customizeOpen },
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(132.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, LocalExecutingTokens.current.background),
+                    ),
+                ),
+        )
+        if (!customizeOpen && !keyboardVisible) {
+            GlassBottomNavigation(
+                tabs = tabs,
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+        },
+    )
+}
+
+@Composable
+private fun GlassHeader(
+    title: String,
+    subtitle: String,
+    collapsed: Boolean,
+    customizeOpen: Boolean,
+    onToggleCustomize: () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    val shape = RoundedCornerShape(tokens.radii.large)
+    val base = Modifier
+        .fillMaxWidth()
+        .statusBarsPadding()
+        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+    Box(
+        modifier = base
+            .height(if (collapsed || customizeOpen) 56.dp else 68.dp)
+            .then(
+                if (collapsed || customizeOpen) {
+                    Modifier.l3Glass(shape, lens = false)
+                } else {
+                    Modifier.l1Glass(shape)
+                }
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    fontFamily = LocalDisplayFontFamily.current,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = if (title == "EXECUTING") 2.4.sp else 1.2.sp,
+                    color = tokens.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer {
+                        val scale = if (collapsed) 0.94f else 1f
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                )
+                if (!collapsed && !customizeOpen) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(
+                onClick = onToggleCustomize,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    if (customizeOpen) LucideIcons.Check else LucideIcons.SlidersHorizontal,
+                    contentDescription = if (customizeOpen) "Close Customize" else "Open Customize",
+                    tint = if (customizeOpen) tokens.accent else tokens.textPrimary,
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun FloatingLedgerNavigation(
-    tabs: List<Pair<String, ImageVector>>,
+private fun GlassBottomNavigation(
+    tabs: List<LedgerTab>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
+    val compactLabels = LocalDensity.current.fontScale > 1.25f
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
+            .padding(bottom = 12.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Surface(
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 540.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = palette.surface,
-            contentColor = palette.ink,
-            shadowElevation = 12.dp,
-            border = BorderStroke(1.dp, palette.grid.copy(alpha = 0.9f)),
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 420.dp)
+                .height(64.dp)
+                .l3Glass(CircleShape)
+                .padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            NavigationBar(
-                modifier = Modifier
-                    .height(70.dp)
-                    .padding(horizontal = 6.dp),
-                containerColor = Color.Transparent,
-                tonalElevation = 0.dp,
-                windowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
-            ) {
-                tabs.forEachIndexed { index, tabInfo ->
-                    val label = tabInfo.first
-                    NavigationBarItem(
-                        selected = selected == index,
-                        onClick = { onSelect(index) },
-                        icon = { Icon(tabInfo.second, contentDescription = label) },
-                        label = {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
+            tabs.forEachIndexed { index, tab ->
+                val active = index == selected
+                if (active) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        tokens.accent.copy(alpha = 0.30f),
+                                        tokens.accent.copy(alpha = 0.12f),
+                                    ),
+                                ),
+                                CircleShape,
                             )
-                        },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = palette.done,
-                            selectedTextColor = palette.done,
-                            indicatorColor = palette.done.copy(alpha = if (palette === MidnightPalette) 0.18f else 0.11f),
-                            unselectedIconColor = palette.muted,
-                            unselectedTextColor = palette.muted,
-                        ),
-                    )
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.16f * tokens.glass.rimBrightness),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                                CircleShape,
+                            )
+                            .border(1.dp, tokens.accent.copy(alpha = 0.30f), CircleShape)
+                            .selectable(
+                                selected = true,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) },
+                            )
+                            .semantics { contentDescription = tab.label },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (!compactLabels) {
+                            Icon(
+                                tab.icon,
+                                contentDescription = null,
+                                tint = tokens.accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            tab.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .width(52.dp)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .selectable(
+                                selected = false,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) },
+                            )
+                            .semantics { contentDescription = tab.label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = null,
+                            tint = tokens.textMuted,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
         }
@@ -272,24 +452,27 @@ private fun TwoPageSpread(
     left: @Composable () -> Unit,
     right: @Composable () -> Unit,
 ) {
-    val palette = LocalLedgerPalette.current
-    Row(Modifier.fillMaxSize().background(palette.background)) {
+    val tokens = LocalExecutingTokens.current
+    Row(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .padding(8.dp)
-                .border(1.dp, palette.spine, RoundedCornerShape(14.dp))
-                .background(palette.surface, RoundedCornerShape(14.dp)),
+                .l1Glass(RoundedCornerShape(tokens.radii.medium)),
         ) { left() }
-        Box(Modifier.width(2.dp).fillMaxHeight().background(palette.spine.copy(alpha = 0.7f)))
+        Box(
+            Modifier
+                .width(2.dp)
+                .fillMaxHeight()
+                .background(tokens.hairline.copy(alpha = 0.7f)),
+        )
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .padding(8.dp)
-                .border(1.dp, palette.spine, RoundedCornerShape(14.dp))
-                .background(palette.surface, RoundedCornerShape(14.dp)),
+                .l1Glass(RoundedCornerShape(tokens.radii.medium)),
         ) { right() }
     }
 }

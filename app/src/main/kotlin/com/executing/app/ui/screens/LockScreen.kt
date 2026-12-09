@@ -1,6 +1,5 @@
 package com.executing.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -15,9 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
-import com.executing.app.ui.theme.LocalAppFontFamily
+import com.executing.app.ui.theme.LocalDisplayFontFamily
 
 @Composable
 fun AppLockScreen(
@@ -37,15 +37,18 @@ fun AppLockScreen(
             }
         }
     }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(palette.background)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AmbientBackground()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("EXECUTING", fontFamily = LocalAppFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+            Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
             Spacer(Modifier.height(8.dp))
             Text("Ledger locked", style = MaterialTheme.typography.titleLarge, color = palette.ink)
             Spacer(Modifier.height(18.dp))
@@ -96,5 +99,6 @@ fun AppLockScreen(
                 textAlign = TextAlign.Center,
             )
         }
+    }
     }
 }

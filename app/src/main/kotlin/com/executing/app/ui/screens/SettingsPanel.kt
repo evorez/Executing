@@ -28,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,8 @@ import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.TimeLedger
+import com.executing.app.core.UiSettings
+import com.executing.app.core.UiTheme
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.security.PinHasher
@@ -247,16 +250,30 @@ private fun AppearanceFolder(
 ) {
     val scope = rememberCoroutineScope()
     val palette = LocalLedgerPalette.current
+    val storedUi by container.uiSettings.settings.collectAsState(initial = null)
+    val ui = storedUi ?: UiSettings(
+        theme = when (settings.themeMode) {
+            ThemeMode.MIDNIGHT -> UiTheme.MIDNIGHT
+            ThemeMode.SYSTEM -> UiTheme.AUTO
+            else -> UiTheme.LIGHT
+        },
+        fontFamily = settings.fontStyle,
+        fontScale = AppTextSize.factor(settings.textSize),
+    )
     var expanded by rememberSaveable { mutableStateOf(true) }
     val summary = listOf(
-        when (settings.themeMode) {
-            ThemeMode.MIDNIGHT -> "Midnight"
-            ThemeMode.SYSTEM -> "System"
-            else -> "Paper"
+        UiTheme.label(ui.theme),
+        AppFontStyle.label(ui.fontFamily),
+        when {
+            ui.fontScale <= 0.95f -> AppTextSize.label(AppTextSize.COMPACT)
+            ui.fontScale >= 1.075f -> AppTextSize.label(AppTextSize.LARGE)
+            else -> AppTextSize.label(AppTextSize.DEFAULT)
         },
-        AppFontStyle.label(settings.fontStyle),
-        AppTextSize.label(settings.textSize),
     ).joinToString(" · ")
+
+    fun updateUi(transform: (UiSettings) -> UiSettings) {
+        scope.launch { container.uiSettings.update(transform) }
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -304,13 +321,13 @@ private fun AppearanceFolder(
                     AppearanceLabel("Theme")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
-                            ThemeMode.PAPER to "Paper",
-                            ThemeMode.MIDNIGHT to "Midnight",
-                            ThemeMode.SYSTEM to "System",
-                        ).forEach { (mode, label) ->
+                            UiTheme.LIGHT to "Paper",
+                            UiTheme.MIDNIGHT to "Midnight",
+                            UiTheme.AUTO to "System",
+                        ).forEach { (theme, label) ->
                             FilterChip(
-                                selected = settings.themeMode == mode,
-                                onClick = { scope.launch { container.settings.setThemeMode(mode) } },
+                                selected = ui.theme == theme,
+                                onClick = { updateUi { it.copy(theme = theme) } },
                                 label = { Text(label, maxLines = 1) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -323,8 +340,8 @@ private fun AppearanceFolder(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             row.forEach { font ->
                                 FilterChip(
-                                    selected = settings.fontStyle == font,
-                                    onClick = { scope.launch { container.settings.setFontStyle(font) } },
+                                    selected = ui.fontFamily == font,
+                                    onClick = { updateUi { it.copy(fontFamily = font) } },
                                     label = { Text(AppFontStyle.label(font), maxLines = 1) },
                                     modifier = Modifier.weight(1f),
                                 )
@@ -338,9 +355,14 @@ private fun AppearanceFolder(
                     AppearanceLabel("Text size")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         AppTextSize.choices.forEach { size ->
+                            val selected = when (size) {
+                                AppTextSize.COMPACT -> ui.fontScale <= 0.95f
+                                AppTextSize.LARGE -> ui.fontScale >= 1.075f
+                                else -> ui.fontScale > 0.95f && ui.fontScale < 1.075f
+                            }
                             FilterChip(
-                                selected = settings.textSize == size,
-                                onClick = { scope.launch { container.settings.setTextSize(size) } },
+                                selected = selected,
+                                onClick = { updateUi { it.copy(fontScale = AppTextSize.factor(size)) } },
                                 label = { Text(AppTextSize.label(size), maxLines = 1) },
                                 modifier = Modifier.weight(1f),
                             )

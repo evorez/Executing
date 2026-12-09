@@ -1,0 +1,82 @@
+package com.executing.app.core
+
+import kotlinx.serialization.Serializable
+
+/** Single versioned source of truth for visual preferences; habit data stays in Room/legacy settings. */
+@Serializable
+data class UiSettings(
+    val schemaVersion: Int = SCHEMA_VERSION,
+    val theme: String = UiTheme.AMOLED,
+    val accentArgb: Long = 0xFF34D399,
+    val glassQuality: String = GlassQuality.AUTO,
+    val blurRadiusDp: Float = 20f,
+    val glassTint: Float = 0.58f,
+    val rimBrightness: Float = 0.50f,
+    val refraction: Float = 0.45f,
+    val saturation: Float = 1.65f,
+    val noise: Float = 0.03f,
+    val fontFamily: String = AppFontStyle.MODERN,
+    val fontScale: Float = 1.0f,
+    val ambientBackground: Boolean = true,
+    /** Result of the one-time Auto-quality probe; user overrides remain in glassQuality. */
+    val autoResolvedQuality: String = GlassQuality.FULL,
+    val autoQualityMeasured: Boolean = false,
+) {
+    companion object {
+        const val SCHEMA_VERSION = 1
+    }
+}
+
+object UiTheme {
+    const val AMOLED = "AMOLED"
+    const val MIDNIGHT = "MIDNIGHT"
+    const val GRAPHITE = "GRAPHITE"
+    const val LIGHT = "LIGHT"
+    const val AUTO = "AUTO"
+
+    val choices = listOf(AMOLED, MIDNIGHT, GRAPHITE, LIGHT, AUTO)
+
+    fun label(value: String): String = when (value) {
+        MIDNIGHT -> "Midnight"
+        GRAPHITE -> "Graphite"
+        LIGHT -> "Light"
+        AUTO -> "System"
+        else -> "AMOLED Black"
+    }
+}
+
+object GlassQuality {
+    const val AUTO = "AUTO"
+    const val FULL = "FULL"
+    const val LITE = "LITE"
+    const val OFF = "OFF"
+
+    val choices = listOf(AUTO, FULL, LITE, OFF)
+
+    fun label(value: String): String = when (value) {
+        FULL -> "Full"
+        LITE -> "Lite"
+        OFF -> "Off"
+        else -> "Auto"
+    }
+
+    /** API 31 is the floor for RenderEffect; older devices use the Lite fallback. */
+    fun automaticCapability(sdkInt: Int): String = if (sdkInt < 31) LITE else FULL
+}
+
+object AccentPresets {
+    val all = listOf(
+        "Emerald" to 0xFF34D399,
+        "Crimson" to 0xFFF04452,
+        "Coral" to 0xFFFF7A66,
+        "Amber" to 0xFFF6B73C,
+        "Lime" to 0xFFA3D635,
+        "Mint" to 0xFF64D9A4,
+        "Cyan" to 0xFF38CDE5,
+        "Ocean" to 0xFF4C8DFF,
+        "Indigo" to 0xFF7C83FF,
+        "Violet" to 0xFFA978FF,
+        "Sakura" to 0xFFF28BB4,
+        "Mono" to 0xFFE7EAEE,
+    )
+}

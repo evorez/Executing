@@ -17,7 +17,10 @@ import androidx.compose.ui.unit.sp
 import com.executing.app.R
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
+import com.executing.app.core.GlassQuality
 import com.executing.app.core.ThemeMode
+import com.executing.app.core.UiSettings
+import com.executing.app.core.UiTheme
 
 data class LedgerPalette(
     val background: Color,
@@ -40,52 +43,28 @@ data class LedgerPalette(
     val spine: Color,
 )
 
-/** Warm neutral paper, restrained accents and crisp ink for a professional ledger. */
+/** Legacy palette references retained for compatibility with older helpers/tests. */
 val PaperPalette = LedgerPalette(
-    background = Color(0xFFF5F5F1),
-    surface = Color(0xFFFFFFFF),
-    grid = Color(0xFFE2E4E0),
-    ink = Color(0xFF171A1F),
-    muted = Color(0xFF626B75),
-    done = Color(0xFF18794E),
-    missed = Color(0xFFB42318),
-    pillText = Color(0xFF1D2939),
-    pink = Color(0xFFF1E5EA),
-    sky = Color(0xFFE3ECF5),
-    mint = Color(0xFFE2EEE6),
-    lavender = Color(0xFFEAE6F3),
-    peach = Color(0xFFF3E9DD),
-    cyan = Color(0xFFE1EDEF),
-    sleepBar = Color(0xFF69569B),
-    targetLine = Color(0xFFB42318),
-    now = Color(0xFF18794E),
-    spine = Color(0xFFD8DAD5),
+    background = Color(0xFFF2F5F3), surface = Color(0xFFFFFFFF), grid = Color(0x17000000),
+    ink = Color(0xFF121715), muted = Color(0xFF4F5B55), done = Color(0xFF087A4B),
+    missed = Color(0xFFB42318), pillText = Color(0xFF121715), pink = Color(0xFFF2E2E9),
+    sky = Color(0xFFDCEAFA), mint = Color(0xFFDDF1E6), lavender = Color(0xFFEAE4F6),
+    peach = Color(0xFFF7E8DA), cyan = Color(0xFFDDF0F3), sleepBar = Color(0xFF6850A5),
+    targetLine = Color(0xFFB42318), now = Color(0xFF087A4B), spine = Color(0x17000000),
 )
 
-/** Deep neutral surfaces with the same restrained accent hierarchy. */
 val MidnightPalette = LedgerPalette(
-    background = Color(0xFF0E1116),
-    surface = Color(0xFF171B21),
-    grid = Color(0xFF2A3038),
-    ink = Color(0xFFF2F4F7),
-    muted = Color(0xFFAAB2BD),
-    done = Color(0xFF6CE9A6),
-    missed = Color(0xFFFDA29B),
-    pillText = Color(0xFFF9FAFB),
-    pink = Color(0xFF472533),
-    sky = Color(0xFF1C3550),
-    mint = Color(0xFF1D3D2B),
-    lavender = Color(0xFF342A50),
-    peach = Color(0xFF493223),
-    cyan = Color(0xFF193C40),
-    sleepBar = Color(0xFFB7A5F4),
-    targetLine = Color(0xFFFDA29B),
-    now = Color(0xFF6CE9A6),
-    spine = Color(0xFF343B45),
+    background = Color(0xFF05070A), surface = Color(0xFF0B1016), grid = Color(0x1CFFFFFF),
+    ink = Color(0xFFF4F7F5), muted = Color(0xFFB1BAB5), done = Color(0xFF63E6A7),
+    missed = Color(0xFFFF8B8B), pillText = Color(0xFFF4F7F5), pink = Color(0xFF3B2230),
+    sky = Color(0xFF17324B), mint = Color(0xFF153828), lavender = Color(0xFF2E2546),
+    peach = Color(0xFF3C2B20), cyan = Color(0xFF15383D), sleepBar = Color(0xFFB8A2FF),
+    targetLine = Color(0xFFFF8B8B), now = Color(0xFF63E6A7), spine = Color(0x1CFFFFFF),
 )
 
-val LocalLedgerPalette = staticCompositionLocalOf { PaperPalette }
-val LocalAppFontFamily = staticCompositionLocalOf { Inter }
+val LocalLedgerPalette = staticCompositionLocalOf { MidnightPalette }
+val LocalAppFontFamily = staticCompositionLocalOf<FontFamily> { Inter }
+val LocalDisplayFontFamily = staticCompositionLocalOf<FontFamily> { SpaceGrotesk }
 
 private val Handwriting = FontFamily(Font(R.font.patrick_hand, FontWeight.Normal))
 private val Script = FontFamily(Font(R.font.caveat_variable, FontWeight.Normal))
@@ -94,6 +73,12 @@ private val Inter = FontFamily(
     Font(R.font.inter_variable, FontWeight.Medium),
     Font(R.font.inter_variable, FontWeight.SemiBold),
     Font(R.font.inter_variable, FontWeight.Bold),
+)
+private val SpaceGrotesk = FontFamily(
+    Font(R.font.space_grotesk_variable, FontWeight.Normal),
+    Font(R.font.space_grotesk_variable, FontWeight.Medium),
+    Font(R.font.space_grotesk_variable, FontWeight.SemiBold),
+    Font(R.font.space_grotesk_variable, FontWeight.Bold),
 )
 private val JetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono_variable, FontWeight.Normal),
@@ -104,14 +89,25 @@ private val JetBrainsMono = FontFamily(
 val HandwritingFont: FontFamily get() = Handwriting
 val ScriptFont: FontFamily get() = Script
 val BodyFont: FontFamily get() = Inter
+val DisplayFont: FontFamily get() = SpaceGrotesk
 val NumericFont: FontFamily get() = JetBrainsMono
 
-private fun appFontFamily(fontStyle: String): FontFamily = when (fontStyle) {
+private fun bodyFamily(fontStyle: String): FontFamily = when (fontStyle) {
     AppFontStyle.SYSTEM -> FontFamily.Default
     AppFontStyle.SERIF -> FontFamily.Serif
     AppFontStyle.NOTEBOOK -> Handwriting
     AppFontStyle.SCRIPT -> Script
+    AppFontStyle.TECH_MONO -> JetBrainsMono
     else -> Inter
+}
+
+private fun displayFamily(fontStyle: String): FontFamily = when (fontStyle) {
+    AppFontStyle.SYSTEM -> FontFamily.Default
+    AppFontStyle.SERIF -> FontFamily.Serif
+    AppFontStyle.NOTEBOOK -> Handwriting
+    AppFontStyle.SCRIPT -> Script
+    AppFontStyle.TECH_MONO -> JetBrainsMono
+    else -> SpaceGrotesk
 }
 
 private fun style(
@@ -131,20 +127,20 @@ private fun TextStyle.scale(factor: Float): TextStyle = copy(
     lineHeight = if (lineHeight.isSp) lineHeight * factor else lineHeight,
 )
 
-private fun buildTypography(family: FontFamily, factor: Float): Typography {
+private fun buildTypography(display: FontFamily, body: FontFamily, factor: Float): Typography {
     val base = Typography(
-        displaySmall = style(family, FontWeight.Bold, 36, 42),
-        headlineMedium = style(family, FontWeight.SemiBold, 28, 34),
-        headlineSmall = style(family, FontWeight.SemiBold, 24, 30),
-        titleLarge = style(family, FontWeight.SemiBold, 20, 26),
-        titleMedium = style(family, FontWeight.SemiBold, 16, 22),
-        titleSmall = style(family, FontWeight.Medium, 14, 20),
-        bodyLarge = style(family, FontWeight.Normal, 16, 24),
-        bodyMedium = style(family, FontWeight.Normal, 14, 21),
-        bodySmall = style(family, FontWeight.Normal, 12, 18),
-        labelLarge = style(family, FontWeight.Medium, 14, 20),
-        labelMedium = style(family, FontWeight.Medium, 12, 16),
-        labelSmall = style(family, FontWeight.Medium, 11, 16),
+        displaySmall = style(display, FontWeight.Bold, 38, 44),
+        headlineMedium = style(display, FontWeight.SemiBold, 28, 34),
+        headlineSmall = style(display, FontWeight.SemiBold, 24, 30),
+        titleLarge = style(display, FontWeight.SemiBold, 20, 26),
+        titleMedium = style(display, FontWeight.SemiBold, 16, 22),
+        titleSmall = style(body, FontWeight.Medium, 14, 20),
+        bodyLarge = style(body, FontWeight.Normal, 16, 24),
+        bodyMedium = style(body, FontWeight.Normal, 14, 21),
+        bodySmall = style(body, FontWeight.Normal, 12, 18),
+        labelLarge = style(body, FontWeight.Medium, 14, 20),
+        labelMedium = style(body, FontWeight.Medium, 12, 16),
+        labelSmall = style(body, FontWeight.Medium, 12, 16),
     )
     if (factor == 1f) return base
     return base.copy(
@@ -163,8 +159,72 @@ private fun buildTypography(family: FontFamily, factor: Float): Typography {
     )
 }
 
-val LedgerTypography = buildTypography(Inter, 1f)
+val LedgerTypography = buildTypography(SpaceGrotesk, Inter, 1f)
 
+@Composable
+fun ExecutingTheme(
+    uiSettings: UiSettings,
+    effectiveGlassQuality: String = GlassQuality.FULL,
+    content: @Composable () -> Unit,
+) {
+    val systemDark = isSystemInDarkTheme()
+    val tokens = remember(uiSettings, effectiveGlassQuality, systemDark) {
+        resolveExecutingTokens(uiSettings, effectiveGlassQuality, systemDark)
+    }
+    val palette = remember(tokens) { tokens.toLedgerPalette() }
+    val scheme = if (tokens.isDark) {
+        darkColorScheme(
+            primary = tokens.accent,
+            onPrimary = tokens.onAccent,
+            secondary = tokens.accent,
+            onSecondary = tokens.onAccent,
+            background = tokens.background,
+            onBackground = tokens.textPrimary,
+            surface = tokens.surface,
+            onSurface = tokens.textPrimary,
+            surfaceVariant = tokens.surface,
+            onSurfaceVariant = tokens.textSecondary,
+            outline = tokens.hairline,
+            outlineVariant = tokens.hairline,
+            error = tokens.danger,
+            onError = tokens.background,
+            surfaceTint = Color.Transparent,
+        )
+    } else {
+        lightColorScheme(
+            primary = tokens.accent,
+            onPrimary = tokens.onAccent,
+            secondary = tokens.accent,
+            onSecondary = tokens.onAccent,
+            background = tokens.background,
+            onBackground = tokens.textPrimary,
+            surface = tokens.surface,
+            onSurface = tokens.textPrimary,
+            surfaceVariant = tokens.surface,
+            onSurfaceVariant = tokens.textSecondary,
+            outline = tokens.hairline,
+            outlineVariant = tokens.hairline,
+            error = tokens.danger,
+            onError = Color.White,
+            surfaceTint = Color.Transparent,
+        )
+    }
+    val body = bodyFamily(uiSettings.fontFamily)
+    val display = displayFamily(uiSettings.fontFamily)
+    val typography = remember(uiSettings.fontFamily, uiSettings.fontScale) {
+        buildTypography(display, body, uiSettings.fontScale)
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalLedgerPalette provides palette,
+        LocalExecutingTokens provides tokens,
+        LocalAppFontFamily provides body,
+        LocalDisplayFontFamily provides display,
+    ) {
+        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    }
+}
+
+/** Backward-compatible entry point used by older screens/tests. */
 @Composable
 fun ExecutingTheme(
     themeMode: String = ThemeMode.PAPER,
@@ -172,59 +232,22 @@ fun ExecutingTheme(
     textSize: String = AppTextSize.DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (themeMode) {
-        ThemeMode.MIDNIGHT -> true
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        else -> false
+    val theme = when (themeMode) {
+        ThemeMode.MIDNIGHT -> UiTheme.MIDNIGHT
+        ThemeMode.SYSTEM -> UiTheme.AUTO
+        else -> UiTheme.LIGHT
     }
-    val palette = if (dark) MidnightPalette else PaperPalette
-    val scheme = if (dark) {
-        darkColorScheme(
-            primary = palette.done,
-            onPrimary = Color(0xFF06281A),
-            secondary = palette.sleepBar,
-            background = palette.background,
-            onBackground = palette.ink,
-            surface = palette.surface,
-            onSurface = palette.ink,
-            surfaceVariant = Color(0xFF22272E),
-            onSurfaceVariant = palette.muted,
-            outline = palette.grid,
-            outlineVariant = palette.grid,
-            error = palette.missed,
-            onError = Color(0xFF3A0B07),
-            surfaceTint = Color.Transparent,
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.done,
-            onPrimary = Color.White,
-            secondary = palette.sleepBar,
-            background = palette.background,
-            onBackground = palette.ink,
-            surface = palette.surface,
-            onSurface = palette.ink,
-            surfaceVariant = Color(0xFFEFF1ED),
-            onSurfaceVariant = palette.muted,
-            outline = palette.grid,
-            outlineVariant = palette.grid,
-            error = palette.missed,
-            onError = Color.White,
-            surfaceTint = Color.Transparent,
-        )
-    }
-    val family = appFontFamily(fontStyle)
-    val typography = remember(fontStyle, textSize) {
-        buildTypography(family, AppTextSize.factor(textSize))
-    }
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalLedgerPalette provides palette,
-        LocalAppFontFamily provides family,
-    ) {
-        MaterialTheme(
-            colorScheme = scheme,
-            typography = typography,
-            content = content,
-        )
-    }
+    ExecutingTheme(
+        uiSettings = UiSettings(
+            theme = theme,
+            fontFamily = fontStyle,
+            fontScale = when (textSize) {
+                AppTextSize.COMPACT -> 0.92f
+                AppTextSize.LARGE -> 1.10f
+                else -> 1.0f
+            },
+        ),
+        effectiveGlassQuality = GlassQuality.FULL,
+        content = content,
+    )
 }

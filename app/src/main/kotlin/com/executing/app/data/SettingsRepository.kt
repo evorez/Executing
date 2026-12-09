@@ -81,7 +81,10 @@ fun Settings.toSnapshot(): SettingsSnapshot = SettingsSnapshot(
     defaultWeeklyCountersJson = defaultWeeklyCountersJson,
 )
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(
+    private val context: Context,
+    dataStoreOverride: DataStore<Preferences>? = null,
+) {
     private object Keys {
         val THEME = stringPreferencesKey("theme")
         val FONT_STYLE = stringPreferencesKey("font_style")
@@ -108,7 +111,7 @@ class SettingsRepository(private val context: Context) {
         val DEFAULT_COUNTERS = stringPreferencesKey("default_weekly_counters")
     }
 
-    private val dataStore: DataStore<Preferences> = context.executingDataStore
+    private val dataStore: DataStore<Preferences> = dataStoreOverride ?: context.executingDataStore
 
     val settings: Flow<Settings> = dataStore.data
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
@@ -141,6 +144,10 @@ class SettingsRepository(private val context: Context) {
         }
 
     suspend fun current(): Settings = settings.first()
+
+    /** False on a fresh install before the first preference has been written. */
+    suspend fun hasStoredSettings(): Boolean =
+        dataStore.data.map { it.asMap().isNotEmpty() }.first()
 
     suspend fun setThemeMode(value: String) = edit { it[Keys.THEME] = value }
     suspend fun setFontStyle(value: String) = edit { it[Keys.FONT_STYLE] = value }

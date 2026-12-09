@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -29,15 +30,20 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
+import com.executing.app.core.GlassQuality
 import com.executing.app.core.ThemeMode
+import com.executing.app.core.UiSettings
+import com.executing.app.core.UiTheme
 import com.executing.app.data.Settings
 import com.executing.app.security.PinHasher
 import com.executing.app.ui.screens.AppLockScreen
 import com.executing.app.ui.screens.ExecutingRoot
 import com.executing.app.ui.screens.OnboardingScreen
+import com.executing.app.ui.glass.rememberEffectiveGlassQuality
 import com.executing.app.ui.theme.ExecutingTheme
+import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.LocalAppFontFamily
+import com.executing.app.ui.theme.LocalDisplayFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,10 +51,12 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val activity = this
         val container = (application as ExecutingApplication).container
         setContent {
             val settings: Settings? by container.settings.settings.collectAsState(initial = null)
+            val storedUiSettings: UiSettings? by container.uiSettings.settings.collectAsState(initial = null)
             val scope = rememberCoroutineScope()
             var initialized by rememberSaveable { mutableStateOf(false) }
             var unlocked by rememberSaveable { mutableStateOf(false) }
@@ -150,19 +158,43 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            val visualSettings = storedUiSettings ?: current?.let { legacy ->
+                UiSettings(
+                    theme = when (legacy.themeMode) {
+                        ThemeMode.MIDNIGHT -> UiTheme.MIDNIGHT
+                        ThemeMode.SYSTEM -> UiTheme.AUTO
+                        else -> UiTheme.LIGHT
+                    },
+                    fontFamily = legacy.fontStyle,
+                    fontScale = AppTextSize.factor(legacy.textSize),
+                )
+            } ?: UiSettings()
+            val effectiveGlassQuality = rememberEffectiveGlassQuality(storedUiSettings) { resolved ->
+                scope.launch {
+                    container.uiSettings.update { currentUi ->
+                        if (currentUi.glassQuality == GlassQuality.AUTO) {
+                            currentUi.copy(
+                                autoResolvedQuality = resolved,
+                                autoQualityMeasured = true,
+                            )
+                        } else {
+                            currentUi
+                        }
+                    }
+                }
+            }
+
             ExecutingTheme(
-                themeMode = current?.themeMode ?: ThemeMode.PAPER,
-                fontStyle = current?.fontStyle ?: AppFontStyle.MODERN,
-                textSize = current?.textSize ?: AppTextSize.DEFAULT,
+                uiSettings = visualSettings,
+                effectiveGlassQuality = effectiveGlassQuality,
             ) {
                 when {
-                    current == null -> LoadingLedger()
+                    current == null || storedUiSettings == null -> LoadingLedger()
                     !current.onboardingDone -> OnboardingScreen(container, Modifier.fillMaxSize())
                     !unlocked -> AppLockScreen(
                         onPin = { pin ->
                             withContext(Dispatchers.Default) {
-                                val active = current
-                                active != null && PinHasher.verify(pin, active.pinSalt, active.pinHash)
+                                PinHasher.verify(pin, current.pinSalt, current.pinHash)
                             }
                         },
                         onBiometric = ::showBiometricPrompt,
@@ -175,6 +207,8 @@ class MainActivity : AppCompatActivity() {
                         onImport = { importLauncher.launch(arrayOf("application/json")) },
                         onRequestNotificationPermission = ::requestNotificationPermission,
                         modifier = Modifier.fillMaxSize(),
+                        uiSettings = visualSettings,
+                        effectiveGlassQuality = effectiveGlassQuality,
                     )
                 }
             }
@@ -185,10 +219,13 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun LoadingLedger() {
     val palette = LocalLedgerPalette.current
-    Box(
-        Modifier.fillMaxSize().background(palette.background),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("EXECUTING", fontFamily = LocalAppFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AmbientBackground()
+        Text(
+            "EXECUTING",
+            fontFamily = LocalDisplayFontFamily.current,
+            style = MaterialTheme.typography.displaySmall,
+            color = palette.ink,
+        )
     }
 }

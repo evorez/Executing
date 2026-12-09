@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import com.executing.app.ui.glass.l2Glass
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +50,8 @@ import com.executing.app.ExecutingApplication
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
 import com.executing.app.data.AppContainer
+import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.MidnightPalette
 import com.executing.app.ui.theme.NumericFont
 import java.time.LocalDate
 import java.time.YearMonth
@@ -75,14 +75,15 @@ fun LedgerPaletteColor(tone: PillTone): Color {
 @Composable
 fun BlockTagColor(tag: String): Color {
     val palette = LocalLedgerPalette.current
+    val dark = LocalExecutingTokens.current.isDark
     return when (BlockColorTag.from(tag)) {
         BlockColorTag.ROUTINE -> palette.mint
-        BlockColorTag.PERSONAL -> Color(0xFFF1E3B8)
+        BlockColorTag.PERSONAL -> if (dark) Color(0xFF4A4224) else Color(0xFFF1E3B8)
         BlockColorTag.DEEP_WORK -> palette.sky
         BlockColorTag.BREAK -> palette.peach
         BlockColorTag.CREATIVE -> palette.cyan
         BlockColorTag.NIGHT -> palette.lavender
-    }.let { if (palette === MidnightPalette) it.copy(alpha = 0.55f) else it }
+    }.let { if (dark) it.copy(alpha = 0.72f) else it }
 }
 
 @Composable
@@ -135,15 +136,14 @@ fun PaperCard(
     content: @Composable () -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
-    Card(
+    val shape = RoundedCornerShape(20.dp)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, palette.grid.copy(alpha = 0.82f), RoundedCornerShape(18.dp)),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            .l2Glass(shape)
+            .padding(16.dp),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column {
             PillHeader(title = title, tone = tone, trailing = trailing)
             Spacer(Modifier.height(14.dp))
             content()
@@ -368,17 +368,21 @@ fun SmallAction(
     tone: PillTone = PillTone.SKY,
 ) {
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         color = LedgerPaletteColor(tone),
         contentColor = LocalLedgerPalette.current.pillText,
     ) {
-        Text(
-            text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }

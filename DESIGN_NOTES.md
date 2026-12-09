@@ -1,0 +1,29 @@
+# EXECUTING Glass — Phase 1 audit & foundation
+
+- **Detected stack:** native Kotlin 2.0.21 + Jetpack Compose Material 3, JVM 17, AGP 8.7.3, Room 2.6.1/KSP, Preferences DataStore, AlarmManager, SAF; no PWA/web layer exists.
+- **Runtime boundary:** `MainActivity`/`ExecutingApplication` → `AppContainer`; repositories and Room `executing_ledger.db` v1, PBKDF2 PIN and optional biometrics/FLAG_SECURE remain unchanged.
+- **Offline contract:** no `INTERNET` permission, analytics, paid assets, remote fonts or runtime downloads; glass blur is platform-rendered and all assets ship locally.
+- **Navigation:** four existing destinations (Today, Habits, Trackers, Review) plus header Customize; wide two-page spread retained; onboarding and lock remain outside the pill.
+- **Today:** day/week switchers, six-tag time blocks, live NOW, weekday/weekend templates, load/save/edit, Top 3, swipe/delete/rollover tasks, lined notes, mood/sleep/water strip, editable mantra.
+- **Habits:** split 1–15/16–month-end and continuous grids, sticky labels, check/cross/time/value cells, archive-safe history, streaks, monthly completion, reorder/manage/edit habits.
+- **Trackers:** clean 5/raw 6 editable-label mood plot, 0–12h sleep bars/target, split water-droplet grids, day popovers, monthly averages and water-goal automation.
+- **Review:** ISO week navigation, computed execution/streak/sleep/mood/Top 3 scorecard, custom counters/defaults, three reflections, monthly/yearly/life goals, settings visibility.
+- **Settings:** legacy appearance plus tracker defaults, reminder times, notification permission, PIN/device credential, secure flag, JSON export/import and local-data explanation.
+- **Room `habits`:** `id`, `title`, `icon`, `sortOrder`, `cellMode`, `targetHint`, `isArchived`, `createdAtEpochDay`, `archivedAtEpochDay`, `valueFirst`.
+- **Room `habit_logs`:** composite `habitId`+`epochDay`; `status`, `shortValue`; foreign-key cascade and day/habit indexes.
+- **Room `time_block_templates`:** `id`, `isWeekend`, `startTime`, `endTime`, `title`, `colorTag`, `sortOrder`; weekday/weekend seeded plans.
+- **Room `daily_time_blocks`:** `id`, `epochDay`, `startTime`, `endTime`, `title`, `colorTag`, `isCompleted`, `sortOrder`.
+- **Room `daily_tasks`:** `id`, `epochDay`, `slotType` (TOP3_1…3/OTHER), `title`, `isCompleted`, `sortOrder`; repository rollover/toggle/reorder behavior retained.
+- **Room `daily_notes`:** `epochDay` key plus `notesText`, nullable `moodScore`, nullable `sleepHours`, `waterGlasses`.
+- **Room `weekly_reviews`:** `isoYear`+`isoWeek`; `workedWell`, `challenges`, `nextWeekFocus`, `customMetricsJson`.
+- **Room `goals`:** `id`, `scope`, `yearMonth`, `title`, nullable target/current values, `unit`, `isCompleted`, `sortOrder`.
+- **Legacy DataStore `executing_settings`:** theme, font/text size, habit view, mood scale/labels, water goal, sleep target, water automation, spread, onboarding, mantra, lock/PIN/secure flag, reminders, default counters.
+- **New DataStore `ui_settings`:** versioned `ui_settings_json` only (`UiSettings.schemaVersion = 1`); theme, accent, glass quality/blur/tint/rim/refraction/saturation/noise, font family/scale, ambient, Auto result.
+- **Backup v1:** all Room entities plus `SettingsSnapshot`; new nullable `settings.uiSettings` is optional, so old imports retain the current visual theme and new exports round-trip it.
+- **Design tokens:** radii 12/20/28/pill, 4pt spacing, 120/220/380ms, 0.96 press scale, AMOLED true black, Midnight, Graphite, Paper/light and System themes, emerald default and 12 accents.
+- **Typography/icons:** bundled Space Grotesk (display), Inter (body), JetBrains Mono (numerals); legacy Android/Serif/Notebook/Script choices retained; local Lucide ISC / Feather MIT path vectors at one 2px stroke.
+- **Glass budget:** L1 quiet inline, L2 fake-glass cards, L3 real API31+ backdrop blur only on floating pill/scrolled header; static radial ambient, gradient rims, fine noise and translucent fallback.
+- **Auto quality:** one measured startup frame-pacing probe with persisted result/toast and manual Auto/Full/Lite/Off override; API<31 uses Lite; `Glass Off` removes translucency.
+- **Phase 1 changes:** new tokens, UiSettings store/migration, ambient host, L1/L2/L3 primitives, four-tab floating pill, collapsing glass header, Customize v1, backups/settings synchronization.
+- **P1 build:** versionCode 5 / versionName 1.2; clean offline `testDebugUnitTest assembleDebug` passes 34 tests; debug APK has no INTERNET permission.
+- **Verification boundary:** unit/token/Robolectric launch/draw checks are code evidence only; real blur, contrast, touch feel and 200% layout still require physical-device visual sign-off.

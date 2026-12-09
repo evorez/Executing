@@ -7,14 +7,16 @@ object AppFontStyle {
     const val SERIF = "SERIF"
     const val NOTEBOOK = "NOTEBOOK"
     const val SCRIPT = "SCRIPT"
+    const val TECH_MONO = "MONO"
 
-    val choices = listOf(MODERN, SYSTEM, SERIF, NOTEBOOK, SCRIPT)
+    val choices = listOf(MODERN, SYSTEM, SERIF, NOTEBOOK, SCRIPT, TECH_MONO)
 
     fun label(value: String): String = when (value) {
         SYSTEM -> "Android default"
         SERIF -> "Serif"
         NOTEBOOK -> "Notebook"
         SCRIPT -> "Script"
+        TECH_MONO -> "Tech Mono"
         else -> "Modern · Inter"
     }
 }
