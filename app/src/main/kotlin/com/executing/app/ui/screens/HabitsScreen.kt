@@ -72,12 +72,15 @@ import com.executing.app.data.AppContainer
 import com.executing.app.data.HabitEntity
 import com.executing.app.data.HabitLogEntity
 import com.executing.app.data.Settings
+import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.EmptyHint
+import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.InfoTooltip
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
+import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.StatBadge
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LocalLedgerPalette
@@ -102,13 +105,33 @@ fun HabitsScreen(
     modifier: Modifier = Modifier,
 ) {
     val dao = container.database.dao()
-    val settings by container.settings.settings.collectAsState(initial = Settings())
-    val allHabits by dao.observeHabits().collectAsState(initial = emptyList())
+    val settingsState = container.settings.settings.collectAsLoadState()
+    val allHabitsState = dao.observeHabits().collectAsLoadState()
     val bounds = DateLedger.monthBounds(month)
-    val logs by dao.observeHabitLogs(bounds.first, bounds.last).collectAsState(initial = emptyList())
+    val logsState = dao.observeHabitLogs(bounds.first, bounds.last).collectAsLoadState()
     val today = LocalDate.now()
-    val streakLogs by dao.observeHabitLogs(today.minusDays(60).toEpochDay(), today.toEpochDay())
-        .collectAsState(initial = emptyList())
+    val streakLogsState = dao.observeHabitLogs(today.minusDays(60).toEpochDay(), today.toEpochDay())
+        .collectAsLoadState()
+    val settingsReady = settingsState as? LoadState.Ready<Settings>
+    val allHabitsReady = allHabitsState as? LoadState.Ready<List<HabitEntity>>
+    val logsReady = logsState as? LoadState.Ready<List<HabitLogEntity>>
+    val streakLogsReady = streakLogsState as? LoadState.Ready<List<HabitLogEntity>>
+    if (settingsReady == null || allHabitsReady == null || logsReady == null || streakLogsReady == null) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
+        ) {
+            MonthSwitcher(month, onMonthChange)
+            Spacer(Modifier.height(10.dp))
+            BlankLoadingCard()
+        }
+        return
+    }
+    val settings = settingsReady.value
+    val allHabits = allHabitsReady.value
+    val logs = logsReady.value
+    val streakLogs = streakLogsReady.value
     val visibleHabits = HabitStats.habitsForMonth(allHabits, month)
     val throughDay = if (YearMonth.from(today) == month) today.toEpochDay() else bounds.last
     val completion = HabitStats.monthlyCompletion(visibleHabits, logs, bounds.first, bounds.last, throughDay)

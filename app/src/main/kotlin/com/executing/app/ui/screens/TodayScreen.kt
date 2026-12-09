@@ -81,15 +81,18 @@ import com.executing.app.data.DailyTaskEntity
 import com.executing.app.data.DailyTimeBlockEntity
 import com.executing.app.data.Settings
 import com.executing.app.data.TimeBlockTemplateEntity
+import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.BlockTagColor
 import com.executing.app.ui.components.DateSwitcher
 import com.executing.app.ui.components.DebouncedTextField
 import com.executing.app.ui.components.EmptyHint
+import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.MantraCard
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PaperLines
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
+import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.BodyFont
 import com.executing.app.ui.theme.LocalLedgerPalette
@@ -113,12 +116,37 @@ fun TodayScreen(
     val epochDay = date.toEpochDay()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by container.settings.settings.collectAsState(initial = Settings())
-    val blocks by remember(epochDay) { dao.observeTimeBlocks(epochDay) }.collectAsState(initial = emptyList())
-    val tasks by remember(epochDay) { dao.observeTasks(epochDay) }.collectAsState(initial = emptyList())
-    val note by remember(epochDay) { dao.observeNote(epochDay) }.collectAsState(initial = null)
+    val settingsState = container.settings.settings.collectAsLoadState()
+    val blocksState = remember(epochDay) { dao.observeTimeBlocks(epochDay) }.collectAsLoadState()
+    val tasksState = remember(epochDay) { dao.observeTasks(epochDay) }.collectAsLoadState()
+    val noteState = remember(epochDay) { dao.observeNote(epochDay) }.collectAsLoadState()
     val isWeekend = DateLedger.isWeekend(epochDay)
-    val templates by remember(isWeekend) { dao.observeTemplates(isWeekend) }.collectAsState(initial = emptyList())
+    val templatesState = remember(isWeekend) { dao.observeTemplates(isWeekend) }.collectAsLoadState()
+    val settingsReady = settingsState as? LoadState.Ready<Settings>
+    val blocksReady = blocksState as? LoadState.Ready<List<DailyTimeBlockEntity>>
+    val tasksReady = tasksState as? LoadState.Ready<List<DailyTaskEntity>>
+    val noteReady = noteState as? LoadState.Ready<DailyNoteEntity?>
+    val templatesReady = templatesState as? LoadState.Ready<List<TimeBlockTemplateEntity>>
+    if (
+        settingsReady == null || blocksReady == null || tasksReady == null ||
+        noteReady == null || templatesReady == null
+    ) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
+        ) {
+            DateSwitcher(date, onDateChange)
+            Spacer(Modifier.height(10.dp))
+            BlankLoadingCard()
+        }
+        return
+    }
+    val settings = settingsReady.value
+    val blocks = blocksReady.value
+    val tasks = tasksReady.value
+    val note = noteReady.value
+    val templates = templatesReady.value
     val now by produceState(initialValue = LocalTime.now()) {
         while (true) {
             value = LocalTime.now()

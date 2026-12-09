@@ -59,13 +59,16 @@ import com.executing.app.core.MoodScale
 import com.executing.app.data.AppContainer
 import com.executing.app.data.DailyNoteEntity
 import com.executing.app.data.Settings
+import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.GridHairlines
 import com.executing.app.ui.components.InfoTooltip
+import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.StatBadge
+import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.WaterDroplet
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LedgerPalette
@@ -85,11 +88,27 @@ fun TrackersScreen(
     modifier: Modifier = Modifier,
 ) {
     val dao = container.database.dao()
-    val settings by container.settings.settings.collectAsState(initial = Settings())
+    val settingsState = container.settings.settings.collectAsLoadState()
     val bounds = DateLedger.monthBounds(month)
-    val notes by remember(bounds.first, bounds.last) {
+    val notesState = remember(bounds.first, bounds.last) {
         dao.observeNotesInRange(bounds.first, bounds.last)
-    }.collectAsState(initial = emptyList())
+    }.collectAsLoadState()
+    val settingsReady = settingsState as? LoadState.Ready<Settings>
+    val notesReady = notesState as? LoadState.Ready<List<DailyNoteEntity>>
+    if (settingsReady == null || notesReady == null) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
+        ) {
+            MonthSwitcher(month, onMonthChange)
+            Spacer(Modifier.height(10.dp))
+            BlankLoadingCard()
+        }
+        return
+    }
+    val settings = settingsReady.value
+    val notes = notesReady.value
     val labels = MoodLabels.decode(settings.moodLabelsJson)
     val moodLevels = MoodScale.levels(settings.moodScale, labels)
     val moodMax = MoodScale.max(settings.moodScale)

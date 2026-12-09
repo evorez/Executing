@@ -54,14 +54,17 @@ import com.executing.app.data.AppContainer
 import com.executing.app.data.GoalEntity
 import com.executing.app.data.Settings
 import com.executing.app.data.WeeklyReviewEntity
+import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.DebouncedTextField
 import com.executing.app.ui.components.EmptyHint
+import com.executing.app.ui.components.LoadState
 import com.executing.app.ui.components.MantraCard
 import com.executing.app.ui.components.MonthSwitcher
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.StatBadge
+import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
@@ -93,16 +96,37 @@ fun ReviewScreen(
     val weekEnd = weekStart.plusDays(6)
     val startDay = weekStart.toEpochDay()
     val endDay = weekEnd.toEpochDay()
-    val review by remember(isoYear, isoWeek) { dao.observeWeeklyReview(isoYear, isoWeek) }
-        .collectAsState(initial = null)
-    val habits by dao.observeHabits().collectAsState(initial = emptyList())
-    val logs by remember(startDay, endDay) { dao.observeHabitLogs(startDay, endDay) }
-        .collectAsState(initial = emptyList())
-    val tasks by remember(startDay, endDay) { dao.observeTasksInRange(startDay, endDay) }
-        .collectAsState(initial = emptyList())
-    val notes by remember(startDay, endDay) { dao.observeNotesInRange(startDay, endDay) }
-        .collectAsState(initial = emptyList())
-    val goals by dao.observeGoals().collectAsState(initial = emptyList())
+    val reviewState = remember(isoYear, isoWeek) { dao.observeWeeklyReview(isoYear, isoWeek) }
+        .collectAsLoadState()
+    val habitsState = dao.observeHabits().collectAsLoadState()
+    val logsState = remember(startDay, endDay) { dao.observeHabitLogs(startDay, endDay) }
+        .collectAsLoadState()
+    val tasksState = remember(startDay, endDay) { dao.observeTasksInRange(startDay, endDay) }
+        .collectAsLoadState()
+    val notesState = remember(startDay, endDay) { dao.observeNotesInRange(startDay, endDay) }
+        .collectAsLoadState()
+    val goalsState = dao.observeGoals().collectAsLoadState()
+    val reviewReady = reviewState as? LoadState.Ready<WeeklyReviewEntity?>
+    val habitsReady = habitsState as? LoadState.Ready<List<com.executing.app.data.HabitEntity>>
+    val logsReady = logsState as? LoadState.Ready<List<com.executing.app.data.HabitLogEntity>>
+    val tasksReady = tasksState as? LoadState.Ready<List<com.executing.app.data.DailyTaskEntity>>
+    val notesReady = notesState as? LoadState.Ready<List<com.executing.app.data.DailyNoteEntity>>
+    val goalsReady = goalsState as? LoadState.Ready<List<GoalEntity>>
+    if (
+        reviewReady == null || habitsReady == null || logsReady == null ||
+        tasksReady == null || notesReady == null || goalsReady == null
+    ) {
+        Column(modifier = modifier.fillMaxWidth().padding(12.dp)) {
+            BlankLoadingCard()
+        }
+        return
+    }
+    val review = reviewReady.value
+    val habits = habitsReady.value
+    val logs = logsReady.value
+    val tasks = tasksReady.value
+    val notes = notesReady.value
+    val goals = goalsReady.value
     val scorecard = WeeklyStats.compute(habits, logs, tasks, notes, startDay, endDay)
     val effectiveReview = review ?: WeeklyReviewEntity(
         isoYear = isoYear,
