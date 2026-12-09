@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
 import com.executing.app.core.MoodLabels
+import com.executing.app.core.MoodScale
 import com.executing.app.core.TaskSlot
 import com.executing.app.core.TimeLedger
 import com.executing.app.data.AppContainer
@@ -485,8 +486,9 @@ private fun QuickCheckInStrip(
     onWater: () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val moodMax = MoodLabels.max(settings.moodScale)
-    val faces = MoodLabels.faces(settings.moodScale)
+    val moodLabels = MoodLabels.decode(settings.moodLabelsJson)
+    val moodLevels = MoodScale.levels(settings.moodScale, moodLabels)
+    val currentMood = note?.moodScore?.let { MoodScale.levelForScore(settings.moodScale, it, moodLabels) }
     PaperCard("10-second today strip", PillTone.CYAN, trailing = {
         SmallAction(if (expanded) "Collapse" else "Open", { expanded = !expanded }, tone = PillTone.CYAN)
     }) {
@@ -496,7 +498,7 @@ private fun QuickCheckInStrip(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                "Mood ${note?.moodScore ?: "–"} · Sleep ${formatHours(note?.sleepHours)} · Water ${note?.waterGlasses ?: 0}/${settings.waterGoal}",
+                "Mood ${currentMood?.let { "${it.emoji} ${it.score}" } ?: "–"} · Sleep ${formatHours(note?.sleepHours)} · Water ${note?.waterGlasses ?: 0}/${settings.waterGoal}",
                 fontFamily = NumericFont,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -506,11 +508,11 @@ private fun QuickCheckInStrip(
             Spacer(Modifier.height(10.dp))
             Text("Mood", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                (moodMax downTo 1).forEach { score ->
+                moodLevels.forEach { level ->
                     FilterChip(
-                        selected = note?.moodScore == score,
-                        onClick = { onMood(score) },
-                        label = { Text("${faces.getOrNull(score - 1) ?: ""} $score") },
+                        selected = note?.moodScore == level.score,
+                        onClick = { onMood(level.score) },
+                        label = { Text("${level.emoji} ${level.score} ${level.label}") },
                     )
                 }
                 SmallAction("Clear", { onMood(null) }, tone = PillTone.LAVENDER)

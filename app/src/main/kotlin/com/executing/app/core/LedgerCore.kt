@@ -60,9 +60,71 @@ object WeeklyReviewField {
     const val NEXT_WEEK_FOCUS = "nextWeekFocus"
 }
 
+/** Fixed mood semantics shared by every mood surface. Labels stay editable; emoji and bands do not. */
 object MoodScale {
     const val CLEAN_5 = "CLEAN_5"
     const val RAW_6 = "RAW_6"
+
+    enum class Band { MINT, CYAN, SKY, PEACH, PINK, LAVENDER }
+
+    data class Level(
+        val score: Int,
+        val emoji: String,
+        val label: String,
+        val band: Band,
+    )
+
+    fun max(scale: String): Int = if (scale == RAW_6) 6 else 5
+
+    fun emoji(scale: String, score: Int): String = if (scale == RAW_6) {
+        when (score) {
+            6 -> "😄"
+            5 -> "🙂"
+            4 -> "😟"
+            3 -> "😢"
+            2 -> "😔"
+            1 -> "😵"
+            else -> ""
+        }
+    } else {
+        when (score) {
+            5 -> "😄"
+            4 -> "🙂"
+            3 -> "😐"
+            2 -> "😕"
+            1 -> "😞"
+            else -> ""
+        }
+    }
+
+    fun band(scale: String, score: Int): Band {
+        val index = (max(scale) - score).coerceIn(0, Band.entries.lastIndex)
+        return Band.entries[index]
+    }
+
+    /** Levels are ordered highest/happiest to lowest/saddest, matching the chart rows. */
+    fun levels(scale: String, labels: MoodLabelSet): List<Level> {
+        val count = max(scale)
+        val text = MoodLabels.levels(scale, labels)
+        return (count downTo 1).map { score ->
+            Level(
+                score = score,
+                emoji = emoji(scale, score),
+                label = text[count - score],
+                band = band(scale, score),
+            )
+        }
+    }
+
+    fun faces(scale: String): List<String> = levels(scale, MoodLabelSet()).map { it.emoji }
+
+    fun levelForScore(scale: String, score: Int, labels: MoodLabelSet): Level? =
+        levels(scale, labels).firstOrNull { it.score == score }
+
+    fun levelForAverage(scale: String, average: Double, labels: MoodLabelSet): Level {
+        val nearest = average.roundToInt().coerceIn(1, max(scale))
+        return levels(scale, labels).first { it.score == nearest }
+    }
 }
 
 enum class BlockColorTag(val label: String) {
@@ -86,10 +148,7 @@ object PresetQuotes {
 
 object MoodDefaults {
     val CLEAN = listOf("Amazing", "Good", "Okay", "Low", "Bad")
-    val RAW = listOf("Happy", "Moderate / ok-ok", "Stressed", "Upset / Sad", "Regret", "Rock Bottom")
-    val NOTEBOOK_RAW = listOf("Happy", "Moderate / ok-ok", "Stressed", "Upset / Sad", "Regret", "F***ed up")
-    val CLEAN_FACES = listOf("🤩", "🙂", "😐", "🙁", "😞")
-    val RAW_FACES = listOf("😄", "😐", "😰", "😢", "😔", "💀")
+    val RAW = listOf("Happy", "Moderate/ok-ok", "Stressed", "Upset/Sad", "Regret", "Rock Bottom")
 }
 
 @Serializable
@@ -112,10 +171,9 @@ object MoodLabels {
         else -> labels.clean.take(5).let { if (it.size == 5) it else MoodDefaults.CLEAN }
     }
 
-    fun faces(scale: String): List<String> =
-        if (scale == MoodScale.RAW_6) MoodDefaults.RAW_FACES else MoodDefaults.CLEAN_FACES
+    fun faces(scale: String): List<String> = MoodScale.faces(scale)
 
-    fun max(scale: String): Int = if (scale == MoodScale.RAW_6) 6 else 5
+    fun max(scale: String): Int = MoodScale.max(scale)
 }
 
 @Serializable

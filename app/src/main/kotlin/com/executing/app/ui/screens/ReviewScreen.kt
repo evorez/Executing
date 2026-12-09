@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.GoalScope
+import com.executing.app.core.MoodLabels
+import com.executing.app.core.MoodScale
 import com.executing.app.core.WeeklyCounter
 import com.executing.app.core.WeeklyMetrics
 import com.executing.app.core.WeeklyReviewField
@@ -108,6 +110,13 @@ fun ReviewScreen(
         customMetricsJson = settings.defaultWeeklyCountersJson,
     )
     val counters = WeeklyMetrics.decode(effectiveReview.customMetricsJson)
+    val moodLabels = MoodLabels.decode(settings.moodLabelsJson)
+    val averageMoodLevel = if (scorecard.avgMood == 0.0) null else {
+        MoodScale.levelForAverage(settings.moodScale, scorecard.avgMood, moodLabels)
+    }
+    val averageMoodText = if (averageMoodLevel == null) "–" else {
+        "${averageMoodLevel.emoji} ${formatDecimal(scorecard.avgMood)}"
+    }
     var goalFilter by rememberSaveable { mutableStateOf(GoalScope.MONTHLY) }
     var showSettings by rememberSaveable { mutableStateOf(true) }
     var goalEditor by remember { mutableStateOf<GoalEntity?>(null) }
@@ -157,7 +166,7 @@ fun ReviewScreen(
                 StatBadge("habit execution", "${scorecard.habitExecutionPercent}%", PillTone.MINT, Modifier.width(112.dp))
                 StatBadge("top streak", "${scorecard.topStreak} d", PillTone.SKY, Modifier.width(98.dp))
                 StatBadge("avg sleep", if (scorecard.avgSleep == 0.0) "–" else formatDecimal(scorecard.avgSleep) + "h", PillTone.LAVENDER, Modifier.width(98.dp))
-                StatBadge("avg mood", formatDecimal(scorecard.avgMood), PillTone.PINK, Modifier.width(98.dp))
+                StatBadge("avg mood", averageMoodText, PillTone.PINK, Modifier.width(98.dp))
                 StatBadge("top 3 tasks", "${scorecard.topThreeCompleted}/${scorecard.topThreePossible}", PillTone.CYAN, Modifier.width(108.dp))
             }
         }
