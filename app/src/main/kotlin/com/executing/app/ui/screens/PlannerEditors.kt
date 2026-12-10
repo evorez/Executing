@@ -98,7 +98,7 @@ internal fun TimeBlockEditorDialog(
                             FilterChip(
                                 selected = tag == color.name,
                                 onClick = { tag = color.name },
-                                label = { Text(color.label.substringBefore(" /"), fontSize = 12.sp) },
+                                label = { Text(color.label.substringBefore(" /"), style = MaterialTheme.typography.labelSmall) },
                                 modifier = Modifier.weight(1f),
                             )
                         }

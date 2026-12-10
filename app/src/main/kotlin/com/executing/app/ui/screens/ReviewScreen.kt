@@ -66,6 +66,8 @@ import com.executing.app.ui.components.DeltaPill
 import com.executing.app.ui.components.EmptyState
 import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.EvoEmptyTrend
+import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.EvoCheckbox
 import com.executing.app.ui.components.EvoMonthNavigator
 import com.executing.app.ui.components.EvoSectionCard
@@ -79,6 +81,7 @@ import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
@@ -103,6 +106,9 @@ fun ReviewScreen(
     container: AppContainer = ledgerContainer(),
     modifier: Modifier = Modifier,
     onOpenCalendar: () -> Unit = {},
+    /** -1 = legacy all sections; 0 Overview, 4 Goals, 5 Review. */
+    statsPage: Int = -1,
+    initialGoalScope: String = GoalScope.MONTHLY,
 ) {
     val dao = container.database.dao()
     val scope = rememberCoroutineScope()
@@ -184,7 +190,7 @@ fun ReviewScreen(
     val averageMoodText = if (averageMoodLevel == null) "–" else {
         "${averageMoodLevel.emoji} ${formatDecimal(scorecard.avgMood)}"
     }
-    var goalFilter by rememberSaveable { mutableStateOf(GoalScope.MONTHLY) }
+    var goalFilter by rememberSaveable(initialGoalScope) { mutableStateOf(initialGoalScope) }
     var showSettings by rememberSaveable { mutableStateOf(true) }
     var goalEditor by remember { mutableStateOf<GoalEntity?>(null) }
     var showAddGoal by remember { mutableStateOf(false) }
@@ -213,21 +219,21 @@ fun ReviewScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
     ) {
         EvoWeekNavigator(
             weekStart = weekStart,
             onWeekStartChange = ::changeWeek,
             today = java.time.LocalDate.now(),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(EvoTokens.Space8))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+                .verticalScroll(rememberScrollState()),
         ) {
+            if (statsPage == -1 || statsPage == 0) {
             WeekHeroCard(
                 score = weekScore,
                 trend = trend,
@@ -239,35 +245,47 @@ fun ReviewScreen(
                 title = "Eight-week execution trend",
                 subtitle = "Weekly Execution Score averages seven daily scores (50% habits, 30% Top 3, 20% logs).",
             ) {
-                WeekSparkline(scores = weekScores)
+                WeekSparkline(
+                    scores = weekScores,
+                    hasData = historyLogs.isNotEmpty() || historyTasks.isNotEmpty() ||
+                        historyNotes.any { it.moodScore != null || it.sleepHours != null || it.waterGlasses > 0 || it.notesText.isNotBlank() },
+                )
             }
             Spacer(Modifier.height(12.dp))
             EvoSectionCard(
                 title = "Week scorecard",
                 subtitle = "Computed from this week's real check-ins, tasks and notes.",
             ) {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val gap = 8.dp
-                    val tileWidth = (maxWidth - gap * 2) / 3
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(gap),
-                        verticalArrangement = Arrangement.spacedBy(gap),
-                        maxItemsInEachRow = 3,
-                    ) {
-                        StatTile(value = "${scorecard.habitExecutionPercent}%", caption = "habit execution", modifier = Modifier.width(tileWidth))
-                        StatTile(value = "${scorecard.topStreak} d", caption = "top streak", modifier = Modifier.width(tileWidth))
+                Column(verticalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+                        StatTile(
+                            value = "${scorecard.habitExecutionPercent}%",
+                            caption = "habit execution",
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-0"),
+                        )
+                        StatTile(
+                            value = "${scorecard.topStreak} d",
+                            caption = "top streak",
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-1"),
+                        )
                         StatTile(
                             value = if (scorecard.avgSleep == 0.0) "–" else formatDecimal(scorecard.avgSleep) + "h",
                             caption = "avg sleep",
-                            modifier = Modifier.width(tileWidth),
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-2"),
                         )
-                        StatTile(value = averageMoodText, caption = "avg mood", modifier = Modifier.width(tileWidth))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+                        StatTile(
+                            value = averageMoodText,
+                            caption = "avg mood",
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-3"),
+                        )
                         StatTile(
                             value = "${scorecard.topThreeCompleted}/${scorecard.topThreePossible}",
                             caption = "top 3 tasks",
-                            modifier = Modifier.width(tileWidth),
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-4"),
                         )
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -333,6 +351,8 @@ fun ReviewScreen(
                     )
                 }
             }
+            }
+            if (statsPage == -1 || statsPage == 5) {
             Spacer(Modifier.height(12.dp))
 
             EvoSectionCard(
@@ -363,6 +383,8 @@ fun ReviewScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            }
+            if (statsPage == -1 || statsPage == 4) {
             Spacer(Modifier.height(12.dp))
 
             EvoSectionCard(
@@ -384,19 +406,19 @@ fun ReviewScreen(
                         }
                     },
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 EvoMonthNavigator(
                     month = month,
                     onMonthChange = onMonthChange,
                     onOpenCalendar = onOpenCalendar,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 EvoButton(
                     "+ Add goal",
                     { showAddGoal = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 if (filteredGoals.isEmpty()) {
                     EvoCard(contentPadding = 12.dp) {
                         Text(
@@ -419,6 +441,8 @@ fun ReviewScreen(
                     }
                 }
             }
+            }
+            if (statsPage == -1 || statsPage == 5) {
             Spacer(Modifier.height(12.dp))
             MantraCard(container)
             Spacer(Modifier.height(12.dp))
@@ -427,7 +451,7 @@ fun ReviewScreen(
                 { showSettings = !showSettings },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(EvoTokens.Space8))
             if (showSettings) {
                 SettingsPanel(
                     settings = settings,
@@ -437,7 +461,8 @@ fun ReviewScreen(
                     onRequestNotificationPermission = onRequestNotificationPermission,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
         }
     }
 
@@ -510,7 +535,7 @@ private fun WeekHeroCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 WeekSeal(score = score)
             }
         }
@@ -561,14 +586,13 @@ private fun WeekSeal(score: Int) {
 }
 
 @Composable
-private fun WeekSparkline(scores: List<Pair<java.time.LocalDate, Int>>) {
+private fun WeekSparkline(
+    scores: List<Pair<java.time.LocalDate, Int>>,
+    hasData: Boolean,
+) {
     val tokens = LocalExecutingTokens.current
-    if (scores.isEmpty()) {
-        EmptyState(
-            title = "No trend yet",
-            body = "Complete a week of check-ins to draw the eight-week trend.",
-            icon = LucideIcons.ChartSpline,
-        )
+    if (scores.isEmpty() || !hasData) {
+        EvoEmptyTrend(geometryId = "stats-trend-empty")
         return
     }
     val summary = scores.joinToString(", ") { (weekStart, score) ->
@@ -577,6 +601,7 @@ private fun WeekSparkline(scores: List<Pair<java.time.LocalDate, Int>>) {
     Column(
         Modifier
             .fillMaxWidth()
+            .evoGeometry("stats-trend")
             .clearAndSetSemantics {
                 contentDescription = "Eight-week execution scores: $summary"
             },
@@ -607,28 +632,43 @@ private fun WeekSparkline(scores: List<Pair<java.time.LocalDate, Int>>) {
                 moveTo(points.first().x, points.first().y)
                 points.drop(1).forEach { lineTo(it.x, it.y) }
             }
+            val area = Path().apply {
+                addPath(path)
+                lineTo(points.last().x, size.height)
+                lineTo(points.first().x, size.height)
+                close()
+            }
+            drawPath(
+                path = area,
+                brush = Brush.verticalGradient(
+                    listOf(tokens.accent.copy(alpha = 0.30f), tokens.accent.copy(alpha = 0.02f)),
+                ),
+            )
             drawPath(
                 path = path,
-                brush = Brush.linearGradient(listOf(tokens.info, tokens.accentText)),
+                brush = Brush.linearGradient(listOf(tokens.accent, tokens.accentText)),
                 style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
             points.forEachIndexed { index, point ->
                 drawCircle(
-                    color = if (index == points.lastIndex) tokens.accentText else tokens.info,
+                    color = if (index == points.lastIndex) tokens.accentText else tokens.accent,
                     radius = if (index == points.lastIndex) 4.dp.toPx() else 2.5.dp.toPx(),
                     center = point,
                 )
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            scores.forEach { (weekStart, score) ->
+            scores.forEachIndexed { index, (weekStart, score) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        score.toString(),
-                        fontFamily = NumericFont,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.textSecondary,
-                    )
+                    if (index == scores.lastIndex) {
+                        Text(
+                            score.toString(),
+                            fontFamily = NumericFont,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.accentText,
+                            maxLines = 1,
+                        )
+                    }
                     Text(
                         weekStart.dayOfMonth.toString(),
                         fontFamily = NumericFont,

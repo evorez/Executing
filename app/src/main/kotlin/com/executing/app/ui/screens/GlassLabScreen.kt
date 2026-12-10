@@ -65,6 +65,7 @@ import com.executing.app.ui.glass.summarizeFrameTimes
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.ExecutingTokens
 import com.executing.app.ui.theme.GlassTokens
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.Dispatchers
@@ -129,10 +130,10 @@ fun GlassLabScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scroll)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = EvoTokens.ScreenPadding)
             .padding(
-                top = com.executing.app.ui.components.LocalEvoChromeInsets.current.top,
-                bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom + 24.dp,
+                top = EvoTokens.Space8,
+                bottom = EvoTokens.ScrollEndClearance + EvoTokens.Space24,
             ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -340,16 +341,16 @@ private fun GlassSpecimen(
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStripes(mode: SpecimenMode) {
     val stripeWidth = 12.dp.toPx()
-    val grey = listOf(Color(0xFFF4F4F4), Color(0xFF101014))
+    val grey = listOf(EvoTokens.SpecimenGreyLight, EvoTokens.SpecimenGreyDark)
     val colour = listOf(
-        Color(0xFFFF3B30),
-        Color(0xFF00C7BE),
-        Color(0xFFFFCC00),
-        Color(0xFF5E5CE6),
-        Color(0xFF34C759),
-        Color(0xFFFF2D92),
+        EvoTokens.SpecimenRed,
+        EvoTokens.SpecimenTeal,
+        EvoTokens.SpecimenYellow,
+        EvoTokens.SpecimenIndigo,
+        EvoTokens.SpecimenGreen,
+        EvoTokens.SpecimenPink,
     )
-    drawRect(color = if (mode == SpecimenMode.BLUR) grey[1] else Color(0xFF101014))
+    drawRect(color = if (mode == SpecimenMode.BLUR) grey[1] else EvoTokens.SpecimenGreyDark)
     var x = 0f
     var index = 0
     while (x < size.width) {
@@ -422,13 +423,13 @@ private fun ScrollFrameSpecimen() {
                             Modifier
                                 .fillMaxWidth()
                                 .height(44.dp)
-                                .background(if (index % 2 == 0) Color(0xFF1C1C22) else Color(0xFFE8E8EC))
+                                .background(if (index % 2 == 0) EvoTokens.SpecimenRowDark else EvoTokens.SpecimenRowLight)
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 "SCROLL ROW ${index + 1} · moving content beneath the active pill",
-                                color = if (index % 2 == 0) Color(0xFFF2F2F4) else Color(0xFF101014),
+                                color = if (index % 2 == 0) EvoTokens.SpecimenTextDark else EvoTokens.SpecimenGreyDark,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 8.dp),

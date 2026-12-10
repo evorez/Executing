@@ -52,6 +52,7 @@ import com.executing.app.ExecutingApplication
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
 import com.executing.app.data.AppContainer
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
@@ -77,10 +78,19 @@ fun LedgerPaletteColor(tone: PillTone): Color {
 @Composable
 fun BlockTagColor(tag: String): Color {
     val palette = LocalLedgerPalette.current
-    val dark = LocalExecutingTokens.current.isDark
+    val tokens = LocalExecutingTokens.current
+    val dark = tokens.isDark
+    val evorez = tokens.theme == com.executing.app.core.UiTheme.EVOREZ_DARK ||
+        (tokens.theme == com.executing.app.core.UiTheme.AUTO && dark)
     return when (BlockColorTag.from(tag)) {
         BlockColorTag.ROUTINE -> palette.mint
-        BlockColorTag.PERSONAL -> if (dark) Color(0xFF4A4224) else Color(0xFFF1E3B8)
+        BlockColorTag.PERSONAL -> if (evorez) {
+            EvoTokens.BlockPersonal
+        } else if (dark) {
+            EvoTokens.LegacyPersonalDark
+        } else {
+            EvoTokens.LegacyPersonalLight
+        }
         BlockColorTag.DEEP_WORK -> palette.sky
         BlockColorTag.BREAK -> palette.peach
         BlockColorTag.CREATIVE -> palette.cyan
@@ -341,7 +351,7 @@ fun WaterDroplet(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalExecutingTokens.current
-    val fillColor = tokens.info
+    val fillColor = tokens.accent
     val outline = tokens.textPrimary
     androidx.compose.foundation.Canvas(modifier = modifier.size(27.dp, 33.dp)) {
         val w = size.width

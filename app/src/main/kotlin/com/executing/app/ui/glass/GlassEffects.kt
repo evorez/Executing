@@ -63,6 +63,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
 import com.executing.app.ui.theme.ExecutingTokens
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -183,8 +184,8 @@ fun AmbientBackground(
     val accent = tokens.accent
     val evorez = tokens.theme == com.executing.app.core.UiTheme.EVOREZ_DARK ||
         (tokens.theme == com.executing.app.core.UiTheme.AUTO && tokens.isDark)
-    val secondary = if (tokens.isDark) Color(0xFF245C70) else Color(0xFFB9D9FF)
-    val tertiary = if (tokens.isDark) Color(0xFF174A43) else Color(0xFFD5EEE6)
+    val secondary = if (tokens.isDark) EvoTokens.AmbientDarkSecondary else EvoTokens.AmbientLightSecondary
+    val tertiary = if (tokens.isDark) EvoTokens.AmbientDarkTertiary else EvoTokens.AmbientLightTertiary
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -216,7 +217,7 @@ fun AmbientBackground(
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFF2B2B33).copy(alpha = 0.20f),
+                                    EvoTokens.AmbientNeutralGlow.copy(alpha = 0.20f),
                                     Color.Transparent,
                                 ),
                                 center = Offset(size.width * 0.08f, size.height * 0.82f),
@@ -342,7 +343,7 @@ fun Modifier.floatingGlass(
     val tintAmount = tokens.glass.tintAlpha.coerceIn(0f, 1f)
     val tint = when {
         tintAmount <= 0.001f -> Color.Transparent
-        tokens.isDark -> Color(0xFF16161C).copy(
+        tokens.isDark -> EvoTokens.GlassDarkTint.copy(
             alpha = (tintAmount * 0.55f).coerceIn(0.16f, 0.50f),
         )
         else -> Color.White.copy(

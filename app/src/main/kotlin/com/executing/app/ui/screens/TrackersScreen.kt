@@ -5,6 +5,7 @@ package com.executing.app.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,6 +14,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -62,7 +65,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.MoodLabelSet
 import com.executing.app.core.MoodLabels
@@ -79,6 +81,8 @@ import com.executing.app.ui.components.Chip
 import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoMonthNavigator
 import com.executing.app.ui.components.EvoSectionCard
+import com.executing.app.ui.components.EvoEmptyTrend
+import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
@@ -86,6 +90,7 @@ import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.WaterDroplet
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LedgerPalette
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
@@ -102,6 +107,8 @@ fun TrackersScreen(
     container: AppContainer = ledgerContainer(),
     modifier: Modifier = Modifier,
     onOpenCalendar: () -> Unit = {},
+    /** -1 = all; 2 = Mood, 3 = Body (sleep + water). */
+    visibleSection: Int = -1,
 ) {
     val dao = container.database.dao()
     val tokens = LocalExecutingTokens.current
@@ -116,10 +123,10 @@ fun TrackersScreen(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
+                .padding(horizontal = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
         ) {
             EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(EvoTokens.Space8))
             BlankLoadingCard()
         }
         return
@@ -147,16 +154,15 @@ fun TrackersScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
     ) {
         EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(EvoTokens.Space8))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+                .verticalScroll(rememberScrollState()),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(value = moodAverage, caption = "avg mood", modifier = Modifier.weight(1f))
@@ -180,6 +186,7 @@ fun TrackersScreen(
                 Spacer(Modifier.height(12.dp))
             }
 
+            if (visibleSection == -1 || visibleSection == 2) {
             EvoSectionCard(
                 title = "Mood",
                 subtitle = "Monthly average: ${averageMoodLevel?.let { "${it.emoji} " } ?: ""}$moodAverage / $moodMax",
@@ -202,7 +209,7 @@ fun TrackersScreen(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                     EvoButton("Edit raw labels", { showMoodLabels = true })
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 MoodChart(
                     month = month,
                     levels = moodLevels,
@@ -216,6 +223,8 @@ fun TrackersScreen(
                     color = tokens.textSecondary,
                 )
             }
+            }
+            if (visibleSection == -1 || visibleSection == 3) {
             Spacer(Modifier.height(12.dp))
 
             EvoSectionCard(
@@ -276,10 +285,11 @@ fun TrackersScreen(
                         onTap = { day -> scope.launch { container.repository.incrementWater(day) } },
                         onLongPress = { waterDay = it },
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(EvoTokens.Space8))
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
         }
     }
 
@@ -375,8 +385,13 @@ private fun MoodChart(
     var highlightedDay by remember(month) {
         mutableStateOf(if (YearMonth.from(today) == month) todayEpoch else null)
     }
+    val moodPoints = moodPointsForMonth(month, notes, max)
+    if (moodPoints.isEmpty()) {
+        EmptyChartDays(month = month, geometryId = "mood-empty", onDayTap = onDayTap)
+        return
+    }
     val scrollState = rememberChartScroll(month, cellWidth)
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().evoGeometry("mood-chart")) {
         Column(Modifier.width(axisWidth).height(chartHeight)) {
             levels.forEach { level ->
                 MoodAxisLabel(level = level, modifier = Modifier.weight(1f))
@@ -424,8 +439,8 @@ private fun MoodChart(
                 }
                 levels.forEachIndexed { row, level ->
                     drawRect(
-                        color = moodBandColor(level.band, palette).copy(
-                            alpha = if (tokens.isDark) 0.22f else 0.34f,
+                        color = moodBandColor(level.band, tokens).copy(
+                            alpha = if (tokens.isDark) 0.22f else 0.20f,
                         ),
                         topLeft = Offset(0f, row * bandHeight),
                         size = Size(size.width, bandHeight),
@@ -451,7 +466,7 @@ private fun MoodChart(
                         1.dp.toPx(),
                     )
                 }
-                val points = moodPointsForMonth(month, notes, max).map { (day, score) ->
+                val points = moodPoints.map { (day, score) ->
                     val y = size.height - ((score - 1 + 0.5f) / max) * size.height
                     Offset((day - 0.5f) * cell, y)
                 }
@@ -465,6 +480,18 @@ private fun MoodChart(
                             cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
                         }
                     }
+                    val area = Path().apply {
+                        addPath(path)
+                        lineTo(points.last().x, size.height)
+                        lineTo(points.first().x, size.height)
+                        close()
+                    }
+                    drawPath(
+                        area,
+                        brush = Brush.verticalGradient(
+                            listOf(tokens.accent.copy(alpha = 0.28f), tokens.accent.copy(alpha = 0.02f)),
+                        ),
+                    )
                     drawPath(
                         path,
                         color = tokens.accentText,
@@ -477,6 +504,41 @@ private fun MoodChart(
                 }
             }
             ChartDayLabels(days = days, cellWidth = cellWidth, chartWidth = chartWidth)
+        }
+    }
+}
+
+
+/** Empty charts show no axes/grid, but retain accessible day targets for logging. */
+@Composable
+private fun EmptyChartDays(
+    month: YearMonth,
+    geometryId: String,
+    onDayTap: (Long) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    Column(Modifier.fillMaxWidth()) {
+        EvoEmptyTrend(geometryId = geometryId)
+        Spacer(Modifier.height(EvoTokens.Space8))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            for (day in 1..month.lengthOfMonth()) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(EvoTokens.ControlRadius))
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                            onDayTap(month.atDay(day).toEpochDay())
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        day.toString(),
+                        fontFamily = NumericFont,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.textSecondary,
+                    )
+                }
+            }
         }
     }
 }
@@ -499,7 +561,7 @@ private fun MoodAxisLabel(level: MoodScale.Level, modifier: Modifier = Modifier)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             InfoTooltip(text = level.label, showOnTap = true) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(level.emoji, fontSize = 15.sp)
+                    Text(level.emoji, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.width(3.dp))
                     Text(level.score.toString(), fontFamily = NumericFont, style = MaterialTheme.typography.labelMedium)
                 }
@@ -517,13 +579,13 @@ private fun MoodAxisLabel(level: MoodScale.Level, modifier: Modifier = Modifier)
     }
 }
 
-private fun moodBandColor(band: MoodScale.Band, palette: LedgerPalette): Color = when (band) {
-    MoodScale.Band.MINT -> palette.mint
-    MoodScale.Band.CYAN -> palette.cyan
-    MoodScale.Band.SKY -> palette.sky
-    MoodScale.Band.PEACH -> palette.peach
-    MoodScale.Band.PINK -> palette.pink
-    MoodScale.Band.LAVENDER -> palette.lavender
+private fun moodBandColor(band: MoodScale.Band, tokens: com.executing.app.ui.theme.ExecutingTokens): Color = when (band) {
+    MoodScale.Band.MINT -> tokens.accent.copy(alpha = 0.30f)
+    MoodScale.Band.CYAN -> tokens.accent.copy(alpha = 0.24f)
+    MoodScale.Band.SKY -> tokens.accent.copy(alpha = 0.18f)
+    MoodScale.Band.PEACH -> tokens.accent.copy(alpha = 0.12f)
+    MoodScale.Band.PINK -> tokens.accent.copy(alpha = 0.07f)
+    MoodScale.Band.LAVENDER -> tokens.accent.copy(alpha = 0.04f)
 }
 
 @Composable
@@ -595,8 +657,12 @@ private fun SleepChart(
     var highlightedDay by remember(month) {
         mutableStateOf(if (YearMonth.from(today) == month) todayEpoch else null)
     }
+    if (notes.none { it.sleepHours != null }) {
+        EmptyChartDays(month = month, geometryId = "sleep-empty", onDayTap = onDayTap)
+        return
+    }
     val scrollState = rememberChartScroll(month, cellWidth)
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().evoGeometry("sleep-chart")) {
         Column(
             Modifier.width(36.dp).height(chartHeight),
             verticalArrangement = Arrangement.SpaceBetween,

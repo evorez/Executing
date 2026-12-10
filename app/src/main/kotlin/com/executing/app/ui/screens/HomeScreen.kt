@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -78,14 +80,16 @@ import com.executing.app.data.HabitLogEntity
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.DeltaPill
+import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.ProgressRing
 import com.executing.app.ui.components.SectionTitle
 import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
-import com.executing.app.ui.glass.l3Glass
 import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.delay
@@ -122,15 +126,14 @@ fun HomeScreen(
     val noteReady = noteState.readyState()
     val goalsReady = goalsState.readyState()
     if (habitsReady == null || logsReady == null || noteReady == null || goalsReady == null) {
-        val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
         Column(
             modifier
                 .fillMaxSize()
                 .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = chrome.top + 10.dp,
-                    bottom = chrome.bottom,
+                    start = EvoTokens.ScreenPadding,
+                    end = EvoTokens.ScreenPadding,
+                    top = EvoTokens.Space8,
+                    bottom = EvoTokens.ScrollEndClearance,
                 ),
         ) {
             BlankLoadingCard()
@@ -170,6 +173,13 @@ fun HomeScreen(
     var cellEditor by remember { mutableStateOf<CellEditorState?>(null) }
     val haptic = LocalHapticFeedback.current
     val tokens = LocalExecutingTokens.current
+    // U2: the zero-habit Start Here card is a first-emission affordance, not a
+    // permanent empty-state replacement. It retires only when the ledger emits
+    // a habit; cancelling the Add Habit dialog therefore keeps the card.
+    var startHerePending by rememberSaveable { mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(habits.isNotEmpty()) {
+        if (habits.isNotEmpty()) startHerePending = false
+    }
 
     fun onHabitTap(habit: HabitEntity) {
         if (habit.cellMode == HabitCellMode.TIME_OR_VALUE && habit.valueFirst) {
@@ -193,19 +203,23 @@ fun HomeScreen(
         }
     }
 
-    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = chrome.top + 10.dp,
-            bottom = chrome.bottom,
+            start = EvoTokens.ScreenPadding,
+            end = EvoTokens.ScreenPadding,
+            top = EvoTokens.Space8,
+            bottom = 0.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(EvoTokens.SectionGap),
     ) {
         item(key = "home-greeting") {
-            Column(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .evoGeometry("home-greeting"),
+            ) {
                 Text(
                     text = "${evorezGreeting(now.hour)}.",
                     style = MaterialTheme.typography.headlineSmall,
@@ -223,6 +237,45 @@ fun HomeScreen(
                 )
             }
         }
+        if (startHerePending && habits.isEmpty()) {
+            item(key = "home-start-here") {
+                EvoCard(modifier = Modifier.evoGeometry("home-start-here")) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(
+                            "Start here",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = tokens.textPrimary,
+                        )
+                        Spacer(Modifier.height(EvoTokens.Space8))
+                        Text(
+                            "Load the Discipline Template or add one habit to begin your ledger.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.textSecondary,
+                        )
+                        Spacer(Modifier.height(EvoTokens.Space12))
+                        Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space12)) {
+                            EvoButton(
+                                text = "Discipline Template",
+                                onClick = {
+                                    scope.launch { container.repository.seedFullDisciplineTemplate() }
+                                },
+                                primary = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .evoGeometry("home-start-template"),
+                            )
+                            EvoButton(
+                                text = "Add Habit",
+                                onClick = { showAddHabit = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .evoGeometry("home-start-add-habit"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
         item(key = "home-hero") {
             EvorezMountainHero()
         }
@@ -231,7 +284,7 @@ fun HomeScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ProgressRing(
                         progress = todayProgress.fraction,
-                        diameter = 92.dp,
+                        diameter = EvoTokens.ProgressRingDiameter,
                         strokeWidth = 8.dp,
                     ) {
                         Text(
@@ -265,7 +318,7 @@ fun HomeScreen(
             }
         }
         item(key = "home-stat-tiles") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
                 StatTile(
                     value = "$streak",
                     caption = "Day Streak",
@@ -289,7 +342,8 @@ fun HomeScreen(
                 )
             }
         }
-        item(key = "home-habits-title") {
+        val showStartHere = startHerePending && habits.isEmpty()
+        if (!showStartHere) item(key = "home-habits-title") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle("Today's habits", modifier = Modifier.weight(1f))
                 TextButton(onClick = onOpenHabits, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -297,7 +351,7 @@ fun HomeScreen(
                 }
             }
         }
-        item(key = "home-habit-list") {
+        if (!showStartHere) item(key = "home-habit-list") {
             EvoCard(contentPadding = 0.dp) {
                 if (activeToday.isEmpty()) {
                     Column(
@@ -340,7 +394,7 @@ fun HomeScreen(
                                     Modifier
                                         .fillMaxWidth()
                                         .height(1.dp)
-                                        .padding(horizontal = 14.dp)
+                                        .padding(horizontal = EvoTokens.Space16)
                                         .background(tokens.hairline),
                                 )
                             }
@@ -352,8 +406,8 @@ fun HomeScreen(
         item(key = "home-quick-actions") {
             Column(Modifier.fillMaxWidth()) {
                 SectionTitle("Quick Actions")
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(EvoTokens.Space8))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
                     QuickAction(
                         label = "Add habit",
                         icon = LucideIcons.Plus,
@@ -405,7 +459,9 @@ fun HomeScreen(
                 onEdit = { editMantra = true },
             )
         }
-        item(key = "home-bottom-space") { Spacer(Modifier.height(8.dp)) }
+        item(key = "home-bottom-space") {
+            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("home-end"))
+        }
     }
 
     if (showMood) {
@@ -503,18 +559,18 @@ private fun TodayHabitRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 58.dp)
+            .heightIn(min = EvoTokens.HomeHabitRowHeight)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
             .semantics { contentDescription = description }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = EvoTokens.Space16, vertical = EvoTokens.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(habit.icon, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.size(11.dp))
+        Spacer(Modifier.size(EvoTokens.CardGap))
         Column(Modifier.weight(1f)) {
             Text(
                 habit.title,
@@ -539,14 +595,14 @@ private fun TodayHabitRow(
                 .size(34.dp)
                 .background(
                     if (log == null) tokens.cardElevated else statusColor.copy(alpha = 0.13f),
-                    RoundedCornerShape(10.dp),
+                    RoundedCornerShape(EvoTokens.ControlRadius),
                 ),
             contentAlignment = Alignment.Center,
         ) {
             if (statusText.isEmpty()) {
                 Box(
                     Modifier
-                        .size(10.dp)
+                        .size(EvoTokens.Space8)
                         .background(tokens.hairline, RoundedCornerShape(999.dp)),
                 )
             } else {
@@ -579,7 +635,7 @@ private fun QuickAction(
             .heightIn(min = 86.dp)
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick),
-        contentPadding = 10.dp,
+        contentPadding = EvoTokens.Space8,
     ) {
         Column(
             Modifier.fillMaxWidth(),
@@ -607,8 +663,9 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(178.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(EvoTokens.HeroHeight)
+            .clip(RoundedCornerShape(EvoTokens.HeroRadius))
+            .evoGeometry("home-hero")
             .background(tokens.card)
             .semantics { contentDescription = "Mountain ridges beneath a red sun" },
     ) {
@@ -616,10 +673,25 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
             val w = size.width
             val h = size.height
             drawRect(tokens.card)
+            val sunCenter = Offset(w * 0.76f, h * 0.29f)
+            val sunRadius = h * 0.16f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        tokens.accent.copy(alpha = 0.48f),
+                        tokens.accent.copy(alpha = 0.14f),
+                        Color.Transparent,
+                    ),
+                    center = sunCenter,
+                    radius = sunRadius * 2.1f,
+                ),
+                radius = sunRadius * 2.1f,
+                center = sunCenter,
+            )
             drawCircle(
                 color = tokens.accent,
-                radius = h * 0.19f,
-                center = Offset(w * 0.76f, h * 0.31f),
+                radius = sunRadius,
+                center = sunCenter,
             )
             val back = Path().apply {
                 moveTo(0f, h * 0.79f)
@@ -636,6 +708,33 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
                 close()
             }
             drawPath(back, tokens.cardElevated)
+            drawPath(
+                back,
+                brush = Brush.linearGradient(
+                    listOf(tokens.accentText.copy(alpha = 0.42f), Color.Transparent),
+                ),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            val middle = Path().apply {
+                moveTo(0f, h * 0.84f)
+                lineTo(w * 0.20f, h * 0.59f)
+                lineTo(w * 0.36f, h * 0.79f)
+                lineTo(w * 0.57f, h * 0.48f)
+                lineTo(w * 0.73f, h * 0.76f)
+                lineTo(w * 0.88f, h * 0.60f)
+                lineTo(w, h * 0.80f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(middle, tokens.surface)
+            drawPath(
+                middle,
+                brush = Brush.linearGradient(
+                    listOf(tokens.accentText.copy(alpha = 0.32f), Color.Transparent),
+                ),
+                style = Stroke(width = 1.dp.toPx()),
+            )
             val front = Path().apply {
                 moveTo(0f, h * 0.89f)
                 lineTo(w * 0.16f, h * 0.66f)
@@ -649,6 +748,13 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
                 close()
             }
             drawPath(front, tokens.background)
+            drawPath(
+                front,
+                brush = Brush.linearGradient(
+                    listOf(tokens.accentText.copy(alpha = 0.24f), Color.Transparent),
+                ),
+                style = Stroke(width = 1.dp.toPx()),
+            )
         }
         Text(
             "EXECUTE THE DAY",
@@ -677,20 +783,17 @@ private fun MoodCheckInSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
+        containerColor = tokens.card,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .l3Glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), lens = false),
-        ) {
-        Column(
-            Modifier
+        EvoCard(
+            modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 18.dp),
+            contentPadding = 16.dp,
         ) {
+        Column(Modifier.fillMaxWidth()) {
             Text(
                 "How are you feeling?",
                 style = MaterialTheme.typography.titleLarge,
@@ -713,7 +816,7 @@ private fun MoodCheckInSheet(
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (selected) tokens.accent.copy(alpha = 0.18f) else tokens.cardElevated)
                         .clickable(role = Role.Button) { onSelect(level.score) }
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = EvoTokens.Space16),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(level.emoji, style = MaterialTheme.typography.titleLarge)
@@ -832,7 +935,7 @@ private fun MantraEditorDialog(
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 Text("Notebook presets", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(6.dp))
                 PresetQuotes.ALL.forEach { preset ->

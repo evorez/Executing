@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,16 +42,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.content.pm.PackageManager
 import android.os.Build
-import com.executing.app.core.AccentPresets
-import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
-import com.executing.app.ui.glass.l1Glass
-import com.executing.app.ui.glass.l2Glass
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalDisplayFontFamily
+import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
 
@@ -85,16 +82,16 @@ fun CustomizeScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = EvoTokens.ScreenPadding)
             .padding(
-                top = com.executing.app.ui.components.LocalEvoChromeInsets.current.top,
-                bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom + 32.dp,
+                top = EvoTokens.Space8,
+                bottom = EvoTokens.ScrollEndClearance + EvoTokens.Space32,
             ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             "Customize",
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.displaySmall,
             fontFamily = LocalDisplayFontFamily.current,
             color = tokens.textPrimary,
         )
@@ -118,13 +115,6 @@ fun CustomizeScreen(
                 selected = settings.theme,
                 label = UiTheme::label,
                 onSelect = { theme -> onUpdate { it.copy(theme = theme) } },
-            )
-        }
-
-        CustomizeSection("Accent", "Emerald is home base. Every accent keeps readable foreground contrast.") {
-            AccentGrid(
-                selected = settings.accentArgb,
-                onSelect = { accent -> onUpdate { it.copy(accentArgb = accent) } },
             )
         }
 
@@ -159,42 +149,13 @@ fun CustomizeScreen(
             )
         }
 
-        CustomizeSection("Typography", "Space Grotesk display, Inter body and JetBrains Mono numerals by default.") {
-            ChoiceRows(
-                values = AppFontStyle.choices,
-                selected = settings.fontFamily,
-                label = AppFontStyle::label,
-                onSelect = { font -> onUpdate { it.copy(fontFamily = font) } },
-            )
-            Spacer(Modifier.height(10.dp))
+        CustomizeSection("Typography", "Space Grotesk display, Inter body and JetBrains Mono numerals. Bundled families only.") {
             ChoiceRows(
                 values = AppTextSize.choices,
                 selected = textSizeFor(settings.fontScale),
                 label = AppTextSize::label,
                 onSelect = { size -> onUpdate { it.copy(fontScale = AppTextSize.factor(size)) } },
             )
-        }
-
-        CustomizeSection("Ambient background", "Static radial glows only. Hidden animation work is avoided.") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Show ambient glow", color = tokens.textPrimary)
-                    Text(
-                        "Turn off for a pure, flat backdrop.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.textMuted,
-                    )
-                }
-                Switch(
-                    checked = settings.ambientBackground,
-                    onCheckedChange = { enabled -> onUpdate { it.copy(ambientBackground = enabled) } },
-                )
-            }
         }
 
         Text(
@@ -267,13 +228,7 @@ private fun LivePreview(
     effectiveGlassQuality: String,
 ) {
     val tokens = LocalExecutingTokens.current
-    val shape = RoundedCornerShape(tokens.radii.large)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .l2Glass(shape)
-            .padding(20.dp),
-    ) {
+    EvoCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -314,11 +269,8 @@ private fun LivePreview(
 @Composable
 private fun PreviewStat(value: String, label: String, modifier: Modifier = Modifier) {
     val tokens = LocalExecutingTokens.current
-    Column(
-        modifier = modifier
-            .l1Glass(RoundedCornerShape(tokens.radii.small))
-            .padding(horizontal = 10.dp, vertical = 12.dp),
-    ) {
+    EvoCard(modifier = modifier, contentPadding = 12.dp) {
+        Column(Modifier.fillMaxWidth()) {
         Text(
             value,
             fontFamily = NumericFont,
@@ -332,6 +284,7 @@ private fun PreviewStat(value: String, label: String, modifier: Modifier = Modif
             color = tokens.textSecondary,
             maxLines = 1,
         )
+        }
     }
 }
 
@@ -343,12 +296,8 @@ private fun CustomizeSection(
     content: @Composable () -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .l2Glass(RoundedCornerShape(tokens.radii.medium))
-            .padding(16.dp),
-    ) {
+    EvoCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+        Column(Modifier.fillMaxWidth()) {
         Text(
             title,
             modifier = if (onTitleTap == null) {
@@ -373,6 +322,7 @@ private fun CustomizeSection(
         )
         Spacer(Modifier.height(12.dp))
         content()
+        }
     }
 }
 
@@ -407,60 +357,8 @@ private fun ChoiceRows(
     }
 }
 
-@Composable
-private fun AccentGrid(
-    selected: Long,
-    onSelect: (Long) -> Unit,
-) {
-    val tokens = LocalExecutingTokens.current
-    AccentPresets.all.chunked(4).forEachIndexed { index, row ->
-        if (index > 0) Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { (name, argb) ->
-                val isSelected = argb == selected
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(CircleShape)
-                        .background(Color(argb))
-                        .border(
-                            width = if (isSelected) 3.dp else 1.dp,
-                            color = if (isSelected) tokens.textPrimary else tokens.hairline,
-                            shape = CircleShape,
-                        )
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = { onSelect(argb) },
-                        )
-                        .semantics { contentDescription = "$name accent" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isSelected) {
-                        Icon(
-                            LucideIcons.Check,
-                            contentDescription = null,
-                            tint = if (Color(argb).luminance() > 0.18f) Color.Black else Color.White,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun textSizeFor(scale: Float): String = when {
     scale <= 0.95f -> AppTextSize.COMPACT
     scale >= 1.075f -> AppTextSize.LARGE
     else -> AppTextSize.DEFAULT
-}
-
-private fun Color.luminance(): Float {
-    fun channel(value: Float): Float {
-        val c = value.toDouble()
-        return if (c <= 0.04045) (c / 12.92).toFloat()
-        else Math.pow((c + 0.055) / 1.055, 2.4).toFloat()
-    }
-    return 0.2126f * channel(red) + 0.7152f * channel(green) + 0.0722f * channel(blue)
 }

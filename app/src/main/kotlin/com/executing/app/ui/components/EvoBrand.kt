@@ -1,33 +1,33 @@
 package com.executing.app.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -37,8 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.executing.app.ui.glass.l1Glass
-import com.executing.app.ui.glass.l3Glass
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalDisplayFontFamily
@@ -70,7 +68,7 @@ fun EvoLogoMark(modifier: Modifier = Modifier) {
     Image(
         imageVector = mark,
         contentDescription = "EVOREZ mark",
-        modifier = modifier.size(34.dp),
+        modifier = modifier.size(28.dp).evoGeometry("evo-logo"),
     )
 }
 
@@ -90,72 +88,99 @@ fun ExecutingWordmark(
         color = color,
         fontFamily = LocalDisplayFontFamily.current,
         fontWeight = FontWeight.Bold,
-        fontSize = MaterialTheme.typography.titleLarge.fontSize,
-        letterSpacing = 2.2.sp,
+        fontSize = EvoTokens.TitleSize.sp,
+        lineHeight = EvoTokens.TitleLineHeight.sp,
+        letterSpacing = 2.sp,
         maxLines = 1,
     )
 }
 
+/** L2: 40dp circular, clipped action with a hairline; outer 48dp touch target. */
+@Composable
+fun EvoHeaderAction(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    geometryId: String = "evo-header-action",
+) {
+    val tokens = LocalExecutingTokens.current
+    Box(
+        modifier = modifier
+            .size(EvoTokens.TouchTarget)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(EvoTokens.TopBarActionSize)
+                .evoGeometry(geometryId)
+                .clip(CircleShape)
+                .background(tokens.cardElevated, CircleShape)
+                .border(1.dp, tokens.hairline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (active) tokens.accentText else tokens.textSecondary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Solid reserved top bar. The root Scaffold places this below the status bar. */
 @Composable
 fun EvoBrandTopBar(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
     settingsOpen: Boolean = false,
-    scrolled: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") scrolled: Boolean = false,
 ) {
     val tokens = LocalExecutingTokens.current
-    EvoFloatingHeader(scrolled = scrolled, modifier = modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(if (tokens.isDark) EvoTokens.TopBar else tokens.background),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp),
+                .statusBarsPadding()
+                .height(EvoTokens.TopBarHeight)
+                .background(if (tokens.isDark) EvoTokens.TopBar else tokens.background)
+                .evoGeometry("evo-top-bar")
+                .semantics { contentDescription = "EXECUTING top bar" },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.width(EvoTokens.ScreenPadding))
                 EvoLogoMark()
                 Spacer(Modifier.width(10.dp))
                 ExecutingWordmark()
             }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .l1Glass(CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
-                        contentDescription = if (settingsOpen) "Close Settings" else "Settings",
-                        tint = if (settingsOpen) tokens.accentText else tokens.textSecondary,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EvoFloatingHeader(
-    scrolled: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val progress by animateFloatAsState(
-        targetValue = if (scrolled) 1f else 0f,
-        animationSpec = tween(180),
-        label = "header-glass",
-    )
-    Box(modifier) {
-        if (progress > 0.001f) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = progress }
-                    .l3Glass(RoundedCornerShape(20.dp), lens = false),
+            EvoHeaderAction(
+                icon = if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
+                description = if (settingsOpen) "Close Settings" else "Settings",
+                onClick = onSettings,
+                active = settingsOpen,
             )
+            Spacer(Modifier.width(EvoTokens.Space8))
         }
-        content()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.hairline),
+        )
     }
 }
 
@@ -165,25 +190,32 @@ fun EvoCalendarTopBar(
     modifier: Modifier = Modifier,
     onSettings: () -> Unit = {},
     settingsOpen: Boolean = false,
-    scrolled: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") scrolled: Boolean = false,
 ) {
     val tokens = LocalExecutingTokens.current
-    EvoFloatingHeader(scrolled = scrolled, modifier = modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(if (tokens.isDark) EvoTokens.TopBar else tokens.background),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp),
+                .statusBarsPadding()
+                .height(EvoTokens.TopBarHeight)
+                .evoGeometry("evo-top-bar")
+                .semantics { contentDescription = "Calendar top bar" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    LucideIcons.ChevronLeft,
-                    contentDescription = "Back from Calendar",
-                    tint = tokens.textPrimary,
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            Column {
+            Spacer(Modifier.width(EvoTokens.Space4))
+            EvoHeaderAction(
+                icon = LucideIcons.ChevronLeft,
+                description = "Back from Calendar",
+                onClick = onBack,
+                geometryId = "evo-calendar-back",
+            )
+            Spacer(Modifier.width(EvoTokens.Space4))
+            Column(Modifier.weight(1f)) {
                 Text(
                     "Calendar",
                     style = MaterialTheme.typography.titleLarge,
@@ -197,23 +229,22 @@ fun EvoCalendarTopBar(
                     maxLines = 1,
                 )
             }
-            Spacer(Modifier.weight(1f))
             EvoLogoMark()
-            Spacer(Modifier.width(4.dp))
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .l1Glass(CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
-                        contentDescription = if (settingsOpen) "Close Settings" else "Settings",
-                        tint = if (settingsOpen) tokens.accentText else tokens.textSecondary,
-                    )
-                }
-            }
+            Spacer(Modifier.width(EvoTokens.Space4))
+            EvoHeaderAction(
+                icon = if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
+                description = if (settingsOpen) "Close Settings" else "Settings",
+                onClick = onSettings,
+                active = settingsOpen,
+                geometryId = "evo-calendar-settings",
+            )
+            Spacer(Modifier.width(EvoTokens.Space8))
         }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.hairline),
+        )
     }
 }

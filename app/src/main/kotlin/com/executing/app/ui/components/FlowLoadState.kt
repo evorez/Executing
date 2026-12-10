@@ -43,7 +43,7 @@ fun <T> Flow<T>.collectAsLoadState(): State<LoadState<T>> {
 fun BlankLoadingCard(modifier: Modifier = Modifier) {
     val palette = LocalLedgerPalette.current
     Card(
-        modifier = modifier.fillMaxWidth().height(180.dp),
+        modifier = modifier.fillMaxWidth().height(180.dp).evoGeometry("loading-card"),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = palette.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),

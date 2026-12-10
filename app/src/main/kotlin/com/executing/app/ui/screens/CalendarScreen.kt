@@ -52,6 +52,7 @@ import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
 import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
 import java.time.LocalDate
@@ -75,19 +76,18 @@ fun CalendarScreen(
     val habitsReady = habitsState.readyState()
     val logsReady = logsState.readyState()
     if (habitsReady == null || logsReady == null) {
-        val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
         Column(
             modifier
                 .fillMaxSize()
                 .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = chrome.top + 10.dp,
-                    bottom = chrome.bottom,
+                    start = EvoTokens.ScreenPadding,
+                    end = EvoTokens.ScreenPadding,
+                    top = EvoTokens.Space8,
+                    bottom = EvoTokens.ScrollEndClearance,
                 ),
         ) {
             CalendarMonthBar(month = month, onMonthChange = onMonthChange, onToday = { onMonthChange(YearMonth.from(today)) })
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(EvoTokens.CardGap))
             BlankLoadingCard()
         }
         return
@@ -101,16 +101,15 @@ fun CalendarScreen(
     var selectedDate by rememberSaveable(month) { mutableStateOf(today) }
     val tokens = LocalExecutingTokens.current
 
-    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = chrome.top + 10.dp,
-            bottom = chrome.bottom,
+            start = EvoTokens.ScreenPadding,
+            end = EvoTokens.ScreenPadding,
+            top = EvoTokens.Space8,
+            bottom = EvoTokens.ScrollEndClearance,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(EvoTokens.CardGap),
     ) {
         item(key = "calendar-month-bar") {
             CalendarMonthBar(
@@ -162,8 +161,8 @@ fun CalendarScreen(
         item(key = "calendar-summary") {
             Column(Modifier.fillMaxWidth()) {
                 SectionTitle("Monthly Summary")
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(EvoTokens.Space8))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
                     StatTile(
                         value = "${summary.completionPercent}%",
                         caption = "Completion",
@@ -260,7 +259,7 @@ private fun CalendarDayCell(
     Column(
         modifier = modifier
             .heightIn(min = 54.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(EvoTokens.ControlRadius))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .padding(vertical = 3.dp),
@@ -272,7 +271,7 @@ private fun CalendarDayCell(
                 .size(32.dp)
                 .background(
                     if (selected) tokens.accent else androidx.compose.ui.graphics.Color.Transparent,
-                    RoundedCornerShape(10.dp),
+                    RoundedCornerShape(EvoTokens.ControlRadius),
                 ),
             contentAlignment = Alignment.Center,
         ) {

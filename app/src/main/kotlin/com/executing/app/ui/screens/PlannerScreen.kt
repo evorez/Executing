@@ -75,7 +75,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
 import com.executing.app.core.HomeMetrics
@@ -96,6 +95,8 @@ import com.executing.app.ui.components.DebouncedTextField
 import com.executing.app.ui.components.EmptyHint
 import com.executing.app.ui.components.EmptyState
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.EvoEmptyTrend
+import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.EvoCheckbox
 import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.components.MonthPickerPopover
@@ -182,14 +183,13 @@ fun TodayScreen(
         noteReady == null || templatesReady == null || habitsReady == null ||
         weekLogsReady == null || weekNotesReady == null
 
-    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                start = if (compact) 8.dp else 16.dp,
-                end = if (compact) 8.dp else 16.dp,
-                top = chrome.top + 8.dp,
+                start = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding,
+                end = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding,
+                top = EvoTokens.Space8,
             ),
     ) {
         PlannerDateNavigator(
@@ -209,14 +209,14 @@ fun TodayScreen(
             },
             onDateChange = onDateChange,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(EvoTokens.Space8))
         EvoSegmentedControl(
             options = PlannerSection.entries.map { it.label },
             selectedIndex = section,
             onSelect = { section = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().evoGeometry("planner-top"),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(EvoTokens.Space8))
         if (loading) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 BlankLoadingCard()
@@ -517,7 +517,7 @@ private fun MoodContent(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+            .padding(bottom = EvoTokens.ScrollEndClearance),
     ) {
         EvoCard {
             Column(Modifier.fillMaxWidth()) {
@@ -555,7 +555,7 @@ private fun MoodContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 levels.chunked(3).forEach { rowLevels ->
                     Row(
                         Modifier.fillMaxWidth(),
@@ -607,8 +607,12 @@ private fun MoodWeekChart(
         moodChartPoints(weekStart, weekNotes, maxScore)
     }
     val days = remember(weekStart) { plannerWeekDays(weekStart) }
+    if (points.isEmpty()) {
+        EvoEmptyTrend(geometryId = "planner-mood-empty")
+        return
+    }
     val chartHeight = 176.dp
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().evoGeometry("planner-mood-chart")) {
         Column(Modifier.width(32.dp).height(chartHeight)) {
             levels.forEach { level ->
                 Box(
@@ -620,7 +624,7 @@ private fun MoodWeekChart(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(level.emoji, fontSize = 15.sp, maxLines = 1)
+                    Text(level.emoji, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 }
             }
         }
@@ -785,7 +789,7 @@ private fun MoodLevelButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(level.emoji, fontSize = 18.sp, maxLines = 1)
+        Text(level.emoji, style = MaterialTheme.typography.titleLarge, maxLines = 1)
         Text(
             level.score.toString(),
             fontFamily = NumericFont,
@@ -852,7 +856,7 @@ private fun SleepWaterStrip(
                     .height(76.dp)
                     .background(tokens.hairline),
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(EvoTokens.Space16))
             Column(Modifier.weight(1f)) {
                 Text(
                     "WATER",
@@ -901,8 +905,7 @@ private fun PlannerContent(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+            .verticalScroll(rememberScrollState()),
     ) {
         EvoCard {
             Column(Modifier.fillMaxWidth()) {
@@ -916,7 +919,7 @@ private fun PlannerContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip(
                         text = "Load template",
@@ -991,7 +994,7 @@ private fun PlannerContent(
             onAddOtherTask = onAddOtherTask,
             onRollOver = onRollOver,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("planner-end"))
     }
 }
 
@@ -1020,7 +1023,7 @@ private fun PlannerBlockRow(
                 shape = shape,
             )
             .clickable(role = Role.Button, onClick = onEdit)
-            .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
+            .padding(end = EvoTokens.CardGap, top = EvoTokens.Space4, bottom = EvoTokens.Space4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EvoCheckbox(
@@ -1033,7 +1036,7 @@ private fun PlannerBlockRow(
                 .size(8.dp)
                 .background(mutedBlockColor(tag), CircleShape),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(EvoTokens.Space8))
         Column(Modifier.weight(1f)) {
             Text(
                 block.title,
@@ -1069,12 +1072,12 @@ private fun PlannerBlockRow(
 }
 
 private fun mutedBlockColor(tag: BlockColorTag): Color = when (tag) {
-    BlockColorTag.ROUTINE -> Color(0xFF718678)
-    BlockColorTag.PERSONAL -> Color(0xFFA28E5D)
-    BlockColorTag.DEEP_WORK -> Color(0xFF658399)
-    BlockColorTag.BREAK -> Color(0xFFA07B67)
-    BlockColorTag.CREATIVE -> Color(0xFF628F87)
-    BlockColorTag.NIGHT -> Color(0xFF837593)
+    BlockColorTag.ROUTINE -> EvoTokens.BlockRoutine
+    BlockColorTag.PERSONAL -> EvoTokens.BlockPersonal
+    BlockColorTag.DEEP_WORK -> EvoTokens.BlockDeepWork
+    BlockColorTag.BREAK -> EvoTokens.BlockBreak
+    BlockColorTag.CREATIVE -> EvoTokens.BlockCreative
+    BlockColorTag.NIGHT -> EvoTokens.BlockNight
 }
 
 @Composable
@@ -1301,7 +1304,7 @@ private fun JournalContent(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+            .padding(bottom = EvoTokens.ScrollEndClearance),
     ) {
         EvoCard {
             Column(Modifier.fillMaxWidth()) {
@@ -1316,7 +1319,7 @@ private fun JournalContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 DebouncedTextField(
                     value = note?.notesText ?: "",
                     onDebouncedChange = onNotesChange,
@@ -1363,7 +1366,7 @@ private fun JournalMantraCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.textSecondary,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(EvoTokens.Space8))
             Text(
                 text = lifeSimulationText(quote),
                 style = MaterialTheme.typography.titleLarge,
@@ -1423,7 +1426,7 @@ private fun MantraEditorDialog(
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 Text("Notebook presets", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(6.dp))
                 PresetQuotes.ALL.forEach { preset ->

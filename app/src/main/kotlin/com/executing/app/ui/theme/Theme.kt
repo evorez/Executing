@@ -96,23 +96,11 @@ val BodyFont: FontFamily get() = Inter
 val DisplayFont: FontFamily get() = SpaceGrotesk
 val NumericFont: FontFamily get() = JetBrainsMono
 
-private fun bodyFamily(fontStyle: String): FontFamily = when (fontStyle) {
-    AppFontStyle.SYSTEM -> FontFamily.Default
-    AppFontStyle.SERIF -> FontFamily.Serif
-    AppFontStyle.NOTEBOOK -> Handwriting
-    AppFontStyle.SCRIPT -> Script
-    AppFontStyle.TECH_MONO -> JetBrainsMono
-    else -> Inter
-}
+@Suppress("UNUSED_PARAMETER")
+private fun bodyFamily(fontStyle: String): FontFamily = Inter
 
-private fun displayFamily(fontStyle: String): FontFamily = when (fontStyle) {
-    AppFontStyle.SYSTEM -> FontFamily.Default
-    AppFontStyle.SERIF -> FontFamily.Serif
-    AppFontStyle.NOTEBOOK -> Handwriting
-    AppFontStyle.SCRIPT -> Script
-    AppFontStyle.TECH_MONO -> JetBrainsMono
-    else -> SpaceGrotesk
-}
+@Suppress("UNUSED_PARAMETER")
+private fun displayFamily(fontStyle: String): FontFamily = SpaceGrotesk
 
 private fun style(
     family: FontFamily,
@@ -133,18 +121,20 @@ private fun TextStyle.scale(factor: Float): TextStyle = copy(
 
 private fun buildTypography(display: FontFamily, body: FontFamily, factor: Float): Typography {
     val base = Typography(
-        displaySmall = style(display, FontWeight.Bold, 38, 44),
-        headlineMedium = style(display, FontWeight.SemiBold, 28, 34),
-        headlineSmall = style(display, FontWeight.SemiBold, 24, 30),
-        titleLarge = style(display, FontWeight.SemiBold, 20, 26),
-        titleMedium = style(display, FontWeight.SemiBold, 16, 22),
-        titleSmall = style(body, FontWeight.Medium, 14, 20),
-        bodyLarge = style(body, FontWeight.Normal, 16, 24),
-        bodyMedium = style(body, FontWeight.Normal, 14, 21),
-        bodySmall = style(body, FontWeight.Normal, 12, 18),
-        labelLarge = style(body, FontWeight.Medium, 14, 20),
-        labelMedium = style(body, FontWeight.Medium, 12, 16),
-        labelSmall = style(body, FontWeight.Medium, 12, 16),
+        // L6: geometric Display 28 Bold / Title 20 SemiBold / Section 16 SemiBold.
+        displaySmall = style(display, FontWeight.Bold, EvoTokens.DisplaySize, EvoTokens.DisplayLineHeight),
+        headlineMedium = style(NumericFont, FontWeight.Bold, EvoTokens.StatSize, EvoTokens.StatLineHeight),
+        headlineSmall = style(display, FontWeight.Bold, EvoTokens.DisplaySize, EvoTokens.DisplayLineHeight),
+        titleLarge = style(display, FontWeight.SemiBold, EvoTokens.TitleSize, EvoTokens.TitleLineHeight),
+        titleMedium = style(display, FontWeight.SemiBold, EvoTokens.SectionSize, EvoTokens.SectionLineHeight),
+        titleSmall = style(body, FontWeight.Medium, EvoTokens.BodySize, 20),
+        // Inter-like Body 14 Regular / Caption 12.
+        bodyLarge = style(body, FontWeight.Normal, EvoTokens.BodySize, EvoTokens.BodyLineHeight),
+        bodyMedium = style(body, FontWeight.Normal, EvoTokens.BodySize, EvoTokens.BodyLineHeight),
+        bodySmall = style(body, FontWeight.Normal, EvoTokens.CaptionSize, EvoTokens.CaptionLineHeight),
+        labelLarge = style(body, FontWeight.SemiBold, EvoTokens.BodySize, 20),
+        labelMedium = style(body, FontWeight.Medium, EvoTokens.CaptionSize, EvoTokens.CaptionLineHeight),
+        labelSmall = style(body, FontWeight.Medium, EvoTokens.CaptionSize, EvoTokens.CaptionLineHeight),
     )
     if (factor == 1f) return base
     return base.copy(

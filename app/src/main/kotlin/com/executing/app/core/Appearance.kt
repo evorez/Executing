@@ -9,7 +9,9 @@ object AppFontStyle {
     const val SCRIPT = "SCRIPT"
     const val TECH_MONO = "MONO"
 
-    val choices = listOf(MODERN, SYSTEM, SERIF, NOTEBOOK, SCRIPT, TECH_MONO)
+    // Legacy constants remain for backup compatibility, but the redesign uses
+    // one bundled typography system rather than platform/default serif faces.
+    val choices = listOf(MODERN)
 
     fun label(value: String): String = when (value) {
         SYSTEM -> "Android default"

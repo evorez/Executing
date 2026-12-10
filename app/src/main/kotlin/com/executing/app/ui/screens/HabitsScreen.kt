@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.HabitCellMode
 import com.executing.app.core.HabitStats
@@ -77,6 +76,7 @@ import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.Chip
 import com.executing.app.ui.components.EmptyState
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.components.InfoTooltip
 import com.executing.app.ui.components.MonthPickerPopover
@@ -85,6 +85,7 @@ import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
@@ -158,21 +159,21 @@ fun HabitsScreen(
         editorOpen = true
     }
 
-    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(
-                start = if (compact) 8.dp else 16.dp,
-                end = if (compact) 8.dp else 16.dp,
-                top = chrome.top + 8.dp,
+                start = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding,
+                end = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding,
+                top = EvoTokens.Space8,
             ),
     ) {
         HabitsTopBar(
             section = HabitsSection.entries[section],
             onSectionChange = { section = it.ordinal },
+            modifier = Modifier.evoGeometry("habits-top"),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(EvoTokens.Space8))
         if (settingsReady == null || allHabitsReady == null || logsReady == null) {
             BlankLoadingCard()
             return@Column
@@ -303,12 +304,13 @@ fun HabitsScreen(
 private fun HabitsTopBar(
     section: HabitsSection,
     onSectionChange: (HabitsSection) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     EvoSegmentedControl(
         options = HabitsSection.entries.map { it.label },
         selectedIndex = section.ordinal,
         onSelect = { onSectionChange(HabitsSection.entries[it]) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
@@ -340,7 +342,7 @@ private fun DailyGridContent(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+            .padding(bottom = EvoTokens.ScrollEndClearance),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             EvoSegmentedControl(
@@ -358,14 +360,14 @@ private fun DailyGridContent(
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(EvoTokens.Space8))
         if (gridMode == GridMode.WEEK) {
             WeekNavigator(
                 weekStart = weekStart,
                 onWeekStartChange = onWeekStartChange,
                 today = today,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(EvoTokens.Space8))
             if (weekHabits.isEmpty()) {
                 HabitEmptyState(onOpenManage = onOpenManage, onAddStarter = onAddStarter)
             } else {
@@ -399,7 +401,7 @@ private fun DailyGridContent(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(EvoTokens.Space8))
             if (monthHabits.isEmpty()) {
                 HabitEmptyState(onOpenManage = onOpenManage, onAddStarter = onAddStarter)
             } else if (habitViewMode == HabitViewMode.CONTINUOUS) {
@@ -425,7 +427,7 @@ private fun DailyGridContent(
                     onCellClick = onCellClick,
                     onCellLongPress = onCellLongPress,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
                 MonthGridCard(
                     title = "Days ${ranges[1].first}–${ranges[1].last}",
                     range = ranges[1],
@@ -445,6 +447,7 @@ private fun DailyGridContent(
             "Tap: blank → ✓ → ✗ → blank. Long-press a time/value habit to enter compact values.",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textSecondary,
+            modifier = Modifier.evoGeometry("habits-end"),
         )
     }
 }
@@ -533,120 +536,172 @@ private fun WeekHabitGrid(
     val logsByKey = remember(logs) { logs.associateBy { it.habitId to it.epochDay } }
     val todayEpoch = LocalDate.now().toEpochDay()
     val leftWidth = if (compact) 88.dp else 108.dp
-    val headerHeight = 58.dp
-    val rowHeight = 66.dp
+    val summaryWidth = EvoTokens.GridSummaryWidth
+    val cellWidth = EvoTokens.GridCellWidth
+    val rowHeight = EvoTokens.HabitRowHeight
+    val gridWidth = cellWidth * days.size
+    val tableHeight = rowHeight * (habits.size + 1)
+    val scrollState = rememberScrollState()
     EvoCard(contentPadding = 0.dp) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cellWidth = ((maxWidth - leftWidth) / 7f).coerceAtLeast(28.dp)
-            val tableHeight = headerHeight + rowHeight * habits.size
-            Box(Modifier.fillMaxWidth().height(tableHeight)) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(Modifier.fillMaxWidth().height(headerHeight)) {
+        Box(Modifier.fillMaxWidth().height(tableHeight)) {
+            Row(Modifier.fillMaxSize()) {
+                // S4: sticky habit labels remain visible while the day columns scroll.
+                Column(
+                    Modifier
+                        .width(leftWidth)
+                        .fillMaxHeight()
+                        .evoGeometry("habits-sticky-labels"),
+                ) {
+                    Box(
+                        Modifier
+                            .width(leftWidth)
+                            .height(rowHeight)
+                            .background(tokens.cardElevated)
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            "#  Habit",
+                            fontFamily = NumericFont,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.textSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                    habits.forEachIndexed { index, habit ->
                         Box(
                             Modifier
                                 .width(leftWidth)
-                                .fillMaxHeight()
-                                .background(tokens.cardElevated)
+                                .height(rowHeight)
+                                .background(tokens.card)
                                 .padding(horizontal = 8.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
-                                "Habit",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = tokens.textSecondary,
+                                "${index + 1}. ${habit.icon} ${habit.title}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (habit.isArchived) tokens.textMuted else tokens.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        days.forEach { day ->
-                            val isToday = day.toEpochDay() == todayEpoch
-                            Box(
-                                Modifier
-                                    .width(cellWidth)
-                                    .fillMaxHeight()
-                                    .background(if (isToday) tokens.accent else Color.Transparent),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isToday) tokens.onAccent else tokens.textSecondary,
-                                        maxLines = 1,
-                                    )
-                                    Text(
-                                        day.dayOfMonth.toString(),
-                                        fontFamily = NumericFont,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (isToday) tokens.onAccent else tokens.textPrimary,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
                     }
-                    habits.forEach { habit ->
-                        Row(Modifier.fillMaxWidth().height(rowHeight)) {
-                            Box(
-                                Modifier
-                                    .width(leftWidth)
-                                    .fillMaxHeight()
-                                    .background(tokens.card)
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                Column {
-                                    Text(
-                                        "${habit.icon} ${habit.title}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (habit.isArchived) tokens.textMuted else tokens.textPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (habit.targetHint.isNotBlank()) {
+                }
+                Row(Modifier.weight(1f).horizontalScroll(scrollState)) {
+                    Column(Modifier.width(gridWidth)) {
+                        Row(Modifier.width(gridWidth).height(rowHeight)) {
+                            days.forEach { day ->
+                                val isToday = day.toEpochDay() == todayEpoch
+                                Box(
+                                    Modifier
+                                        .width(cellWidth)
+                                        .height(rowHeight)
+                                        .background(if (isToday) tokens.accent else Color.Transparent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
-                                            habit.targetHint,
+                                            day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = tokens.textSecondary,
+                                            color = if (isToday) tokens.onAccent else tokens.textSecondary,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            day.dayOfMonth.toString(),
+                                            fontFamily = NumericFont,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (isToday) tokens.onAccent else tokens.textPrimary,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
                             }
-                            days.forEach { day ->
-                                val epochDay = day.toEpochDay()
-                                val log = logsByKey[habit.id to epochDay]
-                                HabitCell(
-                                    log = log,
-                                    width = cellWidth,
-                                    height = rowHeight,
-                                    today = epochDay == todayEpoch,
-                                    description = "${habit.title}, ${DateLedger.formatDate(day)}",
-                                    onClick = { onCellClick(habit, epochDay, log) },
-                                    onLongClick = { onCellLongPress(habit, epochDay, log) },
-                                )
+                        }
+                        habits.forEachIndexed { habitIndex, habit ->
+                            Row(Modifier.width(gridWidth).height(rowHeight)) {
+                                days.forEachIndexed { dayIndex, day ->
+                                    val epochDay = day.toEpochDay()
+                                    val log = logsByKey[habit.id to epochDay]
+                                    HabitCell(
+                                        log = log,
+                                        width = cellWidth,
+                                        height = rowHeight,
+                                        today = epochDay == todayEpoch,
+                                        description = "${habit.title}, ${DateLedger.formatDate(day)}",
+                                        geometryId = if (habitIndex == 0 && dayIndex == 0) "habit-cell-first" else null,
+                                        onClick = { onCellClick(habit, epochDay, log) },
+                                        onLongClick = { onCellLongPress(habit, epochDay, log) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Canvas(Modifier.matchParentSize()) {
-                    val stroke = 1.dp.toPx()
-                    val left = leftWidth.toPx()
-                    val cell = cellWidth.toPx()
-                    val row = rowHeight.toPx()
-                    val line = tokens.hairline
-                    drawLine(line, Offset(0f, 0f), Offset(0f, size.height), stroke)
-                    drawLine(line, Offset(left, 0f), Offset(left, size.height), stroke)
-                    drawLine(line, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
-                    for (column in 1 until 7) {
-                        val x = left + column * cell
-                        drawLine(line, Offset(x, 0f), Offset(x, size.height), stroke)
+                // S4: sticky sigma/completion column.
+                Column(
+                    Modifier
+                        .width(summaryWidth)
+                        .fillMaxHeight()
+                        .evoGeometry("habits-sticky-sigma"),
+                ) {
+                    Box(
+                        Modifier
+                            .width(summaryWidth)
+                            .height(rowHeight)
+                            .background(tokens.cardElevated),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Σ", fontFamily = NumericFont, color = tokens.textSecondary)
                     }
-                    val header = headerHeight.toPx()
-                    drawLine(line, Offset(0f, header), Offset(size.width, header), stroke)
-                    for (rowIndex in 1..habits.size) {
-                        val y = header + rowIndex * row
-                        drawLine(line, Offset(0f, y), Offset(size.width, y), stroke)
+                    habits.forEach { habit ->
+                        val done = HabitStats.rowDoneCount(
+                            habit,
+                            logs,
+                            days.first().toEpochDay()..days.last().toEpochDay(),
+                        )
+                        Box(
+                            Modifier
+                                .width(summaryWidth)
+                                .height(rowHeight)
+                                .background(tokens.card),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "$done/${days.size}",
+                                fontFamily = NumericFont,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tokens.textPrimary,
+                                maxLines = 1,
+                            )
+                        }
                     }
+                }
+            }
+            Canvas(Modifier.matchParentSize()) {
+                val stroke = 1.dp.toPx()
+                val left = leftWidth.toPx()
+                val summary = summaryWidth.toPx()
+                val row = rowHeight.toPx()
+                val line = tokens.hairline
+                drawLine(line, Offset(0f, 0f), Offset(0f, size.height), stroke)
+                drawLine(line, Offset(left, 0f), Offset(left, size.height), stroke)
+                val centerRight = (size.width - summary).coerceAtLeast(left)
+                drawLine(line, Offset(centerRight, 0f), Offset(centerRight, size.height), stroke)
+                drawLine(line, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+                if (centerRight > left) {
+                    val scroll = scrollState.value.toFloat()
+                    clipRect(left = left, top = 0f, right = centerRight, bottom = size.height) {
+                        for (column in 1 until days.size) {
+                            val x = left + column * cellWidth.toPx() - scroll
+                            if (x > left && x < centerRight) {
+                                drawLine(line, Offset(x, 0f), Offset(x, size.height), stroke)
+                            }
+                        }
+                    }
+                }
+                for (rowIndex in 0..habits.size) {
+                    val y = rowIndex * row
+                    drawLine(line, Offset(0f, y), Offset(size.width, y), stroke)
                 }
             }
         }
@@ -669,7 +724,7 @@ private fun MonthGridCard(
         Column(Modifier.fillMaxWidth()) {
             Text(
                 title,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = EvoTokens.CardGap, vertical = EvoTokens.Space8),
                 style = MaterialTheme.typography.labelLarge,
                 color = tokens.textSecondary,
             )
@@ -715,7 +770,7 @@ private fun MonthlyProgressFooter(
                     color = if (completion == null) tokens.textSecondary else tokens.accentText,
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(EvoTokens.Space8))
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -800,15 +855,15 @@ private fun HabitTable(
     val tokens = LocalExecutingTokens.current
     val days = range.toList()
     val splitRange = days.size <= 16
-    val cellWidth = if (splitRange) 34.dp else 44.dp
-    val rowHeight = 48.dp
+    val cellWidth = EvoTokens.GridCellWidth
+    val rowHeight = EvoTokens.HabitRowHeight
     val leftWidth = when {
         splitRange && compact -> 76.dp
         splitRange -> 84.dp
         compact -> 104.dp
         else -> 120.dp
     }
-    val summaryWidth = if (splitRange) 36.dp else 44.dp
+    val summaryWidth = EvoTokens.GridSummaryWidth
     val gridWidth = cellWidth * days.size
     val tableHeight = rowHeight * (habits.size + 1)
     val logsByKey = remember(logs) { logs.associateBy { it.habitId to it.epochDay } }
@@ -851,10 +906,7 @@ private fun HabitTable(
                         ) {
                             Text(
                                 "${index + 1}. ${habit.icon} ${habit.title}",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 13.sp,
-                                    lineHeight = 15.sp,
-                                ),
+                                style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 color = if (habit.isArchived) palette.muted else tokens.textPrimary,
@@ -879,7 +931,7 @@ private fun HabitTable(
                                     Text(
                                         day.toString(),
                                         fontFamily = NumericFont,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = if (isToday) tokens.onAccent else tokens.textPrimary,
                                     )
                                 }
@@ -932,7 +984,7 @@ private fun HabitTable(
                         Text(
                             "$done/${days.size}",
                             fontFamily = NumericFont,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = tokens.textPrimary,
                             maxLines = 1,
                         )
@@ -1001,6 +1053,7 @@ private fun HabitCell(
     height: Dp,
     today: Boolean,
     description: String,
+    geometryId: String? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1034,6 +1087,7 @@ private fun HabitCell(
             .width(width)
             .height(height)
             .background(todayColor)
+            .then(if (geometryId != null) Modifier.evoGeometry(geometryId) else Modifier)
             .combinedClickable(
                 role = Role.Button,
                 onClick = {
@@ -1048,7 +1102,11 @@ private fun HabitCell(
         Text(
             text = text,
             fontFamily = NumericFont,
-            fontSize = if (text.length > 3) 12.sp else 14.sp,
+            style = if (text.length > 3) {
+                MaterialTheme.typography.labelSmall
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
             color = ink,
             maxLines = 1,
             textAlign = TextAlign.Center,
@@ -1082,7 +1140,7 @@ private fun OverviewContent(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+            .padding(bottom = EvoTokens.ScrollEndClearance),
     ) {
         MonthNavigator(
             month = month,
@@ -1105,7 +1163,7 @@ private fun OverviewContent(
         } else {
             overview.forEach { row ->
                 OverviewCard(row = row)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EvoTokens.Space8))
             }
         }
     }
@@ -1179,7 +1237,7 @@ private fun ManageContent(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
+            .padding(bottom = EvoTokens.ScrollEndClearance),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Button(
@@ -1195,7 +1253,7 @@ private fun ManageContent(
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(EvoTokens.Space8))
         if (habits.isEmpty()) {
             EmptyState(
                 title = "No habits yet",

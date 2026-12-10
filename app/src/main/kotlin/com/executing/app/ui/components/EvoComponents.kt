@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,8 +46,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
-import com.executing.app.ui.glass.fakeGlass
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.core.DateLedger
 import com.executing.app.ui.icons.LucideIcons
@@ -59,19 +62,17 @@ import java.time.YearMonth
 fun EvoCard(
     modifier: Modifier = Modifier,
     elevated: Boolean = false,
-    contentPadding: Dp = 16.dp,
+    contentPadding: Dp = EvoTokens.CardPadding,
     content: @Composable () -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
     val shape = RoundedCornerShape(EvoTokens.CardRadius)
     val container = if (elevated) tokens.cardElevated else tokens.card
-    val surface = if (tokens.glass.isTranslucent) {
-        Modifier.fakeGlass(shape, tokens)
-    } else {
-        Modifier
-            .background(container, shape)
-            .border(1.dp, tokens.hairline, shape)
-    }
+    // L7/S6: cards are always opaque and token-coloured. The old translucent
+    // fake-glass path is no longer part of the visible design.
+    val surface = Modifier
+        .background(container, shape)
+        .border(1.dp, tokens.hairline, shape)
     Box(
         modifier = modifier
             .clip(shape)
@@ -148,7 +149,7 @@ fun StatTile(
             Text(
                 value,
                 fontFamily = NumericFont,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = tokens.textPrimary,
                 maxLines = 1,
@@ -177,7 +178,7 @@ fun EvoCheckbox(
     val shape = RoundedCornerShape(7.dp)
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(EvoTokens.TouchTarget)
             .clip(CircleShape)
             .clickable(role = Role.Checkbox) { onCheckedChange(!checked) }
             .semantics {
@@ -213,9 +214,11 @@ fun TimeChip(
     val tokens = LocalExecutingTokens.current
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .background(tokens.cardElevated, RoundedCornerShape(999.dp))
             .border(1.dp, tokens.hairline, RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
@@ -308,16 +311,17 @@ fun EvoSegmentedControl(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    geometryPrefix: String? = null,
 ) {
     val tokens = LocalExecutingTokens.current
     val shape = RoundedCornerShape(EvoTokens.ControlRadius)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .height(EvoTokens.SegmentedHeight)
             .background(tokens.surface, shape)
             .border(1.dp, tokens.hairline, shape)
-            .padding(4.dp),
+            .padding(EvoTokens.Space4),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEachIndexed { index, label ->
@@ -326,11 +330,18 @@ fun EvoSegmentedControl(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .fillMaxHeight()
                     .clip(shape)
                     .background(if (selected) tokens.accent else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(index) }
-                    .padding(horizontal = 6.dp, vertical = 9.dp),
+                    .then(
+                        if (geometryPrefix == null) {
+                            Modifier
+                        } else {
+                            Modifier.evoGeometry("$geometryPrefix-$index")
+                        },
+                    )
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -352,7 +363,7 @@ fun EvoSectionCard(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    contentPadding: Dp = 16.dp,
+    contentPadding: Dp = EvoTokens.CardPadding,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -395,7 +406,7 @@ fun EvoButton(
     val contentColor = if (primary) tokens.onAccent else tokens.textPrimary
     Box(
         modifier = modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = EvoTokens.TouchTarget)
             .clip(shape)
             .background(if (enabled) container else container.copy(alpha = 0.45f), shape)
             .border(
@@ -433,7 +444,7 @@ fun EvoWeekNavigator(
     } else {
         "${DateLedger.formatShort(weekStart)} ${weekStart.year} – ${DateLedger.formatShort(weekEnd)} ${weekEnd.year}"
     }
-    EvoCard(modifier = modifier, contentPadding = 4.dp) {
+    EvoCard(modifier = modifier, contentPadding = EvoTokens.Space4) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onWeekStartChange(weekStart.minusWeeks(1)) }) {
                 Icon(LucideIcons.ChevronLeft, contentDescription = "Previous week", tint = tokens.textPrimary)
@@ -469,7 +480,7 @@ fun EvoMonthNavigator(
     onOpenCalendar: (() -> Unit)? = null,
 ) {
     val tokens = LocalExecutingTokens.current
-    EvoCard(modifier = modifier, contentPadding = 4.dp) {
+    EvoCard(modifier = modifier, contentPadding = EvoTokens.Space4) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onMonthChange(month.minusMonths(1)) }) {
                 Icon(LucideIcons.ChevronLeft, contentDescription = "Previous month", tint = tokens.textPrimary)
@@ -491,4 +502,53 @@ fun EvoMonthNavigator(
             }
         }
     }
+}
+
+/** L3/S2: horizontally scrollable, single-line section chips. */
+@Composable
+fun EvoChipRow(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    geometryPrefix: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space8),
+    ) {
+        options.forEachIndexed { index, label ->
+            Chip(
+                text = label,
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                modifier = if (geometryPrefix == null) {
+                    Modifier
+                } else {
+                    Modifier.evoGeometry("$geometryPrefix-$index")
+                },
+            )
+        }
+    }
+}
+
+/** S3: the only chart content rendered when no real day has been logged. */
+@Composable
+fun EvoEmptyTrend(
+    modifier: Modifier = Modifier,
+    geometryId: String? = null,
+) {
+    val tokens = LocalExecutingTokens.current
+    Text(
+        "Log your first day to see your trend",
+        modifier = modifier.then(
+            if (geometryId == null) Modifier else Modifier.evoGeometry(geometryId),
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textSecondary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

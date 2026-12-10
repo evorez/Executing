@@ -333,7 +333,7 @@ private fun AppearanceFolder(
     val summary = listOf(
         UiTheme.label(ui.theme),
         "${GlassQuality.label(activeGlassQuality)} glass",
-        AppFontStyle.label(ui.fontFamily),
+        "Modern typography",
         when {
             ui.fontScale <= 0.95f -> AppTextSize.label(AppTextSize.COMPACT)
             ui.fontScale >= 1.075f -> AppTextSize.label(AppTextSize.LARGE)
@@ -345,8 +345,7 @@ private fun AppearanceFolder(
         scope.launch { container.uiSettings.update(transform) }
     }
 
-    EvoCard(elevated = true, contentPadding = 0.dp) {
-        Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -390,15 +389,6 @@ private fun AppearanceFolder(
                         selected = ui.theme,
                         label = UiTheme::label,
                         onSelect = { theme -> updateUi { it.copy(theme = theme) } },
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-                    AppearanceLabel("Font family")
-                    SettingsChoiceRows(
-                        values = AppFontStyle.choices,
-                        selected = ui.fontFamily,
-                        label = AppFontStyle::label,
-                        onSelect = { font -> updateUi { it.copy(fontFamily = font) } },
                     )
 
                     Spacer(Modifier.height(14.dp))
@@ -483,7 +473,6 @@ private fun AppearanceFolder(
                 }
             }
         }
-    }
 }
 
 @Composable

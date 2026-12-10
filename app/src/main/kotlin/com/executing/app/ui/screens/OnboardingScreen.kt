@@ -1,5 +1,6 @@
 package com.executing.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,11 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.executing.app.data.AppContainer
-import com.executing.app.ui.components.PaperCard
-import com.executing.app.ui.components.PillTone
+import com.executing.app.ui.components.EvoCard
 import com.executing.app.ui.components.ledgerContainer
-import com.executing.app.ui.glass.AmbientBackground
-import com.executing.app.ui.theme.LocalLedgerPalette
+import com.executing.app.ui.theme.EvoTokens
+import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 import kotlinx.coroutines.launch
 
@@ -30,11 +30,15 @@ fun OnboardingScreen(
     container: AppContainer = ledgerContainer(),
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AmbientBackground()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(tokens.background),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -49,19 +53,27 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
+            Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = tokens.textPrimary)
             Spacer(Modifier.height(5.dp))
             Text(
                 "Your private, offline daily execution ledger.",
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
-                color = palette.muted,
+                color = tokens.textSecondary,
             )
             Spacer(Modifier.height(22.dp))
-            PaperCard("Choose your first page", PillTone.SKY) {
+            EvoCard {
+                Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "Choose your first page",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.textPrimary,
+                )
+                Spacer(Modifier.height(EvoTokens.Space8))
                 Text(
                     "One choice, no account, no setup wizard. Everything you choose stays editable and deletable.",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.textSecondary,
                 )
                 Spacer(Modifier.height(14.dp))
                 Button(
@@ -76,7 +88,7 @@ fun OnboardingScreen(
                 Text(
                     "18 numbered habits (Wake up 5:00 AM is value-capable), the full 5:00 AM–11:15 PM 16-block weekday plan, an editable weekend template, weekly output counters and starter ₹ goals. No sample logs are created.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = palette.muted,
+                    color = tokens.textSecondary,
                 )
                 Spacer(Modifier.height(18.dp))
                 Button(
@@ -91,15 +103,16 @@ fun OnboardingScreen(
                 Text(
                     "A completely clean slate: add your own habits, time blocks, counters and goals when you are ready.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = palette.muted,
+                    color = tokens.textSecondary,
                 )
+                }
             }
             Spacer(Modifier.height(16.dp))
             Text(
                 "No network permission · no analytics · no ads · Room + DataStore · JSON export/import owned by you",
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
-                color = palette.muted,
+                color = tokens.textSecondary,
             )
         }
         }

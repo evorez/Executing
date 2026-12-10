@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.UiSettings
@@ -97,36 +96,44 @@ fun resolveExecutingTokens(
         else -> true
     }
     val evorezDark = settings.theme == UiTheme.EVOREZ_DARK || (settings.theme == UiTheme.AUTO && dark)
+    val paper = settings.theme == UiTheme.LIGHT || (settings.theme == UiTheme.AUTO && !dark)
     val background = when {
         evorezDark -> EvoTokens.Background
-        settings.theme == UiTheme.LIGHT -> Color(0xFFF2F5F3)
+        paper -> EvoTokens.PaperBackground
         settings.theme == UiTheme.MIDNIGHT -> Color(0xFF05070A)
         settings.theme == UiTheme.GRAPHITE -> Color(0xFF111418)
-        settings.theme == UiTheme.AUTO -> Color(0xFFF2F5F3)
+        settings.theme == UiTheme.AUTO -> EvoTokens.PaperBackground
         else -> Color(0xFF000000)
     }
-    val accent = Color(settings.accentArgb).let { base ->
-        if (dark) base else base.darkenedForContrast(background)
+    val accent = when {
+        // EVOREZ DARK and Paper Ledger are fixed-red identities. A saved
+        // legacy accent must not leak cyan/blue into the redesigned chrome.
+        evorezDark -> EvoTokens.AccentFill
+        paper -> EvoTokens.AccentFill.darkenedForContrast(background)
+        else -> Color(settings.accentArgb).let { base ->
+            if (dark) base else base.darkenedForContrast(background)
+        }
     }
     val accentText = when {
-        !evorezDark -> accent
-        settings.accentArgb == 0xFFE5252A -> EvoTokens.AccentText
-        else -> accent.lightenedForContrast(background)
+        evorezDark -> EvoTokens.AccentText
+        paper -> EvoTokens.AccentFill.darkenedForContrast(background)
+        else -> accent
     }
     val surface = when {
         evorezDark -> EvoTokens.Surface
+        paper -> EvoTokens.PaperSurface
         !dark -> Color(0xFFFFFFFF)
         settings.theme == UiTheme.GRAPHITE -> Color(0xFF191D22)
         settings.theme == UiTheme.MIDNIGHT -> Color(0xFF0B1016)
         else -> Color(0xFF07090C)
     }
-    val textPrimary = if (evorezDark) EvoTokens.TextPrimary else if (dark) Color(0xFFF4F7F5) else Color(0xFF121715)
-    val textSecondary = if (evorezDark) EvoTokens.TextSecondary else if (dark) Color(0xFFB1BAB5) else Color(0xFF4F5B55)
-    val textMuted = if (evorezDark) EvoTokens.TextSecondary else if (dark) Color(0xFF929C96) else Color(0xFF647069)
+    val textPrimary = if (evorezDark) EvoTokens.TextPrimary else if (paper) EvoTokens.PaperText else if (dark) Color(0xFFF4F7F5) else Color(0xFF121715)
+    val textSecondary = if (evorezDark) EvoTokens.TextSecondary else if (paper) EvoTokens.PaperTextSecondary else if (dark) Color(0xFFB1BAB5) else Color(0xFF4F5B55)
+    val textMuted = if (evorezDark) EvoTokens.TextSecondary else if (paper) EvoTokens.PaperTextSecondary else if (dark) Color(0xFF929C96) else Color(0xFF647069)
     val success = if (evorezDark) EvoTokens.Success else if (dark) Color(0xFF63E6A7) else Color(0xFF087A4B)
     val danger = if (evorezDark) EvoTokens.Miss else if (dark) Color(0xFFFF8B8B) else Color(0xFFB42318)
     val warning = if (dark) Color(0xFFFFC766) else Color(0xFF9A5B00)
-    val info = if (dark) Color(0xFF82B7FF) else Color(0xFF175CD3)
+    val info = if (dark) EvoTokens.AccentText else Color(0xFFB42318)
     val glass = GlassTokens(
         requestedQuality = settings.glassQuality,
         effectiveQuality = effectiveQuality,
@@ -145,7 +152,7 @@ fun resolveExecutingTokens(
         theme = settings.theme,
         accent = accent,
         accentText = accentText,
-        onAccent = if (evorezDark && settings.accentArgb == 0xFFE5252A) {
+        onAccent = if (evorezDark) {
             Color.White
         } else if (accent.luminance() > 0.18f) {
             Color(0xFF04110B)
@@ -153,24 +160,24 @@ fun resolveExecutingTokens(
             Color.White
         },
         background = background,
-        backgroundTop = if (evorezDark) EvoTokens.Background else if (dark) Color(0xFF030507) else Color(0xFFFAFCFB),
+        backgroundTop = if (evorezDark) EvoTokens.Background else if (paper) EvoTokens.PaperBackground else if (dark) Color(0xFF030507) else Color(0xFFFAFCFB),
         surface = surface,
-        card = if (evorezDark) EvoTokens.Card else surface,
-        cardElevated = if (evorezDark) EvoTokens.CardElevated else surface,
+        card = if (evorezDark) EvoTokens.Card else if (paper) EvoTokens.PaperCard else surface,
+        cardElevated = if (evorezDark) EvoTokens.CardElevated else if (paper) EvoTokens.PaperCardElevated else surface,
         surfaceGradient = if (evorezDark) {
             // Neutral translucent graphite only. No accent wash: the red accent is
             // reserved for active controls and labels, not card tint.
             listOf(
-                Color(0xFF28282E).copy(alpha = 0.80f),
-                Color(0xFF19191E).copy(alpha = 0.72f),
-                Color(0xFF121216).copy(alpha = 0.68f),
+                EvoTokens.GlassGradientTop.copy(alpha = 0.80f),
+                EvoTokens.GlassGradientMiddle.copy(alpha = 0.72f),
+                EvoTokens.GlassGradientBottom.copy(alpha = 0.68f),
             )
         } else if (dark) {
             listOf(Color.White.copy(alpha = 0.070f), Color.White.copy(alpha = 0.025f))
         } else {
             listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.72f))
         },
-        hairline = if (evorezDark) EvoTokens.Hairline else if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f),
+        hairline = if (evorezDark) EvoTokens.Hairline else if (paper) EvoTokens.PaperHairline else if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f),
         textPrimary = textPrimary,
         textSecondary = textSecondary,
         textMuted = textMuted,
@@ -224,7 +231,7 @@ private fun Color.darkenedForContrast(background: Color): Color {
 fun ExecutingTokens.toLedgerPalette(): LedgerPalette {
     val dark = isDark
     val evorez = theme == UiTheme.EVOREZ_DARK || (theme == UiTheme.AUTO && dark)
-    val quietTone = if (evorez) cardElevated else null
+    val paper = theme == UiTheme.LIGHT || (theme == UiTheme.AUTO && !dark)
     return LedgerPalette(
         background = background,
         surface = surface,
@@ -234,13 +241,43 @@ fun ExecutingTokens.toLedgerPalette(): LedgerPalette {
         done = success,
         missed = danger,
         pillText = textPrimary,
-        pink = quietTone ?: if (dark) Color(0xFF3B2230) else Color(0xFFF2E2E9),
-        sky = quietTone ?: if (dark) Color(0xFF17324B) else Color(0xFFDCEAFA),
-        mint = quietTone ?: if (dark) Color(0xFF153828) else Color(0xFFDDF1E6),
-        lavender = quietTone ?: if (dark) Color(0xFF2E2546) else Color(0xFFEAE4F6),
-        peach = quietTone ?: if (dark) Color(0xFF3C2B20) else Color(0xFFF7E8DA),
-        cyan = quietTone ?: if (dark) Color(0xFF15383D) else Color(0xFFDDF0F3),
-        sleepBar = if (evorez) accentText else if (dark) Color(0xFFB8A2FF) else Color(0xFF6850A5),
+        pink = when {
+            evorez -> EvoTokens.BlockPersonal
+            paper -> EvoTokens.PaperBlockPersonal
+            dark -> Color(0xFF3B2230)
+            else -> Color(0xFFF2E2E9)
+        },
+        sky = when {
+            evorez -> EvoTokens.BlockDeepWork
+            paper -> EvoTokens.PaperBlockDeepWork
+            dark -> Color(0xFF17324B)
+            else -> Color(0xFFDCEAFA)
+        },
+        mint = when {
+            evorez -> EvoTokens.BlockRoutine
+            paper -> EvoTokens.PaperBlockRoutine
+            dark -> Color(0xFF153828)
+            else -> Color(0xFFDDF1E6)
+        },
+        lavender = when {
+            evorez -> EvoTokens.BlockNight
+            paper -> EvoTokens.PaperBlockNight
+            dark -> Color(0xFF2E2546)
+            else -> Color(0xFFEAE4F6)
+        },
+        peach = when {
+            evorez -> EvoTokens.BlockBreak
+            paper -> EvoTokens.PaperBlockBreak
+            dark -> Color(0xFF3C2B20)
+            else -> Color(0xFFF7E8DA)
+        },
+        cyan = when {
+            evorez -> EvoTokens.BlockCreative
+            paper -> EvoTokens.PaperBlockCreative
+            dark -> Color(0xFF15383D)
+            else -> Color(0xFFDDF0F3)
+        },
+        sleepBar = if (evorez || paper) accentText else if (dark) Color(0xFFB8A2FF) else Color(0xFF6850A5),
         targetLine = danger,
         now = success,
         spine = hairline,

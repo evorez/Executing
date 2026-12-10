@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.executing.app.ui.components.EvoCard
 import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 
 /** Hidden diagnostics surface: every bundled Lucide vector rendered at 24dp. */
@@ -38,10 +39,10 @@ fun IconDiagnosticsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = EvoTokens.ScreenPadding)
             .padding(
-                top = com.executing.app.ui.components.LocalEvoChromeInsets.current.top + 12.dp,
-                bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom + 12.dp,
+                top = EvoTokens.CardGap,
+                bottom = EvoTokens.ScrollEndClearance + EvoTokens.CardGap,
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

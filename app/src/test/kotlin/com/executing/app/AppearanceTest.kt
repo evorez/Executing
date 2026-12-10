@@ -9,9 +9,9 @@ import org.junit.Test
 
 class AppearanceTest {
     @Test
-    fun requestedFontChoicesAndReadingSizesAreAvailable() {
-        assertTrue(AppFontStyle.SYSTEM in AppFontStyle.choices)
-        assertTrue(AppFontStyle.SERIF in AppFontStyle.choices)
+    fun bundledModernTypographyAndReadingSizesAreAvailable() {
+        assertEquals(listOf(AppFontStyle.MODERN), AppFontStyle.choices)
+        // Legacy constants remain resolvable so old backups keep their meaning.
         assertEquals("Android default", AppFontStyle.label(AppFontStyle.SYSTEM))
         assertEquals("Serif", AppFontStyle.label(AppFontStyle.SERIF))
         assertEquals(1.0f, AppTextSize.factor(AppTextSize.DEFAULT))
