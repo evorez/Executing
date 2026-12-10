@@ -88,6 +88,7 @@ fun ExecutingRoot(
     modifier: Modifier = Modifier,
     uiSettings: UiSettings? = null,
     effectiveGlassQuality: String? = null,
+    initialTab: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
@@ -98,7 +99,7 @@ fun ExecutingRoot(
         visual.glassQuality == GlassQuality.AUTO -> GlassQuality.FULL
         else -> visual.glassQuality
     }
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(0, 4)) }
     var customizeOpen by rememberSaveable { mutableStateOf(false) }
     var spreadRightTab by rememberSaveable { mutableStateOf(0) }
     var quickAddOpen by rememberSaveable { mutableStateOf(false) }

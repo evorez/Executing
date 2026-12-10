@@ -1,10 +1,13 @@
 package com.executing.app
 
 import android.view.View
+import androidx.activity.compose.setContent
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.data.AppContainer
+import com.executing.app.ui.screens.ExecutingRoot
+import com.executing.app.ui.theme.ExecutingTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,5 +81,63 @@ class GlassLightUiSmokeTest {
         GlassSmokeHarness.launch(
             UiSettings(theme = UiTheme.LIGHT, glassQuality = GlassQuality.OFF),
         )
+    }
+}
+
+private object HomeSmokeHarness {
+    fun launch() {
+        val app = RuntimeEnvironment.getApplication() as ExecutingApplication
+        val container: AppContainer = app.container
+        val storedSettings = runBlocking {
+            container.settings.setOnboardingDone(true)
+            container.uiSettings.restore(
+                UiSettings(theme = UiTheme.AMOLED, glassQuality = GlassQuality.FULL),
+            )
+            container.settings.current()
+        }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            controller.get().setContent {
+                ExecutingTheme(
+                    uiSettings = UiSettings(theme = UiTheme.AMOLED, glassQuality = GlassQuality.FULL),
+                    effectiveGlassQuality = GlassQuality.FULL,
+                ) {
+                    ExecutingRoot(
+                        container = container,
+                        settings = storedSettings,
+                        onExport = {},
+                        onImport = {},
+                        onRequestNotificationPermission = {},
+                        initialTab = 4,
+                    )
+                }
+            }
+            repeat(12) {
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                Thread.sleep(20)
+            }
+            val content = controller.get().findViewById<View>(android.R.id.content)
+            assertTrue(content.isShown)
+            assertTrue(content.width > 0)
+            val bitmap = android.graphics.Bitmap.createBitmap(
+                content.width.coerceAtLeast(1),
+                content.height.coerceAtLeast(1),
+                android.graphics.Bitmap.Config.ARGB_8888,
+            )
+            content.draw(android.graphics.Canvas(bitmap))
+            assertTrue(android.graphics.Color.red(bitmap.getPixel(2, 2)) < 80)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class GlassHomeUiSmokeTest {
+    @Test
+    fun homeFifthTabComposesDashboardAndLayoutEditorState() {
+        HomeSmokeHarness.launch()
     }
 }
