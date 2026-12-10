@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -60,6 +61,7 @@ import com.executing.app.data.AppContainer
 import com.executing.app.data.DailyNoteEntity
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.BlankLoadingCard
+import com.executing.app.ui.components.EmptyState
 import com.executing.app.ui.components.GridHairlines
 import com.executing.app.ui.components.InfoTooltip
 import com.executing.app.ui.components.MonthSwitcher
@@ -72,6 +74,7 @@ import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.WaterDroplet
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.LedgerPalette
+import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
@@ -130,17 +133,35 @@ fun TrackersScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
     ) {
         MonthSwitcher(month, onMonthChange)
         Spacer(Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             StatBadge("avg mood", moodAverage, PillTone.LAVENDER, Modifier.weight(1f))
             StatBadge("avg sleep", sleepAverage, PillTone.MINT, Modifier.weight(1f))
             StatBadge("water goal", "$waterDaysAtGoal d", PillTone.CYAN, Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
+        if (notes.isEmpty()) {
+            EmptyState(
+                title = "No check-ins this month",
+                body = "Tap a day column or droplet to log mood, sleep and water. Charts stay interactive while empty.",
+                icon = com.executing.app.ui.icons.LucideIcons.ChartSpline,
+                actions = {
+                    SmallAction("Log today", {
+                        moodDay = LocalDate.now().toEpochDay()
+                    }, tone = PillTone.LAVENDER)
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+        }
 
         PaperCard("Mood tracker", PillTone.LAVENDER) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -216,6 +237,8 @@ fun TrackersScreen(
                 Spacer(Modifier.height(10.dp))
             }
         }
+        Spacer(Modifier.height(8.dp))
+        }
     }
 
     moodDay?.let { day ->
@@ -277,6 +300,7 @@ private fun MoodChart(
     onDayTap: (Long) -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     val days = month.lengthOfMonth()
     val cellWidth = 24.dp
     val chartHeight = 210.dp
@@ -392,7 +416,7 @@ private fun MoodChart(
 private fun MoodAxisLabel(level: MoodScale.Level, modifier: Modifier = Modifier) {
     val palette = LocalLedgerPalette.current
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val fits = remember(level.label, constraints.maxWidth, labelStyle) {
             val measured = textMeasurer.measure(
@@ -459,7 +483,7 @@ private fun ChartDayLabels(days: Int, cellWidth: Dp, chartWidth: Dp) {
                 "${index + 1}",
                 modifier = Modifier.width(cellWidth),
                 fontFamily = NumericFont,
-                fontSize = 8.sp,
+                fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 color = LocalLedgerPalette.current.muted,
             )
@@ -475,6 +499,7 @@ private fun SleepChart(
     onDayTap: (Long) -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     val days = month.lengthOfMonth()
     val cellWidth = 24.dp
     val chartHeight = 210.dp
@@ -554,13 +579,19 @@ private fun SleepChart(
                     val day = DateLedger.fromEpochDay(note.epochDay).dayOfMonth
                     val clamped = hours.coerceIn(0.0, 12.0).toFloat()
                     val barHeight = (clamped / 12f) * size.height
-                    drawRect(
-                        color = palette.sleepBar,
-                        topLeft = Offset(
-                            (day - 1) * cell + (cell - barWidth) / 2f,
-                            size.height - barHeight,
+                    val topLeft = Offset(
+                        (day - 1) * cell + (cell - barWidth) / 2f,
+                        size.height - barHeight,
+                    )
+                    drawRoundRect(
+                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colors = listOf(tokens.accent.copy(alpha = 0.92f), palette.sleepBar),
+                            startY = topLeft.y,
+                            endY = size.height,
                         ),
+                        topLeft = topLeft,
                         size = Size(barWidth, barHeight),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx()),
                     )
                 }
             }
@@ -604,9 +635,9 @@ private fun WaterHalfGrid(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("$day", fontSize = 8.sp, fontFamily = NumericFont, color = palette.muted)
+                            Text("$day", fontSize = 12.sp, fontFamily = NumericFont, color = palette.muted)
                             WaterDroplet(fill = glasses / goal.coerceAtLeast(1).toFloat())
-                            Text("$glasses", fontSize = 8.sp, fontFamily = NumericFont)
+                            Text("$glasses", fontSize = 12.sp, fontFamily = NumericFont)
                         }
                     }
                 }

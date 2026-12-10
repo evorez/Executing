@@ -67,6 +67,7 @@ import com.executing.app.data.Settings
 import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.glass.GlassBackdropHost
 import com.executing.app.ui.glass.l1Glass
+import com.executing.app.ui.glass.pressScale
 import com.executing.app.ui.glass.l3Glass
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalDisplayFontFamily
@@ -100,10 +101,11 @@ fun ExecutingRoot(
     var tab by rememberSaveable { mutableStateOf(0) }
     var customizeOpen by rememberSaveable { mutableStateOf(false) }
     var spreadRightTab by rememberSaveable { mutableStateOf(0) }
+    var quickAddOpen by rememberSaveable { mutableStateOf(false) }
     var date by remember { mutableStateOf(LocalDate.now()) }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var week by remember { mutableStateOf(DateLedger.isoWeek(LocalDate.now())) }
-    val useSpread = isWide && settings.spreadMode && tab != 3 && !customizeOpen
+    val useSpread = isWide && settings.spreadMode && tab in 0..2 && !customizeOpen
     val scrollOffset = remember { mutableFloatStateOf(0f) }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val collapsed by remember { derivedStateOf { scrollOffset.floatValue > 30f } }
@@ -113,11 +115,13 @@ fun ExecutingRoot(
             LedgerTab("Habits", LucideIcons.ListChecks),
             LedgerTab("Trackers", LucideIcons.ChartSpline),
             LedgerTab("Review", LucideIcons.NotebookTabs),
+            LedgerTab("Home", LucideIcons.House),
         )
     }
 
     LaunchedEffect(tab, customizeOpen) {
         scrollOffset.floatValue = 0f
+        if (customizeOpen) quickAddOpen = false
         if (tab == 0) spreadRightTab = 0
         if (tab == 2) spreadRightTab = 1
     }
@@ -141,7 +145,7 @@ fun ExecutingRoot(
                 .nestedScroll(nestedScroll)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 80.dp, bottom = 96.dp),
+                .padding(top = 80.dp, bottom = 156.dp),
         ) {
             when {
                 customizeOpen -> CustomizeScreen(
@@ -223,7 +227,7 @@ fun ExecutingRoot(
                         container = container,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    else -> ReviewScreen(
+                    3 -> ReviewScreen(
                         isoYear = week.first,
                         isoWeek = week.second,
                         onWeekChange = { year, weekNumber -> week = year to weekNumber },
@@ -234,6 +238,17 @@ fun ExecutingRoot(
                         onImport = onImport,
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         container = container,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    else -> HomeScreen(
+                        container = container,
+                        settings = settings,
+                        uiSettings = visual,
+                        onUpdateUiSettings = { transform ->
+                            scope.launch { container.uiSettings.update(transform) }
+                        },
+                        onOpenReview = { tab = 3 },
+                        onOpenToday = { tab = 0 },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -252,7 +267,7 @@ fun ExecutingRoot(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(132.dp)
+                .height(176.dp)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(Color.Transparent, LocalExecutingTokens.current.background),
@@ -265,6 +280,17 @@ fun ExecutingRoot(
                 selected = tab,
                 onSelect = { tab = it },
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+            QuickAddFab(
+                onClick = { quickAddOpen = true },
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
+        }
+        if (quickAddOpen) {
+            QuickAddSheet(
+                container = container,
+                date = date,
+                onDismiss = { quickAddOpen = false },
             )
         }
         },
@@ -423,7 +449,7 @@ private fun GlassBottomNavigation(
                 } else {
                     Box(
                         modifier = Modifier
-                            .width(52.dp)
+                            .width(48.dp)
                             .fillMaxHeight()
                             .clip(CircleShape)
                             .selectable(
@@ -444,6 +470,32 @@ private fun GlassBottomNavigation(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QuickAddFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalExecutingTokens.current
+    Box(
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(end = 20.dp, bottom = 92.dp)
+            .size(56.dp)
+            .l3Glass(CircleShape, lens = false)
+            .pressScale()
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Quick add" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            LucideIcons.Plus,
+            contentDescription = null,
+            tint = tokens.accent,
+            modifier = Modifier.size(26.dp),
+        )
     }
 }
 

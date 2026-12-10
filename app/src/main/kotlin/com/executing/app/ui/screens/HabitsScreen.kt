@@ -2,6 +2,8 @@
 
 package com.executing.app.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
@@ -73,6 +75,7 @@ import com.executing.app.data.HabitEntity
 import com.executing.app.data.HabitLogEntity
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.BlankLoadingCard
+import com.executing.app.ui.components.EmptyState
 import com.executing.app.ui.components.EmptyHint
 import com.executing.app.ui.components.InfoTooltip
 import com.executing.app.ui.components.MonthSwitcher
@@ -83,12 +86,48 @@ import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.StatBadge
 import com.executing.app.ui.components.ledgerContainer
+import com.executing.app.ui.glass.rememberReducedMotion
+import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.YearMonth
+
+@Composable
+private fun StarterHabitChips(
+    onAdd: (title: String, mode: String, target: String, valueFirst: Boolean) -> Unit,
+) {
+    val starters = listOf(
+        StarterHabit("Drink water", HabitCellMode.CHECK_CROSS, "", false),
+        StarterHabit("Read 20 pages", HabitCellMode.TIME_OR_VALUE, "20p", true),
+        StarterHabit("Move 20 min", HabitCellMode.TIME_OR_VALUE, "20m", true),
+        StarterHabit("Sleep 8 h", HabitCellMode.TIME_OR_VALUE, "8h", true),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        starters.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { starter ->
+                    SmallAction(
+                        text = "+ ${starter.title}",
+                        onClick = { onAdd(starter.title, starter.mode, starter.target, starter.valueFirst) },
+                        tone = PillTone.MINT,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private data class StarterHabit(
+    val title: String,
+    val mode: String,
+    val target: String,
+    val valueFirst: Boolean,
+)
 
 private data class CellEditorState(
     val habit: HabitEntity,
@@ -157,11 +196,16 @@ fun HabitsScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
     ) {
         MonthSwitcher(month, onMonthChange)
         Spacer(Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatBadge("month complete", "$completion%", PillTone.MINT, Modifier.weight(1f))
             StatBadge("daily streak", "$streak d", PillTone.PEACH, Modifier.weight(1f))
@@ -188,7 +232,31 @@ fun HabitsScreen(
         Spacer(Modifier.height(10.dp))
 
         if (visibleHabits.isEmpty()) {
-            EmptyHint("No habits for this month. Open Manage habits to add your first row.")
+            EmptyState(
+                title = "Start with one small habit",
+                body = "Pick a starter chip or open Manage habits. Starter habits can be edited or archived later.",
+                icon = com.executing.app.ui.icons.LucideIcons.ListChecks,
+                actions = {
+                    StarterHabitChips { title, mode, target, valueFirst ->
+                        scope.launch {
+                            container.repository.addHabit(
+                                title = title,
+                                icon = "•",
+                                cellMode = mode,
+                                targetHint = target,
+                                valueFirst = valueFirst,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SmallAction(
+                        "Open Manage habits",
+                        { showManage = true },
+                        tone = PillTone.MINT,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+            )
         } else if (settings.habitViewMode == HabitViewMode.CONTINUOUS) {
             PaperCard("Habit tracker • continuous sheet", PillTone.MINT) {
                 HabitTable(
@@ -233,6 +301,8 @@ fun HabitsScreen(
             style = MaterialTheme.typography.bodySmall,
             color = LocalLedgerPalette.current.muted,
         )
+        Spacer(Modifier.height(8.dp))
+        }
     }
 
     if (showManage) {
@@ -489,23 +559,34 @@ private fun HabitCell(
             HabitStatus.MISSED -> "✗"
             else -> ""
         }
-    val ink = when (log?.status) {
+    val targetInk = when (log?.status) {
         HabitStatus.DONE -> palette.done
         HabitStatus.MISSED -> palette.missed
         else -> palette.ink
     }
+    val reduced = rememberReducedMotion()
+    val ink by animateColorAsState(
+        targetValue = targetInk,
+        animationSpec = tween(if (reduced) 0 else 180),
+        label = "habit-cell-ink",
+    )
+    val todayColor by animateColorAsState(
+        targetValue = if (today) palette.now.copy(alpha = 0.10f) else Color.Transparent,
+        animationSpec = tween(if (reduced) 0 else 180),
+        label = "habit-cell-today",
+    )
     Box(
         modifier = Modifier
             .width(width)
             .height(height)
-            .then(if (today) Modifier.background(palette.now.copy(alpha = 0.10f)) else Modifier)
+            .background(todayColor)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             fontFamily = NumericFont,
-            fontSize = if ((text.length) > 3) 9.sp else 13.sp,
+            fontSize = if ((text.length) > 3) 12.sp else 13.sp,
             color = ink,
             maxLines = 1,
             textAlign = TextAlign.Center,

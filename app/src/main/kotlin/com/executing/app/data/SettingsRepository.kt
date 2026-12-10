@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.executing.app.core.AppFontStyle
@@ -53,6 +54,8 @@ data class Settings(
     val nightHour: Int = 21,
     val nightMinute: Int = 30,
     val defaultWeeklyCountersJson: String = WeeklyMetrics.DEFAULT_JSON,
+    val dailyIntentionDay: Long = 0L,
+    val dailyIntentionText: String = "",
 )
 
 fun Settings.toSnapshot(): SettingsSnapshot = SettingsSnapshot(
@@ -79,6 +82,8 @@ fun Settings.toSnapshot(): SettingsSnapshot = SettingsSnapshot(
     nightHour = nightHour,
     nightMinute = nightMinute,
     defaultWeeklyCountersJson = defaultWeeklyCountersJson,
+    dailyIntentionDay = dailyIntentionDay,
+    dailyIntentionText = dailyIntentionText,
 )
 
 class SettingsRepository(
@@ -109,6 +114,8 @@ class SettingsRepository(
         val NIGHT_HOUR = intPreferencesKey("night_hour")
         val NIGHT_MINUTE = intPreferencesKey("night_minute")
         val DEFAULT_COUNTERS = stringPreferencesKey("default_weekly_counters")
+        val DAILY_INTENTION_DAY = longPreferencesKey("daily_intention_day")
+        val DAILY_INTENTION_TEXT = stringPreferencesKey("daily_intention_text")
     }
 
     private val dataStore: DataStore<Preferences> = dataStoreOverride ?: context.executingDataStore
@@ -140,6 +147,8 @@ class SettingsRepository(
                 nightHour = prefs[Keys.NIGHT_HOUR] ?: 21,
                 nightMinute = prefs[Keys.NIGHT_MINUTE] ?: 30,
                 defaultWeeklyCountersJson = prefs[Keys.DEFAULT_COUNTERS] ?: WeeklyMetrics.DEFAULT_JSON,
+                dailyIntentionDay = prefs[Keys.DAILY_INTENTION_DAY] ?: 0L,
+                dailyIntentionText = prefs[Keys.DAILY_INTENTION_TEXT] ?: "",
             )
         }
 
@@ -183,6 +192,11 @@ class SettingsRepository(
     }
     suspend fun setDefaultWeeklyCountersJson(value: String) = edit { it[Keys.DEFAULT_COUNTERS] = value }
 
+    suspend fun setDailyIntention(epochDay: Long, text: String) = edit {
+        it[Keys.DAILY_INTENTION_DAY] = epochDay
+        it[Keys.DAILY_INTENTION_TEXT] = text.trim()
+    }
+
     suspend fun restore(snapshot: SettingsSnapshot) = dataStore.edit { prefs ->
         prefs.clear()
         prefs[Keys.THEME] = snapshot.themeMode
@@ -208,6 +222,8 @@ class SettingsRepository(
         prefs[Keys.NIGHT_HOUR] = snapshot.nightHour
         prefs[Keys.NIGHT_MINUTE] = snapshot.nightMinute
         prefs[Keys.DEFAULT_COUNTERS] = snapshot.defaultWeeklyCountersJson
+        prefs[Keys.DAILY_INTENTION_DAY] = snapshot.dailyIntentionDay
+        prefs[Keys.DAILY_INTENTION_TEXT] = snapshot.dailyIntentionText
     }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {

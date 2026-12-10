@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -71,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
+import com.executing.app.core.HomeMetrics
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
 import com.executing.app.core.TaskSlot
@@ -85,7 +88,9 @@ import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.BlockTagColor
 import com.executing.app.ui.components.DateSwitcher
 import com.executing.app.ui.components.DebouncedTextField
+import com.executing.app.ui.components.EmptyState
 import com.executing.app.ui.components.EmptyHint
+import com.executing.app.ui.components.GlassWeekStrip
 import com.executing.app.ui.components.MantraCard
 import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PaperLines
@@ -122,21 +127,34 @@ fun TodayScreen(
     val noteState = remember(epochDay) { dao.observeNote(epochDay) }.collectAsLoadState()
     val isWeekend = DateLedger.isWeekend(epochDay)
     val templatesState = remember(isWeekend) { dao.observeTemplates(isWeekend) }.collectAsLoadState()
+    val weekStart = DateLedger.weekStart(date)
+    val habitsState = dao.observeHabits().collectAsLoadState()
+    val weekLogsState = remember(weekStart) {
+        dao.observeHabitLogs(weekStart.toEpochDay(), weekStart.plusDays(6).toEpochDay())
+    }.collectAsLoadState()
     val settingsReady = settingsState.readyState()
     val blocksReady = blocksState.readyState()
     val tasksReady = tasksState.readyState()
     val noteReady = noteState.readyState()
     val templatesReady = templatesState.readyState()
+    val habitsReady = habitsState.readyState()
+    val weekLogsReady = weekLogsState.readyState()
     if (
         settingsReady == null || blocksReady == null || tasksReady == null ||
-        noteReady == null || templatesReady == null
+        noteReady == null || templatesReady == null || habitsReady == null || weekLogsReady == null
     ) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
         ) {
-            DateSwitcher(date, onDateChange)
+            GlassWeekStrip(
+                selectedDate = date,
+                completionForDay = { 0f },
+                onSelectDate = onDateChange,
+                onMonthSelected = { selected -> onDateChange(selected.atDay(date.dayOfMonth.coerceAtMost(selected.lengthOfMonth()))) },
+                compact = compact,
+            )
             Spacer(Modifier.height(10.dp))
             BlankLoadingCard()
         }
@@ -154,7 +172,8 @@ fun TodayScreen(
         }
     }
     val today = LocalDate.now()
-    val weekStart = DateLedger.weekStart(date)
+    val habits = habitsReady.value
+    val weekLogs = weekLogsReady.value
     var showTemplateEditor by remember { mutableStateOf(false) }
     var blockEditor by remember { mutableStateOf<DailyTimeBlockEntity?>(null) }
     var showAddBlock by remember { mutableStateOf(false) }
@@ -163,23 +182,24 @@ fun TodayScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
     ) {
-        DateSwitcher(date, onDateChange)
-        Spacer(Modifier.height(7.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DayOfWeek.entries.forEach { day ->
-                val dayDate = weekStart.plusDays(day.ordinal.toLong())
-                FilterChip(
-                    selected = dayDate == date,
-                    onClick = { onDateChange(dayDate) },
-                    label = { Text(day.name.take(3).lowercase().replaceFirstChar { it.uppercase() }) },
-                )
-            }
-        }
+        GlassWeekStrip(
+            selectedDate = date,
+            completionForDay = { day -> HomeMetrics.completionForDay(habits, weekLogs, day.toEpochDay()) },
+            onSelectDate = onDateChange,
+            onMonthSelected = { selected ->
+                onDateChange(selected.atDay(date.dayOfMonth.coerceAtMost(selected.lengthOfMonth())))
+            },
+            compact = compact,
+        )
         Spacer(Modifier.height(10.dp))
-
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
         PaperCard("Daily plan • time blocks", PillTone.SKY) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SmallAction("Load template", {
@@ -202,7 +222,22 @@ fun TodayScreen(
             }
             Spacer(Modifier.height(10.dp))
             if (blocks.isEmpty()) {
-                EmptyHint("No time blocks yet. Load the editable template or add a custom block.")
+                EmptyState(
+                    title = "No time blocks yet",
+                    body = "Load the editable template or add a custom block to shape this day.",
+                    icon = com.executing.app.ui.icons.LucideIcons.CalendarDays,
+                    actions = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SmallAction("Load template", {
+                                scope.launch {
+                                    val loaded = container.repository.loadTemplateForDay(epochDay)
+                                    toast(if (loaded) "Template loaded into this empty day." else "This day already has blocks; nothing was overwritten.")
+                                }
+                            }, tone = PillTone.SKY, modifier = Modifier.weight(1f))
+                            SmallAction("+ Add block", { showAddBlock = true }, tone = PillTone.PEACH, modifier = Modifier.weight(1f))
+                        }
+                    },
+                )
             } else {
                 TimeBlockTable(
                     blocks = blocks,
@@ -271,11 +306,17 @@ fun TodayScreen(
             if (otherTasks.isEmpty()) {
                 EmptyHint("No other tasks. Add one, or roll over unfinished tasks from yesterday.")
             } else {
-                otherTasks.forEach { task ->
+                otherTasks.forEachIndexed { index, task ->
                     SwipeableTaskRow(
                         task = task,
                         onToggle = { scope.launch { container.repository.toggleTask(task) } },
                         onDelete = { scope.launch { container.repository.deleteTask(task) } },
+                        onMoveUp = if (index == 0) null else {
+                            { scope.launch { swapTaskOrder(container, otherTasks[index - 1], task) } }
+                        },
+                        onMoveDown = if (index == otherTasks.lastIndex) null else {
+                            { scope.launch { swapTaskOrder(container, task, otherTasks[index + 1]) } }
+                        },
                     )
                     Spacer(Modifier.height(5.dp))
                 }
@@ -300,6 +341,8 @@ fun TodayScreen(
         )
         Spacer(Modifier.height(12.dp))
         MantraCard(container)
+        Spacer(Modifier.height(8.dp))
+        }
     }
 
     if (showTemplateEditor) {
@@ -361,6 +404,29 @@ private fun TimeBlockTable(
             }
             drawLine(palette.grid, Offset(timeWidth.toPx(), 0f), Offset(timeWidth.toPx(), size.height), stroke)
             drawLine(palette.grid, Offset(size.width - checkWidth.toPx(), 0f), Offset(size.width - checkWidth.toPx(), size.height), stroke)
+            if (date == today) {
+                blocks.forEachIndexed { index, block ->
+                    if (!TimeLedger.isNowInBlock(now, block.startTime, block.endTime)) return@forEachIndexed
+                    val start = TimeLedger.parseMinutes(block.startTime) ?: return@forEachIndexed
+                    val end = TimeLedger.parseMinutes(block.endTime) ?: return@forEachIndexed
+                    val nowMinute = now.hour * 60 + now.minute
+                    val duration = if (end > start) end - start else 24 * 60 - start + end
+                    val elapsed = if (nowMinute >= start) nowMinute - start else nowMinute + 24 * 60 - start
+                    val fraction = if (duration == 0) 0f else elapsed.toFloat() / duration
+                    val y = (index + 1) * rh + rh * fraction.coerceIn(0f, 1f)
+                    drawLine(
+                        color = palette.now,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.5.dp.toPx(),
+                    )
+                    drawCircle(
+                        color = palette.now,
+                        radius = 3.dp.toPx(),
+                        center = Offset(timeWidth.toPx(), y),
+                    )
+                }
+            }
         }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -387,7 +453,7 @@ private fun TimeBlockTable(
                             Text(
                                 TimeLedger.formatRange(block.startTime, block.endTime),
                                 fontFamily = NumericFont,
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                             )
@@ -421,6 +487,8 @@ private fun SwipeableTaskRow(
     task: DailyTaskEntity,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
     val palette = LocalLedgerPalette.current
     val dismissState = rememberSwipeToDismissBoxState(
@@ -465,6 +533,16 @@ private fun SwipeableTaskRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (task.isCompleted) palette.muted else palette.ink,
                 )
+                if (onMoveUp != null) {
+                    IconButton(onClick = onMoveUp) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move task up")
+                    }
+                }
+                if (onMoveDown != null) {
+                    IconButton(onClick = onMoveDown) {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move task down")
+                    }
+                }
                 IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete task") }
             }
         },
@@ -563,6 +641,15 @@ private fun QuickCheckInStrip(
             }
         }
     }
+}
+
+private suspend fun swapTaskOrder(
+    container: AppContainer,
+    first: DailyTaskEntity,
+    second: DailyTaskEntity,
+) {
+    container.repository.saveTask(first.copy(sortOrder = second.sortOrder))
+    container.repository.saveTask(second.copy(sortOrder = first.sortOrder))
 }
 
 private fun formatHours(hours: Double?): String {

@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.executing.app.ui.glass.l1Glass
 import com.executing.app.ui.glass.l2Glass
+import com.executing.app.ui.glass.pressScale
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -136,12 +138,13 @@ fun PaperCard(
     content: @Composable () -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
-    val shape = RoundedCornerShape(20.dp)
+    val tokens = LocalExecutingTokens.current
+    val shape = RoundedCornerShape(tokens.radii.large)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .l2Glass(shape)
-            .padding(16.dp),
+            .padding(horizontal = 14.dp, vertical = 16.dp),
     ) {
         Column {
             PillHeader(title = title, tone = tone, trailing = trailing)
@@ -241,19 +244,7 @@ fun MonthSwitcher(
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        IconButton(onClick = { onMonthChange(month.minusMonths(1)) }) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
-        }
-        Text(
-            text = DateLedger.formatMonth(month),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        IconButton(onClick = { onMonthChange(month.plusMonths(1)) }) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
-        }
-    }
+    GlassMonthSwitcher(month = month, onMonthChange = onMonthChange, modifier = modifier)
 }
 
 @Composable
@@ -262,17 +253,29 @@ fun DateSwitcher(
     onDateChange: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    val tokens = LocalExecutingTokens.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .l1Glass(RoundedCornerShape(tokens.radii.medium))
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         IconButton(onClick = { onDateChange(date.minusDays(1)) }) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous day")
+            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous day", tint = tokens.textPrimary)
         }
         Text(
             text = DateLedger.formatDate(date),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.textPrimary,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
         IconButton(onClick = { onDateChange(date.plusDays(1)) }) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Next day")
+            Icon(Icons.Default.ChevronRight, contentDescription = "Next day", tint = tokens.textPrimary)
         }
     }
 }
@@ -280,18 +283,21 @@ fun DateSwitcher(
 @Composable
 fun StatBadge(label: String, value: String, tone: PillTone, modifier: Modifier = Modifier) {
     val palette = LocalLedgerPalette.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = palette.surface,
-        contentColor = palette.ink,
-        border = androidx.compose.foundation.BorderStroke(1.dp, palette.grid),
+    val tokens = LocalExecutingTokens.current
+    Box(
+        modifier = modifier
+            .l1Glass(RoundedCornerShape(tokens.radii.medium))
+            .padding(horizontal = 10.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(value, fontFamily = NumericFont, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                value,
+                fontFamily = NumericFont,
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.textPrimary,
+                maxLines = 1,
+            )
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(LedgerPaletteColor(tone), CircleShape))
@@ -299,7 +305,7 @@ fun StatBadge(label: String, value: String, tone: PillTone, modifier: Modifier =
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.muted,
+                    color = tokens.textSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -311,16 +317,15 @@ fun StatBadge(label: String, value: String, tone: PillTone, modifier: Modifier =
 
 @Composable
 fun EmptyHint(text: String, modifier: Modifier = Modifier) {
-    val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.background, RoundedCornerShape(14.dp))
-            .border(1.dp, palette.grid, RoundedCornerShape(14.dp))
+            .l1Glass(RoundedCornerShape(tokens.radii.medium))
             .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = palette.muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        Text(text, color = tokens.textSecondary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -329,9 +334,9 @@ fun WaterDroplet(
     fill: Float,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalLedgerPalette.current
-    val fillColor = palette.cyan
-    val outline = palette.ink
+    val tokens = LocalExecutingTokens.current
+    val fillColor = tokens.info
+    val outline = tokens.textPrimary
     androidx.compose.foundation.Canvas(modifier = modifier.size(27.dp, 33.dp)) {
         val w = size.width
         val h = size.height
@@ -367,11 +372,13 @@ fun SmallAction(
     modifier: Modifier = Modifier,
     tone: PillTone = PillTone.SKY,
 ) {
+    val tokens = LocalExecutingTokens.current
     Surface(
         modifier = modifier
             .heightIn(min = 48.dp)
+            .pressScale()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.radii.small),
         color = LedgerPaletteColor(tone),
         contentColor = LocalLedgerPalette.current.pillText,
     ) {

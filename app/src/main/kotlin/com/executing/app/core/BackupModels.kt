@@ -37,6 +37,8 @@ data class SettingsSnapshot(
     val nightHour: Int = 21,
     val nightMinute: Int = 30,
     val defaultWeeklyCountersJson: String = WeeklyMetrics.DEFAULT_JSON,
+    val dailyIntentionDay: Long = 0L,
+    val dailyIntentionText: String = "",
     /** Null means a pre-glass backup; importing it leaves the current visual theme untouched. */
     val uiSettings: UiSettings? = null,
 )

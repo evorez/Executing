@@ -18,6 +18,9 @@ data class UiSettings(
     val fontFamily: String = AppFontStyle.MODERN,
     val fontScale: Float = 1.0f,
     val ambientBackground: Boolean = true,
+    /** Home layout is visual preference only; order/hide keys never touch habit data. */
+    val homeWidgetOrder: String = HomeWidgets.DEFAULT_ORDER.joinToString(","),
+    val homeHiddenWidgets: String = "",
     /** Result of the one-time Auto-quality probe; user overrides remain in glassQuality. */
     val autoResolvedQuality: String = GlassQuality.FULL,
     val autoQualityMeasured: Boolean = false,
