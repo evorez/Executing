@@ -512,6 +512,7 @@ internal fun MeeTubeBottomNavigation(
     )
     val sliderPosition = (dragPosition ?: animatedPosition).coerceIn(0f, (count - 1).toFloat())
     val lensSupported = Build.VERSION.SDK_INT >= 33 && !reducedMotion
+    val indicatorPosition = if (lensSupported) safeSelected.toFloat() else sliderPosition
 
     LaunchedEffect(Unit) { controller.reset() }
 
@@ -569,7 +570,7 @@ internal fun MeeTubeBottomNavigation(
                     backdrop = backdrop,
                     barLayer = barLayer,
                     pillBounds = pillBounds.value,
-                    sliderPosition = sliderPosition,
+                    sliderPosition = indicatorPosition,
                     count = count,
                     safeSelected = safeSelected,
                     highlightSuppressed = controller.highlightSuppressed,
@@ -685,17 +686,20 @@ private fun MeeTubePill(
                                         dark = dark,
                                         fallback = false,
                                     )
+                                    this@onDrawWithContent.drawPillEdge(dark, density)
                                     this@onDrawWithContent.drawContent()
                                 }
                             }
                         }
                         if (recorded.isSuccess) drawLayer(layer) else {
                             drawPillBackdrop(backdrop, pillBounds, null, cropLayer, dark, fallback = true)
+                            drawPillEdge(dark, density)
                             drawContent()
                         }
                     } else {
                         clipPath(path) {
                             this@onDrawWithContent.drawPillBackdrop(backdrop, pillBounds, null, cropLayer, dark, fallback = true)
+                            this@onDrawWithContent.drawPillEdge(dark, density)
                             this@onDrawWithContent.drawContent()
                         }
                     }
@@ -797,6 +801,19 @@ private fun MeeTubePill(
             }
         }
     }
+}
+
+private fun ContentDrawScope.drawPillEdge(dark: Boolean, density: Float) {
+    val rim = if (dark) {
+        listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.12f))
+    } else {
+        listOf(Color.Black.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.03f), Color.Black.copy(alpha = 0.08f))
+    }
+    drawRoundRect(
+        brush = androidx.compose.ui.graphics.Brush.linearGradient(colors = rim),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f),
+        style = Stroke(width = 0.75f * density),
+    )
 }
 
 private fun ContentDrawScope.drawPillBackdrop(
