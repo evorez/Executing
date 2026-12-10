@@ -37,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -385,18 +384,6 @@ private class NavLensController(
         }
     }
 
-    fun reset() {
-        dragging = false
-        lensJob?.cancel()
-        motionJob?.cancel()
-        dragGrowthJob?.cancel()
-        frame = LensFrame()
-        barScaleX = 1f
-        barScaleY = 1f
-        barTranslationX = 0f
-        highlightSuppressed = false
-    }
-
     private fun popBar(out: Boolean, reducedMotion: Boolean) {
         motionJob?.cancel()
         val fromX = barScaleX
@@ -538,8 +525,6 @@ internal fun MeeTubeBottomNavigation(
     // MeeTube's item background belongs to the selected tab. On older devices (no lens), dragging
     // still pops the tabs but leaves the pill on the current selection until the tab actually changes.
     val indicatorPosition = safeSelected.toFloat()
-
-    LaunchedEffect(Unit) { controller.reset() }
 
     Box(
         modifier = modifier
