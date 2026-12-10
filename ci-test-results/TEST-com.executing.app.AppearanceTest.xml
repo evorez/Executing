@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.executing.app.AppearanceTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-10T04:06:20" hostname="runnervm5g69j" time="0.095">
-  <properties/>
-  <testcase name="olderBackupsReceiveModernAppearanceDefaults" classname="com.executing.app.AppearanceTest" time="0.087"/>
-  <testcase name="requestedFontChoicesAndReadingSizesAreAvailable" classname="com.executing.app.AppearanceTest" time="0.006"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

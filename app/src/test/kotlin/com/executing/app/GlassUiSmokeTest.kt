@@ -61,13 +61,41 @@ private object GlassSmokeHarness {
                 android.graphics.Bitmap.Config.ARGB_8888,
             )
             // Exercise the complete draw path, including software-safe glass fallbacks.
+            // Sample the frame instead of a single pixel so text and hairline rules cannot
+            // masquerade as the window background.
             content.draw(android.graphics.Canvas(bitmap))
-            val backgroundPixel = bitmap.getPixel(content.width / 2, content.height / 2)
+            var lightPixels = 0
+            var darkPixels = 0
+            var samples = 0
+            for (y in 0 until bitmap.height step 8) {
+                for (x in 0 until bitmap.width step 8) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if (android.graphics.Color.red(pixel) > 200 &&
+                        android.graphics.Color.green(pixel) > 200 &&
+                        android.graphics.Color.blue(pixel) > 200
+                    ) lightPixels++
+                    if (android.graphics.Color.red(pixel) < 80 &&
+                        android.graphics.Color.green(pixel) < 100 &&
+                        android.graphics.Color.blue(pixel) < 100
+                    ) darkPixels++
+                    samples++
+                }
+            }
+            val lightFraction = lightPixels.toFloat() / samples
+            val darkFraction = darkPixels.toFloat() / samples
+            val centre = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+            val centreRgb = "${android.graphics.Color.red(centre)},"
+                + "${android.graphics.Color.green(centre)},${android.graphics.Color.blue(centre)}"
             if (visual.theme == UiTheme.LIGHT) {
-                assertTrue(android.graphics.Color.red(backgroundPixel) > 200)
-                assertTrue(android.graphics.Color.green(backgroundPixel) > 200)
+                assertTrue(
+                    "Expected a mostly light frame; light=$lightFraction dark=$darkFraction centre=$centreRgb",
+                    lightFraction > 0.50f,
+                )
             } else {
-                assertTrue(android.graphics.Color.red(backgroundPixel) < 80)
+                assertTrue(
+                    "Expected a mostly dark frame; light=$lightFraction dark=$darkFraction centre=$centreRgb",
+                    darkFraction > 0.50f,
+                )
             }
         } finally {
             controller.pause().stop().destroy()
@@ -140,9 +168,20 @@ private object HomeSmokeHarness {
                 android.graphics.Bitmap.Config.ARGB_8888,
             )
             content.draw(android.graphics.Canvas(bitmap))
-            assertTrue(
-                android.graphics.Color.red(bitmap.getPixel(content.width / 2, content.height / 2)) < 80,
-            )
+            var darkPixels = 0
+            var samples = 0
+            for (y in 0 until bitmap.height step 8) {
+                for (x in 0 until bitmap.width step 8) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if (android.graphics.Color.red(pixel) < 80 &&
+                        android.graphics.Color.green(pixel) < 100 &&
+                        android.graphics.Color.blue(pixel) < 100
+                    ) darkPixels++
+                    samples++
+                }
+            }
+            val darkFraction = darkPixels.toFloat() / samples
+            assertTrue("Home fifth tab should render on the AMOLED background", darkFraction > 0.50f)
         } finally {
             controller.pause().stop().destroy()
         }
