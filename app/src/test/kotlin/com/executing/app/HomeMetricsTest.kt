@@ -12,7 +12,7 @@ import com.executing.app.data.DailyNoteEntity
 import com.executing.app.data.DailyTaskEntity
 import com.executing.app.data.HabitEntity
 import com.executing.app.data.HabitLogEntity
-import com.executing.app.data.UiSettings
+import com.executing.app.core.UiSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
