@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   compare:
@@ -41,12 +42,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/r7
-          gh release download debug-latest -p EXECUTING-debug.apk -D /tmp/r7
-          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-          echo "=== existing debug-latest signer ==="
-          "$APKSIGNER" verify --print-certs /tmp/r7/EXECUTING-debug.apk | grep -E 'SHA-256|SHA-1'
-          echo "=== fresh CI debug signer for the same source revision ==="
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E 'SHA-256|SHA-1'
-          echo "=== runner debug keystore ==="
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:|Creation date'
+          {
+            mkdir -p /tmp/r7
+            gh release download debug-latest -p EXECUTING-debug.apk -D /tmp/r7
+            APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+            echo "=== existing debug-latest signer ==="
+            "$APKSIGNER" verify --print-certs /tmp/r7/EXECUTING-debug.apk
+            echo "=== fresh CI debug signer for the same source revision ==="
+            "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+            echo "=== runner debug keystore ==="
+            keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android | grep -E 'Alias name|SHA1:|SHA256:|Creation date'
+          } > /tmp/probe-result.txt 2>&1 || true
+          cat /tmp/probe-result.txt
+          gh issue create --title "CI signer comparison result" --body-file /tmp/probe-result.txt
