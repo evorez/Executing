@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ScrollState
@@ -42,6 +43,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -49,6 +55,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -382,7 +391,15 @@ private fun MoodChart(
                             highlightedDay = epochDay
                             onDayTap(epochDay)
                         }
-                    },
+                    }
+                    .chartInteraction(
+                        label = "Mood chart for ${DateLedger.formatMonth(month)}. Tap a day to log mood.",
+                        onActivate = {
+                            val day = if (YearMonth.from(today) == month) today else month.atDay(1)
+                            highlightedDay = day.toEpochDay()
+                            onDayTap(day.toEpochDay())
+                        },
+                    ),
             ) {
                 val bandHeight = size.height / max
                 val cell = cellWidth.toPx()
@@ -564,7 +581,7 @@ private fun SleepChart(
             horizontalAlignment = Alignment.End,
         ) {
             listOf(12, 10, 8, 6, 4, 2, 0).forEach { label ->
-                Text(label.toString(), fontFamily = NumericFont, fontSize = 12.sp, color = palette.muted)
+                Text(label.toString(), fontFamily = NumericFont, style = MaterialTheme.typography.labelSmall, color = palette.muted)
             }
         }
         Column(Modifier.weight(1f).horizontalScroll(scrollState)) {
@@ -580,7 +597,15 @@ private fun SleepChart(
                             highlightedDay = epochDay
                             onDayTap(epochDay)
                         }
-                    },
+                    }
+                    .chartInteraction(
+                        label = "Sleep chart for ${DateLedger.formatMonth(month)}. Tap a day to log sleep.",
+                        onActivate = {
+                            val day = if (YearMonth.from(today) == month) today else month.atDay(1)
+                            highlightedDay = day.toEpochDay()
+                            onDayTap(day.toEpochDay())
+                        },
+                    ),
             ) {
                 val cell = cellWidth.toPx()
                 val barWidth = cell * 0.60f
@@ -833,3 +858,27 @@ private fun formatSleep(hours: Double): String {
     val rounded = (hours * 10.0).roundToInt() / 10.0
     return if (rounded % 1.0 == 0.0) "${rounded.toInt()}h" else "${rounded}h"
 }
+
+private fun Modifier.chartInteraction(
+    label: String,
+    onActivate: () -> Unit,
+): Modifier = this
+    .focusable()
+    .onKeyEvent { event ->
+        if (
+            event.type == KeyEventType.KeyUp &&
+            (event.key == Key.Enter || event.key == Key.Spacebar)
+        ) {
+            onActivate()
+            true
+        } else {
+            false
+        }
+    }
+    .semantics {
+        contentDescription = label
+        onClick(label = "Open day editor") {
+            onActivate()
+            true
+        }
+    }

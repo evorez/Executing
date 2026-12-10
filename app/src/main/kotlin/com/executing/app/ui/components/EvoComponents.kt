@@ -237,7 +237,7 @@ fun Chip(
                 if (selected) tokens.accentText else tokens.hairline,
                 shape,
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 13.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {

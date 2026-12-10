@@ -95,6 +95,8 @@ fun ExecutingRoot(
     effectiveGlassQuality: String? = null,
     initialTab: Int = 0,
     initialStatsSection: Int = 0,
+    initialCalendarOpen: Boolean = false,
+    initialCustomizeOpen: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
@@ -106,8 +108,8 @@ fun ExecutingRoot(
         else -> visual.glassQuality
     }
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(0, 3)) }
-    var customizeOpen by rememberSaveable { mutableStateOf(false) }
-    var calendarOpen by rememberSaveable { mutableStateOf(false) }
+    var customizeOpen by rememberSaveable(initialCustomizeOpen) { mutableStateOf(initialCustomizeOpen) }
+    var calendarOpen by rememberSaveable(initialCalendarOpen) { mutableStateOf(initialCalendarOpen) }
     var calendarMonth by remember { mutableStateOf(YearMonth.now()) }
     var spreadRightTab by rememberSaveable { mutableStateOf(0) }
     var date by remember { mutableStateOf(LocalDate.now()) }

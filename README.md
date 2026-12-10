@@ -1,6 +1,6 @@
 # EXECUTING
 
-**Version 2.0-r6 (12) · Review + Trackers restyle.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
+**Version 2.0-r6 (12) · Review + Trackers restyle and R6 code-level QA.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
 
 ## Build
 
@@ -51,4 +51,4 @@ Glass uses Android `RenderEffect` on API 31+ and a RuntimeShader lens on API 33+
 - **R4 complete:** Planner date/week navigation, Mood, schedule and Journal surfaces with Room-backed mood/notes and existing block/task behavior.
 - **Navigation polish complete:** floating-pill bottom dock with a drag/tap slider, zero-alpha slider fill, jelly-like bend motion and pinned top-right Settings.
 - **R5 Review + Trackers complete:** EVOREZ section cards, week/month navigators, stat tiles, chart accents, accessible goal/settings controls and the restyled Review → Settings panel. Existing Room data, backup and notification behavior are unchanged.
-- **Next phase:** R6 cross-screen quality/device QA remains outstanding.
+- **R6 code-level QA complete:** all primary surfaces render in the 360dp/1.3× smoke harness, contrast ratios are checked, chart canvases expose keyboard/accessibility actions, and segment/checkbox controls expose 48dp targets and state. Physical-device visual, IME, touch-feel and chart-rendering sign-off remains outstanding.

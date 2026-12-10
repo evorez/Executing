@@ -63,3 +63,9 @@
 - **Legacy Settings:** restyled into the same opaque card/section system with 48dp controls, EVOREZ Dark/Paper/System theme choices, font/size controls, tracker defaults, reminders, privacy and JSON data ownership.
 - **Accessibility/data:** 48dp segment targets, checkbox state descriptions, accessible chart summaries and labelled goal actions. No Room, repository, backup or notification changes; the root exposes `initialStatsSection` for deterministic UI coverage.
 - **R5 tests:** `StatsMetricsTest` covers empty averages, month-filtered mood points, water-goal days, trend labels and goal formatting. `EvorezStatsUiSmokeTest` renders Review, Trackers and Settings at 360dp with 1.3× text and checks real text/accent pixels on EVOREZ DARK.
+
+## Redesign R6 — cross-screen accessibility and 360dp / 1.3× checks
+
+- **Coverage:** `EvorezCrossScreenUiSmokeTest` renders Home, Habits, Planner, Review, Trackers, Calendar and Customize through the real root at 360dp with 1.3× text, asserting both EVOREZ DARK pixels and non-loading text/accent content.
+- **Accessibility:** `EvorezContrastTest` checks primary/secondary text on all opaque surfaces plus accent/status pairs at WCAG AA (≥4.5:1; white on `#E5252A` is 4.54:1). Segment controls expose 48dp targets, goal checkboxes expose checked state, and mood/sleep charts expose content descriptions plus Enter/Space and accessibility-action activation.
+- **Remaining HYPOTHESIS:** physical-device visual quality, exact pixel-level clipping/overflow, chart rendering, IME/keyboard feel, swipe/reorder and drag/touch feel still need device sign-off; Robolectric proves composition and draw, not hardware presentation.
