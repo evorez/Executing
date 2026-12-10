@@ -39,3 +39,9 @@ app/build/outputs/apk/debug/app-debug.apk
 Bundled SIL Open Font License fonts: Space Grotesk, Inter, JetBrains Mono, Patrick Hand and Caveat. Local Lucide (ISC, with Feather-derived icons under MIT) path data uses one 2px stroke. Complete license texts are in `app/src/main/assets/licenses/`. All application libraries are free/open-source AndroidX, Kotlin, and KSP dependencies.
 
 Glass uses Android `RenderEffect` on API 31+ and a RuntimeShader lens on API 33+, with a translucent fallback on older/slower devices. Real backdrop blur is limited to floating layers; cards use inexpensive fake glass. No asset is fetched at runtime.
+
+## EXECUTING Glass phase status
+
+- **P1 complete:** true-black tokens, bundled typography/local icons, L1/L2/L3 glass, floating navigation, collapsing header, versioned `ui_settings`, Customize v1 and measured Auto quality.
+- **P2 complete:** redesigned Today, Habits, Trackers and Review; Home dashboard as the fifth tab with reorderable/hideable widgets; detached Quick Add sheet; glass week/date controls with completion rings and month popover; starter habits and real empty states.
+- **Next phases:** P3 motion, P4 power features and P5 device/accessibility QA are intentionally not started.

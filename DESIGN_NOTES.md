@@ -27,3 +27,15 @@
 - **Phase 1 changes:** new tokens, UiSettings store/migration, ambient host, L1/L2/L3 primitives, four-tab floating pill, collapsing glass header, Customize v1, backups/settings synchronization.
 - **P1 build:** versionCode 5 / versionName 1.2; clean offline `testDebugUnitTest assembleDebug` passes 34 tests; debug APK has no INTERNET permission.
 - **Verification boundary:** unit/token/Robolectric launch/draw checks are code evidence only; real blur, contrast, touch feel and 200% layout still require physical-device visual sign-off.
+
+## Phase 2 — screens, Home and Quick Add
+
+- **Navigation:** five destinations now include Home as the fifth tab; Today remains the launch destination. The detached round Quick Add FAB opens a real sheet for tasks, time blocks, habits and mood/sleep/water check-ins; keyboard/IME and gesture insets are respected.
+- **Home widgets:** greeting, explained Execution Score (50% habits + 30% Top 3 + 20% logs), weekly focus, Top 3, Now/Next, quick logs, streak, 12-week heatmap, seven day rings, observation-only local insights, and daily intention. A layout sheet reorders/hides widgets.
+- **Home storage:** widget order/visibility are new defaulted fields in versioned `ui_settings` (`homeWidgetOrder`, `homeHiddenWidgets`); no Room schema change. Daily intention uses two new `executing_settings` keys (`daily_intention_day`, `daily_intention_text`) and optional `SettingsSnapshot` fields so JSON backup/restore preserves it. Insights stay locked until 14 recorded days and describe observations only.
+- **Today:** glass week strip with per-day completion rings and year/month popover; sticky controls; timeline now-line through the active block; real empty state; swipe-to-delete plus explicit reorder controls for other tasks. Existing templates, Top 3, notes, check-ins, mantra and rollover behavior remain.
+- **Habits:** glass month switcher with swipe and month popover, sticky controls, animated cell state colours, starter-habit chips and a real empty state. Split/continuous sheets, sticky habit labels, value keypad, archive-safe history and management are unchanged.
+- **Trackers:** glass month controls, rounded/gradient sleep bars, accent mood path/points, brighter water droplets and a real empty state. Mood/sleep/water editing, scales, labels, targets and automation are unchanged.
+- **Review:** hero Execution Score ring with grade/trend/seal, eight-week execution sparkline, existing computed scorecard/counters/reflections/goals/settings; week scoring averages the same transparent daily formula.
+- **P2 tests:** `HomeMetricsTest` covers weights, archive/future filtering, weekly averaging, widget order/visibility normalization, 14-day insight gating, and backup round-trip of Home layout + intention. `GlassHomeUiSmokeTest` composes/draws the fifth-tab dashboard through Robolectric.
+- **P2 build:** versionCode 6 / versionName 1.3. CI runs the full unit suite and assembles the debug APK. New UI is code/Robolectric evidence only; physical-device visual, touch, blur and 200% font validation remains a P5/device task.
