@@ -742,7 +742,7 @@ private fun MeeTubePill(
             Row(
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(count) {
+                    .pointerInput(count, tabWidthPx) {
                         detectHorizontalDragGestures(
                             onDragStart = { offset -> onDragStart(offset.x) },
                             onHorizontalDrag = { change, dragAmount ->

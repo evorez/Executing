@@ -116,6 +116,13 @@ class MeeTubeGlassScreenshotTest {
         }
         idle(root, 12)
         softwareCapture(root, "nav-tap-software.png")
+        File("/tmp/nav-state.txt").appendText(
+            "afterTap lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
+                "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
+                "lit0=${EvoGeometry.flag("evo-nav-0", "lit")} " +
+                "lit2=${EvoGeometry.flag("evo-nav-2", "lit")} " +
+                "tap=${EvoGeometry.flag("evo-nav-state", "tap")}",
+        )
         controller.pause().stop().destroy()
     }
 
