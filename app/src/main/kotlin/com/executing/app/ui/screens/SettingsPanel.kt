@@ -4,11 +4,9 @@ package com.executing.app.ui.screens
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.Icons
@@ -16,9 +14,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,12 +46,12 @@ import com.executing.app.core.UiTheme
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.security.PinHasher
-import com.executing.app.ui.components.PaperCard
-import com.executing.app.ui.components.PillTone
+import com.executing.app.ui.components.Chip
+import com.executing.app.ui.components.EvoButton
+import com.executing.app.ui.components.EvoCard
 import com.executing.app.ui.components.SectionTitle
-import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.theme.LocalAppFontFamily
-import com.executing.app.ui.theme.LocalLedgerPalette
+import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,7 +68,7 @@ fun SettingsPanel(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     var morningText by rememberSaveable(settings.morningHour, settings.morningMinute) {
         mutableStateOf(formatReminderTime(settings.morningHour, settings.morningMinute))
     }
@@ -84,14 +80,27 @@ fun SettingsPanel(
     var showPinDialog by remember { mutableStateOf(false) }
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
-    PaperCard("Settings & preferences", PillTone.LAVENDER, modifier = modifier) {
+    EvoCard(modifier = modifier) {
         Column(Modifier.fillMaxWidth()) {
+            Text(
+                "Settings",
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.textPrimary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Tracker defaults, reminders, privacy and local data.",
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+            )
+            Spacer(Modifier.height(16.dp))
+
             AppearanceFolder(settings = settings, container = container)
             SettingsDivider()
 
             SectionTitle("Tracker defaults")
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = waterGoalText,
                     onValueChange = { waterGoalText = it.filter(Char::isDigit) },
@@ -109,16 +118,16 @@ fun SettingsPanel(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto-mark Drink Water habit at goal", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Switch(
-                    checked = settings.autoMarkWaterHabit,
-                    onCheckedChange = { scope.launch { container.settings.setAutoMarkWaterHabit(it) } },
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Button(
+            Spacer(Modifier.height(8.dp))
+            SettingsSwitchRow(
+                title = "Auto-mark Drink Water habit",
+                subtitle = "Marks the habit when the daily goal is reached.",
+                checked = settings.autoMarkWaterHabit,
+                onCheckedChange = { scope.launch { container.settings.setAutoMarkWaterHabit(it) } },
+            )
+            Spacer(Modifier.height(10.dp))
+            EvoButton(
+                text = "Save tracker defaults",
                 onClick = {
                     val goal = waterGoalText.toIntOrNull()
                     val target = sleepTargetText.toDoubleOrNull()
@@ -130,47 +139,59 @@ fun SettingsPanel(
                         toast("Tracker defaults saved.")
                     }
                 },
+                primary = true,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save tracker defaults") }
+            )
             SettingsDivider()
 
             SectionTitle("Local reminders")
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Morning plan", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = settings.morningReminderEnabled,
-                    onCheckedChange = { enabled ->
-                        scope.launch {
-                            val (hour, minute) = parseReminderTime(morningText, settings.morningHour, settings.morningMinute)
-                            container.settings.setMorningReminder(enabled, hour, minute)
-                            container.reminderScheduler.schedule(container.settings.current())
-                            if (enabled) onRequestNotificationPermission()
-                        }
-                    },
+            Spacer(Modifier.height(10.dp))
+            SettingsSwitchRow(
+                title = "Morning plan",
+                subtitle = "A local reminder to set the day's plan.",
+                checked = settings.morningReminderEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        val (hour, minute) = parseReminderTime(morningText, settings.morningHour, settings.morningMinute)
+                        container.settings.setMorningReminder(enabled, hour, minute)
+                        container.reminderScheduler.schedule(container.settings.current())
+                        if (enabled) onRequestNotificationPermission()
+                    }
+                },
+            )
+            SettingsSwitchRow(
+                title = "Night check-in",
+                subtitle = "A local reminder to close the day.",
+                checked = settings.nightReminderEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        val (hour, minute) = parseReminderTime(nightText, settings.nightHour, settings.nightMinute)
+                        container.settings.setNightReminder(enabled, hour, minute)
+                        container.reminderScheduler.schedule(container.settings.current())
+                        if (enabled) onRequestNotificationPermission()
+                    }
+                },
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = morningText,
+                    onValueChange = { morningText = it },
+                    label = { Text("Morning HH:mm") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = nightText,
+                    onValueChange = { nightText = it },
+                    label = { Text("Night HH:mm") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Night check-in", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = settings.nightReminderEnabled,
-                    onCheckedChange = { enabled ->
-                        scope.launch {
-                            val (hour, minute) = parseReminderTime(nightText, settings.nightHour, settings.nightMinute)
-                            container.settings.setNightReminder(enabled, hour, minute)
-                            container.reminderScheduler.schedule(container.settings.current())
-                            if (enabled) onRequestNotificationPermission()
-                        }
-                    },
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                OutlinedTextField(value = morningText, onValueChange = { morningText = it }, label = { Text("Morning HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = nightText, onValueChange = { nightText = it }, label = { Text("Night HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(6.dp))
-            Button(
+            Spacer(Modifier.height(10.dp))
+            EvoButton(
+                text = "Save reminder times",
                 onClick = {
                     val morning = TimeLedger.parseMinutes(morningText)
                     val night = TimeLedger.parseMinutes(nightText)
@@ -184,45 +205,55 @@ fun SettingsPanel(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save reminder times") }
+            )
             SettingsDivider()
 
             SectionTitle("Privacy lock")
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("App lock (PIN / device credential)", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                    checked = settings.appLockEnabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled && settings.pinHash.isBlank()) {
-                            showPinDialog = true
-                            toast("Set a 4-digit PIN first.")
-                        } else scope.launch { container.settings.setAppLockEnabled(enabled) }
-                    },
-                )
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("FLAG_SECURE (hide from screenshots / recents)", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Switch(
-                    checked = settings.secureFlag,
-                    onCheckedChange = { scope.launch { container.settings.setSecureFlag(it) } },
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            SmallAction("Set / change 4-digit PIN (PBKDF2)", { showPinDialog = true }, tone = PillTone.PINK, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            SettingsSwitchRow(
+                title = "App lock",
+                subtitle = "Require a 4-digit PIN or device credential.",
+                checked = settings.appLockEnabled,
+                onCheckedChange = { enabled ->
+                    if (enabled && settings.pinHash.isBlank()) {
+                        showPinDialog = true
+                        toast("Set a 4-digit PIN first.")
+                    } else scope.launch { container.settings.setAppLockEnabled(enabled) }
+                },
+            )
+            SettingsSwitchRow(
+                title = "Hide from screenshots",
+                subtitle = "FLAG_SECURE also hides the app from recents.",
+                checked = settings.secureFlag,
+                onCheckedChange = { scope.launch { container.settings.setSecureFlag(it) } },
+            )
+            Spacer(Modifier.height(10.dp))
+            EvoButton(
+                text = "Set / change 4-digit PIN",
+                onClick = { showPinDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
             SettingsDivider()
 
             SectionTitle("Your data")
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onExport, modifier = Modifier.weight(1f)) { Text("Export JSON") }
-                Button(onClick = onImport, modifier = Modifier.weight(1f)) { Text("Import JSON") }
+                EvoButton(
+                    text = "Export JSON",
+                    onClick = onExport,
+                    modifier = Modifier.weight(1f),
+                )
+                EvoButton(
+                    text = "Import JSON",
+                    onClick = onImport,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 "100% offline: Room + DataStore only. No account, no network permission, no ads, no analytics. Storage Access Framework keeps every backup under your control.",
                 style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
+                color = tokens.textSecondary,
             )
         }
     }
@@ -244,12 +275,43 @@ fun SettingsPanel(
 }
 
 @Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.textPrimary,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.textSecondary,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
 private fun AppearanceFolder(
     settings: Settings,
     container: AppContainer,
 ) {
     val scope = rememberCoroutineScope()
-    val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     val storedUi by container.uiSettings.settings.collectAsState(initial = null)
     val ui = storedUi ?: UiSettings(
         theme = when (settings.themeMode) {
@@ -275,135 +337,102 @@ private fun AppearanceFolder(
         scope.launch { container.uiSettings.update(transform) }
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = palette.background,
-        border = BorderStroke(1.dp, palette.grid),
-    ) {
+    EvoCard(elevated = true, contentPadding = 0.dp) {
         Column(Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { expanded = !expanded }
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
                     contentDescription = null,
-                    tint = palette.done,
+                    tint = tokens.accentText,
                 )
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         "Appearance",
                         style = MaterialTheme.typography.titleMedium,
-                        color = palette.ink,
+                        color = tokens.textPrimary,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         summary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.muted,
-                        maxLines = 1,
+                        color = tokens.textSecondary,
+                        maxLines = 2,
                     )
                 }
                 IconButton(onClick = { expanded = !expanded }) {
                     Icon(
                         if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = if (expanded) "Collapse appearance" else "Expand appearance",
+                        tint = tokens.textPrimary,
                     )
                 }
             }
             AnimatedVisibility(visible = expanded) {
                 Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 15.dp)) {
                     AppearanceLabel("Theme")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            UiTheme.LIGHT to "Paper",
-                            UiTheme.MIDNIGHT to "Midnight",
-                            UiTheme.AUTO to "System",
-                        ).forEach { (theme, label) ->
-                            FilterChip(
-                                selected = ui.theme == theme,
-                                onClick = { updateUi { it.copy(theme = theme) } },
-                                label = { Text(label, maxLines = 1) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+                    SettingsChoiceRows(
+                        values = UiTheme.choicesFor(ui.theme),
+                        selected = ui.theme,
+                        label = UiTheme::label,
+                        onSelect = { theme -> updateUi { it.copy(theme = theme) } },
+                    )
 
                     Spacer(Modifier.height(14.dp))
                     AppearanceLabel("Font family")
-                    AppFontStyle.choices.chunked(2).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { font ->
-                                FilterChip(
-                                    selected = ui.fontFamily == font,
-                                    onClick = { updateUi { it.copy(fontFamily = font) } },
-                                    label = { Text(AppFontStyle.label(font), maxLines = 1) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(6.dp))
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    AppearanceLabel("Text size")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AppTextSize.choices.forEach { size ->
-                            val selected = when (size) {
-                                AppTextSize.COMPACT -> ui.fontScale <= 0.95f
-                                AppTextSize.LARGE -> ui.fontScale >= 1.075f
-                                else -> ui.fontScale > 0.95f && ui.fontScale < 1.075f
-                            }
-                            FilterChip(
-                                selected = selected,
-                                onClick = { updateUi { it.copy(fontScale = AppTextSize.factor(size)) } },
-                                label = { Text(AppTextSize.label(size), maxLines = 1) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+                    SettingsChoiceRows(
+                        values = AppFontStyle.choices,
+                        selected = ui.fontFamily,
+                        label = AppFontStyle::label,
+                        onSelect = { font -> updateUi { it.copy(fontFamily = font) } },
+                    )
 
                     Spacer(Modifier.height(14.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Two-page spread", style = MaterialTheme.typography.bodyMedium, color = palette.ink)
-                            Text(
-                                "Side-by-side pages on landscape and tablets",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.muted,
-                            )
-                        }
-                        Switch(
-                            checked = settings.spreadMode,
-                            onCheckedChange = { scope.launch { container.settings.setSpreadMode(it) } },
-                        )
-                    }
+                    AppearanceLabel("Text size")
+                    SettingsChoiceRows(
+                        values = AppTextSize.choices,
+                        selected = when {
+                            ui.fontScale <= 0.95f -> AppTextSize.COMPACT
+                            ui.fontScale >= 1.075f -> AppTextSize.LARGE
+                            else -> AppTextSize.DEFAULT
+                        },
+                        label = AppTextSize::label,
+                        onSelect = { size -> updateUi { it.copy(fontScale = AppTextSize.factor(size)) } },
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    SettingsSwitchRow(
+                        title = "Two-page spread",
+                        subtitle = "Side-by-side pages on landscape and tablets.",
+                        checked = settings.spreadMode,
+                        onCheckedChange = { scope.launch { container.settings.setSpreadMode(it) } },
+                    )
 
                     Spacer(Modifier.height(14.dp))
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.surface,
-                        border = BorderStroke(1.dp, palette.grid),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        color = tokens.cardElevated,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, tokens.hairline),
                     ) {
                         Column(Modifier.padding(13.dp)) {
                             Text(
                                 "Make today count.",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontFamily = LocalAppFontFamily.current,
-                                color = palette.ink,
+                                color = tokens.textPrimary,
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 "A clear plan, consistently executed.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = palette.muted,
+                                color = tokens.textSecondary,
                             )
                         }
                     }
@@ -414,20 +443,48 @@ private fun AppearanceFolder(
 }
 
 @Composable
+private fun SettingsChoiceRows(
+    values: List<String>,
+    selected: String,
+    label: (String) -> String,
+    onSelect: (String) -> Unit,
+) {
+    values.chunked(2).forEachIndexed { index, row ->
+        if (index > 0) Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { value ->
+                Chip(
+                    text = label(value),
+                    selected = value == selected,
+                    onClick = { onSelect(value) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
 private fun AppearanceLabel(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = LocalLedgerPalette.current.muted,
+        color = LocalExecutingTokens.current.textSecondary,
         modifier = Modifier.padding(bottom = 6.dp),
     )
 }
 
 @Composable
 private fun SettingsDivider() {
-    Spacer(Modifier.height(12.dp))
-    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalLedgerPalette.current.grid))
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(LocalExecutingTokens.current.hairline),
+    )
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
@@ -462,11 +519,17 @@ private fun PinSetupDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (error.isNotBlank()) Text(error, color = LocalLedgerPalette.current.missed, style = MaterialTheme.typography.bodySmall)
+                if (error.isNotBlank()) {
+                    Text(
+                        error,
+                        color = LocalExecutingTokens.current.danger,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         },
         confirmButton = {
-            Button(onClick = {
+            TextButton(onClick = {
                 when {
                     !PinHasher.isValidPin(first) -> error = "Enter exactly four digits."
                     first != second -> error = "PINs do not match."

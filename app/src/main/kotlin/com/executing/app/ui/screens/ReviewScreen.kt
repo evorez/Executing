@@ -5,27 +5,20 @@ package com.executing.app.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +41,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,24 +61,25 @@ import com.executing.app.data.GoalEntity
 import com.executing.app.data.Settings
 import com.executing.app.data.WeeklyReviewEntity
 import com.executing.app.ui.components.BlankLoadingCard
-import com.executing.app.ui.components.CompletionRing
 import com.executing.app.ui.components.DebouncedTextField
+import com.executing.app.ui.components.DeltaPill
 import com.executing.app.ui.components.EmptyState
-import com.executing.app.ui.components.EmptyHint
+import com.executing.app.ui.components.EvoButton
+import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.EvoCheckbox
+import com.executing.app.ui.components.EvoMonthNavigator
+import com.executing.app.ui.components.EvoSectionCard
+import com.executing.app.ui.components.EvoSegmentedControl
+import com.executing.app.ui.components.EvoWeekNavigator
 import com.executing.app.ui.components.MantraCard
-import com.executing.app.ui.components.MonthSwitcher
-import com.executing.app.ui.components.PaperCard
-import com.executing.app.ui.components.PillTone
-import com.executing.app.ui.components.SmallAction
-import com.executing.app.ui.components.StatBadge
+import com.executing.app.ui.components.ProgressRing
+import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.ledgerContainer
-import com.executing.app.ui.glass.l1Glass
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalExecutingTokens
-import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -111,6 +106,7 @@ fun ReviewScreen(
 ) {
     val dao = container.database.dao()
     val scope = rememberCoroutineScope()
+    val tokens = LocalExecutingTokens.current
     val weekStart = DateLedger.startOfIsoWeek(isoYear, isoWeek)
     val weekEnd = weekStart.plusDays(6)
     val startDay = weekStart.toEpochDay()
@@ -201,6 +197,11 @@ fun ReviewScreen(
         scope.launch { container.repository.updateWeeklyCounters(isoYear, isoWeek, updated) }
     }
 
+    fun changeWeek(target: java.time.LocalDate) {
+        val iso = DateLedger.isoWeek(target)
+        onWeekChange(iso.first, iso.second)
+    }
+
     val filteredGoals = goals.filter { goal ->
         goal.scope == goalFilter && when (goalFilter) {
             GoalScope.MONTHLY -> goal.yearMonth == month.toString()
@@ -211,31 +212,15 @@ fun ReviewScreen(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = {
-                val (year, week) = DateLedger.shiftIsoWeek(isoYear, isoWeek, -1)
-                onWeekChange(year, week)
-            }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous week") }
-            Text(
-                DateLedger.weekLabel(isoYear, isoWeek),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            IconButton(onClick = {
-                val (year, week) = DateLedger.shiftIsoWeek(isoYear, isoWeek, 1)
-                onWeekChange(year, week)
-            }) { Icon(Icons.Default.ChevronRight, contentDescription = "Next week") }
-        }
-        Spacer(Modifier.height(8.dp))
+        EvoWeekNavigator(
+            weekStart = weekStart,
+            onWeekStartChange = ::changeWeek,
+            today = java.time.LocalDate.now(),
+        )
+        Spacer(Modifier.height(10.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -249,19 +234,19 @@ fun ReviewScreen(
                 habitCount = habits.size,
             )
             Spacer(Modifier.height(12.dp))
-            PaperCard("Eight-week execution trend", PillTone.SKY) {
+            EvoSectionCard(
+                title = "Eight-week execution trend",
+                subtitle = "Weekly Execution Score averages seven daily scores (50% habits, 30% Top 3, 20% logs).",
+            ) {
                 WeekSparkline(scores = weekScores)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Weekly Execution Score averages the seven daily scores (50% habits, 30% Top 3, 20% logs).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalLedgerPalette.current.muted,
-                )
             }
             Spacer(Modifier.height(12.dp))
-            PaperCard("Auto-computed week scorecard", PillTone.PEACH) {
+            EvoSectionCard(
+                title = "Week scorecard",
+                subtitle = "Computed from this week's real check-ins, tasks and notes.",
+            ) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val gap = 7.dp
+                    val gap = 8.dp
                     val tileWidth = (maxWidth - gap * 2) / 3
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -269,19 +254,33 @@ fun ReviewScreen(
                         verticalArrangement = Arrangement.spacedBy(gap),
                         maxItemsInEachRow = 3,
                     ) {
-                        StatBadge("habit execution", "${scorecard.habitExecutionPercent}%", PillTone.MINT, Modifier.width(tileWidth))
-                        StatBadge("top streak", "${scorecard.topStreak} d", PillTone.SKY, Modifier.width(tileWidth))
-                        StatBadge("avg sleep", if (scorecard.avgSleep == 0.0) "–" else formatDecimal(scorecard.avgSleep) + "h", PillTone.LAVENDER, Modifier.width(tileWidth))
-                        StatBadge("avg mood", averageMoodText, PillTone.PINK, Modifier.width(tileWidth))
-                        StatBadge("top 3 tasks", "${scorecard.topThreeCompleted}/${scorecard.topThreePossible}", PillTone.CYAN, Modifier.width(tileWidth))
+                        StatTile(value = "${scorecard.habitExecutionPercent}%", caption = "habit execution", modifier = Modifier.width(tileWidth))
+                        StatTile(value = "${scorecard.topStreak} d", caption = "top streak", modifier = Modifier.width(tileWidth))
+                        StatTile(
+                            value = if (scorecard.avgSleep == 0.0) "–" else formatDecimal(scorecard.avgSleep) + "h",
+                            caption = "avg sleep",
+                            modifier = Modifier.width(tileWidth),
+                        )
+                        StatTile(value = averageMoodText, caption = "avg mood", modifier = Modifier.width(tileWidth))
+                        StatTile(
+                            value = "${scorecard.topThreeCompleted}/${scorecard.topThreePossible}",
+                            caption = "top 3 tasks",
+                            modifier = Modifier.width(tileWidth),
+                        )
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
 
-            PaperCard("Weekly output counters", PillTone.PEACH) {
-                counters.forEachIndexed { index, counter ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            EvoSectionCard(
+                title = "Weekly output counters",
+                subtitle = "Track the numbers that matter this week, then reuse them as defaults.",
+            ) {
+                counters.forEach { counter ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         OutlinedTextField(
                             value = counter.label,
                             onValueChange = { value ->
@@ -303,24 +302,42 @@ fun ReviewScreen(
                             singleLine = true,
                             modifier = Modifier.weight(0.7f),
                         )
-                        IconButton(onClick = { saveCounters(counters.filter { it.id != counter.id }) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete counter")
+                        IconButton(
+                            onClick = { saveCounters(counters.filter { it.id != counter.id }) },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Delete counter",
+                                tint = tokens.textSecondary,
+                            )
                         }
                     }
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    SmallAction("+ Add counter", {
-                        saveCounters(counters + WeeklyCounter(UUID.randomUUID().toString(), "", ""))
-                    }, tone = PillTone.MINT, modifier = Modifier.weight(1f))
-                    SmallAction("Use as default", {
-                        scope.launch { container.repository.saveCountersAsDefault(counters) }
-                    }, tone = PillTone.SKY, modifier = Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EvoButton(
+                        "+ Add counter",
+                        {
+                            saveCounters(counters + WeeklyCounter(UUID.randomUUID().toString(), "", ""))
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EvoButton(
+                        "Use as default",
+                        {
+                            scope.launch { container.repository.saveCountersAsDefault(counters) }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
 
-            PaperCard("Weekly review (Sun)", PillTone.PEACH) {
+            EvoSectionCard(
+                title = "Weekly review",
+                subtitle = "A short Sunday reflection. Entries save automatically.",
+            ) {
                 DebouncedTextField(
                     value = effectiveReview.workedWell,
                     onDebouncedChange = { scope.launch { container.repository.updateWeeklyReviewText(isoYear, isoWeek, WeeklyReviewField.WORKED_WELL, it) } },
@@ -347,69 +364,69 @@ fun ReviewScreen(
             }
             Spacer(Modifier.height(12.dp))
 
-            PaperCard("Goals tracker", PillTone.SKY) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(GoalScope.MONTHLY to "Monthly", GoalScope.YEARLY to "Yearly", GoalScope.LIFE to "Life").forEach { (scopeValue, label) ->
-                        FilterChip(
-                            selected = goalFilter == scopeValue,
-                            onClick = { goalFilter = scopeValue },
-                            label = { Text(label) },
-                            modifier = Modifier.weight(1f),
+            EvoSectionCard(
+                title = "Goals",
+                subtitle = "Monthly, yearly and life targets stay linked to real progress.",
+            ) {
+                EvoSegmentedControl(
+                    options = listOf("Monthly", "Yearly", "Life"),
+                    selectedIndex = when (goalFilter) {
+                        GoalScope.MONTHLY -> 0
+                        GoalScope.YEARLY -> 1
+                        else -> 2
+                    },
+                    onSelect = {
+                        goalFilter = when (it) {
+                            0 -> GoalScope.MONTHLY
+                            1 -> GoalScope.YEARLY
+                            else -> GoalScope.LIFE
+                        }
+                    },
+                )
+                Spacer(Modifier.height(10.dp))
+                EvoMonthNavigator(
+                    month = month,
+                    onMonthChange = onMonthChange,
+                    onOpenCalendar = onOpenCalendar,
+                )
+                Spacer(Modifier.height(10.dp))
+                EvoButton(
+                    "+ Add goal",
+                    { showAddGoal = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                if (filteredGoals.isEmpty()) {
+                    EvoCard(contentPadding = 12.dp) {
+                        Text(
+                            "No ${goalFilter.lowercase()} goals for this period. Add a goal with an optional ₹ or custom-unit target.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.textSecondary,
                         )
                     }
-                }
-                Spacer(Modifier.height(6.dp))
-                MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-                Spacer(Modifier.height(6.dp))
-                SmallAction("+ Add goal", { showAddGoal = true }, tone = PillTone.SKY, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                if (filteredGoals.isEmpty()) {
-                    EmptyHint("No ${goalFilter.lowercase()} goals for this period. Add a goal with an optional ₹ or custom-unit target.")
                 } else {
                     filteredGoals.forEach { goal ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, LocalLedgerPalette.current.grid, RoundedCornerShape(9.dp))
-                                .padding(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = goal.isCompleted,
-                                onCheckedChange = { scope.launch { container.repository.toggleGoal(goal) } },
-                                modifier = Modifier.size(38.dp),
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(goal.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(formatGoalValue(goal), fontFamily = NumericFont, style = MaterialTheme.typography.labelSmall, color = LocalLedgerPalette.current.muted)
-                            }
-                            IconButton(onClick = { scope.launch { container.repository.reorderGoal(goal, -1) } }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move goal up")
-                            }
-                            IconButton(onClick = { scope.launch { container.repository.reorderGoal(goal, 1) } }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move goal down")
-                            }
-                            IconButton(onClick = { goalEditor = goal }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit goal")
-                            }
-                            IconButton(onClick = { scope.launch { container.repository.deleteGoal(goal) } }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete goal")
-                            }
-                        }
-                        Spacer(Modifier.height(5.dp))
+                        GoalRow(
+                            goal = goal,
+                            onToggle = { scope.launch { container.repository.toggleGoal(goal) } },
+                            onMoveUp = { scope.launch { container.repository.reorderGoal(goal, -1) } },
+                            onMoveDown = { scope.launch { container.repository.reorderGoal(goal, 1) } },
+                            onEdit = { goalEditor = goal },
+                            onDelete = { scope.launch { container.repository.deleteGoal(goal) } },
+                        )
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
             MantraCard(container)
             Spacer(Modifier.height(12.dp))
-            SmallAction(
+            EvoButton(
                 if (showSettings) "Hide settings" else "Show settings",
                 { showSettings = !showSettings },
-                tone = PillTone.LAVENDER,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             if (showSettings) {
                 SettingsPanel(
                     settings = settings,
@@ -455,11 +472,11 @@ private fun WeekHeroCard(
     habitCount: Int,
 ) {
     val tokens = LocalExecutingTokens.current
-    PaperCard("Week at a glance", PillTone.MINT) {
+    EvoCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CompletionRing(
+            ProgressRing(
                 progress = score / 100f,
-                diameter = 112.dp,
+                diameter = 108.dp,
                 strokeWidth = 8.dp,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -483,24 +500,16 @@ private fun WeekHeroCard(
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.textPrimary,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    when {
-                        trend > 0 -> "+$trend points vs last week"
-                        trend < 0 -> "$trend points vs last week"
-                        else -> "No change vs last week"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (trend >= 0) tokens.success else tokens.warning,
-                )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
+                DeltaPill(delta = trend, label = "vs last week")
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (habitCount == 0) "Add habits to build a complete score."
                     else "$habitCount habit${if (habitCount == 1) "" else "s"} contribute to this week.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 WeekSeal(score = score)
             }
         }
@@ -526,19 +535,24 @@ private fun WeekSeal(score: Int) {
             Modifier
                 .size(40.dp)
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-                .l1Glass(CircleShape),
+                .background(tokens.cardElevated, CircleShape)
+                .border(1.dp, tokens.hairline, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (earned) {
                 Icon(LucideIcons.Check, contentDescription = "Week sealed", tint = tokens.accentText)
             } else {
-                Text("80", fontFamily = NumericFont, color = tokens.textMuted, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    "80",
+                    fontFamily = NumericFont,
+                    color = tokens.textMuted,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            if (earned) "Week sealed"
-            else "Seal at 80",
+            if (earned) "Week sealed" else "Seal at 80",
             style = MaterialTheme.typography.labelMedium,
             color = if (earned) tokens.accentText else tokens.textMuted,
         )
@@ -556,7 +570,16 @@ private fun WeekSparkline(scores: List<Pair<java.time.LocalDate, Int>>) {
         )
         return
     }
-    Column(Modifier.fillMaxWidth()) {
+    val summary = scores.joinToString(", ") { (weekStart, score) ->
+        "${DateLedger.formatShort(weekStart)} $score"
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = "Eight-week execution scores: $summary"
+            },
+    ) {
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -606,7 +629,8 @@ private fun WeekSparkline(scores: List<Pair<java.time.LocalDate, Int>>) {
                         color = tokens.textSecondary,
                     )
                     Text(
-                        "${weekStart.dayOfMonth}/${weekStart.monthValue}",
+                        weekStart.dayOfMonth.toString(),
+                        fontFamily = NumericFont,
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.textMuted,
                         maxLines = 1,
@@ -614,15 +638,93 @@ private fun WeekSparkline(scores: List<Pair<java.time.LocalDate, Int>>) {
                 }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Day of month shown below each weekly score.",
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.textMuted,
+        )
     }
 }
 
-private fun formatDecimal(value: Double): String = if (value == 0.0) "–" else "%.1f".format(value)
+@Composable
+private fun GoalRow(
+    goal: GoalEntity,
+    onToggle: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(elevated = true, contentPadding = 8.dp) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                EvoCheckbox(
+                    checked = goal.isCompleted,
+                    onCheckedChange = { onToggle() },
+                    label = "Mark ${goal.title} ${if (goal.isCompleted) "not completed" else "completed"}",
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        goal.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        formatGoalValue(goal),
+                        fontFamily = NumericFont,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.textSecondary,
+                    )
+                }
+                IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit goal ${goal.title}",
+                        tint = tokens.textSecondary,
+                    )
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete goal ${goal.title}",
+                        tint = tokens.danger,
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onMoveUp, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Move up", color = tokens.textSecondary, maxLines = 1)
+                }
+                TextButton(onClick = onMoveDown, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Move down", color = tokens.textSecondary, maxLines = 1)
+                }
+            }
+        }
+    }
+}
 
-private fun formatNumber(value: Double): String =
+internal fun reviewTrendLabel(trend: Int): String = when {
+    trend > 0 -> "+$trend points vs last week"
+    trend < 0 -> "$trend points vs last week"
+    else -> "No change vs last week"
+}
+
+internal fun reviewAverageMoodText(emoji: String?, average: Double): String =
+    if (emoji == null) "–" else "$emoji ${formatDecimal(average)}"
+
+internal fun formatDecimal(value: Double): String = if (value == 0.0) "–" else "%.1f".format(value)
+
+internal fun formatNumber(value: Double): String =
     if (value % 1.0 == 0.0) IndianNumberFormat.format(value.toLong()) else IndianNumberFormat.format(value)
 
-private fun formatGoalValue(goal: GoalEntity): String {
+internal fun formatGoalValue(goal: GoalEntity): String {
     val current = goal.currentValue?.let(::formatNumber) ?: "____"
     val target = goal.targetValue?.let(::formatNumber) ?: "____"
     return when {
@@ -659,11 +761,21 @@ private fun GoalEditorDialog(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Goal") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(GoalScope.MONTHLY to "Month", GoalScope.YEARLY to "Year", GoalScope.LIFE to "Life").forEach { (value, label) ->
-                        FilterChip(selected = scopeValue == value, onClick = { scopeValue = value }, label = { Text(label) }, modifier = Modifier.weight(1f))
-                    }
-                }
+                EvoSegmentedControl(
+                    options = listOf("Month", "Year", "Life"),
+                    selectedIndex = when (scopeValue) {
+                        GoalScope.MONTHLY -> 0
+                        GoalScope.YEARLY -> 1
+                        else -> 2
+                    },
+                    onSelect = {
+                        scopeValue = when (it) {
+                            0 -> GoalScope.MONTHLY
+                            1 -> GoalScope.YEARLY
+                            else -> GoalScope.LIFE
+                        }
+                    },
+                )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit (₹, subscribers, blank…)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Spacer(Modifier.height(8.dp))
@@ -685,7 +797,13 @@ private fun GoalEditorDialog(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                if (error.isNotBlank()) Text(error, color = LocalLedgerPalette.current.missed, style = MaterialTheme.typography.bodySmall)
+                if (error.isNotBlank()) {
+                    Text(
+                        error,
+                        color = LocalExecutingTokens.current.danger,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         },
         confirmButton = {

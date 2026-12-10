@@ -55,3 +55,11 @@
 - **Calendar:** opened from the Habits and Stats month bars. Monday-first 42-cell grid supports month/year navigation, green DONE-activity dots, red selected/today rounded square and a day tap that opens Planner on that date. Monthly Summary computes completion, best streak and active-this-month total from Room.
 - **Data boundary:** no Room/entity/DAO/backup/schema changes. Calendar and Home use existing habit/log/goal/note flows; mood writes continue through `ExecutingRepository.setMood` to `DailyNoteEntity`.
 - **R2 tests:** `EvorezHomeCalendarTest` covers greeting boundaries, delta/no-yesterday behavior, Monday-first leap/year grids, activity dots and monthly summary. Local `testDebugUnitTest assembleDebug` passes 50 tests; version 2.0-r2 / versionCode 8.
+
+## Redesign R5 — Review + Trackers (Stats) and legacy Settings
+
+- **Review:** EVOREZ week navigator with a Today shortcut; Execution Score hero ring with grade, week delta and seal; eight-week sparkline with an accessibility summary; wrapping scorecard tiles; counters, debounced Sunday reflections, Monthly/Yearly/Life goals and the existing Review → Settings panel.
+- **Trackers:** shared EVOREZ month navigator, monthly mood/sleep/water tiles, Clean/Raw scale chips, tokenized mood path/points and sleep bars, taller touch-safe day labels/water rows, and the existing mood/sleep/water editors and automation.
+- **Legacy Settings:** restyled into the same opaque card/section system with 48dp controls, EVOREZ Dark/Paper/System theme choices, font/size controls, tracker defaults, reminders, privacy and JSON data ownership.
+- **Accessibility/data:** 48dp segment targets, checkbox state descriptions, accessible chart summaries and labelled goal actions. No Room, repository, backup or notification changes; the root exposes `initialStatsSection` for deterministic UI coverage.
+- **R5 tests:** `StatsMetricsTest` covers empty averages, month-filtered mood points, water-goal days, trend labels and goal formatting. `EvorezStatsUiSmokeTest` renders Review, Trackers and Settings at 360dp with 1.3× text and checks real text/accent pixels on EVOREZ DARK.

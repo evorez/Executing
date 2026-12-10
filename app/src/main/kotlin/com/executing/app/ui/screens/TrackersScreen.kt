@@ -64,11 +64,13 @@ import com.executing.app.ui.components.BlankLoadingCard
 import com.executing.app.ui.components.EmptyState
 import com.executing.app.ui.components.GridHairlines
 import com.executing.app.ui.components.InfoTooltip
-import com.executing.app.ui.components.MonthSwitcher
-import com.executing.app.ui.components.PaperCard
 import com.executing.app.ui.components.PillTone
+import com.executing.app.ui.components.Chip
+import com.executing.app.ui.components.EvoButton
+import com.executing.app.ui.components.EvoMonthNavigator
+import com.executing.app.ui.components.EvoSectionCard
 import com.executing.app.ui.components.SmallAction
-import com.executing.app.ui.components.StatBadge
+import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.WaterDroplet
@@ -92,6 +94,7 @@ fun TrackersScreen(
     onOpenCalendar: () -> Unit = {},
 ) {
     val dao = container.database.dao()
+    val tokens = LocalExecutingTokens.current
     val settingsState = container.settings.settings.collectAsLoadState()
     val bounds = DateLedger.monthBounds(month)
     val notesState = remember(bounds.first, bounds.last) {
@@ -105,7 +108,7 @@ fun TrackersScreen(
                 .fillMaxWidth()
                 .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
         ) {
-            MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
+            EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
             Spacer(Modifier.height(10.dp))
             BlankLoadingCard()
         }
@@ -124,121 +127,148 @@ fun TrackersScreen(
     val noteByDay = notes.associateBy { it.epochDay }
     val moodValues = notes.mapNotNull { it.moodScore?.toDouble() }
     val sleepValues = notes.mapNotNull { it.sleepHours }
-    val moodAverage = if (moodValues.isEmpty()) "–" else "%.1f".format(moodValues.average())
-    val averageMoodLevel = if (moodValues.isEmpty()) null else {
-        MoodScale.levelForAverage(settings.moodScale, moodValues.average(), labels)
+    val moodAverage = averageOrNull(moodValues)?.let { "%.1f".format(it) } ?: "–"
+    val averageMoodLevel = averageOrNull(moodValues)?.let { average ->
+        MoodScale.levelForAverage(settings.moodScale, average, labels)
     }
-    val sleepAverage = if (sleepValues.isEmpty()) "–" else "%.1f h".format(sleepValues.average())
-    val waterDaysAtGoal = notes.count { it.waterGlasses >= settings.waterGoal }
+    val sleepAverage = averageOrNull(sleepValues)?.let { "%.1f h".format(it) } ?: "–"
+    val waterDaysAtGoal = waterGoalDays(notes, settings.waterGoal)
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
     ) {
-        MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-        Spacer(Modifier.height(8.dp))
+        EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
+        Spacer(Modifier.height(10.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
         ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            StatBadge("avg mood", moodAverage, PillTone.LAVENDER, Modifier.weight(1f))
-            StatBadge("avg sleep", sleepAverage, PillTone.MINT, Modifier.weight(1f))
-            StatBadge("water goal", "$waterDaysAtGoal d", PillTone.CYAN, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(12.dp))
-        if (notes.isEmpty()) {
-            EmptyState(
-                title = "No check-ins this month",
-                body = "Tap a day column or droplet to log mood, sleep and water. Charts stay interactive while empty.",
-                icon = com.executing.app.ui.icons.LucideIcons.ChartSpline,
-                actions = {
-                    SmallAction("Log today", {
-                        moodDay = LocalDate.now().toEpochDay()
-                    }, tone = PillTone.LAVENDER)
-                },
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(value = moodAverage, caption = "avg mood", modifier = Modifier.weight(1f))
+                StatTile(value = sleepAverage, caption = "avg sleep", modifier = Modifier.weight(1f))
+                StatTile(value = "$waterDaysAtGoal d", caption = "water goal", modifier = Modifier.weight(1f))
+            }
             Spacer(Modifier.height(12.dp))
-        }
-
-        PaperCard("Mood tracker", PillTone.LAVENDER) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(
-                    selected = settings.moodScale == MoodScale.CLEAN_5,
-                    onClick = { scope.launch { container.settings.setMoodScale(MoodScale.CLEAN_5) } },
-                    label = { Text("Clean 5-Level") },
-                    modifier = Modifier.weight(1f),
+            if (notes.isEmpty()) {
+                EmptyState(
+                    title = "No check-ins this month",
+                    body = "Tap a day column or droplet to log mood, sleep and water. Charts stay interactive while empty.",
+                    icon = com.executing.app.ui.icons.LucideIcons.ChartSpline,
+                    actions = {
+                        EvoButton(
+                            "Log today",
+                            { moodDay = LocalDate.now().toEpochDay() },
+                            primary = true,
+                        )
+                    },
                 )
-                FilterChip(
-                    selected = settings.moodScale == MoodScale.RAW_6,
-                    onClick = { scope.launch { container.settings.setMoodScale(MoodScale.RAW_6) } },
-                    label = { Text("Raw 6-Level") },
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Monthly average: ${averageMoodLevel?.let { "${it.emoji} " } ?: ""}$moodAverage / $moodMax",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
-                SmallAction("Edit raw labels", { showMoodLabels = true }, tone = PillTone.PINK)
-            }
-            Spacer(Modifier.height(9.dp))
-            MoodChart(
-                month = month,
-                levels = moodLevels,
-                notes = notes,
-                onDayTap = { moodDay = it },
-            )
-            Spacer(Modifier.height(5.dp))
-            Text("Tap a day column to plot or change its dot. Dots connect in day order.", style = MaterialTheme.typography.bodySmall, color = LocalLedgerPalette.current.muted)
-        }
-        Spacer(Modifier.height(12.dp))
 
-        PaperCard("Sleep tracker (hours)", PillTone.MINT) {
-            Text("Monthly average: $sleepAverage · target ${formatSleep(settings.sleepTarget)}", style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(9.dp))
-            SleepChart(
-                month = month,
-                notes = notes,
-                targetHours = settings.sleepTarget.toFloat(),
-                onDayTap = { sleepDay = it },
-            )
-            Spacer(Modifier.height(5.dp))
-            Text("Tap a bar to log sleep in 0.5-hour steps (0–14h). Dashed line is your target.", style = MaterialTheme.typography.bodySmall, color = LocalLedgerPalette.current.muted)
-        }
-        Spacer(Modifier.height(12.dp))
-
-        PaperCard("Water tracker (glasses)", PillTone.CYAN) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Goal ${settings.waterGoal} glasses · tap +1 · long-press exact", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Switch(
-                    checked = settings.autoMarkWaterHabit,
-                    onCheckedChange = { scope.launch { container.settings.setAutoMarkWaterHabit(it) } },
-                )
-            }
-            Text("Auto-mark the Drink Water habit when the goal is reached", style = MaterialTheme.typography.labelSmall, color = LocalLedgerPalette.current.muted)
-            Spacer(Modifier.height(10.dp))
-            DateLedger.splitMonth(month.year, month.monthValue).forEach { range ->
-                Text("Days ${range.first}–${range.last}", style = MaterialTheme.typography.labelMedium, fontFamily = NumericFont)
-                Spacer(Modifier.height(5.dp))
-                WaterHalfGrid(
-                    range = range,
-                    month = month,
-                    noteByDay = noteByDay,
-                    goal = settings.waterGoal,
-                    onTap = { day -> scope.launch { container.repository.incrementWater(day) } },
-                    onLongPress = { waterDay = it },
-                )
+            EvoSectionCard(
+                title = "Mood",
+                subtitle = "Monthly average: ${averageMoodLevel?.let { "${it.emoji} " } ?: ""}$moodAverage / $moodMax",
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip(
+                        text = "Clean 5-Level",
+                        selected = settings.moodScale == MoodScale.CLEAN_5,
+                        onClick = { scope.launch { container.settings.setMoodScale(MoodScale.CLEAN_5) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Chip(
+                        text = "Raw 6-Level",
+                        selected = settings.moodScale == MoodScale.RAW_6,
+                        onClick = { scope.launch { container.settings.setMoodScale(MoodScale.RAW_6) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    EvoButton("Edit raw labels", { showMoodLabels = true })
+                }
                 Spacer(Modifier.height(10.dp))
+                MoodChart(
+                    month = month,
+                    levels = moodLevels,
+                    notes = notes,
+                    onDayTap = { moodDay = it },
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Tap a day column to plot or change its dot. Dots connect in day order.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
             }
-        }
-        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+
+            EvoSectionCard(
+                title = "Sleep",
+                subtitle = "Monthly average: $sleepAverage · target ${formatSleep(settings.sleepTarget)}",
+            ) {
+                SleepChart(
+                    month = month,
+                    notes = notes,
+                    targetHours = settings.sleepTarget.toFloat(),
+                    onDayTap = { sleepDay = it },
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Tap a bar to log sleep in 0.5-hour steps (0–14h). Dashed line is your target.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+
+            EvoSectionCard(
+                title = "Water",
+                subtitle = "Goal ${settings.waterGoal} glasses · tap +1 · long-press exact",
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Auto-mark Drink Water habit",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.textPrimary,
+                        )
+                        Text(
+                            "Marks the habit when the daily goal is reached.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.textSecondary,
+                        )
+                    }
+                    Switch(
+                        checked = settings.autoMarkWaterHabit,
+                        onCheckedChange = { scope.launch { container.settings.setAutoMarkWaterHabit(it) } },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                DateLedger.splitMonth(month.year, month.monthValue).forEach { range ->
+                    Text(
+                        "Days ${range.first}–${range.last}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = NumericFont,
+                        color = tokens.textSecondary,
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    WaterHalfGrid(
+                        range = range,
+                        month = month,
+                        noteByDay = noteByDay,
+                        goal = settings.waterGoal,
+                        onTap = { day -> scope.launch { container.repository.incrementWater(day) } },
+                        onLongPress = { waterDay = it },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -293,6 +323,26 @@ fun TrackersScreen(
     }
 }
 
+internal fun averageOrNull(values: List<Double>): Double? =
+    if (values.isEmpty()) null else values.average()
+
+internal fun waterGoalDays(notes: List<DailyNoteEntity>, goal: Int): Int =
+    notes.count { it.waterGlasses >= goal }
+
+internal fun moodPointsForMonth(
+    month: YearMonth,
+    notes: List<DailyNoteEntity>,
+    maxScore: Int,
+): List<Pair<Int, Int>> {
+    val max = maxScore.coerceAtLeast(1)
+    return notes.mapNotNull { note ->
+        val score = note.moodScore ?: return@mapNotNull null
+        val day = DateLedger.fromEpochDay(note.epochDay)
+        if (day.year != month.year || day.monthValue != month.monthValue) return@mapNotNull null
+        day.dayOfMonth to score.coerceIn(1, max)
+    }.sortedBy { it.first }
+}
+
 @Composable
 private fun MoodChart(
     month: YearMonth,
@@ -304,7 +354,7 @@ private fun MoodChart(
     val tokens = LocalExecutingTokens.current
     val days = month.lengthOfMonth()
     val cellWidth = 24.dp
-    val chartHeight = 210.dp
+    val chartHeight = 264.dp
     val chartWidth = cellWidth * days
     val axisWidth = 76.dp
     val max = levels.size
@@ -354,7 +404,7 @@ private fun MoodChart(
                 levels.forEachIndexed { row, level ->
                     drawRect(
                         color = moodBandColor(level.band, palette).copy(
-                            alpha = if (palette.ink == Color(0xFFF1F3F5)) 0.22f else 0.34f,
+                            alpha = if (tokens.isDark) 0.22f else 0.34f,
                         ),
                         topLeft = Offset(0f, row * bandHeight),
                         size = Size(size.width, bandHeight),
@@ -380,13 +430,10 @@ private fun MoodChart(
                         1.dp.toPx(),
                     )
                 }
-                val points = notes.mapNotNull { note ->
-                    val score = note.moodScore ?: return@mapNotNull null
-                    val day = DateLedger.fromEpochDay(note.epochDay).dayOfMonth
-                    val clamped = score.coerceIn(1, max)
-                    val y = size.height - ((clamped - 1 + 0.5f) / max) * size.height
+                val points = moodPointsForMonth(month, notes, max).map { (day, score) ->
+                    val y = size.height - ((score - 1 + 0.5f) / max) * size.height
                     Offset((day - 0.5f) * cell, y)
-                }.sortedBy { it.x }
+                }
                 if (points.size > 1) {
                     val path = Path().apply {
                         moveTo(points.first().x, points.first().y)
@@ -399,13 +446,13 @@ private fun MoodChart(
                     }
                     drawPath(
                         path,
-                        color = palette.ink,
+                        color = tokens.accentText,
                         style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
                     )
                 }
                 points.forEach { point ->
-                    drawCircle(palette.surface, radius = 4.2.dp.toPx(), center = point)
-                    drawCircle(palette.ink, radius = 2.8.dp.toPx(), center = point)
+                    drawCircle(tokens.cardElevated, radius = 4.2.dp.toPx(), center = point)
+                    drawCircle(tokens.accentText, radius = 2.8.dp.toPx(), center = point)
                 }
             }
             ChartDayLabels(days = days, cellWidth = cellWidth, chartWidth = chartWidth)
@@ -417,7 +464,7 @@ private fun MoodChart(
 private fun MoodAxisLabel(level: MoodScale.Level, modifier: Modifier = Modifier) {
     val palette = LocalLedgerPalette.current
     val textMeasurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp)
+    val labelStyle = MaterialTheme.typography.labelSmall
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val fits = remember(level.label, constraints.maxWidth, labelStyle) {
             val measured = textMeasurer.measure(
@@ -478,15 +525,15 @@ private fun rememberChartScroll(month: YearMonth, cellWidth: Dp): ScrollState {
 
 @Composable
 private fun ChartDayLabels(days: Int, cellWidth: Dp, chartWidth: Dp) {
-    Row(Modifier.width(chartWidth).height(18.dp)) {
+    Row(Modifier.width(chartWidth).height(24.dp)) {
         repeat(days) { index ->
             Text(
                 "${index + 1}",
                 modifier = Modifier.width(cellWidth),
                 fontFamily = NumericFont,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
-                color = LocalLedgerPalette.current.muted,
+                color = LocalExecutingTokens.current.textSecondary,
             )
         }
     }
@@ -586,7 +633,7 @@ private fun SleepChart(
                     )
                     drawRoundRect(
                         brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(tokens.accent.copy(alpha = 0.92f), palette.sleepBar),
+                            colors = listOf(tokens.accent.copy(alpha = 0.92f), tokens.accentText),
                             startY = topLeft.y,
                             endY = size.height,
                         ),
@@ -613,7 +660,7 @@ private fun WaterHalfGrid(
     val palette = LocalLedgerPalette.current
     val days = range.toList()
     val cellWidth = 36.dp
-    val rowHeight = 60.dp
+    val rowHeight = 80.dp
     val today = LocalDate.now().toEpochDay()
     Row(Modifier.fillMaxWidth()) {
         Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
@@ -636,9 +683,9 @@ private fun WaterHalfGrid(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("$day", fontSize = 12.sp, fontFamily = NumericFont, color = palette.muted)
+                            Text("$day", style = MaterialTheme.typography.labelSmall, fontFamily = NumericFont, color = palette.muted)
                             WaterDroplet(fill = glasses / goal.coerceAtLeast(1).toFloat())
-                            Text("$glasses", fontSize = 12.sp, fontFamily = NumericFont)
+                            Text("$glasses", style = MaterialTheme.typography.labelSmall, fontFamily = NumericFont)
                         }
                     }
                 }

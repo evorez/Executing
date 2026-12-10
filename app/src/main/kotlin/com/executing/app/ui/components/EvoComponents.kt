@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,8 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -36,15 +39,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.executing.app.ui.glass.rememberReducedMotion
+import com.executing.app.core.DateLedger
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** Opaque redesign card: 16dp radius, one hairline, no blur or heavy shadow. */
 @Composable
@@ -165,7 +172,10 @@ fun EvoCheckbox(
             .size(48.dp)
             .clip(CircleShape)
             .clickable(role = Role.Checkbox) { onCheckedChange(!checked) }
-            .semantics { if (label != null) contentDescription = label },
+            .semantics {
+                if (label != null) contentDescription = label
+                stateDescription = if (checked) "Checked" else "Not checked"
+            },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -308,7 +318,7 @@ fun EvoSegmentedControl(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(shape)
                     .background(if (selected) tokens.accent else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(index) }
@@ -323,6 +333,153 @@ fun EvoSegmentedControl(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+/** Card with the shared red-bar section heading used across the redesigned screens. */
+@Composable
+fun EvoSectionCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    contentPadding: Dp = 16.dp,
+    trailing: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(modifier = modifier, contentPadding = contentPadding) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle(text = title, modifier = Modifier.weight(1f))
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailing()
+                }
+            }
+            if (subtitle != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+/** EVOREZ action button with a 48dp minimum target and opaque token surfaces. */
+@Composable
+fun EvoButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val tokens = LocalExecutingTokens.current
+    val shape = RoundedCornerShape(EvoTokens.ControlRadius)
+    val container = if (primary) tokens.accent else tokens.cardElevated
+    val contentColor = if (primary) tokens.onAccent else tokens.textPrimary
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(if (enabled) container else container.copy(alpha = 0.45f), shape)
+            .border(
+                1.dp,
+                if (primary) Color.Transparent else tokens.hairline,
+                shape,
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            color = if (enabled) contentColor else contentColor.copy(alpha = 0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Shared Monday–Sunday navigator matching the R3 Habits week control. */
+@Composable
+fun EvoWeekNavigator(
+    weekStart: LocalDate,
+    onWeekStartChange: (LocalDate) -> Unit,
+    today: LocalDate,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalExecutingTokens.current
+    val weekEnd = weekStart.plusDays(6)
+    val label = if (weekStart.year == weekEnd.year) {
+        "${DateLedger.formatShort(weekStart)} – ${DateLedger.formatShort(weekEnd)}, ${weekEnd.year}"
+    } else {
+        "${DateLedger.formatShort(weekStart)} ${weekStart.year} – ${DateLedger.formatShort(weekEnd)} ${weekEnd.year}"
+    }
+    EvoCard(modifier = modifier, contentPadding = 4.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onWeekStartChange(weekStart.minusWeeks(1)) }) {
+                Icon(LucideIcons.ChevronLeft, contentDescription = "Previous week", tint = tokens.textPrimary)
+            }
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = tokens.textPrimary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = { onWeekStartChange(weekStart.plusWeeks(1)) }) {
+                Icon(LucideIcons.ChevronRight, contentDescription = "Next week", tint = tokens.textPrimary)
+            }
+            TextButton(
+                onClick = { onWeekStartChange(DateLedger.weekStart(today)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("Today", color = tokens.accentText, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Shared month navigator with the existing year/month popover and Calendar entry. */
+@Composable
+fun EvoMonthNavigator(
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenCalendar: (() -> Unit)? = null,
+) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(modifier = modifier, contentPadding = 4.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onMonthChange(month.minusMonths(1)) }) {
+                Icon(LucideIcons.ChevronLeft, contentDescription = "Previous month", tint = tokens.textPrimary)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                MonthPickerPopover(month = month, onMonthSelected = onMonthChange)
+            }
+            IconButton(onClick = { onMonthChange(month.plusMonths(1)) }) {
+                Icon(LucideIcons.ChevronRight, contentDescription = "Next month", tint = tokens.textPrimary)
+            }
+            if (onOpenCalendar != null) {
+                IconButton(onClick = onOpenCalendar, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        LucideIcons.CalendarDays,
+                        contentDescription = "Open Calendar",
+                        tint = tokens.accentText,
+                    )
+                }
             }
         }
     }

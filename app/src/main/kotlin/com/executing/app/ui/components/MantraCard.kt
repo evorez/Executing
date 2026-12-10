@@ -26,13 +26,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.PresetQuotes
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.ui.theme.LocalAppFontFamily
-import com.executing.app.ui.theme.LocalLedgerPalette
+import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlinx.coroutines.launch
 
 @Composable
@@ -43,29 +44,37 @@ fun MantraCard(
     val settings by container.settings.settings.collectAsState(initial = Settings())
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
-    PaperCard("Life simulation / mantra", PillTone.LAVENDER, modifier = modifier) {
-        val palette = LocalLedgerPalette.current
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(palette.surface, RoundedCornerShape(12.dp))
-                .border(1.dp, palette.grid, RoundedCornerShape(12.dp))
-                .clickable { editing = true }
-                .padding(16.dp),
-        ) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(modifier = modifier) {
+        Column(Modifier.fillMaxWidth()) {
             Text(
-                text = "“${settings.quoteText}”",
-                fontFamily = LocalAppFontFamily.current,
-                fontStyle = FontStyle.Italic,
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.ink,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Tap to edit your personal rules / mantra",
+                "LIFE SIMULATION / MANTRA",
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.muted,
+                color = tokens.textSecondary,
             )
+            Spacer(Modifier.height(10.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(tokens.cardElevated, RoundedCornerShape(12.dp))
+                    .border(1.dp, tokens.hairline, RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { editing = true }
+                    .padding(16.dp),
+            ) {
+                Text(
+                    text = "“${settings.quoteText}”",
+                    fontFamily = LocalAppFontFamily.current,
+                    fontStyle = FontStyle.Italic,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.textPrimary,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Tap to edit your personal rules / mantra",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.textSecondary,
+                )
+            }
         }
     }
     if (editing) {

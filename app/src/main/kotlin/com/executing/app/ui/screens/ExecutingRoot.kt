@@ -94,6 +94,7 @@ fun ExecutingRoot(
     uiSettings: UiSettings? = null,
     effectiveGlassQuality: String? = null,
     initialTab: Int = 0,
+    initialStatsSection: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
@@ -260,6 +261,7 @@ fun ExecutingRoot(
                                                         onImport = onImport,
                                                         onRequestNotificationPermission = onRequestNotificationPermission,
                                                         onOpenCalendar = ::openCalendar,
+                                                        initialSection = initialStatsSection,
                                                     )
                                                 }
                                             }
@@ -303,6 +305,7 @@ fun ExecutingRoot(
                                         onImport = onImport,
                                         onRequestNotificationPermission = onRequestNotificationPermission,
                                         onOpenCalendar = ::openCalendar,
+                                        initialSection = initialStatsSection,
                                     )
                                 }
                             }
@@ -353,8 +356,9 @@ private fun StatsDestination(
     onImport: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onOpenCalendar: () -> Unit,
+    initialSection: Int = 0,
 ) {
-    var section by rememberSaveable { mutableStateOf(0) }
+    var section by rememberSaveable(initialSection) { mutableStateOf(initialSection.coerceIn(0, 1)) }
     Column(Modifier.fillMaxSize()) {
         EvoSegmentedControl(
             options = listOf("Review", "Trackers"),
