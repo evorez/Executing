@@ -47,6 +47,8 @@ import com.executing.app.core.DateLedger
 import com.executing.app.core.HabitStats
 import com.executing.app.core.HabitStats.activeOn
 import com.executing.app.core.HabitStatus
+import com.executing.app.core.MoodLabels
+import com.executing.app.core.MoodScale
 import com.executing.app.core.TaskSlot
 import com.executing.app.core.evorezMonthSummary
 import com.executing.app.core.hasHabitActivity
@@ -96,12 +98,14 @@ fun CalendarScreen(
     val today = remember { LocalDate.now() }
     val grid = remember(month) { mondayFirstMonthGrid(month) }
     val habitsState = dao.observeHabits().collectAsLoadState()
+    val settingsState = container.settings.settings.collectAsLoadState()
     val logsState = remember(month) {
         dao.observeHabitLogs(grid.first().toEpochDay(), grid.last().toEpochDay())
     }.collectAsLoadState()
     val habitsReady = habitsState.readyState()
     val logsReady = logsState.readyState()
-    if (habitsReady == null || logsReady == null) {
+    val settingsReady = settingsState.readyState()
+    if (habitsReady == null || logsReady == null || settingsReady == null) {
         Column(
             modifier
                 .fillMaxSize()
@@ -120,6 +124,7 @@ fun CalendarScreen(
     }
     val habits = habitsReady.value
     val logs = logsReady.value
+    val trackerSettings = settingsReady.value
     val doneByDay = remember(logs) { HabitStats.doneIdsByDay(logs) }
     val summary = remember(habits, logs, month, today) {
         evorezMonthSummary(habits, logs, month, today)
@@ -144,9 +149,29 @@ fun CalendarScreen(
     }
     val doneHabits = detailHabits.filter { logByHabit[it.id]?.status == HabitStatus.DONE }
     val notDoneHabits = detailHabits.filter { logByHabit[it.id]?.status != HabitStatus.DONE }
-    val moodText = moodLabel(note?.moodScore)
-    val waterText = "${note?.waterGlasses ?: 0} glasses"
-    val sleepText = note?.sleepHours?.let { "${trimNumber(it)} h" } ?: "Not logged"
+    val moodLabels = remember(trackerSettings.moodLabelsJson) {
+        MoodLabels.decode(trackerSettings.moodLabelsJson)
+    }
+    val moodText = note?.moodScore?.let { score ->
+        MoodScale.levelForScore(trackerSettings.moodScale, score, moodLabels)?.let { level ->
+            "${level.emoji} ${level.label} (${level.score}/${MoodScale.max(trackerSettings.moodScale)})"
+        }
+    } ?: "Not logged"
+    val waterGlasses = note?.waterGlasses ?: 0
+    val waterText = "$waterGlasses / ${trackerSettings.waterGoal} glasses" +
+        if (trackerSettings.waterGoal > 0 && waterGlasses >= trackerSettings.waterGoal) {
+            " · Goal reached"
+        } else {
+            ""
+        }
+    val sleepText = note?.sleepHours?.let { hours ->
+        "${trimNumber(hours)} h · Target ${trimNumber(trackerSettings.sleepTarget)} h"
+    } ?: "Not logged · Target ${trimNumber(trackerSettings.sleepTarget)} h"
+    val dailyIntention = if (trackerSettings.dailyIntentionDay == selectedEpoch) {
+        trackerSettings.dailyIntentionText.trim()
+    } else {
+        ""
+    }
     val activeFilter = CalendarDayFilter.entries[filter]
 
     LazyColumn(
@@ -235,6 +260,7 @@ fun CalendarScreen(
                 tasks = tasks,
                 blocks = blocks,
                 noteText = note?.notesText.orEmpty(),
+                intention = dailyIntention,
                 onOpenPlanner = { onDaySelected(selectedDate) },
                 onCycleHabit = { habit ->
                     scope.launch { container.repository.cycleHabitLog(habit, selectedEpoch) }
@@ -315,6 +341,7 @@ private fun DayDetailsCard(
     tasks: List<DailyTaskEntity>,
     blocks: List<DailyTimeBlockEntity>,
     noteText: String,
+    intention: String,
     onOpenPlanner: () -> Unit,
     onCycleHabit: (HabitEntity) -> Unit,
     onSaveJournal: (String) -> Unit,
@@ -416,6 +443,16 @@ private fun DayDetailsCard(
             }
 
             if (showPlan) {
+                if (intention.isNotBlank()) {
+                    SectionTitle("Daily Intention")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        intention,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.textPrimary,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
                 SectionTitle("Plan & Tasks")
                 Spacer(Modifier.height(8.dp))
                 if (blocks.isEmpty() && tasks.isEmpty()) {
@@ -658,15 +695,6 @@ private fun CalendarDayCell(
                 ),
         )
     }
-}
-
-private fun moodLabel(score: Int?): String = when (score) {
-    5 -> "Amazing"
-    4 -> "Good"
-    3 -> "Okay"
-    2 -> "Low"
-    1 -> "Bad"
-    else -> "Not logged"
 }
 
 private fun trimNumber(value: Double): String =

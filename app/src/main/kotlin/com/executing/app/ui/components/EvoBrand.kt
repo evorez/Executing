@@ -44,11 +44,19 @@ import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
 
-/** The supplied EVOREZ monogram (image 2), shared by every brand surface. */
+/**
+ * The supplied EVOREZ monogram (image 2), shared by every brand surface.
+ * Dark themes use the original light artwork; Paper Ledger uses the matching
+ * dark-ink cut so the same mark remains visible on pale chrome.
+ */
 @Composable
 fun EvoLogoMark(modifier: Modifier = Modifier) {
+    val tokens = LocalExecutingTokens.current
     Image(
-        painter = painterResource(R.drawable.evorez_monogram),
+        painter = painterResource(
+            if (tokens.isDark) R.drawable.evorez_monogram
+            else R.drawable.evorez_monogram_on_light,
+        ),
         contentDescription = "EVOREZ monogram",
         contentScale = ContentScale.Fit,
         modifier = modifier
