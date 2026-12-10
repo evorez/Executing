@@ -495,6 +495,7 @@ internal fun MeeTubeBottomNavigation(
     val controller = remember(density) { NavLensController(scope, density) }
     val count = destinations.size.coerceAtLeast(1)
     val safeSelected = selected.coerceIn(0, count - 1)
+    EvoGeometry.flag("evo-nav-state", "param$selected", true)
     EvoGeometry.flag("evo-nav-state", "selected$safeSelected", true)
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     var dragCenterX by remember { mutableStateOf(0f) }
@@ -663,6 +664,7 @@ private fun MeeTubePill(
 ) {
     val density = LocalDensity.current.density
     val tabWidthPx = tabWidth.value * density
+    EvoGeometry.flag("evo-nav-state", "pill$safeSelected", true)
     val dark = tokens.isDark
     Box(
         Modifier

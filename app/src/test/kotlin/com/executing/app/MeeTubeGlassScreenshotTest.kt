@@ -128,7 +128,9 @@ class MeeTubeGlassScreenshotTest {
                 " tap$i=${EvoGeometry.flag("evo-nav-state", "tap$i")}" +
                     " selected$i=${EvoGeometry.flag("evo-nav-state", "selected$i")}" +
                     " root$i=${EvoGeometry.flag("root-state", "tab$i")}" +
-                    " rootSelected$i=${EvoGeometry.flag("root-state", "selected$i")}\n",
+                    " rootSelected$i=${EvoGeometry.flag("root-state", "selected$i")}" +
+                    " param$i=${EvoGeometry.flag("evo-nav-state", "param$i")}" +
+                    " pill$i=${EvoGeometry.flag("evo-nav-state", "pill$i")}\n",
             )
         }
         controller.pause().stop().destroy()
