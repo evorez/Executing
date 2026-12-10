@@ -125,6 +125,7 @@ fun ExecutingRoot(
     // The floating capsule is permanent chrome: it does not disappear or dock
     // when Settings/Calendar opens, and its composition survives Back to Home.
     val showBottomNav = !keyboardVisible
+    com.executing.app.ui.components.EvoGeometry.flag("root-state", "tab$tab", true)
 
     LaunchedEffect(tab, customizeOpen, calendarOpen) {
         if (customizeOpen || calendarOpen) return@LaunchedEffect
@@ -162,6 +163,7 @@ fun ExecutingRoot(
                             calendarOpen = false
                             settingsTitle = null
                             tab = destination
+                            com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
                         },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )

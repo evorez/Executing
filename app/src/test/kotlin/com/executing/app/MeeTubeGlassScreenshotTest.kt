@@ -126,7 +126,9 @@ class MeeTubeGlassScreenshotTest {
         for (i in 0 until 4) {
             File("/tmp/nav-state.txt").appendText(
                 " tap$i=${EvoGeometry.flag("evo-nav-state", "tap$i")}" +
-                    " selected$i=${EvoGeometry.flag("evo-nav-state", "selected$i")}\n",
+                    " selected$i=${EvoGeometry.flag("evo-nav-state", "selected$i")}" +
+                    " root$i=${EvoGeometry.flag("root-state", "tab$i")}" +
+                    " rootSelected$i=${EvoGeometry.flag("root-state", "selected$i")}\n",
             )
         }
         controller.pause().stop().destroy()
