@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir -p /tmp/nav-shots
           cp nav-rest.png nav-drag.png /tmp/nav-shots/ 2>/dev/null || true
-          cp /tmp/nav-rest.png /tmp/nav-drag.png /tmp/nav-rest-software.png /tmp/nav-drag-software.png /tmp/nav-*-status.txt /tmp/nav-shots/ 2>/dev/null || true
+          cp /tmp/nav-rest.png /tmp/nav-drag.png /tmp/nav-rest-software.png /tmp/nav-drag-software.png /tmp/nav-tap-software.png /tmp/nav-state.txt /tmp/nav-*-status.txt /tmp/nav-shots/ 2>/dev/null || true
           { pwd; ls -la /tmp/nav-*; find "$GITHUB_WORKSPACE" -maxdepth 4 -name 'nav-*' -ls; } > /tmp/nav-shots/listing.txt
           tar -czf /tmp/nav-shots.tgz -C /tmp/nav-shots .
           CONTENT=$(base64 -w0 /tmp/nav-shots.tgz)

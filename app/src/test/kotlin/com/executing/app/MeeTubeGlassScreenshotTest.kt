@@ -81,12 +81,33 @@ class MeeTubeGlassScreenshotTest {
         }
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")
+        File("/tmp/nav-state.txt").writeText(
+            "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
+                "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
+                "lit2=${EvoGeometry.flag("evo-nav-2", "lit")}",
+        )
         activity.runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, end, y, 0)
             root.dispatchTouchEvent(up)
             up.recycle()
         }
         idle(root, 12)
+        val tapTarget = EvoGeometry.require("evo-nav-2")
+        val tapX = (tapTarget.left + tapTarget.right) / 2f
+        val tapY = (tapTarget.top + tapTarget.bottom) / 2f
+        activity.runOnUiThread {
+            val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, tapX, tapY, 0)
+            root.dispatchTouchEvent(down)
+            down.recycle()
+        }
+        idle(root, 2)
+        activity.runOnUiThread {
+            val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, tapX, tapY, 0)
+            root.dispatchTouchEvent(up)
+            up.recycle()
+        }
+        idle(root, 12)
+        softwareCapture(root, "nav-tap-software.png")
         controller.pause().stop().destroy()
     }
 

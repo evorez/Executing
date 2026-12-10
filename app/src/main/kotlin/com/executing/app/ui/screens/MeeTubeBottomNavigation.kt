@@ -620,6 +620,8 @@ internal fun MeeTubeBottomNavigation(
             }
 
             val lens = controller.frame
+            EvoGeometry.flag("evo-nav-state", "lens", lens.visible)
+            EvoGeometry.flag("evo-nav-state", "highlightSuppressed", controller.highlightSuppressed)
             if (lens.visible && lens.width > 0f && lens.height > 0f) {
                 MeeTubeLens(
                     backdrop = backdrop,
@@ -757,6 +759,7 @@ private fun MeeTubePill(
                 val highlighted = if (hoveredIndex != null) hoveredIndex else safeSelected
                 destinations.forEachIndexed { index, destination ->
                     val lit = index == highlighted
+                    EvoGeometry.flag("evo-nav-$index", "lit", lit)
                     val pop by animateFloatAsState(
                         targetValue = if (index == hoveredIndex) 1.3f else 1f,
                         animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
