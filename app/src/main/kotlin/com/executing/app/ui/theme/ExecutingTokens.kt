@@ -136,8 +136,9 @@ fun resolveExecutingTokens(
         refraction = settings.refraction.coerceIn(0f, 1f),
         saturation = settings.saturation.coerceIn(1f, 2f),
         noise = settings.noise.coerceIn(0f, 0.08f),
-        // EVOREZ DARK uses opaque surfaces and hairlines; no RenderEffect blur.
-        isTranslucent = !evorezDark && effectiveQuality != com.executing.app.core.GlassQuality.OFF,
+        // EVOREZ DARK uses the same real glass pipeline as the legacy themes;
+        // FULL enables backdrop blur, LITE keeps translucent fallbacks, OFF is opaque.
+        isTranslucent = effectiveQuality != com.executing.app.core.GlassQuality.OFF,
     )
     return ExecutingTokens(
         isDark = dark,
@@ -157,7 +158,13 @@ fun resolveExecutingTokens(
         card = if (evorezDark) EvoTokens.Card else surface,
         cardElevated = if (evorezDark) EvoTokens.CardElevated else surface,
         surfaceGradient = if (evorezDark) {
-            listOf(EvoTokens.Card, EvoTokens.Card)
+            // Fake glass for cards: no blur, but a lighter top-left, a trace of
+            // the accent glow and translucent stops so the ambient layer reads through.
+            listOf(
+                Color(0xFF29292F).copy(alpha = 0.82f),
+                accent.copy(alpha = 0.055f),
+                Color(0xFF121216).copy(alpha = 0.66f),
+            )
         } else if (dark) {
             listOf(Color.White.copy(alpha = 0.070f), Color.White.copy(alpha = 0.025f))
         } else {

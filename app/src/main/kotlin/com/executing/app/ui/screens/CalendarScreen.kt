@@ -75,7 +75,17 @@ fun CalendarScreen(
     val habitsReady = habitsState.readyState()
     val logsReady = logsState.readyState()
     if (habitsReady == null || logsReady == null) {
-        Column(modifier.fillMaxSize().padding(16.dp)) {
+        val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
+        Column(
+            modifier
+                .fillMaxSize()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = chrome.top + 10.dp,
+                    bottom = chrome.bottom,
+                ),
+        ) {
             CalendarMonthBar(month = month, onMonthChange = onMonthChange, onToday = { onMonthChange(YearMonth.from(today)) })
             Spacer(Modifier.height(14.dp))
             BlankLoadingCard()
@@ -91,9 +101,15 @@ fun CalendarScreen(
     var selectedDate by rememberSaveable(month) { mutableStateOf(today) }
     val tokens = LocalExecutingTokens.current
 
+    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = chrome.top + 10.dp,
+            bottom = chrome.bottom,
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "calendar-month-bar") {

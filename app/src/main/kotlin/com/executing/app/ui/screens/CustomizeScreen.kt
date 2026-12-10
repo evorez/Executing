@@ -1,6 +1,8 @@
 package com.executing.app.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +36,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.content.pm.PackageManager
 import android.os.Build
 import com.executing.app.core.AccentPresets
@@ -58,12 +64,21 @@ fun CustomizeScreen(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalExecutingTokens.current
+    val context = LocalContext.current
+    var iconGalleryOpen by rememberSaveable { mutableStateOf(false) }
+    if (iconGalleryOpen) {
+        IconDiagnosticsScreen(onBack = { iconGalleryOpen = false }, modifier = modifier)
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 32.dp),
+            .padding(
+                top = com.executing.app.ui.components.LocalEvoChromeInsets.current.top,
+                bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom + 32.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
@@ -165,14 +180,20 @@ fun CustomizeScreen(
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted,
         )
-        EvorezSettingsFooter()
+        EvorezSettingsFooter(
+            onVersionTap = {
+                iconGalleryOpen = true
+                Toast.makeText(context, "Icon diagnostics opened", Toast.LENGTH_SHORT).show()
+            },
+        )
         Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun EvorezSettingsFooter() {
+private fun EvorezSettingsFooter(onVersionTap: () -> Unit) {
     val context = LocalContext.current
+    var versionTaps by rememberSaveable { mutableStateOf(0) }
     val version = remember(context) {
         runCatching {
             val manager = context.packageManager
@@ -195,6 +216,18 @@ private fun EvorezSettingsFooter() {
         )
         Text(
             "Version $version",
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button) {
+                    versionTaps += 1
+                    if (versionTaps >= 7) {
+                        versionTaps = 0
+                        onVersionTap()
+                    }
+                }
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .semantics { contentDescription = "Version $version. Tap seven times for icon diagnostics." },
             style = MaterialTheme.typography.bodySmall,
             color = LocalExecutingTokens.current.textMuted,
         )

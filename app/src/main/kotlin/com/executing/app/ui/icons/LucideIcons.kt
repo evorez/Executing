@@ -210,6 +210,48 @@ object LucideIcons {
         "M12 21V9",
         "M19 21V3",
     ))
+
+    /** Stable catalogue for the hidden icon diagnostics sheet. */
+    val All: List<Pair<String, ImageVector>> = listOf(
+        "House" to House,
+        "CalendarDays" to CalendarDays,
+        "ListChecks" to ListChecks,
+        "ChartSpline" to ChartSpline,
+        "NotebookTabs" to NotebookTabs,
+        "Settings2" to Settings2,
+        "Flame" to Flame,
+        "Plus" to Plus,
+        "ChevronLeft" to ChevronLeft,
+        "ChevronRight" to ChevronRight,
+        "X" to X,
+        "Check" to Check,
+        "Droplets" to Droplets,
+        "Moon" to Moon,
+        "Smile" to Smile,
+        "Timer" to Timer,
+        "Target" to Target,
+        "Sparkles" to Sparkles,
+        "RotateCcw" to RotateCcw,
+        "Download" to Download,
+        "Upload" to Upload,
+        "Lock" to Lock,
+        "Shield" to Shield,
+        "Info" to Info,
+        "Folder" to Folder,
+        "FolderOpen" to FolderOpen,
+        "Text" to Text,
+        "Type" to Type,
+        "Palette" to Palette,
+        "GlassWater" to GlassWater,
+        "SlidersHorizontal" to SlidersHorizontal,
+        "Sun" to Sun,
+        "Monitor" to Monitor,
+        "SunMoon" to SunMoon,
+        "Circle" to Circle,
+        "CircleCheck" to CircleCheck,
+        "CalendarCheck" to CalendarCheck,
+        "ChartNoAxesColumnIncreasing" to ChartNoAxesColumnIncreasing,
+    )
 }
 
 private fun lucide(name: String, paths: List<String>): ImageVector =
@@ -222,7 +264,11 @@ private fun lucide(name: String, paths: List<String>): ImageVector =
     ).apply {
         val parser = PathParser()
         paths.forEach { data ->
-            val nodes: List<PathNode> = parser.parsePathString(data).toNodes()
+            // PathParser.toNodes() exposes its internal mutable list. Passing that
+            // list directly makes every addPath share the final parsed path, which
+            // is why multi-part icons rendered only their last stroke.
+            parser.clear()
+            val nodes: List<PathNode> = parser.parsePathString(data).toNodes().toList()
             addPath(
                 pathData = nodes,
                 fill = null,

@@ -1,5 +1,6 @@
 package com.executing.app
 
+import com.executing.app.ui.screens.IconDiagnosticsScreen
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,5 +30,8 @@ class EvorezCrossScreenUiSmokeTest {
             "Customize",
             EvorezSmokeHarness.root(container, stored, tab = 0, customizeOpen = true),
         )
+        EvorezSmokeHarness.draw("Icon diagnostics") {
+            IconDiagnosticsScreen(onBack = {})
+        }
     }
 }

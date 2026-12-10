@@ -225,7 +225,8 @@ fun ReviewScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
         ) {
             WeekHeroCard(
                 score = weekScore,
@@ -505,7 +506,7 @@ private fun WeekHeroCard(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (habitCount == 0) "Add habits to build a complete score."
-                    else "$habitCount habit${if (habitCount == 1) "" else "s"} contribute to this week.",
+                    else "$habitCount habit${if (habitCount == 1) "" else "s"} ${if (habitCount == 1) "contributes" else "contribute"} to this week.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )

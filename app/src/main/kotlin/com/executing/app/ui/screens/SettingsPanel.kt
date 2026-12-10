@@ -2,6 +2,7 @@
 
 package com.executing.app.ui.screens
 
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
+import com.executing.app.core.GlassQuality
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.TimeLedger
 import com.executing.app.core.UiSettings
@@ -323,8 +325,14 @@ private fun AppearanceFolder(
         fontScale = AppTextSize.factor(settings.textSize),
     )
     var expanded by rememberSaveable { mutableStateOf(true) }
+    val activeGlassQuality = when {
+        ui.glassQuality != GlassQuality.AUTO -> ui.glassQuality
+        ui.autoQualityMeasured -> ui.autoResolvedQuality
+        else -> GlassQuality.FULL
+    }
     val summary = listOf(
         UiTheme.label(ui.theme),
+        "${GlassQuality.label(activeGlassQuality)} glass",
         AppFontStyle.label(ui.fontFamily),
         when {
             ui.fontScale <= 0.95f -> AppTextSize.label(AppTextSize.COMPACT)
@@ -404,6 +412,42 @@ private fun AppearanceFolder(
                         },
                         label = AppTextSize::label,
                         onSelect = { size -> updateUi { it.copy(fontScale = AppTextSize.factor(size)) } },
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    AppearanceLabel("Glass quality")
+                    SettingsChoiceRows(
+                        values = GlassQuality.choices,
+                        selected = ui.glassQuality,
+                        label = GlassQuality::label,
+                        onSelect = { quality ->
+                            updateUi {
+                                it.copy(
+                                    glassQuality = quality,
+                                    autoQualityMeasured = if (quality == GlassQuality.AUTO) {
+                                        it.autoQualityMeasured
+                                    } else {
+                                        false
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        when {
+                            activeGlassQuality == GlassQuality.OFF ->
+                                "Glass is off. Surfaces use the opaque fallback."
+                            activeGlassQuality == GlassQuality.LITE ->
+                                "Lite is active: translucent surfaces without real backdrop blur."
+                            Build.VERSION.SDK_INT < 31 ->
+                                "Full is selected, but this Android version uses the Lite fallback. Real blur needs Android 12+."
+                            ui.glassQuality == GlassQuality.AUTO && ui.autoQualityMeasured ->
+                                "Auto selected Full for this device. Backdrop blur is enabled."
+                            else -> "Full is active. Backdrop blur is enabled on the pill and header."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textMuted,
                     )
 
                     Spacer(Modifier.height(14.dp))

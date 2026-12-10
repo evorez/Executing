@@ -288,9 +288,15 @@ fun GlassBackdropHost(
                     }
                 }
             },
-        ) { content() }
+        )
+        val backdrop = BackdropSource(slot, captureEnabled)
         androidx.compose.runtime.CompositionLocalProvider(
-            LocalBackdropSource provides BackdropSource(slot, captureEnabled),
+            LocalBackdropSource provides backdrop,
+        ) {
+            Box(Modifier.fillMaxSize()) { content() }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalBackdropSource provides backdrop,
         ) {
             Box(Modifier.fillMaxSize()) { floating() }
         }

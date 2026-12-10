@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,9 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -62,11 +69,12 @@ import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
-import com.executing.app.core.UiTheme
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.EvoBrandTopBar
 import com.executing.app.ui.components.EvoCalendarTopBar
+import com.executing.app.ui.components.EvoChromeInsets
+import com.executing.app.ui.components.LocalEvoChromeInsets
 import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.glass.GlassBackdropHost
@@ -131,8 +139,19 @@ fun ExecutingRoot(
         )
     }
     val tokens = LocalExecutingTokens.current
-    val evorezDark = visual.theme == UiTheme.EVOREZ_DARK ||
-        (visual.theme == UiTheme.AUTO && tokens.isDark)
+    var headerScrollPx by remember { mutableStateOf(0f) }
+    val headerConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                headerScrollPx = (headerScrollPx - available.y).coerceIn(0f, 160f)
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(tab, customizeOpen, calendarOpen) { headerScrollPx = 0f }
+    val headerScrolled = headerScrollPx > 6f
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LaunchedEffect(tab, customizeOpen) {
         if (customizeOpen) return@LaunchedEffect
@@ -143,54 +162,21 @@ fun ExecutingRoot(
     }
     val showBottomNav = !customizeOpen && !calendarOpen && !keyboardVisible
 
-    GlassBackdropHost(
-        captureEnabled = !evorezDark && quality == GlassQuality.FULL,
-        modifier = modifier,
-        content = {
-            AmbientBackground(glowEnabled = visual.ambientBackground)
-            Scaffold(
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = {
-                    val barModifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp)
-                    if (calendarOpen) {
-                        EvoCalendarTopBar(
-                            onBack = { calendarOpen = false },
-                            onSettings = {
-                                calendarOpen = false
-                                customizeOpen = true
-                            },
-                            settingsOpen = customizeOpen,
-                            modifier = barModifier,
-                        )
-                    } else {
-                        EvoBrandTopBar(
-                            onSettings = { customizeOpen = !customizeOpen },
-                            settingsOpen = customizeOpen,
-                            modifier = barModifier,
-                        )
-                    }
-                },
-                bottomBar = {
-                    if (showBottomNav) {
-                        // Reserve the same footprint as the overlaying floating pill
-                        // so screen content never disappears behind it.
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(top = 4.dp, bottom = 12.dp)
-                                .height(64.dp),
-                        )
-                    }
-                },
-            ) { padding ->
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalEvoChromeInsets provides EvoChromeInsets(
+            top = statusTop + 64.dp,
+            bottom = navigationBottom + 96.dp,
+        ),
+    ) {
+        GlassBackdropHost(
+            captureEnabled = quality == GlassQuality.FULL,
+            modifier = modifier,
+            content = {
+                AmbientBackground(glowEnabled = visual.ambientBackground)
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .padding(padding),
+                        .nestedScroll(headerConnection),
                 ) {
                     if (customizeOpen) {
                         CustomizeScreen(
@@ -314,20 +300,64 @@ fun ExecutingRoot(
                         }
                     }
                 }
-            }
-        },
-        floating = {
-            if (showBottomNav) {
-                Box(Modifier.align(Alignment.BottomCenter)) {
-                    EvoBottomNavigation(
-                        destinations = destinations,
-                        selected = tab,
-                        onSelect = { tab = it },
-                    )
+                },
+            floating = {
+                val barModifier = Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 4.dp)
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(),
+                ) {
+                    if (calendarOpen) {
+                        EvoCalendarTopBar(
+                            onBack = { calendarOpen = false },
+                            onSettings = {
+                                calendarOpen = false
+                                customizeOpen = true
+                            },
+                            settingsOpen = customizeOpen,
+                            scrolled = headerScrolled,
+                            modifier = barModifier,
+                        )
+                    } else {
+                        EvoBrandTopBar(
+                            onSettings = { customizeOpen = !customizeOpen },
+                            settingsOpen = customizeOpen,
+                            scrolled = headerScrolled,
+                            modifier = barModifier,
+                        )
+                    }
                 }
-            }
-        },
-    )
+                if (showBottomNav) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(navigationBottom + 152.dp)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0f to Color.Transparent,
+                                        0.48f to tokens.background.copy(alpha = 0.20f),
+                                        1f to tokens.background.copy(alpha = 0.92f),
+                                    ),
+                                ),
+                            ),
+                    )
+                    Box(Modifier.align(Alignment.BottomCenter)) {
+                        EvoBottomNavigation(
+                            destinations = destinations,
+                            selected = tab,
+                            onSelect = { tab = it },
+                        )
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -361,7 +391,11 @@ private fun StatsDestination(
     initialSection: Int = 0,
 ) {
     var section by rememberSaveable(initialSection) { mutableStateOf(initialSection.coerceIn(0, 1)) }
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(top = LocalEvoChromeInsets.current.top),
+    ) {
         EvoSegmentedControl(
             options = listOf("Review", "Trackers"),
             selectedIndex = section,
@@ -470,15 +504,27 @@ private fun EvoBottomNavigation(
                     }
                     .width(tabWidth)
                     .fillMaxHeight()
-                    // Explicit zero-alpha fill: the pill shows through the slider.
-                    .background(Color.Transparent)
                     .graphicsLayer {
                         val amount = bend.coerceIn(0f, 1f)
                         scaleX = 1f + 0.20f * amount
                         scaleY = 1f - 0.10f * amount
                         rotationZ = (sliderPosition.velocity / 10f).coerceIn(-1f, 1f) * 2.5f
+                        shadowElevation = 14.dp.toPx()
+                        shape = CircleShape
+                        ambientShadowColor = tokens.accent
+                        spotShadowColor = tokens.accent
                     }
-                    .border(1.dp, tokens.accentText.copy(alpha = 0.78f), CircleShape),
+                    .padding(5.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                tokens.accent.copy(alpha = 0.32f),
+                                tokens.accent.copy(alpha = 0.16f),
+                            ),
+                        ),
+                        CircleShape,
+                    )
+                    .border(1.dp, tokens.accent.copy(alpha = 0.12f), CircleShape),
             )
             Row(
                 Modifier

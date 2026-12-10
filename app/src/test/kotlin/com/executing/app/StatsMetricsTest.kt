@@ -3,6 +3,7 @@ package com.executing.app
 import com.executing.app.data.DailyNoteEntity
 import com.executing.app.data.GoalEntity
 import com.executing.app.ui.screens.averageOrNull
+import com.executing.app.ui.screens.chartScrollTargetForToday
 import com.executing.app.ui.screens.formatGoalValue
 import com.executing.app.ui.screens.moodPointsForMonth
 import com.executing.app.ui.screens.reviewAverageMoodText
@@ -10,6 +11,7 @@ import com.executing.app.ui.screens.reviewTrendLabel
 import com.executing.app.ui.screens.waterGoalDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -40,6 +42,19 @@ class StatsMetricsTest {
             maxScore = 5,
         )
         assertEquals(listOf(2 to 5, 20 to 4), points)
+    }
+
+    @Test
+    fun moodChartOpensWithTodayInsideTheViewport() {
+        val month = YearMonth.of(2026, 12)
+        val today = LocalDate.of(2026, 12, 20)
+        val cell = 32f
+        val viewport = 240
+        val target = chartScrollTargetForToday(month, today, cell, viewport)
+        val todayCentre = ((today.dayOfMonth - 1) * cell + cell / 2f).toInt()
+        assertTrue(todayCentre >= target)
+        assertTrue(todayCentre <= target + viewport)
+        assertEquals(0, chartScrollTargetForToday(month.minusMonths(1), today, cell, viewport))
     }
 
     @Test

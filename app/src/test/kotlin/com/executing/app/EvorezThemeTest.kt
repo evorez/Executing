@@ -32,7 +32,8 @@ class EvorezThemeTest {
         assertEquals(EvoTokens.Hairline, tokens.hairline)
         assertEquals(EvoTokens.AccentFill, tokens.accent)
         assertEquals(EvoTokens.AccentText, tokens.accentText)
-        assertFalse(tokens.glass.isTranslucent)
+        assertTrue(tokens.glass.isTranslucent)
+        assertTrue(tokens.glass.realBlur)
         assertEquals(16f, tokens.radii.medium.value)
     }
 

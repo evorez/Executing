@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,7 +155,8 @@ fun TrackersScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(value = moodAverage, caption = "avg mood", modifier = Modifier.weight(1f))
@@ -365,12 +367,14 @@ private fun MoodChart(
     val cellWidth = 24.dp
     val chartHeight = 264.dp
     val chartWidth = cellWidth * days
-    val axisWidth = 76.dp
+    val axisWidth = 96.dp
     val max = levels.size
     val today = remember { LocalDate.now() }
     val todayEpoch = today.toEpochDay()
     val currentMonth = YearMonth.from(today) == month
-    var highlightedDay by remember(month) { mutableStateOf<Long?>(null) }
+    var highlightedDay by remember(month) {
+        mutableStateOf(if (YearMonth.from(today) == month) todayEpoch else null)
+    }
     val scrollState = rememberChartScroll(month, cellWidth)
     Row(Modifier.fillMaxWidth()) {
         Column(Modifier.width(axisWidth).height(chartHeight)) {
@@ -406,13 +410,13 @@ private fun MoodChart(
                 if (currentMonth) {
                     val todayLeft = (today.dayOfMonth - 1) * cell
                     drawRect(
-                        color = palette.now.copy(alpha = 0.05f),
+                        color = tokens.accent.copy(alpha = 0.06f),
                         topLeft = Offset(todayLeft, 0f),
                         size = Size(cell, size.height),
                     )
                     if (highlightedDay == todayEpoch) {
                         drawRect(
-                            color = palette.now.copy(alpha = 0.12f),
+                            color = tokens.accent.copy(alpha = 0.14f),
                             topLeft = Offset(todayLeft, 0f),
                             size = Size(cell, size.height),
                         )
@@ -527,17 +531,33 @@ private fun rememberChartScroll(month: YearMonth, cellWidth: Dp): ScrollState {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val viewport = scrollState.viewportSize
-    LaunchedEffect(month, viewport) {
+    LaunchedEffect(month, cellWidth, viewport) {
+        if (viewport <= 0) return@LaunchedEffect
+        // Wait one frame so maxValue reflects the new month's content width.
+        withFrameNanos { }
         val today = LocalDate.now()
-        val target = if (YearMonth.from(today) == month && viewport > 0) {
-            val cell = with(density) { cellWidth.toPx() }
-            ((today.dayOfMonth - 1) * cell - (viewport - cell) / 2f).roundToInt()
-        } else {
-            0
-        }
-        scrollState.scrollTo(target.coerceAtLeast(0))
+        val target = chartScrollTargetForToday(
+            month = month,
+            today = today,
+            cellWidthPx = with(density) { cellWidth.toPx() },
+            viewport = viewport,
+        )
+        scrollState.scrollTo(target.coerceIn(0, scrollState.maxValue))
     }
     return scrollState
+}
+
+/** Centers today when the chart opens; non-current months start at day 1. */
+internal fun chartScrollTargetForToday(
+    month: YearMonth,
+    today: LocalDate,
+    cellWidthPx: Float,
+    viewport: Int,
+): Int {
+    if (viewport <= 0 || YearMonth.from(today) != month) return 0
+    return ((today.dayOfMonth - 1) * cellWidthPx - (viewport - cellWidthPx) / 2f)
+        .roundToInt()
+        .coerceAtLeast(0)
 }
 
 @Composable
@@ -572,7 +592,9 @@ private fun SleepChart(
     val today = remember { LocalDate.now() }
     val todayEpoch = today.toEpochDay()
     val currentMonth = YearMonth.from(today) == month
-    var highlightedDay by remember(month) { mutableStateOf<Long?>(null) }
+    var highlightedDay by remember(month) {
+        mutableStateOf(if (YearMonth.from(today) == month) todayEpoch else null)
+    }
     val scrollState = rememberChartScroll(month, cellWidth)
     Row(Modifier.fillMaxWidth()) {
         Column(
@@ -612,13 +634,13 @@ private fun SleepChart(
                 if (currentMonth) {
                     val todayLeft = (today.dayOfMonth - 1) * cell
                     drawRect(
-                        color = palette.now.copy(alpha = 0.05f),
+                        color = tokens.accent.copy(alpha = 0.06f),
                         topLeft = Offset(todayLeft, 0f),
                         size = Size(cell, size.height),
                     )
                     if (highlightedDay == todayEpoch) {
                         drawRect(
-                            color = palette.now.copy(alpha = 0.12f),
+                            color = tokens.accent.copy(alpha = 0.14f),
                             topLeft = Offset(todayLeft, 0f),
                             size = Size(cell, size.height),
                         )
@@ -683,6 +705,7 @@ private fun WaterHalfGrid(
     onLongPress: (Long) -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     val days = range.toList()
     val cellWidth = 36.dp
     val rowHeight = 80.dp
@@ -700,7 +723,7 @@ private fun WaterHalfGrid(
                             Modifier
                                 .width(cellWidth)
                                 .height(rowHeight)
-                                .then(if (isToday) Modifier.background(palette.now.copy(alpha = 0.12f)) else Modifier)
+                                .then(if (isToday) Modifier.background(tokens.accent.copy(alpha = 0.14f)) else Modifier)
                                 .combinedClickable(
                                     onClick = { onTap(epochDay) },
                                     onLongClick = { onLongPress(epochDay) },

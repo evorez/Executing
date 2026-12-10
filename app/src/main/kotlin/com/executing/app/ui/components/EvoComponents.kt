@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.executing.app.ui.glass.fakeGlass
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.core.DateLedger
 import com.executing.app.ui.icons.LucideIcons
@@ -53,7 +54,7 @@ import com.executing.app.ui.theme.NumericFont
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Opaque redesign card: 16dp radius, one hairline, no blur or heavy shadow. */
+/** Redesign card: translucent fake glass, 16dp radius and a crisp rim; never blurred. */
 @Composable
 fun EvoCard(
     modifier: Modifier = Modifier,
@@ -64,10 +65,17 @@ fun EvoCard(
     val tokens = LocalExecutingTokens.current
     val shape = RoundedCornerShape(EvoTokens.CardRadius)
     val container = if (elevated) tokens.cardElevated else tokens.card
-    Box(
-        modifier = modifier
+    val surface = if (tokens.glass.isTranslucent) {
+        Modifier.fakeGlass(shape, tokens)
+    } else {
+        Modifier
             .background(container, shape)
             .border(1.dp, tokens.hairline, shape)
+    }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .then(surface)
             .padding(contentPadding),
     ) { content() }
 }

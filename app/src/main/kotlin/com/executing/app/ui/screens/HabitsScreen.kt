@@ -158,10 +158,15 @@ fun HabitsScreen(
         editorOpen = true
     }
 
+    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = if (compact) 8.dp else 16.dp, vertical = 8.dp),
+            .padding(
+                start = if (compact) 8.dp else 16.dp,
+                end = if (compact) 8.dp else 16.dp,
+                top = chrome.top + 8.dp,
+            ),
     ) {
         HabitsTopBar(
             section = HabitsSection.entries[section],
@@ -334,7 +339,8 @@ private fun DailyGridContent(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             EvoSegmentedControl(
@@ -793,10 +799,16 @@ private fun HabitTable(
     val palette = LocalLedgerPalette.current
     val tokens = LocalExecutingTokens.current
     val days = range.toList()
-    val cellWidth = 44.dp
-    val rowHeight = 52.dp
-    val leftWidth = if (compact) 124.dp else 152.dp
-    val summaryWidth = 48.dp
+    val splitRange = days.size <= 16
+    val cellWidth = if (splitRange) 34.dp else 44.dp
+    val rowHeight = 48.dp
+    val leftWidth = when {
+        splitRange && compact -> 76.dp
+        splitRange -> 84.dp
+        compact -> 104.dp
+        else -> 120.dp
+    }
+    val summaryWidth = if (splitRange) 36.dp else 44.dp
     val gridWidth = cellWidth * days.size
     val tableHeight = rowHeight * (habits.size + 1)
     val logsByKey = remember(logs) { logs.associateBy { it.habitId to it.epochDay } }
@@ -1069,7 +1081,8 @@ private fun OverviewContent(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
     ) {
         MonthNavigator(
             month = month,
@@ -1165,7 +1178,8 @@ private fun ManageContent(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Button(

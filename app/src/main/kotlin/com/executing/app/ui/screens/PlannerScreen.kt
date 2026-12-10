@@ -182,10 +182,15 @@ fun TodayScreen(
         noteReady == null || templatesReady == null || habitsReady == null ||
         weekLogsReady == null || weekNotesReady == null
 
+    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = if (compact) 8.dp else 16.dp, vertical = 8.dp),
+            .padding(
+                start = if (compact) 8.dp else 16.dp,
+                end = if (compact) 8.dp else 16.dp,
+                top = chrome.top + 8.dp,
+            ),
     ) {
         PlannerDateNavigator(
             date = date,
@@ -511,7 +516,8 @@ private fun MoodContent(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
     ) {
         EvoCard {
             Column(Modifier.fillMaxWidth()) {
@@ -895,7 +901,8 @@ private fun PlannerContent(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
     ) {
         EvoCard {
             Column(Modifier.fillMaxWidth()) {
@@ -1293,7 +1300,8 @@ private fun JournalContent(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = com.executing.app.ui.components.LocalEvoChromeInsets.current.bottom),
     ) {
         EvoCard {
             Column(Modifier.fillMaxWidth()) {

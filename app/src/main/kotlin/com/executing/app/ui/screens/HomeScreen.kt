@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -83,6 +84,7 @@ import com.executing.app.ui.components.SectionTitle
 import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
+import com.executing.app.ui.glass.l3Glass
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
@@ -120,7 +122,17 @@ fun HomeScreen(
     val noteReady = noteState.readyState()
     val goalsReady = goalsState.readyState()
     if (habitsReady == null || logsReady == null || noteReady == null || goalsReady == null) {
-        Column(modifier.fillMaxSize().padding(16.dp)) {
+        val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
+        Column(
+            modifier
+                .fillMaxSize()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = chrome.top + 10.dp,
+                    bottom = chrome.bottom,
+                ),
+        ) {
             BlankLoadingCard()
         }
         return
@@ -181,9 +193,15 @@ fun HomeScreen(
         }
     }
 
+    val chrome = com.executing.app.ui.components.LocalEvoChromeInsets.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = chrome.top + 10.dp,
+            bottom = chrome.bottom,
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "home-greeting") {
@@ -659,8 +677,13 @@ private fun MoodCheckInSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = tokens.card,
+        containerColor = Color.Transparent,
     ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .l3Glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), lens = false),
+        ) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -716,6 +739,7 @@ private fun MoodCheckInSheet(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text("Clear today's mood", color = tokens.textSecondary) }
             }
+        }
         }
     }
 }
