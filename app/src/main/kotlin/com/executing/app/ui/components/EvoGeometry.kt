@@ -1,7 +1,9 @@
 package com.executing.app.ui.components
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 
@@ -42,5 +44,21 @@ object EvoGeometry {
 /** Records layout geometry without altering drawing, hit testing or semantics. */
 fun Modifier.evoGeometry(id: String, clipBounds: Boolean = true): Modifier =
     onGloballyPositioned { coordinates ->
-        EvoGeometry.record(id, coordinates.boundsInWindow(clipBounds))
+        EvoGeometry.record(
+            id,
+            if (clipBounds) coordinates.boundsInWindow() else coordinates.unclippedBoundsInWindow(),
+        )
     }
+
+private fun LayoutCoordinates.unclippedBoundsInWindow(): Rect {
+    val topLeft = localToWindow(Offset.Zero)
+    val topRight = localToWindow(Offset(size.width.toFloat(), 0f))
+    val bottomRight = localToWindow(Offset(size.width.toFloat(), size.height.toFloat()))
+    val bottomLeft = localToWindow(Offset(0f, size.height.toFloat()))
+    return Rect(
+        left = minOf(topLeft.x, topRight.x, bottomRight.x, bottomLeft.x),
+        top = minOf(topLeft.y, topRight.y, bottomRight.y, bottomLeft.y),
+        right = maxOf(topLeft.x, topRight.x, bottomRight.x, bottomLeft.x),
+        bottom = maxOf(topLeft.y, topRight.y, bottomRight.y, bottomLeft.y),
+    )
+}
