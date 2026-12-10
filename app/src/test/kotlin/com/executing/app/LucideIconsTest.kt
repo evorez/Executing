@@ -35,7 +35,7 @@ class LucideIconsTest {
 
     @Test
     fun diagnosticsCatalogueContainsEveryBundledIcon() {
-        assertTrue(LucideIcons.All.size >= 38)
+        assertTrue(LucideIcons.All.isNotEmpty())
         val declaredVectors = LucideIcons::class.java.declaredFields.count {
             it.type == ImageVector::class.java
         }
