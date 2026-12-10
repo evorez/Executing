@@ -2,6 +2,8 @@ name: Read-only debug signing comparison
 
 on:
   workflow_dispatch:
+  push:
+    branches: [arena/cb107526-executing]
 
 permissions:
   contents: read
