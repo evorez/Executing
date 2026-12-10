@@ -356,13 +356,22 @@ fun WaterDroplet(
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        modifier = modifier,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = LocalLedgerPalette.current.ink,
-    )
+    val tokens = LocalExecutingTokens.current
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .height(20.dp)
+                .background(tokens.accent, RoundedCornerShape(2.dp)),
+        )
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = tokens.textPrimary,
+        )
+    }
 }
 
 @Composable

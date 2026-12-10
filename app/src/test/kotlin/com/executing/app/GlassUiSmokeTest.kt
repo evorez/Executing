@@ -153,7 +153,7 @@ private object HomeSmokeHarness {
                         onExport = {},
                         onImport = {},
                         onRequestNotificationPermission = {},
-                        initialTab = 4,
+                        initialTab = 0,
                     )
                 }
             }
@@ -184,7 +184,7 @@ private object HomeSmokeHarness {
                 }
             }
             val darkFraction = darkPixels.toFloat() / samples
-            assertTrue("Home fifth tab should render on the AMOLED background", darkFraction > 0.50f)
+            assertTrue("Home should render on the AMOLED background", darkFraction > 0.50f)
         } finally {
             controller.pause().stop().destroy()
         }
@@ -196,7 +196,7 @@ private object HomeSmokeHarness {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GlassHomeUiSmokeTest {
     @Test
-    fun homeFifthTabComposesDashboardAndLayoutEditorState() {
+    fun homeFirstTabComposesDashboardAndLayoutEditorState() {
         HomeSmokeHarness.launch()
     }
 }

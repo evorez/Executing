@@ -1,0 +1,115 @@
+package com.executing.app.ui.components
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.EvoTokens
+import com.executing.app.ui.theme.LocalDisplayFontFamily
+import com.executing.app.ui.theme.LocalExecutingTokens
+
+/** Original angular E mark with a forward red slash; shared by brand surfaces. */
+private fun evorezMark(body: Color, slash: Color): ImageVector =
+    ImageVector.Builder(
+        name = "EvorezEMark",
+        defaultWidth = 48.dp,
+        defaultHeight = 48.dp,
+        viewportWidth = 48f,
+        viewportHeight = 48f,
+    ).apply {
+        addPath(
+            nodes = PathParser().parsePathString("M8,7 H15 V41 H8 Z M15,7 H36 V13 H15 Z M15,21 H32 V27 H15 Z M15,35 H37 V41 H15 Z").toNodes(),
+            fill = SolidColor(body),
+        )
+        addPath(
+            nodes = PathParser().parsePathString("M29,4 H40 L22,44 H11 Z").toNodes(),
+            fill = SolidColor(slash),
+        )
+    }.build()
+
+@Composable
+fun EvoLogoMark(modifier: Modifier = Modifier) {
+    val tokens = LocalExecutingTokens.current
+    val mark = remember(tokens.textPrimary) { evorezMark(tokens.textPrimary, EvoTokens.AccentFill) }
+    Image(
+        imageVector = mark,
+        contentDescription = "EVOREZ mark",
+        modifier = modifier.size(34.dp),
+    )
+}
+
+@Composable
+fun ExecutingWordmark(
+    modifier: Modifier = Modifier,
+    color: Color = LocalExecutingTokens.current.textPrimary,
+) {
+    val text: AnnotatedString = buildAnnotatedString {
+        append("E")
+        withStyle(SpanStyle(color = EvoTokens.AccentText)) { append("X") }
+        append("ECUTING")
+    }
+    Text(
+        text = text,
+        modifier = modifier.semantics { contentDescription = "EXECUTING" },
+        color = color,
+        fontFamily = LocalDisplayFontFamily.current,
+        fontWeight = FontWeight.Bold,
+        fontSize = MaterialTheme.typography.titleLarge.fontSize,
+        letterSpacing = 2.2.sp,
+        maxLines = 1,
+    )
+}
+
+@Composable
+fun EvoBrandTopBar(
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    settingsOpen: Boolean = false,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EvoLogoMark()
+            Spacer(Modifier.width(10.dp))
+            ExecutingWordmark()
+        }
+        IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+            Icon(
+                if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
+                contentDescription = if (settingsOpen) "Close Settings" else "Settings",
+                tint = if (settingsOpen) LocalExecutingTokens.current.accentText else LocalExecutingTokens.current.textSecondary,
+            )
+        }
+    }
+}

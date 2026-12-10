@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.ExecutingTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlin.math.roundToInt
@@ -180,6 +181,8 @@ fun AmbientBackground(
     glowEnabled: Boolean = true,
 ) {
     val accent = tokens.accent
+    val evorez = tokens.theme == com.executing.app.core.UiTheme.EVOREZ_DARK ||
+        (tokens.theme == com.executing.app.core.UiTheme.AUTO && tokens.isDark)
     val secondary = if (tokens.isDark) Color(0xFF245C70) else Color(0xFFB9D9FF)
     val tertiary = if (tokens.isDark) Color(0xFF174A43) else Color(0xFFD5EEE6)
     Box(
@@ -197,7 +200,19 @@ fun AmbientBackground(
                         ),
                     )
                     if (!glowEnabled) return@onDrawBehind
-                    if (tokens.isDark) {
+                    if (evorez) {
+                        // One cheap Canvas radial glow: no blur, bitmap or RenderEffect.
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    EvoTokens.AccentFill.copy(alpha = 0.15f),
+                                    Color.Transparent,
+                                ),
+                                center = Offset(size.width * 0.96f, 0f),
+                                radius = size.maxDimension * 0.62f,
+                            ),
+                        )
+                    } else if (tokens.isDark) {
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(accent.copy(alpha = glowAlpha), Color.Transparent),
@@ -237,7 +252,7 @@ fun AmbientBackground(
                     }
                 }
             }
-            .fineNoise(tokens.glass.noise),
+            .fineNoise(if (evorez) 0f else tokens.glass.noise),
     )
 }
 

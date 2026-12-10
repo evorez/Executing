@@ -471,7 +471,7 @@ private fun WeekHeroCard(
                     Text(
                         grade,
                         style = MaterialTheme.typography.labelMedium,
-                        color = tokens.accent,
+                        color = tokens.accentText,
                     )
                 }
             }
@@ -529,7 +529,7 @@ private fun WeekSeal(score: Int) {
             contentAlignment = Alignment.Center,
         ) {
             if (earned) {
-                Icon(LucideIcons.Check, contentDescription = "Week sealed", tint = tokens.accent)
+                Icon(LucideIcons.Check, contentDescription = "Week sealed", tint = tokens.accentText)
             } else {
                 Text("80", fontFamily = NumericFont, color = tokens.textMuted, style = MaterialTheme.typography.labelMedium)
             }
@@ -539,7 +539,7 @@ private fun WeekSeal(score: Int) {
             if (earned) "Week sealed"
             else "Seal at 80",
             style = MaterialTheme.typography.labelMedium,
-            color = if (earned) tokens.accent else tokens.textMuted,
+            color = if (earned) tokens.accentText else tokens.textMuted,
         )
     }
 }
@@ -584,12 +584,12 @@ private fun WeekSparkline(scores: List<Pair<java.time.LocalDate, Int>>) {
             }
             drawPath(
                 path = path,
-                brush = Brush.linearGradient(listOf(tokens.info, tokens.accent)),
+                brush = Brush.linearGradient(listOf(tokens.info, tokens.accentText)),
                 style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
             )
             points.forEachIndexed { index, point ->
                 drawCircle(
-                    color = if (index == points.lastIndex) tokens.accent else tokens.info,
+                    color = if (index == points.lastIndex) tokens.accentText else tokens.info,
                     radius = if (index == points.lastIndex) 4.dp.toPx() else 2.5.dp.toPx(),
                     center = point,
                 )

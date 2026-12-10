@@ -33,6 +33,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import android.content.pm.PackageManager
+import android.os.Build
 import com.executing.app.core.AccentPresets
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
@@ -76,9 +80,9 @@ fun CustomizeScreen(
 
         LivePreview(settings = settings, effectiveGlassQuality = effectiveGlassQuality)
 
-        CustomizeSection("Theme", "True black is the default. Light keeps the original paper feel.") {
+        CustomizeSection("Theme", "Evorez Dark is the default. Paper Ledger keeps the original light feel.") {
             ChoiceRows(
-                values = UiTheme.choices,
+                values = UiTheme.choicesFor(settings.theme),
                 selected = settings.theme,
                 label = UiTheme::label,
                 onSelect = { theme -> onUpdate { it.copy(theme = theme) } },
@@ -161,7 +165,39 @@ fun CustomizeScreen(
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted,
         )
+        EvorezSettingsFooter()
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun EvorezSettingsFooter() {
+    val context = LocalContext.current
+    val version = remember(context) {
+        runCatching {
+            val manager = context.packageManager
+            if (Build.VERSION.SDK_INT >= 33) {
+                manager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).versionName
+            } else {
+                @Suppress("DEPRECATION")
+                manager.getPackageInfo(context.packageName, 0).versionName
+            }
+        }.getOrNull() ?: "unknown"
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "EVOREZ LABS . BUILT TO EVOLVE",
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalExecutingTokens.current.textSecondary,
+        )
+        Text(
+            "Version $version",
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalExecutingTokens.current.textMuted,
+        )
     }
 }
 

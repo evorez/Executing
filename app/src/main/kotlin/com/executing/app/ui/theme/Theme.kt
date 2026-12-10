@@ -6,8 +6,10 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -15,6 +17,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.executing.app.R
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.GlassQuality
@@ -220,6 +224,18 @@ fun ExecutingTheme(
         LocalAppFontFamily provides body,
         LocalDisplayFontFamily provides display,
     ) {
+        val view = LocalView.current
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = (view.context as? Activity)?.window
+                if (window != null) {
+                    WindowCompat.getInsetsController(window, view).apply {
+                        isAppearanceLightStatusBars = !tokens.isDark
+                        isAppearanceLightNavigationBar = !tokens.isDark
+                    }
+                }
+            }
+        }
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
 }

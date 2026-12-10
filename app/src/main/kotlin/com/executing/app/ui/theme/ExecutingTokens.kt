@@ -58,10 +58,13 @@ data class ExecutingTokens(
     val isDark: Boolean,
     val theme: String,
     val accent: Color,
+    val accentText: Color,
     val onAccent: Color,
     val background: Color,
     val backgroundTop: Color,
     val surface: Color,
+    val card: Color,
+    val cardElevated: Color,
     val surfaceGradient: List<Color>,
     val hairline: Color,
     val textPrimary: Color,
@@ -93,27 +96,35 @@ fun resolveExecutingTokens(
         UiTheme.AUTO -> systemDark
         else -> true
     }
-    val background = when (settings.theme) {
-        UiTheme.LIGHT -> Color(0xFFF2F5F3)
-        UiTheme.MIDNIGHT -> Color(0xFF05070A)
-        UiTheme.GRAPHITE -> Color(0xFF111418)
-        UiTheme.AUTO -> if (dark) Color(0xFF05070A) else Color(0xFFF2F5F3)
+    val evorezDark = settings.theme == UiTheme.EVOREZ_DARK || (settings.theme == UiTheme.AUTO && dark)
+    val background = when {
+        evorezDark -> EvoTokens.Background
+        settings.theme == UiTheme.LIGHT -> Color(0xFFF2F5F3)
+        settings.theme == UiTheme.MIDNIGHT -> Color(0xFF05070A)
+        settings.theme == UiTheme.GRAPHITE -> Color(0xFF111418)
+        settings.theme == UiTheme.AUTO -> Color(0xFFF2F5F3)
         else -> Color(0xFF000000)
     }
     val accent = Color(settings.accentArgb).let { base ->
         if (dark) base else base.darkenedForContrast(background)
     }
+    val accentText = when {
+        !evorezDark -> accent
+        settings.accentArgb == 0xFFE5252A -> EvoTokens.AccentText
+        else -> accent.lightenedForContrast(background)
+    }
     val surface = when {
+        evorezDark -> EvoTokens.Surface
         !dark -> Color(0xFFFFFFFF)
         settings.theme == UiTheme.GRAPHITE -> Color(0xFF191D22)
         settings.theme == UiTheme.MIDNIGHT -> Color(0xFF0B1016)
         else -> Color(0xFF07090C)
     }
-    val textPrimary = if (dark) Color(0xFFF4F7F5) else Color(0xFF121715)
-    val textSecondary = if (dark) Color(0xFFB1BAB5) else Color(0xFF4F5B55)
-    val textMuted = if (dark) Color(0xFF929C96) else Color(0xFF647069)
-    val success = if (dark) Color(0xFF63E6A7) else Color(0xFF087A4B)
-    val danger = if (dark) Color(0xFFFF8B8B) else Color(0xFFB42318)
+    val textPrimary = if (evorezDark) EvoTokens.TextPrimary else if (dark) Color(0xFFF4F7F5) else Color(0xFF121715)
+    val textSecondary = if (evorezDark) EvoTokens.TextSecondary else if (dark) Color(0xFFB1BAB5) else Color(0xFF4F5B55)
+    val textMuted = if (evorezDark) EvoTokens.TextSecondary else if (dark) Color(0xFF929C96) else Color(0xFF647069)
+    val success = if (evorezDark) EvoTokens.Success else if (dark) Color(0xFF63E6A7) else Color(0xFF087A4B)
+    val danger = if (evorezDark) EvoTokens.Miss else if (dark) Color(0xFFFF8B8B) else Color(0xFFB42318)
     val warning = if (dark) Color(0xFFFFC766) else Color(0xFF9A5B00)
     val info = if (dark) Color(0xFF82B7FF) else Color(0xFF175CD3)
     val glass = GlassTokens(
@@ -125,22 +136,28 @@ fun resolveExecutingTokens(
         refraction = settings.refraction.coerceIn(0f, 1f),
         saturation = settings.saturation.coerceIn(1f, 2f),
         noise = settings.noise.coerceIn(0f, 0.08f),
-        isTranslucent = effectiveQuality != com.executing.app.core.GlassQuality.OFF,
+        // EVOREZ DARK uses opaque surfaces and hairlines; no RenderEffect blur.
+        isTranslucent = !evorezDark && effectiveQuality != com.executing.app.core.GlassQuality.OFF,
     )
     return ExecutingTokens(
         isDark = dark,
         theme = settings.theme,
         accent = accent,
+        accentText = accentText,
         onAccent = if (accent.luminance() > 0.18f) Color(0xFF04110B) else Color.White,
         background = background,
-        backgroundTop = if (dark) Color(0xFF030507) else Color(0xFFFAFCFB),
+        backgroundTop = if (evorezDark) EvoTokens.Background else if (dark) Color(0xFF030507) else Color(0xFFFAFCFB),
         surface = surface,
-        surfaceGradient = if (dark) {
+        card = if (evorezDark) EvoTokens.Card else surface,
+        cardElevated = if (evorezDark) EvoTokens.CardElevated else surface,
+        surfaceGradient = if (evorezDark) {
+            listOf(EvoTokens.Card, EvoTokens.Card)
+        } else if (dark) {
             listOf(Color.White.copy(alpha = 0.070f), Color.White.copy(alpha = 0.025f))
         } else {
             listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.72f))
         },
-        hairline = if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f),
+        hairline = if (evorezDark) EvoTokens.Hairline else if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f),
         textPrimary = textPrimary,
         textSecondary = textSecondary,
         textMuted = textMuted,
@@ -148,10 +165,29 @@ fun resolveExecutingTokens(
         danger = danger,
         warning = warning,
         info = info,
-        aura = accent,
+        aura = accentText,
+        radii = if (evorezDark) RadiusTokens(small = 12.dp, medium = 16.dp, large = 16.dp) else RadiusTokens(),
         glass = glass,
         fontScale = settings.fontScale.coerceIn(0.90f, 1.20f),
     )
+}
+
+/** Preserve the chosen hue while making accent icons/text readable on dark surfaces. */
+private fun Color.lightenedForContrast(background: Color): Color {
+    var candidate = this
+    repeat(48) {
+        val first = candidate.luminance()
+        val second = background.luminance()
+        val ratio = (maxOf(first, second) + 0.05f) / (minOf(first, second) + 0.05f)
+        if (ratio >= 4.5f) return candidate
+        candidate = Color(
+            red = candidate.red + (1f - candidate.red) * 0.08f,
+            green = candidate.green + (1f - candidate.green) * 0.08f,
+            blue = candidate.blue + (1f - candidate.blue) * 0.08f,
+            alpha = candidate.alpha,
+        )
+    }
+    return Color.White
 }
 
 /** Preserve the chosen hue while making accent icons/text readable on light surfaces. */
@@ -174,6 +210,8 @@ private fun Color.darkenedForContrast(background: Color): Color {
 
 fun ExecutingTokens.toLedgerPalette(): LedgerPalette {
     val dark = isDark
+    val evorez = theme == UiTheme.EVOREZ_DARK || (theme == UiTheme.AUTO && dark)
+    val quietTone = if (evorez) cardElevated else null
     return LedgerPalette(
         background = background,
         surface = surface,
@@ -183,13 +221,13 @@ fun ExecutingTokens.toLedgerPalette(): LedgerPalette {
         done = success,
         missed = danger,
         pillText = textPrimary,
-        pink = if (dark) Color(0xFF3B2230) else Color(0xFFF2E2E9),
-        sky = if (dark) Color(0xFF17324B) else Color(0xFFDCEAFA),
-        mint = if (dark) Color(0xFF153828) else Color(0xFFDDF1E6),
-        lavender = if (dark) Color(0xFF2E2546) else Color(0xFFEAE4F6),
-        peach = if (dark) Color(0xFF3C2B20) else Color(0xFFF7E8DA),
-        cyan = if (dark) Color(0xFF15383D) else Color(0xFFDDF0F3),
-        sleepBar = if (dark) Color(0xFFB8A2FF) else Color(0xFF6850A5),
+        pink = quietTone ?: if (dark) Color(0xFF3B2230) else Color(0xFFF2E2E9),
+        sky = quietTone ?: if (dark) Color(0xFF17324B) else Color(0xFFDCEAFA),
+        mint = quietTone ?: if (dark) Color(0xFF153828) else Color(0xFFDDF1E6),
+        lavender = quietTone ?: if (dark) Color(0xFF2E2546) else Color(0xFFEAE4F6),
+        peach = quietTone ?: if (dark) Color(0xFF3C2B20) else Color(0xFFF7E8DA),
+        cyan = quietTone ?: if (dark) Color(0xFF15383D) else Color(0xFFDDF0F3),
+        sleepBar = if (evorez) accentText else if (dark) Color(0xFFB8A2FF) else Color(0xFF6850A5),
         targetLine = danger,
         now = success,
         spine = hairline,

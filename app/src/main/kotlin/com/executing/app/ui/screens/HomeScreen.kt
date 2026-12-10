@@ -303,7 +303,7 @@ private fun HomeWidget(
                         Text(
                             HomeMetrics.gradeFor(execution.score),
                             style = MaterialTheme.typography.labelMedium,
-                            color = tokens.accent,
+                            color = tokens.accentText,
                         )
                     }
                 }
@@ -486,7 +486,7 @@ private fun NowNextCell(label: String, title: String, time: String, modifier: Mo
             .l1Glass(RoundedCornerShape(tokens.radii.medium))
             .padding(12.dp),
     ) {
-        Text(label.uppercase(Locale.ENGLISH), style = MaterialTheme.typography.labelSmall, color = tokens.accent)
+        Text(label.uppercase(Locale.ENGLISH), style = MaterialTheme.typography.labelSmall, color = tokens.accentText)
         Spacer(Modifier.height(5.dp))
         Text(
             title,
@@ -539,7 +539,7 @@ private fun QuickLogsWidget(
                         level.score.toString(),
                         fontFamily = NumericFont,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) tokens.accent else tokens.textMuted,
+                        color = if (selected) tokens.accentText else tokens.textMuted,
                     )
                 }
             }
@@ -604,7 +604,7 @@ private fun StreakWidget(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("$best", fontFamily = NumericFont, style = MaterialTheme.typography.titleLarge, color = tokens.accent)
+                Text("$best", fontFamily = NumericFont, style = MaterialTheme.typography.titleLarge, color = tokens.accentText)
                 Text("best · 12w", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
             }
         }
@@ -702,7 +702,7 @@ private fun WeekRingsWidget(
                             date.dayOfMonth.toString(),
                             fontFamily = NumericFont,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (date == today) tokens.accent else tokens.textPrimary,
+                            color = if (date == today) tokens.accentText else tokens.textPrimary,
                         )
                     }
                     Spacer(Modifier.height(4.dp))

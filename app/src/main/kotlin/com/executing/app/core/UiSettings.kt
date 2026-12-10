@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UiSettings(
     val schemaVersion: Int = SCHEMA_VERSION,
-    val theme: String = UiTheme.AMOLED,
-    val accentArgb: Long = 0xFF34D399,
+    val theme: String = UiTheme.EVOREZ_DARK,
+    val accentArgb: Long = 0xFFE5252A,
     val glassQuality: String = GlassQuality.AUTO,
     val blurRadiusDp: Float = 20f,
     val glassTint: Float = 0.58f,
@@ -31,18 +31,26 @@ data class UiSettings(
 }
 
 object UiTheme {
+    const val EVOREZ_DARK = "EVOREZ_DARK"
     const val AMOLED = "AMOLED"
     const val MIDNIGHT = "MIDNIGHT"
     const val GRAPHITE = "GRAPHITE"
     const val LIGHT = "LIGHT"
+    const val PAPER_LEDGER = LIGHT
     const val AUTO = "AUTO"
 
-    val choices = listOf(AMOLED, MIDNIGHT, GRAPHITE, LIGHT, AUTO)
+    /** New users see the three-state redesign setting; saved legacy themes still render. */
+    val choices = listOf(EVOREZ_DARK, PAPER_LEDGER, AUTO)
+    val legacyChoices = listOf(AMOLED, MIDNIGHT, GRAPHITE)
+
+    fun choicesFor(current: String): List<String> =
+        if (current in choices) choices else choices + current
 
     fun label(value: String): String = when (value) {
+        EVOREZ_DARK -> "Evorez Dark"
         MIDNIGHT -> "Midnight"
         GRAPHITE -> "Graphite"
-        LIGHT -> "Light"
+        LIGHT -> "Paper Ledger"
         AUTO -> "System"
         else -> "AMOLED Black"
     }
@@ -69,6 +77,7 @@ object GlassQuality {
 
 object AccentPresets {
     val all = listOf(
+        "Evorez Red" to 0xFFE5252A,
         "Emerald" to 0xFF34D399,
         "Crimson" to 0xFFF04452,
         "Coral" to 0xFFFF7A66,

@@ -151,7 +151,7 @@ fun MonthPickerPopover(
                         ) {
                             Text(
                                 candidate.month.getDisplayName(JavaTextStyle.SHORT, Locale.ENGLISH),
-                                color = if (selected) tokens.accent else tokens.textPrimary,
+                                color = if (selected) tokens.accentText else tokens.textPrimary,
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1,
                             )
@@ -255,7 +255,7 @@ fun GlassWeekStrip(
                         Text(
                             day.dayOfWeek.getDisplayName(JavaTextStyle.NARROW, Locale.ENGLISH),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) tokens.accent else tokens.textMuted,
+                            color = if (selected) tokens.accentText else tokens.textMuted,
                         )
                         Spacer(Modifier.height(3.dp))
                     }
@@ -268,7 +268,7 @@ fun GlassWeekStrip(
                             day.dayOfMonth.toString(),
                             fontFamily = NumericFont,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) tokens.accent else tokens.textPrimary,
+                            color = if (selected) tokens.accentText else tokens.textPrimary,
                         )
                     }
                 }
@@ -331,7 +331,7 @@ fun EmptyState(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = tokens.accent,
+                tint = tokens.accentText,
                 modifier = Modifier.size(26.dp),
             )
             Spacer(Modifier.height(8.dp))

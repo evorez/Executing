@@ -64,7 +64,7 @@ class UiSettingsRepositoryTest {
     @Test
     fun freshInstallUsesGlassDefaultsAndPersistsAutoProbe() = runBlocking {
         val initial = repository.settings.first()
-        assertEquals(UiTheme.AMOLED, initial.theme)
+        assertEquals(UiTheme.EVOREZ_DARK, initial.theme)
         assertFalse(initial.autoQualityMeasured)
 
         repository.update {

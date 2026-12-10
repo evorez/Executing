@@ -88,8 +88,8 @@ class UiSettingsTest {
                     contrast(tokens.onAccent, tokens.accent) >= 4.5f,
                 )
                 assertTrue(
-                    "$theme $accent surface contrast",
-                    contrast(tokens.accent, tokens.background) >= 4.5f,
+                    "$theme $accent accent text contrast",
+                    contrast(tokens.accentText, tokens.background) >= 4.5f,
                 )
             }
         }
