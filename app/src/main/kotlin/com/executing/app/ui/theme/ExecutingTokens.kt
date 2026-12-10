@@ -144,7 +144,13 @@ fun resolveExecutingTokens(
         theme = settings.theme,
         accent = accent,
         accentText = accentText,
-        onAccent = if (accent.luminance() > 0.18f) Color(0xFF04110B) else Color.White,
+        onAccent = if (evorezDark && settings.accentArgb == 0xFFE5252A) {
+            Color.White
+        } else if (accent.luminance() > 0.18f) {
+            Color(0xFF04110B)
+        } else {
+            Color.White
+        },
         background = background,
         backgroundTop = if (evorezDark) EvoTokens.Background else if (dark) Color(0xFF030507) else Color(0xFFFAFCFB),
         surface = surface,
