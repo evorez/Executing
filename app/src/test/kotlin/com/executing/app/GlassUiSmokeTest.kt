@@ -84,8 +84,8 @@ private object GlassSmokeHarness {
             val lightFraction = lightPixels.toFloat() / samples
             val darkFraction = darkPixels.toFloat() / samples
             val centre = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
-            val centreRgb = "${android.graphics.Color.red(centre)},"
-                + "${android.graphics.Color.green(centre)},${android.graphics.Color.blue(centre)}"
+            val centreRgb = "${android.graphics.Color.red(centre)}," +
+                "${android.graphics.Color.green(centre)},${android.graphics.Color.blue(centre)}"
             if (visual.theme == UiTheme.LIGHT) {
                 assertTrue(
                     "Expected a mostly light frame; light=$lightFraction dark=$darkFraction centre=$centreRgb",
