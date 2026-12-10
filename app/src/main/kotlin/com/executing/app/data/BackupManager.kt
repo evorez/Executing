@@ -3,7 +3,6 @@ package com.executing.app.data
 import android.content.Context
 import android.net.Uri
 import com.executing.app.core.BackupCodec
-import com.executing.app.core.GlassQuality
 import com.executing.app.core.BackupPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,14 +41,7 @@ class BackupManager(
         dao.replaceAll(payload)
         settings.restore(payload.settings)
         payload.settings.uiSettings?.let { snapshot ->
-            // Frame-pacing results are device-specific. Preserve the user's visual choices,
-            // but let Auto measure the device the backup is restored onto.
-            uiSettings.restore(
-                snapshot.copy(
-                    autoResolvedQuality = GlassQuality.FULL,
-                    autoQualityMeasured = false,
-                ),
-            )
+            uiSettings.restore(snapshot)
         }
         payload.recordCount
     }

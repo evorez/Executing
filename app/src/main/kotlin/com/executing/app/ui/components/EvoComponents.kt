@@ -48,9 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
-import com.executing.app.ui.glass.l2Glass
-import com.executing.app.ui.glass.l3Glass
-import com.executing.app.ui.glass.rememberReducedMotion
+import com.executing.app.ui.motion.rememberReducedMotion
 import com.executing.app.core.DateLedger
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
@@ -59,11 +57,7 @@ import com.executing.app.ui.theme.NumericFont
 import java.time.LocalDate
 import java.time.YearMonth
 
-/**
- * Cards use the same EVOREZ glass renderer and settings as the floating
- * navigation pill. Classic/Lite keeps the old lightweight glass treatment;
- * Glass/Blur off forces the clean opaque fallback.
- */
+/** A clean, fully opaque card with a subtle structural hairline. */
 @Composable
 fun EvoCard(
     modifier: Modifier = Modifier,
@@ -71,20 +65,11 @@ fun EvoCard(
     contentPadding: Dp = EvoTokens.CardPadding,
     content: @Composable () -> Unit,
 ) {
-    val tokens = LocalExecutingTokens.current
     val shape = RoundedCornerShape(EvoTokens.CardRadius)
-    val container = if (elevated) tokens.cardElevated else tokens.card
-    val surface = when {
-        !tokens.glass.isTranslucent -> Modifier
-            .background(container, shape)
-            .border(1.dp, tokens.hairline, shape)
-        tokens.glass.classic -> Modifier.l2Glass(shape = shape, tokens = tokens)
-        else -> Modifier.l3Glass(shape = shape, tokens = tokens, lens = false)
-    }
     Box(
         modifier = modifier
             .clip(shape)
-            .then(surface)
+            .opaqueSurface(shape, elevated)
             .padding(contentPadding),
     ) { content() }
 }

@@ -83,7 +83,7 @@ import com.executing.app.ui.components.MonthPickerPopover
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
 import com.executing.app.ui.components.ledgerContainer
-import com.executing.app.ui.glass.rememberReducedMotion
+import com.executing.app.ui.motion.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens

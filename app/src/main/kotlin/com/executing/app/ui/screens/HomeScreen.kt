@@ -46,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -676,19 +675,6 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
             val sunCenter = Offset(w * 0.76f, h * 0.29f)
             val sunRadius = h * 0.16f
             drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        tokens.accent.copy(alpha = 0.48f),
-                        tokens.accent.copy(alpha = 0.14f),
-                        Color.Transparent,
-                    ),
-                    center = sunCenter,
-                    radius = sunRadius * 2.1f,
-                ),
-                radius = sunRadius * 2.1f,
-                center = sunCenter,
-            )
-            drawCircle(
                 color = tokens.accent,
                 radius = sunRadius,
                 center = sunCenter,
@@ -710,9 +696,7 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
             drawPath(back, tokens.cardElevated)
             drawPath(
                 back,
-                brush = Brush.linearGradient(
-                    listOf(tokens.accentText.copy(alpha = 0.42f), Color.Transparent),
-                ),
+                color = tokens.accentText,
                 style = Stroke(width = 1.dp.toPx()),
             )
             val middle = Path().apply {
@@ -730,9 +714,7 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
             drawPath(middle, tokens.surface)
             drawPath(
                 middle,
-                brush = Brush.linearGradient(
-                    listOf(tokens.accentText.copy(alpha = 0.32f), Color.Transparent),
-                ),
+                color = tokens.accentText,
                 style = Stroke(width = 1.dp.toPx()),
             )
             val front = Path().apply {
@@ -750,9 +732,7 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
             drawPath(front, tokens.background)
             drawPath(
                 front,
-                brush = Brush.linearGradient(
-                    listOf(tokens.accentText.copy(alpha = 0.24f), Color.Transparent),
-                ),
+                color = tokens.accentText,
                 style = Stroke(width = 1.dp.toPx()),
             )
         }

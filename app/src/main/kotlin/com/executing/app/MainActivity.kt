@@ -34,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
-import com.executing.app.core.GlassQuality
+import com.executing.app.core.LocalDiagnostics
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
@@ -44,9 +44,7 @@ import com.executing.app.ui.components.EvoLogoMark
 import com.executing.app.ui.screens.AppLockScreen
 import com.executing.app.ui.screens.ExecutingRoot
 import com.executing.app.ui.screens.OnboardingScreen
-import com.executing.app.ui.glass.rememberEffectiveGlassQuality
 import com.executing.app.ui.theme.ExecutingTheme
-import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +89,7 @@ class MainActivity : AppCompatActivity() {
                 if (uri == null) return@rememberLauncherForActivityResult
                 scope.launch {
                     val result = runCatching { container.backupManager.exportTo(uri) }
+                    result.exceptionOrNull()?.let { LocalDiagnostics.caught("Backup export failed", it) }
                     Toast.makeText(
                         activity,
                         result.fold(
@@ -107,6 +106,7 @@ class MainActivity : AppCompatActivity() {
                 if (uri == null) return@rememberLauncherForActivityResult
                 scope.launch {
                     val result = runCatching { container.backupManager.importFrom(uri) }
+                    result.exceptionOrNull()?.let { LocalDiagnostics.caught("Backup import failed", it) }
                     if (result.isSuccess) {
                         container.reminderScheduler.schedule(container.settings.current())
                     }
@@ -174,25 +174,7 @@ class MainActivity : AppCompatActivity() {
                     fontScale = AppTextSize.factor(legacy.textSize),
                 )
             } ?: UiSettings()
-            val effectiveGlassQuality = rememberEffectiveGlassQuality(storedUiSettings) { resolved ->
-                scope.launch {
-                    container.uiSettings.update { currentUi ->
-                        if (currentUi.glassQuality == GlassQuality.AUTO) {
-                            currentUi.copy(
-                                autoResolvedQuality = resolved,
-                                autoQualityMeasured = true,
-                            )
-                        } else {
-                            currentUi
-                        }
-                    }
-                }
-            }
-
-            ExecutingTheme(
-                uiSettings = visualSettings,
-                effectiveGlassQuality = effectiveGlassQuality,
-            ) {
+            ExecutingTheme(uiSettings = visualSettings) {
                 when {
                     current == null || storedUiSettings == null -> LoadingLedger()
                     !current.onboardingDone -> OnboardingScreen(container, Modifier.fillMaxSize())
@@ -213,7 +195,6 @@ class MainActivity : AppCompatActivity() {
                         onRequestNotificationPermission = ::requestNotificationPermission,
                         modifier = Modifier.fillMaxSize(),
                         uiSettings = visualSettings,
-                        effectiveGlassQuality = effectiveGlassQuality,
                     )
                 }
             }
@@ -224,8 +205,10 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun LoadingLedger() {
     val palette = LocalLedgerPalette.current
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AmbientBackground()
+    Box(
+        Modifier.fillMaxSize().background(palette.background),
+        contentAlignment = Alignment.Center,
+    ) {
         androidx.compose.foundation.layout.Column(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

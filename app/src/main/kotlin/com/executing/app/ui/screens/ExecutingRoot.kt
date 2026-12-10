@@ -59,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
-import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
@@ -69,9 +68,7 @@ import com.executing.app.ui.components.EvoSettingsTopBar
 import com.executing.app.ui.components.EvoChipRow
 import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.EvoSegmentedControl
-import com.executing.app.ui.glass.GlassBackdropHost
-import com.executing.app.ui.glass.l3Glass
-import com.executing.app.ui.glass.rememberReducedMotion
+import com.executing.app.ui.motion.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
@@ -91,7 +88,6 @@ fun ExecutingRoot(
     onRequestNotificationPermission: () -> Unit,
     modifier: Modifier = Modifier,
     uiSettings: UiSettings? = null,
-    effectiveGlassQuality: String? = null,
     initialTab: Int = 0,
     initialStatsSection: Int = 0,
     initialCalendarOpen: Boolean = false,
@@ -101,12 +97,6 @@ fun ExecutingRoot(
     val configuration = LocalConfiguration.current
     val isWide = configuration.screenWidthDp > 720
     val visual = uiSettings ?: UiSettings()
-    val quality = effectiveGlassQuality ?: when {
-        !visual.glassEnabled || !visual.glassEffectsEnabled -> GlassQuality.OFF
-        visual.glassQuality == GlassQuality.AUTO && visual.autoQualityMeasured -> visual.autoResolvedQuality
-        visual.glassQuality == GlassQuality.AUTO -> GlassQuality.FULL
-        else -> visual.glassQuality
-    }
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(0, 3)) }
     var customizeOpen by rememberSaveable(initialCustomizeOpen) { mutableStateOf(initialCustomizeOpen) }
     var calendarOpen by rememberSaveable(initialCalendarOpen) { mutableStateOf(initialCalendarOpen) }
@@ -155,10 +145,7 @@ fun ExecutingRoot(
         goHome()
     }
 
-    GlassBackdropHost(
-        captureEnabled = tokens.glass.realBlur,
-        modifier = modifier,
-        content = {
+    Box(modifier = modifier.fillMaxSize().background(tokens.background)) {
         // The activity/root already supplies the full window constraints. Keep
         // the caller's modifier without forcing an extra fill pass here.
         Scaffold(
@@ -338,22 +325,19 @@ fun ExecutingRoot(
                 }
             }
         }
-        },
-        floating = {
-            if (showBottomNav) {
-                EvoBottomNavigation(
-                    destinations = destinations,
-                    selected = tab,
-                    onSelect = { destination ->
-                        customizeOpen = false
-                        calendarOpen = false
-                        tab = destination
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
-        },
-    )
+        if (showBottomNav) {
+            EvoBottomNavigation(
+                destinations = destinations,
+                selected = tab,
+                onSelect = { destination ->
+                    customizeOpen = false
+                    calendarOpen = false
+                    tab = destination
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
 }
 
 @Composable
@@ -536,7 +520,9 @@ private fun EvoBottomNavigation(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .height(EvoTokens.BottomNavHeight)
-                .l3Glass(CircleShape, lens = false)
+                .clip(CircleShape)
+                .background(tokens.cardElevated, CircleShape)
+                .border(1.dp, tokens.hairline, CircleShape)
                 .evoGeometry("evo-bottom-nav")
                 .onSizeChanged { trackWidthPx = it.width }
                 .semantics { contentDescription = "Primary navigation" },
@@ -555,8 +541,8 @@ private fun EvoBottomNavigation(
                     .width(tabWidth)
                     .fillMaxHeight()
                     .padding(5.dp)
-                    .background(tokens.accent.copy(alpha = 0.20f), CircleShape)
-                    .border(1.dp, tokens.accentText.copy(alpha = 0.82f), CircleShape)
+                    .background(tokens.surface, CircleShape)
+                    .border(1.dp, tokens.accentText, CircleShape)
                     .evoGeometry("evo-nav-indicator"),
             )
             Row(

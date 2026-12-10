@@ -1,6 +1,5 @@
 package com.executing.app
 
-import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import androidx.compose.ui.text.font.FontWeight
@@ -23,11 +22,7 @@ class EvorezThemeTest {
 
     @Test
     fun evorezTokensMatchTheRedesignContract() {
-        val tokens = resolveExecutingTokens(
-            UiSettings(),
-            effectiveQuality = GlassQuality.FULL,
-            systemDark = true,
-        )
+        val tokens = resolveExecutingTokens(UiSettings(), systemDark = true)
         assertEquals(EvoTokens.Background, tokens.background)
         assertEquals(EvoTokens.Surface, tokens.surface)
         assertEquals(EvoTokens.Card, tokens.card)
@@ -35,8 +30,8 @@ class EvorezThemeTest {
         assertEquals(EvoTokens.Hairline, tokens.hairline)
         assertEquals(EvoTokens.AccentFill, tokens.accent)
         assertEquals(EvoTokens.AccentText, tokens.accentText)
-        assertTrue(tokens.glass.isTranslucent)
-        assertTrue(tokens.glass.realBlur)
+        assertEquals(1f, tokens.card.alpha)
+        assertEquals(1f, tokens.cardElevated.alpha)
         assertEquals(16f, tokens.radii.medium.value)
     }
 
@@ -44,7 +39,6 @@ class EvorezThemeTest {
     fun savedAccentCannotOverrideTheEvorezRedIdentity() {
         val tokens = resolveExecutingTokens(
             UiSettings(accentArgb = 0xFF38CDE5),
-            effectiveQuality = GlassQuality.FULL,
             systemDark = true,
         )
         assertEquals(EvoTokens.AccentFill, tokens.accent)
@@ -71,16 +65,8 @@ class EvorezThemeTest {
 
     @Test
     fun systemUsesEvorezAtNightAndPaperLedgerByDay() {
-        val dark = resolveExecutingTokens(
-            UiSettings(theme = UiTheme.AUTO),
-            effectiveQuality = GlassQuality.FULL,
-            systemDark = true,
-        )
-        val light = resolveExecutingTokens(
-            UiSettings(theme = UiTheme.AUTO),
-            effectiveQuality = GlassQuality.FULL,
-            systemDark = false,
-        )
+        val dark = resolveExecutingTokens(UiSettings(theme = UiTheme.AUTO), systemDark = true)
+        val light = resolveExecutingTokens(UiSettings(theme = UiTheme.AUTO), systemDark = false)
         assertEquals(EvoTokens.Background, dark.background)
         assertTrue(dark.isDark)
         assertFalse(light.isDark)
@@ -95,11 +81,7 @@ class EvorezThemeTest {
     fun legacySavedThemesRemainRenderable() {
         assertTrue(UiTheme.AMOLED in UiTheme.legacyChoices)
         assertTrue(UiTheme.AMOLED in UiTheme.choicesFor(UiTheme.AMOLED))
-        val tokens = resolveExecutingTokens(
-            UiSettings(theme = UiTheme.AMOLED),
-            effectiveQuality = GlassQuality.FULL,
-            systemDark = true,
-        )
+        val tokens = resolveExecutingTokens(UiSettings(theme = UiTheme.AMOLED), systemDark = true)
         assertTrue(tokens.isDark)
         assertEquals(UiTheme.AMOLED, tokens.theme)
     }

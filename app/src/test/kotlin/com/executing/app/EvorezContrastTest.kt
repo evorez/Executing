@@ -2,18 +2,13 @@ package com.executing.app
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
 import com.executing.app.ui.theme.resolveExecutingTokens
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EvorezContrastTest {
-    private val tokens = resolveExecutingTokens(
-        UiSettings(),
-        effectiveQuality = GlassQuality.FULL,
-        systemDark = true,
-    )
+    private val tokens = resolveExecutingTokens(UiSettings(), systemDark = true)
 
     @Test
     fun primaryAndSecondaryTextMeetAaOnEveryOpaqueSurface() {

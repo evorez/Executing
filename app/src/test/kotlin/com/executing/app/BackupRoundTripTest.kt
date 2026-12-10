@@ -12,7 +12,6 @@ import com.executing.app.core.MoodScale
 import com.executing.app.core.SettingsSnapshot
 import com.executing.app.core.TaskSlot
 import com.executing.app.core.ThemeMode
-import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.core.WeeklyCounter
@@ -59,12 +58,8 @@ class BackupRoundTripTest {
                 uiSettings = UiSettings(
                     theme = UiTheme.GRAPHITE,
                     accentArgb = 0xFF4C8DFF,
-                    glassQuality = GlassQuality.LITE,
                     fontFamily = AppFontStyle.TECH_MONO,
                     fontScale = 1.1f,
-                    ambientBackground = false,
-                    autoResolvedQuality = GlassQuality.LITE,
-                    autoQualityMeasured = true,
                 ),
             ),
             habits = listOf(

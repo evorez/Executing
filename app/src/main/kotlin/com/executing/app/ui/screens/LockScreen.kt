@@ -1,5 +1,6 @@
 package com.executing.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.executing.app.ui.components.EvoLogoMark
-import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import com.executing.app.ui.theme.LocalDisplayFontFamily
@@ -38,8 +38,10 @@ fun AppLockScreen(
             }
         }
     }
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        AmbientBackground()
+    Box(
+        modifier = modifier.fillMaxSize().background(palette.background),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()

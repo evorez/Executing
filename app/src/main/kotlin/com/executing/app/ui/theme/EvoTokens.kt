@@ -34,28 +34,6 @@ object EvoTokens {
     val LegacyPersonalDark = Color(0xFF4A4224)
     val LegacyPersonalLight = Color(0xFFF1E3B8)
 
-    // Ambient/glass neutrals (no cyan, teal or blue cast).
-    val AmbientDarkSecondary = Color(0xFF2B2B33)
-    val AmbientDarkTertiary = Color(0xFF242429)
-    val AmbientLightSecondary = Color(0xFFE8E4DC)
-    val AmbientLightTertiary = Color(0xFFF0ECE4)
-    val AmbientNeutralGlow = Color(0xFF2B2B33)
-    val GlassDarkTint = Color(0xFF16161C)
-
-    // Glass lab specimens (diagnostic fixtures only).
-    val SpecimenGreyLight = Color(0xFFF4F4F4)
-    val SpecimenGreyDark = Color(0xFF101014)
-    val SpecimenRed = Color(0xFFFF3B30)
-    val SpecimenTeal = Color(0xFF00C7BE)
-    val SpecimenYellow = Color(0xFFFFCC00)
-    val SpecimenIndigo = Color(0xFF5E5CE6)
-    val SpecimenGreen = Color(0xFF34C759)
-    val SpecimenPink = Color(0xFFFF2D92)
-    val SpecimenRowDark = Color(0xFF1C1C22)
-    val SpecimenRowLight = Color(0xFFE8E8EC)
-    val SpecimenTextDark = Color(0xFFF2F2F4)
-    val SpecimenTextLight = Color(0xFF101014)
-
     val TopBar = Color(0xFF0B0B0D)
     val NavBar = Color(0xFF101013)
 
@@ -91,11 +69,6 @@ object EvoTokens {
     val GridCellWidth = 48.dp
     val GridSummaryWidth = 48.dp
     val NavIndicatorHeight = 3.dp
-
-    // Evorez dark glass gradient stops (opaque-equivalent neutral graphite).
-    val GlassGradientTop = Color(0xFF28282E)
-    val GlassGradientMiddle = Color(0xFF19191E)
-    val GlassGradientBottom = Color(0xFF121216)
 
     // L5 spacing scale: 4 / 8 / 12 / 16 / 24 / 32.
     val Space4 = 4.dp

@@ -1,6 +1,8 @@
 package com.executing.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
-import com.executing.app.ui.glass.l1Glass
+
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
@@ -166,7 +168,7 @@ fun MonthPickerPopover(
 
 /** Month title with adjacent arrows and a year/month popover. */
 @Composable
-fun GlassMonthSwitcher(
+fun MonthSwitcher(
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
@@ -176,7 +178,7 @@ fun GlassMonthSwitcher(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .l1Glass(RoundedCornerShape(tokens.radii.medium))
+            .opaqueSurface(RoundedCornerShape(tokens.radii.medium))
             .monthSwipe(month, onMonthChange)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -203,11 +205,11 @@ fun GlassMonthSwitcher(
 }
 
 /**
- * Seven-day glass strip. Rings show real habit completion for each date; the month
+ * Seven-day opaque strip. Rings show real habit completion for each date; the month
  * label opens a year/month popover. Swiping the header changes month.
  */
 @Composable
-fun GlassWeekStrip(
+fun WeekStrip(
     selectedDate: LocalDate,
     completionForDay: (LocalDate) -> Float,
     onSelectDate: (LocalDate) -> Unit,
@@ -221,7 +223,7 @@ fun GlassWeekStrip(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .l1Glass(RoundedCornerShape(tokens.radii.large))
+            .opaqueSurface(RoundedCornerShape(tokens.radii.large))
             .monthSwipe(month, onMonthSelected)
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
@@ -247,7 +249,7 @@ fun GlassWeekStrip(
                         .clip(RoundedCornerShape(tokens.radii.medium))
                         .then(
                             if (selected) {
-                                Modifier.l1Glass(RoundedCornerShape(tokens.radii.medium))
+                                Modifier.opaqueSurface(RoundedCornerShape(tokens.radii.medium))
                             } else {
                                 Modifier
                             },
@@ -333,7 +335,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .l1Glass(RoundedCornerShape(tokens.radii.medium))
+            .opaqueSurface(RoundedCornerShape(tokens.radii.medium))
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

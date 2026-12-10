@@ -8,28 +8,11 @@ data class UiSettings(
     val schemaVersion: Int = SCHEMA_VERSION,
     val theme: String = UiTheme.EVOREZ_DARK,
     val accentArgb: Long = 0xFFE5252A,
-    val glassQuality: String = GlassQuality.AUTO,
-    /** Master Glass/Blur switch. Off always resolves to opaque surfaces, including legacy themes. */
-    val glassEnabled: Boolean = true,
-    /** Backward-compatible name for the same master switch. Either false value disables effects. */
-    val glassEffectsEnabled: Boolean = true,
-    /** EVOREZ is the current backdrop-lens treatment; CLASSIC restores the old translucent glass. */
-    val glassStyle: String = GlassStyle.EVOREZ,
-    val blurRadiusDp: Float = 20f,
-    val glassTint: Float = 0.58f,
-    val rimBrightness: Float = 0.50f,
-    val refraction: Float = 0.45f,
-    val saturation: Float = 1.65f,
-    val noise: Float = 0.03f,
     val fontFamily: String = AppFontStyle.MODERN,
     val fontScale: Float = 1.0f,
-    val ambientBackground: Boolean = true,
     /** Home layout is visual preference only; order/hide keys never touch habit data. */
     val homeWidgetOrder: String = HomeWidgets.DEFAULT_ORDER.joinToString(","),
     val homeHiddenWidgets: String = "",
-    /** Result of the one-time Auto-quality probe; user overrides remain in glassQuality. */
-    val autoResolvedQuality: String = GlassQuality.FULL,
-    val autoQualityMeasured: Boolean = false,
 ) {
     companion object {
         const val SCHEMA_VERSION = 1
@@ -60,37 +43,6 @@ object UiTheme {
         AUTO -> "System"
         else -> "AMOLED Black"
     }
-}
-
-object GlassStyle {
-    const val EVOREZ = "EVOREZ"
-    const val CLASSIC = "CLASSIC"
-
-    val choices = listOf(EVOREZ, CLASSIC)
-
-    fun label(value: String): String = when (value) {
-        CLASSIC -> "Old glass"
-        else -> "Evorez glass"
-    }
-}
-
-object GlassQuality {
-    const val AUTO = "AUTO"
-    const val FULL = "FULL"
-    const val LITE = "LITE"
-    const val OFF = "OFF"
-
-    val choices = listOf(AUTO, FULL, LITE, OFF)
-
-    fun label(value: String): String = when (value) {
-        FULL -> "Full"
-        LITE -> "Lite"
-        OFF -> "Off"
-        else -> "Auto"
-    }
-
-    /** API 31 is the floor for RenderEffect; older devices use the Lite fallback. */
-    fun automaticCapability(sdkInt: Int): String = if (sdkInt < 31) LITE else FULL
 }
 
 object AccentPresets {

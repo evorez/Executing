@@ -2,7 +2,11 @@
 
 package com.executing.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -37,8 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.AppTextSize
-import com.executing.app.core.GlassQuality
-import com.executing.app.core.GlassStyle
+import com.executing.app.core.LocalDiagnostics
 import com.executing.app.core.TimeLedger
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
@@ -49,7 +52,6 @@ import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoCard
 import com.executing.app.ui.components.EvoLogoMark
 import com.executing.app.ui.components.ExecutingWordmark
-import com.executing.app.ui.components.GlassAppearanceControl
 import com.executing.app.ui.components.SettingsChoiceRows
 import com.executing.app.ui.components.SettingsLabel
 import com.executing.app.ui.components.TextSizeControl
@@ -66,7 +68,6 @@ private enum class SettingsPage(val title: String) {
     ROOT("Settings"),
     APPEARANCE("Appearance & Themes"),
     TEXT("Text size"),
-    GLASS("Glass & Blur"),
     LAYOUT("Home & Layout"),
     TRACKER("Tracker defaults"),
     REMINDERS("Local reminders"),
@@ -190,12 +191,6 @@ fun SettingsPanel(
                     onScaleChange = { value -> updateUi { it.copy(fontScale = value) } },
                 )
             }
-            SettingsPage.GLASS -> SettingsDetailCard {
-                GlassAppearanceControl(
-                    settings = ui,
-                    onUpdate = ::updateUi,
-                )
-            }
             SettingsPage.LAYOUT -> SettingsDetailCard {
                 SettingsSwitchRow(
                     title = "Two-page spread",
@@ -314,11 +309,6 @@ private fun SettingsRoot(
     standalone: Boolean,
     context: android.content.Context,
 ) {
-    val glassSummary = when {
-        !ui.glassEnabled || !ui.glassEffectsEnabled || ui.glassQuality == GlassQuality.OFF -> "Off · Opaque"
-        ui.glassStyle == GlassStyle.CLASSIC -> "On · Old glass"
-        else -> "On · ${GlassQuality.label(ui.glassQuality)} · Evorez glass"
-    }
     val reminderSummary = buildList {
         if (settings.morningReminderEnabled) add("Morning")
         if (settings.nightReminderEnabled) add("Night")
@@ -352,13 +342,6 @@ private fun SettingsRoot(
             title = "Text size",
             subtitle = "${AppTextSize.percent(ui.fontScale)}% · Modern",
             onClick = { onOpen(SettingsPage.TEXT) },
-        )
-        SettingsRowDivider()
-        SettingsNavigationRow(
-            icon = LucideIcons.GlassWater,
-            title = "Glass & Blur",
-            subtitle = glassSummary,
-            onClick = { onOpen(SettingsPage.GLASS) },
         )
         SettingsRowDivider()
         SettingsNavigationRow(
@@ -649,32 +632,179 @@ private fun DataSettingsContent(onExport: () -> Unit, onImport: () -> Unit) {
 @Composable
 private fun AboutContent(context: android.content.Context) {
     val tokens = LocalExecutingTokens.current
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        EvoLogoMark(Modifier.size(74.dp, 54.dp))
-        Spacer(Modifier.height(10.dp))
+    var diagnostics by remember { mutableStateOf(LocalDiagnostics.snapshot()) }
+    val versionName = remember(context) { appVersion(context) }
+    val versionCode = remember(context) { appVersionCode(context) }
+
+    Column(Modifier.fillMaxWidth()) {
+        EvoLogoMark(Modifier.size(88.dp, 62.dp))
+        Spacer(Modifier.height(12.dp))
         ExecutingWordmark()
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
-            "Version ${appVersion(context)} · @Evorez",
+            "Version $versionName ($versionCode)",
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.textPrimary,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "${context.packageName} · @Evorez",
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.textSecondary,
         )
-        Spacer(Modifier.height(16.dp))
+
+        Spacer(Modifier.height(24.dp))
+        EvoCard(contentPadding = 0.dp) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        openReleases(context)
+                    }
+                    .heightIn(min = 72.dp)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .background(
+                            tokens.cardElevated,
+                            androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        LucideIcons.RotateCcw,
+                        contentDescription = null,
+                        tint = tokens.accentText,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Check for updates",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = tokens.textPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Installed v$versionName ($versionCode) · GitHub Releases",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                        maxLines = 2,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    LucideIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = tokens.textMuted,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
         Text(
-            "EVOREZ LABS · BUILT TO EVOLVE",
-            style = MaterialTheme.typography.labelMedium,
+            "Diagnostics",
+            style = MaterialTheme.typography.titleLarge,
             color = tokens.textPrimary,
+        )
+        Spacer(Modifier.height(10.dp))
+        EvoCard {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "Local error log · ${diagnostics.caughtCount} caught " +
+                        "${if (diagnostics.caughtCount == 1) "exception" else "exceptions"} (last 50)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.textPrimary,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (diagnostics.latestFatal == null) {
+                        "No fatal crashes recorded"
+                    } else {
+                        "Latest crash: ${diagnostics.latestFatal?.message}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (diagnostics.latestFatal == null) tokens.success else tokens.danger,
+                )
+                Spacer(Modifier.height(14.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(tokens.hairline),
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EvoButton(
+                        text = "Copy log",
+                        onClick = {
+                            copyDiagnostic(context, "EXECUTING log", diagnostics.logText)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EvoButton(
+                        text = "Copy crash",
+                        onClick = {
+                            copyDiagnostic(context, "EXECUTING crash", diagnostics.crashText)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EvoButton(
+                        text = "Clear",
+                        onClick = {
+                            LocalDiagnostics.clear()
+                            diagnostics = LocalDiagnostics.snapshot()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Bundled fonts: Space Grotesk, Inter, JetBrains Mono, Patrick Hand and Caveat " +
+                "(SIL Open Font License 1.1); Lucide icons (ISC; Feather-derived MIT).",
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.textMuted,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "A private, offline daily execution ledger. Bundled fonts and Lucide icons; no network or tracking.",
+            "100% offline. No account, network permission, ads, analytics or tracking. " +
+                "Update checks open GitHub Releases in your browser.",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted,
         )
     }
+}
+
+private fun openReleases(context: android.content.Context) {
+    val result = runCatching {
+        context.startActivity(
+            Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://github.com/evorez/Executing/releases/latest"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+    if (result.isFailure) {
+        LocalDiagnostics.caught("Could not open GitHub Releases", result.exceptionOrNull())
+        Toast.makeText(context, "No browser is available to open GitHub Releases.", Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun copyDiagnostic(context: android.content.Context, label: String, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(
+        context,
+        if (clipboard == null) "Clipboard unavailable" else "$label copied",
+        Toast.LENGTH_SHORT,
+    ).show()
 }
 
 @Composable
@@ -710,6 +840,21 @@ private fun appVersion(context: android.content.Context): String =
             manager.getPackageInfo(context.packageName, 0).versionName
         }
     }.getOrNull() ?: "unknown"
+
+private fun appVersionCode(context: android.content.Context): Long =
+    runCatching {
+        val manager = context.packageManager
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            manager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            manager.getPackageInfo(context.packageName, 0)
+        }
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+    }.getOrDefault(0L)
 
 @Composable
 private fun PinSetupDialog(

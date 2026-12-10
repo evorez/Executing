@@ -5,21 +5,18 @@ import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.BackupCodec
 import com.executing.app.core.BackupPayload
-import com.executing.app.core.GlassQuality
-import com.executing.app.core.GlassStyle
 import com.executing.app.core.LedgerJson
 import com.executing.app.core.SettingsSnapshot
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.ui.theme.LedgerTypography
 import com.executing.app.ui.theme.resolveExecutingTokens
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 
 class UiSettingsTest {
     @Test
@@ -27,22 +24,35 @@ class UiSettingsTest {
         val original = UiSettings(
             theme = UiTheme.GRAPHITE,
             accentArgb = 0xFF4C8DFF,
-            glassQuality = GlassQuality.LITE,
-            blurRadiusDp = 27f,
-            glassTint = 0.63f,
-            rimBrightness = 0.7f,
-            refraction = 0.2f,
-            saturation = 1.4f,
-            noise = 0.02f,
             fontFamily = AppFontStyle.TECH_MONO,
             fontScale = 1.1f,
-            ambientBackground = false,
-            autoResolvedQuality = GlassQuality.LITE,
-            autoQualityMeasured = true,
         )
         val restored = LedgerJson.decodeFromString<UiSettings>(LedgerJson.encodeToString(original))
         assertEquals(original, restored)
         assertEquals(1, restored.schemaVersion)
+    }
+
+    @Test
+    fun legacyVisualEffectKeysAreIgnoredOnRestore() {
+        val legacy = """
+            {
+              "schemaVersion": 1,
+              "theme": "AMOLED",
+              "glassQuality": "FULL",
+              "glassEnabled": true,
+              "glassEffectsEnabled": true,
+              "glassStyle": "CLASSIC",
+              "blurRadiusDp": 27.0,
+              "glassTint": 0.63,
+              "ambientBackground": true,
+              "autoResolvedQuality": "LITE",
+              "autoQualityMeasured": true,
+              "fontScale": 1.2
+            }
+        """.trimIndent()
+        val restored = LedgerJson.decodeFromString<UiSettings>(legacy)
+        assertEquals(UiTheme.AMOLED, restored.theme)
+        assertEquals(1.2f, restored.fontScale)
     }
 
     @Test
@@ -51,9 +61,6 @@ class UiSettingsTest {
             uiSettings = UiSettings(
                 theme = UiTheme.MIDNIGHT,
                 accentArgb = AccentPresets.all[2].second,
-                glassQuality = GlassQuality.OFF,
-                autoResolvedQuality = GlassQuality.LITE,
-                autoQualityMeasured = true,
             ),
         )
         val payload = BackupPayload(settings = settings)
@@ -69,8 +76,7 @@ class UiSettingsTest {
             AccentPresets.all.forEach { (_, accent) ->
                 val dark = theme != UiTheme.LIGHT
                 val tokens = resolveExecutingTokens(
-                    UiSettings(theme = theme, accentArgb = accent, glassQuality = GlassQuality.FULL),
-                    effectiveQuality = GlassQuality.FULL,
+                    UiSettings(theme = theme, accentArgb = accent),
                     systemDark = dark,
                 )
                 assertTrue(
@@ -98,50 +104,14 @@ class UiSettingsTest {
     }
 
     @Test
-    fun automaticGlassCapabilityUsesLiteBeforeRenderEffect() {
-        assertEquals(GlassQuality.LITE, GlassQuality.automaticCapability(30))
-        assertEquals(GlassQuality.FULL, GlassQuality.automaticCapability(31))
-        assertEquals(GlassQuality.FULL, GlassQuality.automaticCapability(34))
-    }
-
-    @Test
-    fun glassMasterSwitchOldGlassAndTextRangeResolveConsistently() {
-        val disabled = resolveExecutingTokens(
-            UiSettings(glassEnabled = false, glassQuality = GlassQuality.FULL),
-            effectiveQuality = GlassQuality.FULL,
-            systemDark = true,
-        )
-        assertFalse(disabled.glass.isTranslucent)
-        assertFalse(disabled.glass.realBlur)
-
-        val classic = resolveExecutingTokens(
-            UiSettings(glassStyle = GlassStyle.CLASSIC, glassQuality = GlassQuality.FULL),
-            effectiveQuality = GlassQuality.FULL,
-            systemDark = true,
-        )
-        assertTrue(classic.glass.isTranslucent)
-        assertTrue(classic.glass.classic)
-        assertFalse(classic.glass.realBlur)
-
+    fun textRangeAndOpaqueSurfacesResolveConsistently() {
         assertEquals(0.5f, AppTextSize.clampScale(0.1f))
         assertEquals(2f, AppTextSize.clampScale(4f))
-        val largeType = resolveExecutingTokens(
-            UiSettings(fontScale = 2f),
-            effectiveQuality = GlassQuality.FULL,
-            systemDark = true,
-        )
+        val largeType = resolveExecutingTokens(UiSettings(fontScale = 2f), systemDark = true)
         assertEquals(2f, largeType.fontScale)
-    }
-
-    @Test
-    fun glassOffDisablesTranslucencyAndTypographyNeverDropsBelowTwelveSp() {
-        val tokens = resolveExecutingTokens(
-            UiSettings(glassQuality = GlassQuality.OFF),
-            effectiveQuality = GlassQuality.OFF,
-            systemDark = true,
-        )
-        assertFalse(tokens.glass.isTranslucent)
-        assertFalse(tokens.glass.realBlur)
+        assertEquals(1f, largeType.card.alpha)
+        assertEquals(1f, largeType.surface.alpha)
+        assertEquals(1f, largeType.background.alpha)
         assertTrue(LedgerTypography.labelSmall.fontSize.value >= 12f)
         assertTrue(LedgerTypography.bodySmall.fontSize.value >= 12f)
     }

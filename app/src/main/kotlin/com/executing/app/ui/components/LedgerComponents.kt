@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.executing.app.ui.glass.l1Glass
-import com.executing.app.ui.glass.l2Glass
-import com.executing.app.ui.glass.pressScale
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +49,7 @@ import com.executing.app.ExecutingApplication
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
 import com.executing.app.data.AppContainer
+import com.executing.app.ui.motion.pressScale
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
@@ -153,7 +151,7 @@ fun PaperCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .l2Glass(shape)
+            .opaqueSurface(shape)
             .padding(horizontal = 14.dp, vertical = 16.dp),
     ) {
         Column {
@@ -249,21 +247,6 @@ fun DebouncedTextField(
 }
 
 @Composable
-fun MonthSwitcher(
-    month: YearMonth,
-    onMonthChange: (YearMonth) -> Unit,
-    modifier: Modifier = Modifier,
-    onOpenCalendar: (() -> Unit)? = null,
-) {
-    GlassMonthSwitcher(
-        month = month,
-        onMonthChange = onMonthChange,
-        modifier = modifier,
-        onOpenCalendar = onOpenCalendar,
-    )
-}
-
-@Composable
 fun DateSwitcher(
     date: LocalDate,
     onDateChange: (LocalDate) -> Unit,
@@ -273,7 +256,7 @@ fun DateSwitcher(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .l1Glass(RoundedCornerShape(tokens.radii.medium))
+            .opaqueSurface(RoundedCornerShape(tokens.radii.medium))
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -302,7 +285,7 @@ fun StatBadge(label: String, value: String, tone: PillTone, modifier: Modifier =
     val tokens = LocalExecutingTokens.current
     Box(
         modifier = modifier
-            .l1Glass(RoundedCornerShape(tokens.radii.medium))
+            .opaqueSurface(RoundedCornerShape(tokens.radii.medium))
             .padding(horizontal = 10.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -337,7 +320,7 @@ fun EmptyHint(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .l1Glass(RoundedCornerShape(tokens.radii.medium))
+            .opaqueSurface(RoundedCornerShape(tokens.radii.medium))
             .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {

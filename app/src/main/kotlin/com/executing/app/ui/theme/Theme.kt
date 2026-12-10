@@ -21,7 +21,6 @@ import androidx.core.view.WindowCompat
 import android.app.Activity
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
-import com.executing.app.core.GlassQuality
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
@@ -158,12 +157,11 @@ val LedgerTypography = buildTypography(SpaceGrotesk, Inter, 1f)
 @Composable
 fun ExecutingTheme(
     uiSettings: UiSettings,
-    effectiveGlassQuality: String = GlassQuality.FULL,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
-    val tokens = remember(uiSettings, effectiveGlassQuality, systemDark) {
-        resolveExecutingTokens(uiSettings, effectiveGlassQuality, systemDark)
+    val tokens = remember(uiSettings, systemDark) {
+        resolveExecutingTokens(uiSettings, systemDark)
     }
     val palette = remember(tokens) { tokens.toLedgerPalette() }
     val scheme = if (tokens.isDark) {
@@ -253,7 +251,6 @@ fun ExecutingTheme(
                 else -> 1.0f
             },
         ),
-        effectiveGlassQuality = GlassQuality.FULL,
         content = content,
     )
 }

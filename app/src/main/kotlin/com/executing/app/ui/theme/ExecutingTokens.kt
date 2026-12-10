@@ -37,24 +37,6 @@ data class MotionTokens(
 )
 
 @Immutable
-data class GlassTokens(
-    val requestedQuality: String,
-    val effectiveQuality: String,
-    val blurRadiusDp: Float,
-    val tintAlpha: Float,
-    val rimBrightness: Float,
-    val refraction: Float,
-    val saturation: Float,
-    val noise: Float,
-    val isTranslucent: Boolean,
-    val classic: Boolean = false,
-) {
-    val realBlur: Boolean
-        get() = effectiveQuality == com.executing.app.core.GlassQuality.FULL &&
-            isTranslucent && !classic
-}
-
-@Immutable
 data class ExecutingTokens(
     val isDark: Boolean,
     val theme: String,
@@ -62,11 +44,9 @@ data class ExecutingTokens(
     val accentText: Color,
     val onAccent: Color,
     val background: Color,
-    val backgroundTop: Color,
     val surface: Color,
     val card: Color,
     val cardElevated: Color,
-    val surfaceGradient: List<Color>,
     val hairline: Color,
     val textPrimary: Color,
     val textSecondary: Color,
@@ -79,17 +59,15 @@ data class ExecutingTokens(
     val radii: RadiusTokens = RadiusTokens(),
     val spacing: SpacingTokens = SpacingTokens(),
     val motion: MotionTokens = MotionTokens(),
-    val glass: GlassTokens,
     val fontScale: Float,
 )
 
 val LocalExecutingTokens = staticCompositionLocalOf {
-    resolveExecutingTokens(UiSettings(), effectiveQuality = "FULL", systemDark = true)
+    resolveExecutingTokens(UiSettings(), systemDark = true)
 }
 
 fun resolveExecutingTokens(
     settings: UiSettings,
-    effectiveQuality: String,
     systemDark: Boolean,
 ): ExecutingTokens {
     val dark = when (settings.theme) {
@@ -136,21 +114,6 @@ fun resolveExecutingTokens(
     val danger = if (evorezDark) EvoTokens.Miss else if (dark) Color(0xFFFF8B8B) else Color(0xFFB42318)
     val warning = if (dark) Color(0xFFFFC766) else Color(0xFF9A5B00)
     val info = if (dark) EvoTokens.AccentText else Color(0xFFB42318)
-    val glass = GlassTokens(
-        requestedQuality = settings.glassQuality,
-        effectiveQuality = effectiveQuality,
-        blurRadiusDp = settings.blurRadiusDp.coerceIn(0f, 40f),
-        tintAlpha = settings.glassTint.coerceIn(0.20f, 0.90f),
-        rimBrightness = settings.rimBrightness.coerceIn(0f, 1f),
-        refraction = settings.refraction.coerceIn(0f, 1f),
-        saturation = settings.saturation.coerceIn(1f, 2f),
-        noise = settings.noise.coerceIn(0f, 0.08f),
-        // The master switch is authoritative; legacy OFF is retained for backups.
-        isTranslucent = settings.glassEnabled && settings.glassEffectsEnabled &&
-            effectiveQuality != com.executing.app.core.GlassQuality.OFF,
-        classic = settings.glassStyle == com.executing.app.core.GlassStyle.CLASSIC ||
-            effectiveQuality == com.executing.app.core.GlassQuality.LITE,
-    )
     return ExecutingTokens(
         isDark = dark,
         theme = settings.theme,
@@ -164,23 +127,9 @@ fun resolveExecutingTokens(
             Color.White
         },
         background = background,
-        backgroundTop = if (evorezDark) EvoTokens.Background else if (paper) EvoTokens.PaperBackground else if (dark) Color(0xFF030507) else Color(0xFFFAFCFB),
         surface = surface,
         card = if (evorezDark) EvoTokens.Card else if (paper) EvoTokens.PaperCard else surface,
         cardElevated = if (evorezDark) EvoTokens.CardElevated else if (paper) EvoTokens.PaperCardElevated else surface,
-        surfaceGradient = if (evorezDark) {
-            // Neutral translucent graphite only. No accent wash: the red accent is
-            // reserved for active controls and labels, not card tint.
-            listOf(
-                EvoTokens.GlassGradientTop.copy(alpha = 0.80f),
-                EvoTokens.GlassGradientMiddle.copy(alpha = 0.72f),
-                EvoTokens.GlassGradientBottom.copy(alpha = 0.68f),
-            )
-        } else if (dark) {
-            listOf(Color.White.copy(alpha = 0.070f), Color.White.copy(alpha = 0.025f))
-        } else {
-            listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.72f))
-        },
         hairline = if (evorezDark) EvoTokens.Hairline else if (paper) EvoTokens.PaperHairline else if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f),
         textPrimary = textPrimary,
         textSecondary = textSecondary,
@@ -191,7 +140,6 @@ fun resolveExecutingTokens(
         info = info,
         aura = accentText,
         radii = if (evorezDark) RadiusTokens(small = 12.dp, medium = 16.dp, large = 16.dp) else RadiusTokens(),
-        glass = glass,
         fontScale = com.executing.app.core.AppTextSize.clampScale(settings.fontScale),
     )
 }

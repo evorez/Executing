@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,13 +22,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.AppTextSize
-import kotlin.math.roundToInt
-import com.executing.app.core.GlassQuality
-import com.executing.app.core.GlassStyle
-import com.executing.app.core.UiSettings
-import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
+import kotlin.math.roundToInt
 
 /** Persistent 50%–200% app-wide text sizing with an immediate typographic preview. */
 @Composable
@@ -99,108 +94,6 @@ fun TextSizeControl(
                     color = tokens.textSecondary,
                 )
             }
-        }
-    }
-}
-
-/** Glass/Blur master switch plus the requested legacy (old) glass treatment. */
-@Composable
-fun GlassAppearanceControl(
-    settings: UiSettings,
-    onUpdate: ((UiSettings) -> UiSettings) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tokens = LocalExecutingTokens.current
-    val glassActive = settings.glassEnabled && settings.glassEffectsEnabled &&
-        settings.glassQuality != GlassQuality.OFF
-    Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Glass / Blur",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = tokens.textPrimary,
-                )
-                Text(
-                    if (glassActive) {
-                        "On — translucent surfaces and backdrop blur are enabled."
-                    } else {
-                        "Off — every surface uses the clean opaque fallback."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.textSecondary,
-                )
-            }
-            Switch(
-                checked = glassActive,
-                onCheckedChange = { enabled ->
-                    onUpdate {
-                        it.copy(
-                            glassEnabled = enabled,
-                            glassEffectsEnabled = enabled,
-                            glassQuality = when {
-                                !enabled -> it.glassQuality
-                                it.glassQuality == GlassQuality.OFF -> GlassQuality.AUTO
-                                else -> it.glassQuality
-                            },
-                        )
-                    }
-                },
-                modifier = Modifier.semantics { contentDescription = "Glass and blur" },
-            )
-        }
-        if (settings.glassEnabled) {
-            Spacer(Modifier.height(14.dp))
-            SettingsLabel("Glass style")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassStyle.choices.forEach { style ->
-                    Chip(
-                        text = GlassStyle.label(style),
-                        selected = settings.glassStyle == style,
-                        onClick = { onUpdate { it.copy(glassStyle = style) } },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                if (settings.glassStyle == GlassStyle.CLASSIC) {
-                    "Old glass restores translucent gradients and bright rims without the new backdrop lens."
-                } else {
-                    "Evorez glass adds the new real backdrop blur and lens treatment on supported devices."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textMuted,
-            )
-            Spacer(Modifier.height(14.dp))
-            SettingsLabel("Blur quality")
-            SettingsChoiceRows(
-                values = GlassQuality.choices,
-                selected = settings.glassQuality,
-                label = GlassQuality::label,
-                onSelect = { quality ->
-                    onUpdate { it.copy(glassQuality = quality) }
-                },
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                when {
-                    settings.glassStyle == GlassStyle.CLASSIC ->
-                        "Classic mode intentionally uses the old lightweight glass renderer."
-                    settings.glassQuality == GlassQuality.OFF ->
-                        "Quality is Off. Turn it to Auto, Lite or Full to re-enable glass."
-                    settings.glassQuality == GlassQuality.LITE ->
-                        "Lite keeps translucency without real backdrop blur."
-                    settings.glassQuality == GlassQuality.AUTO ->
-                        "Auto chooses Full or Lite once, using this device's capability and frame pacing."
-                    else -> "Full enables real backdrop blur on Android 12 and newer."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textMuted,
-            )
         }
     }
 }

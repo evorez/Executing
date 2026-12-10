@@ -76,7 +76,6 @@ internal object EvorezSmokeHarness {
             onImport = {},
             onRequestNotificationPermission = {},
             uiSettings = visual,
-            effectiveGlassQuality = visual.glassQuality,
             initialTab = tab,
             initialStatsSection = statsSection,
             initialCalendarOpen = calendarOpen,
@@ -88,7 +87,7 @@ internal object EvorezSmokeHarness {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             controller.get().setContent {
-                ExecutingTheme(uiSettings = visual, effectiveGlassQuality = visual.glassQuality) {
+                ExecutingTheme(uiSettings = visual) {
                     content()
                 }
             }

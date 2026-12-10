@@ -432,7 +432,7 @@ class EvoLayoutGeometryTest {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         EvoGeometry.reset()
         controller.get().setContent {
-            ExecutingTheme(uiSettings = visual, effectiveGlassQuality = visual.glassQuality) {
+            ExecutingTheme(uiSettings = visual) {
                 ExecutingRoot(
                     container = container,
                     settings = stored,
@@ -440,8 +440,7 @@ class EvoLayoutGeometryTest {
                     onImport = {},
                     onRequestNotificationPermission = {},
                     uiSettings = visual,
-                    effectiveGlassQuality = visual.glassQuality,
-                    initialTab = tab,
+                            initialTab = tab,
                     initialCalendarOpen = calendarOpen,
                     initialCustomizeOpen = customizeOpen,
                 )

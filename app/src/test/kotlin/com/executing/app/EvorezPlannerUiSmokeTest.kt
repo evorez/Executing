@@ -75,7 +75,7 @@ class EvorezPlannerUiSmokeTest {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             controller.get().setContent {
-                ExecutingTheme(uiSettings = visual, effectiveGlassQuality = visual.glassQuality) {
+                ExecutingTheme(uiSettings = visual) {
                     ExecutingRoot(
                         container = container,
                         settings = stored,
@@ -83,8 +83,7 @@ class EvorezPlannerUiSmokeTest {
                         onImport = {},
                         onRequestNotificationPermission = {},
                         uiSettings = visual,
-                        effectiveGlassQuality = visual.glassQuality,
-                        initialTab = 2,
+                                    initialTab = 2,
                     )
                 }
             }

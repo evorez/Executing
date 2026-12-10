@@ -3,8 +3,6 @@ package com.executing.app
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
-import com.executing.app.core.GlassQuality
-import com.executing.app.core.GlassStyle
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
@@ -13,10 +11,8 @@ import com.executing.app.data.UiSettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import org.junit.Before
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -55,49 +51,26 @@ class UiSettingsRepositoryTest {
         assertEquals(AppTextSize.factor(AppTextSize.LARGE), migrated.fontScale)
         assertEquals(UiSettings.SCHEMA_VERSION, migrated.schemaVersion)
 
-        repository.update { it.copy(theme = UiTheme.AMOLED, glassQuality = GlassQuality.LITE) }
+        repository.update { it.copy(theme = UiTheme.AMOLED) }
         val updated = repository.current()
         assertEquals(UiTheme.AMOLED, updated.theme)
-        assertEquals(GlassQuality.LITE, updated.glassQuality)
         assertEquals(ThemeMode.MIDNIGHT, legacy.current().themeMode)
     }
 
     @Test
-    fun glassSwitchOldGlassAndTextSizePersistExactly() = runBlocking {
-        repository.update {
-            it.copy(
-                glassEnabled = false,
-                glassStyle = GlassStyle.CLASSIC,
-                fontScale = 0.5f,
-            )
-        }
-        val half = repository.current()
-        assertFalse(half.glassEnabled)
-        assertEquals(GlassStyle.CLASSIC, half.glassStyle)
-        assertEquals(0.5f, half.fontScale)
+    fun textSizeRangePersistsExactly() = runBlocking {
+        repository.update { it.copy(fontScale = 0.5f) }
+        assertEquals(0.5f, repository.current().fontScale)
 
-        repository.update { it.copy(glassEnabled = true, fontScale = 2f) }
-        val full = repository.current()
-        assertTrue(full.glassEnabled)
-        assertEquals(2f, full.fontScale)
-        assertEquals(GlassStyle.CLASSIC, full.glassStyle)
+        repository.update { it.copy(fontScale = 2f) }
+        assertEquals(2f, repository.current().fontScale)
     }
 
     @Test
-    fun freshInstallUsesGlassDefaultsAndPersistsAutoProbe() = runBlocking {
+    fun freshInstallUsesCleanEvorezDefaults() = runBlocking {
         val initial = repository.settings.first()
         assertEquals(UiTheme.EVOREZ_DARK, initial.theme)
-        assertFalse(initial.autoQualityMeasured)
-
-        repository.update {
-            it.copy(
-                autoResolvedQuality = GlassQuality.LITE,
-                autoQualityMeasured = true,
-            )
-        }
-        val restored = repository.current()
-        assertTrue(restored.autoQualityMeasured)
-        assertEquals(GlassQuality.LITE, restored.autoResolvedQuality)
-        assertEquals(AppFontStyle.MODERN, restored.fontFamily)
+        assertEquals(1f, initial.fontScale)
+        assertEquals(AppFontStyle.MODERN, initial.fontFamily)
     }
 }

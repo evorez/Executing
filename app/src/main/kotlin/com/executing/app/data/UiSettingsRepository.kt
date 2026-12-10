@@ -9,7 +9,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
-import com.executing.app.core.GlassQuality
 import com.executing.app.core.LedgerJson
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
@@ -89,7 +88,7 @@ class UiSettingsRepository(
     private suspend fun migrateIfNeeded() {
         migrationMutex.withLock {
             if (dataStore.data.first()[Keys.UI_SETTINGS_JSON] != null) return
-            // A fresh install adopts the Glass defaults. An existing ledger keeps its
+            // A fresh install adopts the opaque EVOREZ defaults. An existing ledger keeps its
             // Paper/Midnight/System, font and size choices exactly once, then ui_settings
             // becomes the source of truth.
             val migrated = if (!legacySettings.hasStoredSettings()) {
