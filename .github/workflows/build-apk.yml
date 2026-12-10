@@ -42,7 +42,17 @@ jobs:
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
       - name: Unit tests and debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug 2>&1 | tee /tmp/executing-build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E '^(e: |w: |.*error:|.*FAILED|.*What went wrong|.*Caused by:)' /tmp/executing-build.log | head -100 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          exit "$status"
       - name: Publish signed debug APK release asset
         env:
           GH_TOKEN: ${{ github.token }}
