@@ -40,14 +40,15 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
+
 > Task :app:kspDebugKotlin
+e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
+    1. Kotlin compile daemon is ready
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/components/GlassDateControls.kt:299:9 Inapplicable candidate(s): suspend fun PointerInputScope.detectHorizontalDragGestures(onDragStart: (Offset) -> Unit = ..., onDragEnd: () -> Unit = ..., onDragCancel: () -> Unit = ..., onHorizontalDrag: (@ParameterName(...) PointerInputChange, @ParameterName(...) Float) -> Unit): Unit
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/components/GlassDateControls.kt:301:56 Unresolved reference 'n'.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/QuickAddSheet.kt:80:46 Unresolved reference 'collectAsState'.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/QuickAddSheet.kt:84:50 Unresolved reference 'collectAsState'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796872885333.json
+e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/QuickAddSheet.kt:80:21 Unresolved reference 'collectAsState'.
+e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/QuickAddSheet.kt:84:25 Unresolved reference 'collectAsState'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796873121316.json
 
 FAILURE: Build failed with an exception.
 
