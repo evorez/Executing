@@ -62,7 +62,7 @@ private object GlassSmokeHarness {
             )
             // Exercise the complete draw path, including software-safe glass fallbacks.
             content.draw(android.graphics.Canvas(bitmap))
-            val backgroundPixel = bitmap.getPixel(2, 2)
+            val backgroundPixel = bitmap.getPixel(content.width / 2, content.height / 2)
             if (visual.theme == UiTheme.LIGHT) {
                 assertTrue(android.graphics.Color.red(backgroundPixel) > 200)
                 assertTrue(android.graphics.Color.green(backgroundPixel) > 200)
@@ -140,7 +140,9 @@ private object HomeSmokeHarness {
                 android.graphics.Bitmap.Config.ARGB_8888,
             )
             content.draw(android.graphics.Canvas(bitmap))
-            assertTrue(android.graphics.Color.red(bitmap.getPixel(2, 2)) < 80)
+            assertTrue(
+                android.graphics.Color.red(bitmap.getPixel(content.width / 2, content.height / 2)) < 80,
+            )
         } finally {
             controller.pause().stop().destroy()
         }
