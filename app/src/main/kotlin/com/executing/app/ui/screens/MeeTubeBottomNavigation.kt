@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -611,7 +612,6 @@ internal fun MeeTubeBottomNavigation(
                         controller.tap(metrics, safeSelected, index, reducedMotion, lensSupported)
                         onSelect(index)
                     },
-                    onDragSelect = onSelect,
                     onDragStart = { x ->
                         EvoGeometry.flag("evo-nav-state", "dragStart", true)
                         if (tabWidthPx > 0f) {
@@ -640,7 +640,7 @@ internal fun MeeTubeBottomNavigation(
                         hoveredIndex = null
                         val from = if (controller.frame.visible) controller.frame.centerX else dragCenterX
                         controller.release(metrics, from, targetIndex, reducedMotion, lensSupported)
-                        if (targetIndex != safeSelected) onDragSelect(targetIndex)
+                        if (targetIndex != safeSelected) onSelect(targetIndex)
                     },
                     onDragCancel = {
                         dragPosition = null
@@ -686,7 +686,6 @@ private fun MeeTubePill(
     hoveredIndex: Int?,
     tabWidth: androidx.compose.ui.unit.Dp,
     onSelect: (Int) -> Unit,
-    onDragSelect: (Int) -> Unit,
     onDragStart: (Float) -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
@@ -737,9 +736,16 @@ private fun MeeTubePill(
                         }
                         if (recorded.isSuccess) drawLayer(layer) else {
                             clipPath(path) {
-                                drawPillBackdrop(backdrop, pillBounds, null, cropLayer, dark, fallback = true)
+                                this@onDrawWithContent.drawPillBackdrop(
+                                    backdrop,
+                                    pillBounds,
+                                    null,
+                                    cropLayer,
+                                    dark,
+                                    fallback = true,
+                                )
                                 drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
-                                drawContent()
+                                this@onDrawWithContent.drawContent()
                             }
                         }
                     } else {
