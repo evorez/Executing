@@ -107,7 +107,7 @@ class MeeTubeGlassScreenshotTest {
     }
 
     private fun capture(activity: ComponentActivity, root: View, name: String) {
-        val file = File(name)
+        val file = File(System.getenv("GITHUB_WORKSPACE") ?: ".", name)
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         val latch = CountDownLatch(1)
         var status = -1
@@ -133,7 +133,7 @@ class MeeTubeGlassScreenshotTest {
             // Keep a geometry fallback even when the host cannot expose a hardware frame.
             root.draw(android.graphics.Canvas(bitmap))
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            FileOutputStream(File(name.replace(".png", "-pixelcopy-status.txt"))).use {
+            FileOutputStream(File(System.getenv("GITHUB_WORKSPACE") ?: ".", name.replace(".png", "-pixelcopy-status.txt"))).use {
                 it.write("PixelCopy status $status".toByteArray())
             }
         }
