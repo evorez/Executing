@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -496,7 +495,6 @@ internal fun MeeTubeBottomNavigation(
     val controller = remember(density) { NavLensController(scope, density) }
     val count = destinations.size.coerceAtLeast(1)
     val safeSelected = selected.coerceIn(0, count - 1)
-    var trackWidthPx by remember { mutableStateOf(0) }
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     var dragCenterX by remember { mutableStateOf(0f) }
     var hoveredIndex by remember { mutableStateOf<Int?>(null) }
@@ -513,7 +511,7 @@ internal fun MeeTubeBottomNavigation(
     val sliderPosition = (dragPosition ?: animatedPosition).coerceIn(0f, (count - 1).toFloat())
     val lensSupported = Build.VERSION.SDK_INT >= 33 && !reducedMotion
     EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
-    EvoGeometry.flag("evo-nav-state", "track", trackWidthPx > 0)
+    EvoGeometry.flag("evo-nav-state", "track", tabWidthPx > 0)
     val indicatorPosition = if (lensSupported) safeSelected.toFloat() else sliderPosition
 
     LaunchedEffect(Unit) { controller.reset() }
@@ -585,8 +583,8 @@ internal fun MeeTubeBottomNavigation(
                     },
                     onDragStart = { x ->
                         EvoGeometry.flag("evo-nav-state", "dragStart", true)
-                        if (trackWidthPx > 0) {
-                            val position = navigationPositionForX(x, trackWidthPx / count.toFloat(), count)
+                        if (tabWidthPx > 0f) {
+                            val position = navigationPositionForX(x, tabWidthPx, count)
                             dragPosition = position
                             hoveredIndex = navigationTargetForPosition(position, count)
                             val center = barPaddingPx + (position + 0.5f) * tabWidthPx
@@ -594,9 +592,9 @@ internal fun MeeTubeBottomNavigation(
                             controller.dragStart(metrics, center, reducedMotion, lensSupported)
                         }
                     },
-                    onDrag = { x, dragAmount ->
-                        if (trackWidthPx > 0) {
-                            val position = ((dragPosition ?: safeSelected.toFloat()) + dragAmount / (trackWidthPx / count.toFloat()))
+                    onDrag = { _, dragAmount ->
+                        if (tabWidthPx > 0f) {
+                            val position = ((dragPosition ?: safeSelected.toFloat()) + dragAmount / tabWidthPx)
                                 .coerceIn(0f, (count - 1).toFloat())
                             dragPosition = position
                             hoveredIndex = navigationTargetForPosition(position, count)
@@ -619,7 +617,6 @@ internal fun MeeTubeBottomNavigation(
                         val from = if (controller.frame.visible) controller.frame.centerX else dragCenterX
                         controller.release(metrics, from, safeSelected, reducedMotion, lensSupported)
                     },
-                    onTrackWidth = { trackWidthPx = it },
                 )
             }
 
@@ -661,7 +658,6 @@ private fun MeeTubePill(
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
-    onTrackWidth: (Int) -> Unit,
 ) {
     val density = LocalDensity.current.density
     val dark = tokens.isDark
@@ -716,8 +712,7 @@ private fun MeeTubePill(
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(MeeTubeNavPaddingDp.dp)
-                .onSizeChanged { onTrackWidth(it.width) },
+                .padding(MeeTubeNavPaddingDp.dp),
         ) {
             if (!highlightSuppressed) {
                 Box(
