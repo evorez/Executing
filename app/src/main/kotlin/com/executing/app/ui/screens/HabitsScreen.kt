@@ -8,12 +8,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,22 +33,16 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Unarchive
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,12 +51,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -75,27 +73,679 @@ import com.executing.app.core.HabitViewMode
 import com.executing.app.data.AppContainer
 import com.executing.app.data.HabitEntity
 import com.executing.app.data.HabitLogEntity
-import com.executing.app.data.Settings
 import com.executing.app.ui.components.BlankLoadingCard
+import com.executing.app.ui.components.Chip
 import com.executing.app.ui.components.EmptyState
-import com.executing.app.ui.components.EmptyHint
+import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.components.InfoTooltip
-import com.executing.app.ui.components.MonthSwitcher
-import com.executing.app.ui.components.PaperCard
-import com.executing.app.ui.components.PillTone
-import com.executing.app.ui.components.SmallAction
+import com.executing.app.ui.components.MonthPickerPopover
 import com.executing.app.ui.components.collectAsLoadState
 import com.executing.app.ui.components.readyState
-import com.executing.app.ui.components.StatBadge
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.glass.rememberReducedMotion
+import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private enum class HabitsSection(val label: String) {
+    DAILY_GRID("Daily Grid"),
+    OVERVIEW("Overview"),
+    MANAGE("Manage"),
+}
+
+private enum class GridMode(val label: String) {
+    WEEK("Week"),
+    MONTH("Month"),
+}
+
+@Composable
+fun HabitsScreen(
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
+    compact: Boolean = false,
+    container: AppContainer = ledgerContainer(),
+    modifier: Modifier = Modifier,
+    onOpenCalendar: () -> Unit = {},
+) {
+    val dao = container.database.dao()
+    val settingsState = container.settings.settings.collectAsLoadState()
+    val allHabitsState = dao.observeHabits().collectAsLoadState()
+    val today = remember { LocalDate.now() }
+    var section by rememberSaveable { mutableStateOf(HabitsSection.DAILY_GRID.ordinal) }
+    var gridMode by rememberSaveable { mutableStateOf(GridMode.WEEK.ordinal) }
+    var weekStart by rememberSaveable { mutableStateOf(DateLedger.weekStart(today)) }
+    val weekEnd = weekStart.plusDays(6)
+    val monthBounds = DateLedger.monthBounds(month)
+    val logStart = min(weekStart.toEpochDay(), monthBounds.first)
+    val logEnd = max(weekEnd.toEpochDay(), monthBounds.last)
+    val logsState = remember(logStart, logEnd) {
+        dao.observeHabitLogs(logStart, logEnd)
+    }.collectAsLoadState()
+    val settingsReady = settingsState.readyState()
+    val allHabitsReady = allHabitsState.readyState()
+    val logsReady = logsState.readyState()
+    val scope = rememberCoroutineScope()
+    var cellEditor by remember { mutableStateOf<CellEditorState?>(null) }
+    var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var editorHabit by remember { mutableStateOf<HabitEntity?>(null) }
+
+    fun onCellClick(habit: HabitEntity, epochDay: Long, current: HabitLogEntity?) {
+        if (habit.cellMode == HabitCellMode.TIME_OR_VALUE && habit.valueFirst) {
+            cellEditor = CellEditorState(habit, epochDay, current)
+        } else {
+            scope.launch { container.repository.cycleHabitLog(habit, epochDay) }
+        }
+    }
+
+    fun onCellLongPress(habit: HabitEntity, epochDay: Long, current: HabitLogEntity?) {
+        if (habit.cellMode == HabitCellMode.TIME_OR_VALUE) {
+            cellEditor = CellEditorState(habit, epochDay, current)
+        }
+    }
+
+    fun openEditor(habit: HabitEntity?) {
+        editorHabit = habit
+        editorOpen = true
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = if (compact) 8.dp else 16.dp, vertical = 8.dp),
+    ) {
+        HabitsTopBar(
+            section = HabitsSection.entries[section],
+            onSectionChange = { section = it.ordinal },
+        )
+        Spacer(Modifier.height(10.dp))
+        if (settingsReady == null || allHabitsReady == null || logsReady == null) {
+            BlankLoadingCard()
+            return@Column
+        }
+        val settings = settingsReady.value
+        val allHabits = allHabitsReady.value
+        val logs = logsReady.value
+        val visibleHabits = remember(allHabits, month) { HabitStats.habitsForMonth(allHabits, month) }
+        val weekDays = remember(weekStart) { List(7) { offset -> weekStart.plusDays(offset.toLong()) } }
+        val weekHabits = remember(allHabits, weekStart) {
+            weekDays.flatMap { day -> HabitStats.activeHabitsOn(allHabits, day.toEpochDay()) }
+                .distinctBy { it.id }
+                .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+        }
+        val currentMonth = YearMonth.from(today)
+        val throughDay = when {
+            month.isAfter(currentMonth) -> monthBounds.first - 1L
+            month == currentMonth -> min(today.toEpochDay(), monthBounds.last)
+            else -> monthBounds.last
+        }
+        val monthCompletion = monthlyProgressFor(
+            habits = visibleHabits,
+            logs = logs,
+            month = month,
+            throughDay = throughDay,
+        )
+
+        when (HabitsSection.entries[section]) {
+            HabitsSection.DAILY_GRID -> DailyGridContent(
+                gridMode = GridMode.entries[gridMode],
+                onGridModeChange = { gridMode = it.ordinal },
+                month = month,
+                onMonthChange = onMonthChange,
+                weekStart = weekStart,
+                onWeekStartChange = { newStart ->
+                    weekStart = newStart
+                    onMonthChange(YearMonth.from(newStart))
+                },
+                today = today,
+                monthHabits = visibleHabits,
+                weekHabits = weekHabits,
+                weekDays = weekDays,
+                logs = logs,
+                monthCompletion = monthCompletion,
+                compact = compact,
+                habitViewMode = settings.habitViewMode,
+                onHabitViewModeChange = { mode ->
+                    scope.launch { container.settings.setHabitViewMode(mode) }
+                },
+                onCellClick = ::onCellClick,
+                onCellLongPress = ::onCellLongPress,
+                onOpenManage = { section = HabitsSection.MANAGE.ordinal },
+                onOpenCalendar = onOpenCalendar,
+                onAddStarter = { title, mode, target, valueFirst ->
+                    scope.launch {
+                        container.repository.addHabit(
+                            title = title,
+                            icon = "•",
+                            cellMode = mode,
+                            targetHint = target,
+                            valueFirst = valueFirst,
+                        )
+                    }
+                },
+            )
+
+            HabitsSection.OVERVIEW -> OverviewContent(
+                month = month,
+                onMonthChange = onMonthChange,
+                habits = allHabits,
+                logs = logs,
+                today = today,
+                onOpenManage = { section = HabitsSection.MANAGE.ordinal },
+                onOpenCalendar = onOpenCalendar,
+            )
+
+            HabitsSection.MANAGE -> ManageContent(
+                habits = allHabits,
+                onAdd = { openEditor(null) },
+                onEdit = { openEditor(it) },
+                onArchive = { habit ->
+                    scope.launch { container.repository.archiveHabit(habit, !habit.isArchived) }
+                },
+                onReorder = { habit, direction ->
+                    scope.launch { container.repository.reorderHabit(habit, direction) }
+                },
+                onOpenCalendar = onOpenCalendar,
+            )
+        }
+    }
+
+    if (editorOpen) {
+        HabitEditorDialog(
+            initial = editorHabit,
+            onDismiss = { editorOpen = false },
+            onSave = { habit ->
+                scope.launch {
+                    if (habit.id == 0L) {
+                        container.repository.addHabit(
+                            title = habit.title,
+                            icon = habit.icon,
+                            cellMode = habit.cellMode,
+                            targetHint = habit.targetHint,
+                            valueFirst = habit.valueFirst,
+                        )
+                    } else {
+                        container.repository.saveHabit(habit)
+                    }
+                }
+                editorOpen = false
+            },
+        )
+    }
+
+    cellEditor?.let { state ->
+        ValueCellEditorDialog(
+            state = state,
+            onDismiss = { cellEditor = null },
+            onSave = { status, value ->
+                scope.launch { container.repository.setHabitLog(state.habit, state.epochDay, status, value) }
+                cellEditor = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun HabitsTopBar(
+    section: HabitsSection,
+    onSectionChange: (HabitsSection) -> Unit,
+) {
+    EvoSegmentedControl(
+        options = HabitsSection.entries.map { it.label },
+        selectedIndex = section.ordinal,
+        onSelect = { onSectionChange(HabitsSection.entries[it]) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun DailyGridContent(
+    gridMode: GridMode,
+    onGridModeChange: (GridMode) -> Unit,
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
+    weekStart: LocalDate,
+    onWeekStartChange: (LocalDate) -> Unit,
+    today: LocalDate,
+    monthHabits: List<HabitEntity>,
+    weekHabits: List<HabitEntity>,
+    weekDays: List<LocalDate>,
+    logs: List<HabitLogEntity>,
+    monthCompletion: Int?,
+    compact: Boolean,
+    habitViewMode: String,
+    onHabitViewModeChange: (String) -> Unit,
+    onCellClick: (HabitEntity, Long, HabitLogEntity?) -> Unit,
+    onCellLongPress: (HabitEntity, Long, HabitLogEntity?) -> Unit,
+    onOpenManage: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onAddStarter: (title: String, mode: String, target: String, valueFirst: Boolean) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            EvoSegmentedControl(
+                options = GridMode.entries.map { it.label },
+                selectedIndex = gridMode.ordinal,
+                onSelect = { onGridModeChange(GridMode.entries[it]) },
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            IconButton(onClick = onOpenCalendar, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    LucideIcons.CalendarDays,
+                    contentDescription = "Open Calendar",
+                    tint = tokens.accentText,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (gridMode == GridMode.WEEK) {
+            WeekNavigator(
+                weekStart = weekStart,
+                onWeekStartChange = onWeekStartChange,
+                today = today,
+            )
+            Spacer(Modifier.height(10.dp))
+            if (weekHabits.isEmpty()) {
+                HabitEmptyState(onOpenManage = onOpenManage, onAddStarter = onAddStarter)
+            } else {
+                WeekHabitGrid(
+                    days = weekDays,
+                    habits = weekHabits,
+                    logs = logs,
+                    compact = compact,
+                    onCellClick = onCellClick,
+                    onCellLongPress = onCellLongPress,
+                )
+            }
+        } else {
+            MonthNavigator(
+                month = month,
+                onMonthChange = onMonthChange,
+                onOpenCalendar = onOpenCalendar,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(
+                    text = "Split 1–15 / 16–${month.lengthOfMonth()}",
+                    selected = habitViewMode == HabitViewMode.SPLIT,
+                    onClick = { onHabitViewModeChange(HabitViewMode.SPLIT) },
+                    modifier = Modifier.weight(1f),
+                )
+                Chip(
+                    text = "Full",
+                    selected = habitViewMode == HabitViewMode.CONTINUOUS,
+                    onClick = { onHabitViewModeChange(HabitViewMode.CONTINUOUS) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            if (monthHabits.isEmpty()) {
+                HabitEmptyState(onOpenManage = onOpenManage, onAddStarter = onAddStarter)
+            } else if (habitViewMode == HabitViewMode.CONTINUOUS) {
+                MonthGridCard(
+                    title = "Full month",
+                    range = 1..month.lengthOfMonth(),
+                    month = month,
+                    habits = monthHabits,
+                    logs = logs,
+                    compact = compact,
+                    onCellClick = onCellClick,
+                    onCellLongPress = onCellLongPress,
+                )
+            } else {
+                val ranges = DateLedger.splitMonth(month.year, month.monthValue)
+                MonthGridCard(
+                    title = "Days ${ranges[0].first}–${ranges[0].last}",
+                    range = ranges[0],
+                    month = month,
+                    habits = monthHabits,
+                    logs = logs,
+                    compact = compact,
+                    onCellClick = onCellClick,
+                    onCellLongPress = onCellLongPress,
+                )
+                Spacer(Modifier.height(10.dp))
+                MonthGridCard(
+                    title = "Days ${ranges[1].first}–${ranges[1].last}",
+                    range = ranges[1],
+                    month = month,
+                    habits = monthHabits,
+                    logs = logs,
+                    compact = compact,
+                    onCellClick = onCellClick,
+                    onCellLongPress = onCellLongPress,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        MonthlyProgressFooter(completion = monthCompletion, month = month)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Tap: blank → ✓ → ✗ → blank. Long-press a time/value habit to enter compact values.",
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun WeekNavigator(
+    weekStart: LocalDate,
+    onWeekStartChange: (LocalDate) -> Unit,
+    today: LocalDate,
+) {
+    val tokens = LocalExecutingTokens.current
+    val weekEnd = weekStart.plusDays(6)
+    val label = if (weekStart.year == weekEnd.year) {
+        "${DateLedger.formatShort(weekStart)} – ${DateLedger.formatShort(weekEnd)}, ${weekEnd.year}"
+    } else {
+        "${DateLedger.formatShort(weekStart)} ${weekStart.year} – ${DateLedger.formatShort(weekEnd)} ${weekEnd.year}"
+    }
+    EvoCard(contentPadding = 4.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onWeekStartChange(weekStart.minusWeeks(1)) }) {
+                Icon(LucideIcons.ChevronLeft, contentDescription = "Previous week", tint = tokens.textPrimary)
+            }
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = tokens.textPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            IconButton(onClick = { onWeekStartChange(weekStart.plusWeeks(1)) }) {
+                Icon(LucideIcons.ChevronRight, contentDescription = "Next week", tint = tokens.textPrimary)
+            }
+            TextButton(
+                onClick = { onWeekStartChange(DateLedger.weekStart(today)) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("Today", color = tokens.accentText, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthNavigator(
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
+    onOpenCalendar: (() -> Unit)? = null,
+) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(contentPadding = 4.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { onMonthChange(month.minusMonths(1)) }) {
+                Icon(LucideIcons.ChevronLeft, contentDescription = "Previous month", tint = tokens.textPrimary)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                MonthPickerPopover(month = month, onMonthSelected = onMonthChange)
+            }
+            IconButton(onClick = { onMonthChange(month.plusMonths(1)) }) {
+                Icon(LucideIcons.ChevronRight, contentDescription = "Next month", tint = tokens.textPrimary)
+            }
+            if (onOpenCalendar != null) {
+                IconButton(onClick = onOpenCalendar, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        LucideIcons.CalendarDays,
+                        contentDescription = "Open Calendar",
+                        tint = tokens.accentText,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekHabitGrid(
+    days: List<LocalDate>,
+    habits: List<HabitEntity>,
+    logs: List<HabitLogEntity>,
+    compact: Boolean,
+    onCellClick: (HabitEntity, Long, HabitLogEntity?) -> Unit,
+    onCellLongPress: (HabitEntity, Long, HabitLogEntity?) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    val logsByKey = remember(logs) { logs.associateBy { it.habitId to it.epochDay } }
+    val todayEpoch = LocalDate.now().toEpochDay()
+    val leftWidth = if (compact) 88.dp else 108.dp
+    val headerHeight = 58.dp
+    val rowHeight = 66.dp
+    EvoCard(contentPadding = 0.dp) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cellWidth = ((maxWidth - leftWidth) / 7f).coerceAtLeast(28.dp)
+            val tableHeight = headerHeight + rowHeight * habits.size
+            Box(Modifier.fillMaxWidth().height(tableHeight)) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth().height(headerHeight)) {
+                        Box(
+                            Modifier
+                                .width(leftWidth)
+                                .fillMaxHeight()
+                                .background(tokens.cardElevated)
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                "Habit",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.textSecondary,
+                            )
+                        }
+                        days.forEach { day ->
+                            val isToday = day.toEpochDay() == todayEpoch
+                            Box(
+                                Modifier
+                                    .width(cellWidth)
+                                    .fillMaxHeight()
+                                    .background(if (isToday) tokens.accent else Color.Transparent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isToday) tokens.onAccent else tokens.textSecondary,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        day.dayOfMonth.toString(),
+                                        fontFamily = NumericFont,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (isToday) tokens.onAccent else tokens.textPrimary,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    habits.forEach { habit ->
+                        Row(Modifier.fillMaxWidth().height(rowHeight)) {
+                            Box(
+                                Modifier
+                                    .width(leftWidth)
+                                    .fillMaxHeight()
+                                    .background(tokens.card)
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Column {
+                                    Text(
+                                        "${habit.icon} ${habit.title}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (habit.isArchived) tokens.textMuted else tokens.textPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (habit.targetHint.isNotBlank()) {
+                                        Text(
+                                            habit.targetHint,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = tokens.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            days.forEach { day ->
+                                val epochDay = day.toEpochDay()
+                                val log = logsByKey[habit.id to epochDay]
+                                HabitCell(
+                                    log = log,
+                                    width = cellWidth,
+                                    height = rowHeight,
+                                    today = epochDay == todayEpoch,
+                                    description = "${habit.title}, ${DateLedger.formatDate(day)}",
+                                    onClick = { onCellClick(habit, epochDay, log) },
+                                    onLongClick = { onCellLongPress(habit, epochDay, log) },
+                                )
+                            }
+                        }
+                    }
+                }
+                Canvas(Modifier.matchParentSize()) {
+                    val stroke = 1.dp.toPx()
+                    val left = leftWidth.toPx()
+                    val cell = cellWidth.toPx()
+                    val row = rowHeight.toPx()
+                    val line = tokens.hairline
+                    drawLine(line, Offset(0f, 0f), Offset(0f, size.height), stroke)
+                    drawLine(line, Offset(left, 0f), Offset(left, size.height), stroke)
+                    drawLine(line, Offset(size.width, 0f), Offset(size.width, size.height), stroke)
+                    for (column in 1 until 7) {
+                        val x = left + column * cell
+                        drawLine(line, Offset(x, 0f), Offset(x, size.height), stroke)
+                    }
+                    val header = headerHeight.toPx()
+                    drawLine(line, Offset(0f, header), Offset(size.width, header), stroke)
+                    for (rowIndex in 1..habits.size) {
+                        val y = header + rowIndex * row
+                        drawLine(line, Offset(0f, y), Offset(size.width, y), stroke)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthGridCard(
+    title: String,
+    range: IntRange,
+    month: YearMonth,
+    habits: List<HabitEntity>,
+    logs: List<HabitLogEntity>,
+    compact: Boolean,
+    onCellClick: (HabitEntity, Long, HabitLogEntity?) -> Unit,
+    onCellLongPress: (HabitEntity, Long, HabitLogEntity?) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(contentPadding = 0.dp) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                title,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = tokens.textSecondary,
+            )
+            HabitTable(
+                range = range,
+                month = month,
+                habits = habits,
+                logs = logs,
+                compact = compact,
+                onCellClick = onCellClick,
+                onCellLongPress = onCellLongPress,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthlyProgressFooter(
+    completion: Int?,
+    month: YearMonth,
+) {
+    val tokens = LocalExecutingTokens.current
+    val fraction = ((completion ?: 0).coerceIn(0, 100)) / 100f
+    EvoCard {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Monthly Progress",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = tokens.textPrimary,
+                    )
+                    Text(
+                        DateLedger.formatMonth(month),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                    )
+                }
+                Text(
+                    completion?.let { "$it%" } ?: "—",
+                    fontFamily = NumericFont,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (completion == null) tokens.textSecondary else tokens.accentText,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(tokens.hairline, RoundedCornerShape(999.dp)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .fillMaxHeight()
+                        .background(tokens.accent, RoundedCornerShape(999.dp)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HabitEmptyState(
+    onOpenManage: () -> Unit,
+    onAddStarter: (title: String, mode: String, target: String, valueFirst: Boolean) -> Unit,
+) {
+    EmptyState(
+        title = "Start with one small habit",
+        body = "Pick a starter chip or open Manage. Starter habits can be edited or archived later.",
+        icon = LucideIcons.ListChecks,
+        actions = {
+            StarterHabitChips(onAddStarter)
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onOpenManage,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Open Manage") }
+        },
+    )
+}
 
 @Composable
 private fun StarterHabitChips(
@@ -111,10 +761,9 @@ private fun StarterHabitChips(
         starters.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { starter ->
-                    SmallAction(
+                    Chip(
                         text = "+ ${starter.title}",
                         onClick = { onAdd(starter.title, starter.mode, starter.target, starter.valueFirst) },
-                        tone = PillTone.MINT,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -131,225 +780,6 @@ private data class StarterHabit(
     val valueFirst: Boolean,
 )
 
-internal data class CellEditorState(
-    val habit: HabitEntity,
-    val epochDay: Long,
-    val current: HabitLogEntity?,
-)
-
-@Composable
-fun HabitsScreen(
-    month: YearMonth,
-    onMonthChange: (YearMonth) -> Unit,
-    compact: Boolean = false,
-    container: AppContainer = ledgerContainer(),
-    modifier: Modifier = Modifier,
-    onOpenCalendar: () -> Unit = {},
-) {
-    val dao = container.database.dao()
-    val settingsState = container.settings.settings.collectAsLoadState()
-    val allHabitsState = dao.observeHabits().collectAsLoadState()
-    val bounds = DateLedger.monthBounds(month)
-    val logsState = dao.observeHabitLogs(bounds.first, bounds.last).collectAsLoadState()
-    val today = LocalDate.now()
-    val streakLogsState = dao.observeHabitLogs(today.minusDays(60).toEpochDay(), today.toEpochDay())
-        .collectAsLoadState()
-    val settingsReady = settingsState.readyState()
-    val allHabitsReady = allHabitsState.readyState()
-    val logsReady = logsState.readyState()
-    val streakLogsReady = streakLogsState.readyState()
-    if (settingsReady == null || allHabitsReady == null || logsReady == null || streakLogsReady == null) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
-        ) {
-            MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-            Spacer(Modifier.height(10.dp))
-            BlankLoadingCard()
-        }
-        return
-    }
-    val settings = settingsReady.value
-    val allHabits = allHabitsReady.value
-    val logs = logsReady.value
-    val streakLogs = streakLogsReady.value
-    val visibleHabits = HabitStats.habitsForMonth(allHabits, month)
-    val throughDay = if (YearMonth.from(today) == month) today.toEpochDay() else bounds.last
-    val completion = HabitStats.monthlyCompletion(visibleHabits, logs, bounds.first, bounds.last, throughDay)
-    val streak = HabitStats.currentDailyStreak(allHabits, streakLogs, today.toEpochDay())
-    val scope = rememberCoroutineScope()
-    var showManage by remember { mutableStateOf(false) }
-    var cellEditor by remember { mutableStateOf<CellEditorState?>(null) }
-
-    fun onCellClick(habit: HabitEntity, epochDay: Long, current: HabitLogEntity?) {
-        if (habit.cellMode == HabitCellMode.TIME_OR_VALUE && habit.valueFirst) {
-            cellEditor = CellEditorState(habit, epochDay, current)
-        } else {
-            scope.launch { container.repository.cycleHabitLog(habit, epochDay) }
-        }
-    }
-
-    fun onCellLongPress(habit: HabitEntity, epochDay: Long, current: HabitLogEntity?) {
-        if (habit.cellMode == HabitCellMode.TIME_OR_VALUE) {
-            cellEditor = CellEditorState(habit, epochDay, current)
-        }
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
-    ) {
-        MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-        Spacer(Modifier.height(8.dp))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatBadge("month complete", "$completion%", PillTone.MINT, Modifier.weight(1f))
-            StatBadge("daily streak", "$streak d", PillTone.PEACH, Modifier.weight(1f))
-            StatBadge("habits", "${visibleHabits.size}", PillTone.SKY, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(
-                selected = settings.habitViewMode == HabitViewMode.SPLIT,
-                onClick = { scope.launch { container.settings.setHabitViewMode(HabitViewMode.SPLIT) } },
-                label = { Text("Split 1–15 / 16–${month.lengthOfMonth()}") },
-                modifier = Modifier.weight(1f),
-            )
-            FilterChip(
-                selected = settings.habitViewMode == HabitViewMode.CONTINUOUS,
-                onClick = { scope.launch { container.settings.setHabitViewMode(HabitViewMode.CONTINUOUS) } },
-                label = { Text("Full sheet") },
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { showManage = true }) {
-                Icon(Icons.Default.Settings, contentDescription = "Manage habits")
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        if (visibleHabits.isEmpty()) {
-            EmptyState(
-                title = "Start with one small habit",
-                body = "Pick a starter chip or open Manage habits. Starter habits can be edited or archived later.",
-                icon = com.executing.app.ui.icons.LucideIcons.ListChecks,
-                actions = {
-                    StarterHabitChips { title, mode, target, valueFirst ->
-                        scope.launch {
-                            container.repository.addHabit(
-                                title = title,
-                                icon = "•",
-                                cellMode = mode,
-                                targetHint = target,
-                                valueFirst = valueFirst,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    SmallAction(
-                        "Open Manage habits",
-                        { showManage = true },
-                        tone = PillTone.MINT,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                },
-            )
-        } else if (settings.habitViewMode == HabitViewMode.CONTINUOUS) {
-            PaperCard("Habit tracker • continuous sheet", PillTone.MINT) {
-                HabitTable(
-                    range = 1..month.lengthOfMonth(),
-                    month = month,
-                    habits = visibleHabits,
-                    logs = logs,
-                    compact = compact,
-                    onCellClick = ::onCellClick,
-                    onCellLongPress = ::onCellLongPress,
-                )
-            }
-        } else {
-            val ranges = DateLedger.splitMonth(month.year, month.monthValue)
-            PaperCard("Habit tracker • days ${ranges[0].first}–${ranges[0].last}", PillTone.MINT) {
-                HabitTable(
-                    range = ranges[0],
-                    month = month,
-                    habits = visibleHabits,
-                    logs = logs,
-                    compact = compact,
-                    onCellClick = ::onCellClick,
-                    onCellLongPress = ::onCellLongPress,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            PaperCard("Habit tracker • days ${ranges[1].first}–${ranges[1].last}", PillTone.MINT) {
-                HabitTable(
-                    range = ranges[1],
-                    month = month,
-                    habits = visibleHabits,
-                    logs = logs,
-                    compact = compact,
-                    onCellClick = ::onCellClick,
-                    onCellLongPress = ::onCellLongPress,
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Tap: blank → ✓ → ✗ → blank. Long-press a time/value habit to write compact values like 6:30 or 7.5h directly in its cell.",
-            style = MaterialTheme.typography.bodySmall,
-            color = LocalLedgerPalette.current.muted,
-        )
-        Spacer(Modifier.height(8.dp))
-        }
-    }
-
-    if (showManage) {
-        HabitManagementDialog(
-            habits = allHabits,
-            onDismiss = { showManage = false },
-            onSaveHabit = { habit ->
-                scope.launch {
-                    if (habit.id == 0L) {
-                        container.repository.addHabit(
-                            title = habit.title,
-                            icon = habit.icon,
-                            cellMode = habit.cellMode,
-                            targetHint = habit.targetHint,
-                            valueFirst = habit.valueFirst,
-                        )
-                    } else {
-                        container.repository.saveHabit(habit)
-                    }
-                }
-            },
-            onArchive = { habit, archived ->
-                scope.launch { container.repository.archiveHabit(habit, archived) }
-            },
-            onReorder = { habit, direction ->
-                scope.launch { container.repository.reorderHabit(habit, direction) }
-            },
-        )
-    }
-
-    cellEditor?.let { state ->
-        ValueCellEditorDialog(
-            state = state,
-            onDismiss = { cellEditor = null },
-            onSave = { status, value ->
-                scope.launch {
-                    container.repository.setHabitLog(state.habit, state.epochDay, status, value)
-                    cellEditor = null
-                }
-            },
-        )
-    }
-}
-
 @Composable
 private fun HabitTable(
     range: IntRange,
@@ -361,14 +791,15 @@ private fun HabitTable(
     onCellLongPress: (HabitEntity, Long, HabitLogEntity?) -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     val days = range.toList()
     val cellWidth = 44.dp
     val rowHeight = 52.dp
-    val leftWidth = if (compact) 136.dp else 164.dp
-    val summaryWidth = if (compact) 44.dp else 52.dp
+    val leftWidth = if (compact) 124.dp else 152.dp
+    val summaryWidth = 48.dp
     val gridWidth = cellWidth * days.size
     val tableHeight = rowHeight * (habits.size + 1)
-    val logsByKey = logs.associateBy { it.habitId to it.epochDay }
+    val logsByKey = remember(logs) { logs.associateBy { it.habitId to it.epochDay } }
     val todayEpoch = LocalDate.now().toEpochDay()
     val dayStart = month.atDay(range.first).toEpochDay()
     val dayEnd = month.atDay(range.last).toEpochDay()
@@ -381,7 +812,7 @@ private fun HabitTable(
                     Modifier
                         .width(leftWidth)
                         .height(rowHeight)
-                        .background(palette.surface)
+                        .background(tokens.cardElevated)
                         .padding(horizontal = 5.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -389,6 +820,7 @@ private fun HabitTable(
                         "  #  Habit",
                         fontFamily = NumericFont,
                         style = MaterialTheme.typography.labelMedium,
+                        color = tokens.textSecondary,
                     )
                 }
                 habits.forEachIndexed { index, habit ->
@@ -396,6 +828,7 @@ private fun HabitTable(
                         Modifier
                             .width(leftWidth)
                             .height(rowHeight)
+                            .background(tokens.card)
                             .padding(horizontal = 5.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
@@ -412,7 +845,7 @@ private fun HabitTable(
                                 ),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                color = if (habit.isArchived) palette.muted else palette.ink,
+                                color = if (habit.isArchived) palette.muted else tokens.textPrimary,
                             )
                         }
                     }
@@ -421,47 +854,42 @@ private fun HabitTable(
             Row(Modifier.weight(1f).horizontalScroll(scrollState)) {
                 Box(Modifier.width(gridWidth).fillMaxHeight()) {
                     Column(Modifier.width(gridWidth)) {
-                    Row(Modifier.width(gridWidth).height(rowHeight)) {
-                        days.forEach { day ->
-                            val isToday = month.atDay(day).toEpochDay() == todayEpoch
-                            Box(
-                                Modifier
-                                    .width(cellWidth)
-                                    .height(rowHeight)
-                                    .then(
-                                        if (isToday) {
-                                            Modifier.background(palette.now.copy(alpha = 0.16f))
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    day.toString(),
-                                    fontFamily = NumericFont,
-                                    fontSize = 12.sp,
-                                    color = palette.ink,
-                                )
-                            }
-                        }
-                    }
-                    habits.forEach { habit ->
                         Row(Modifier.width(gridWidth).height(rowHeight)) {
                             days.forEach { day ->
-                                val epochDay = month.atDay(day).toEpochDay()
-                                val log = logsByKey[habit.id to epochDay]
-                                val isToday = epochDay == todayEpoch
-                                HabitCell(
-                                    log = log,
-                                    width = cellWidth,
-                                    height = rowHeight,
-                                    today = isToday,
-                                    onClick = { onCellClick(habit, epochDay, log) },
-                                    onLongClick = { onCellLongPress(habit, epochDay, log) },
-                                )
+                                val isToday = month.atDay(day).toEpochDay() == todayEpoch
+                                Box(
+                                    Modifier
+                                        .width(cellWidth)
+                                        .height(rowHeight)
+                                        .background(if (isToday) tokens.accent else Color.Transparent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        day.toString(),
+                                        fontFamily = NumericFont,
+                                        fontSize = 12.sp,
+                                        color = if (isToday) tokens.onAccent else tokens.textPrimary,
+                                    )
+                                }
                             }
                         }
+                        habits.forEach { habit ->
+                            Row(Modifier.width(gridWidth).height(rowHeight)) {
+                                days.forEach { day ->
+                                    val epochDay = month.atDay(day).toEpochDay()
+                                    val log = logsByKey[habit.id to epochDay]
+                                    val isToday = epochDay == todayEpoch
+                                    HabitCell(
+                                        log = log,
+                                        width = cellWidth,
+                                        height = rowHeight,
+                                        today = isToday,
+                                        description = "${habit.title}, ${DateLedger.formatDate(month.atDay(day))}",
+                                        onClick = { onCellClick(habit, epochDay, log) },
+                                        onLongClick = { onCellLongPress(habit, epochDay, log) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -471,22 +899,30 @@ private fun HabitTable(
                     Modifier
                         .width(summaryWidth)
                         .height(rowHeight)
-                        .background(palette.surface),
+                        .background(tokens.cardElevated),
                     contentAlignment = Alignment.Center,
-                ) { Text("Σ", fontFamily = NumericFont) }
+                ) {
+                    Text(
+                        "Σ",
+                        fontFamily = NumericFont,
+                        color = tokens.textSecondary,
+                    )
+                }
                 habits.forEach { habit ->
                     val done = HabitStats.rowDoneCount(habit, logs, dayStart..dayEnd)
                     Box(
                         Modifier
                             .width(summaryWidth)
-                            .height(rowHeight),
+                            .height(rowHeight)
+                            .background(tokens.card),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             "$done/${days.size}",
                             fontFamily = NumericFont,
                             fontSize = 12.sp,
-                            color = palette.ink,
+                            color = tokens.textPrimary,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -499,7 +935,7 @@ private fun HabitTable(
             val cell = cellWidth.toPx()
             val row = rowHeight.toPx()
             val centerRight = (size.width - summary).coerceAtLeast(left)
-            val line = palette.grid
+            val line = tokens.hairline
             drawLine(line, Offset(0f, 0f), Offset(0f, size.height), stroke)
             drawLine(line, Offset(left, 0f), Offset(left, size.height), stroke)
             drawLine(line, Offset(centerRight, 0f), Offset(centerRight, size.height), stroke)
@@ -549,13 +985,15 @@ private fun rememberHabitGridScroll(
 @Composable
 private fun HabitCell(
     log: HabitLogEntity?,
-    width: androidx.compose.ui.unit.Dp,
-    height: androidx.compose.ui.unit.Dp,
+    width: Dp,
+    height: Dp,
     today: Boolean,
+    description: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val palette = LocalLedgerPalette.current
+    val tokens = LocalExecutingTokens.current
     val text = log?.shortValue?.takeIf { it.isNotBlank() }
         ?: when (log?.status) {
             HabitStatus.DONE -> "✓"
@@ -565,7 +1003,7 @@ private fun HabitCell(
     val targetInk = when (log?.status) {
         HabitStatus.DONE -> palette.done
         HabitStatus.MISSED -> palette.missed
-        else -> palette.ink
+        else -> tokens.textPrimary
     }
     val reduced = rememberReducedMotion()
     val ink by animateColorAsState(
@@ -574,7 +1012,7 @@ private fun HabitCell(
         label = "habit-cell-ink",
     )
     val todayColor by animateColorAsState(
-        targetValue = if (today) palette.now.copy(alpha = 0.10f) else Color.Transparent,
+        targetValue = if (today) tokens.accent.copy(alpha = 0.10f) else Color.Transparent,
         animationSpec = tween(if (reduced) 0 else 180),
         label = "habit-cell-today",
     )
@@ -585,18 +1023,20 @@ private fun HabitCell(
             .height(height)
             .background(todayColor)
             .combinedClickable(
+                role = Role.Button,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
                 },
                 onLongClick = onLongClick,
-            ),
+            )
+            .semantics { contentDescription = "$description, ${cellStateLabel(log)}" },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             fontFamily = NumericFont,
-            fontSize = if ((text.length) > 3) 12.sp else 13.sp,
+            fontSize = if (text.length > 3) 12.sp else 14.sp,
             color = ink,
             maxLines = 1,
             textAlign = TextAlign.Center,
@@ -604,255 +1044,242 @@ private fun HabitCell(
     }
 }
 
-@Composable
-internal fun ValueCellEditorDialog(
-    state: CellEditorState,
-    onDismiss: () -> Unit,
-    onSave: (String?, String) -> Unit,
-) {
-    var value by rememberSaveable(state.habit.id, state.epochDay) {
-        mutableStateOf(state.current?.shortValue ?: "")
+private fun cellStateLabel(log: HabitLogEntity?): String {
+    val value = log?.shortValue?.takeIf { it.isNotBlank() }
+    return when (log?.status) {
+        HabitStatus.DONE -> if (value == null) "done" else "done, $value"
+        HabitStatus.MISSED -> if (value == null) "missed" else "missed, $value"
+        else -> "not logged"
     }
-    var status by rememberSaveable(state.habit.id, state.epochDay) {
-        mutableStateOf(state.current?.status ?: HabitStatus.DONE)
-    }
-    val quickValues = listOf("5:00", "5:30", "6:00", "7.5h", "8h", "2-3L")
-    val keypad = listOf(
-        listOf("1", "2", "3"),
-        listOf("4", "5", "6"),
-        listOf("7", "8", "9"),
-        listOf(":", ".", "h", "⌫"),
-    )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${state.habit.icon} ${state.habit.title}") },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                Text("Day ${DateLedger.fromEpochDay(state.epochDay).dayOfMonth} · compact cell value", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    label = { Text("Value / time") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    quickValues.take(3).forEach { quick ->
-                        SmallAction(quick, { value = quick }, tone = PillTone.CYAN, modifier = Modifier.weight(1f))
-                    }
-                }
-                Spacer(Modifier.height(5.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    quickValues.drop(3).forEach { quick ->
-                        SmallAction(quick, { value = quick }, tone = PillTone.CYAN, modifier = Modifier.weight(1f))
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                keypad.forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        row.forEach { key ->
-                            Button(
-                                onClick = {
-                                    value = if (key == "⌫") value.dropLast(1) else value + key
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = 38.dp),
-                                shape = RoundedCornerShape(8.dp),
-                            ) { Text(key, fontFamily = NumericFont) }
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = status == HabitStatus.DONE,
-                        onClick = { status = HabitStatus.DONE },
-                        label = { Text("✓ Done") },
-                        modifier = Modifier.weight(1f),
-                    )
-                    FilterChip(
-                        selected = status == HabitStatus.MISSED,
-                        onClick = { status = HabitStatus.MISSED },
-                        label = { Text("✗ Missed") },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        },
-        confirmButton = { Button(onClick = { onSave(status, value) }) { Text("Save cell") } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { onSave(null, "") }) { Text("Clear") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
-        },
-    )
 }
 
 @Composable
-private fun HabitManagementDialog(
+private fun OverviewContent(
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
     habits: List<HabitEntity>,
-    onDismiss: () -> Unit,
-    onSaveHabit: (HabitEntity) -> Unit,
-    onArchive: (HabitEntity, Boolean) -> Unit,
-    onReorder: (HabitEntity, Int) -> Unit,
+    logs: List<HabitLogEntity>,
+    today: LocalDate,
+    onOpenManage: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
-    var editor by remember { mutableStateOf<HabitEntity?>(null) }
-    var showAdd by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
-        title = { Text("Manage habits") },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                SmallAction("+ Add habit", { showAdd = true }, tone = PillTone.MINT, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                habits.forEachIndexed { index, habit ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, LocalLedgerPalette.current.grid, RoundedCornerShape(8.dp))
-                            .padding(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${index + 1}.", fontFamily = NumericFont, modifier = Modifier.width(25.dp))
-                        Text(habit.icon, fontSize = 17.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(habit.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                "${if (habit.cellMode == HabitCellMode.TIME_OR_VALUE) "Time / value" else "Check / cross"}${if (habit.targetHint.isBlank()) "" else " · ${habit.targetHint}"}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LocalLedgerPalette.current.muted,
-                            )
-                        }
-                        IconButton(onClick = { onReorder(habit, -1) }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
-                        }
-                        IconButton(onClick = { onReorder(habit, 1) }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down")
-                        }
-                        IconButton(onClick = { editor = habit }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit habit")
-                        }
-                        IconButton(onClick = { onArchive(habit, !habit.isArchived) }, modifier = Modifier.size(30.dp)) {
-                            Icon(
-                                if (habit.isArchived) Icons.Default.Unarchive else Icons.Default.Archive,
-                                contentDescription = if (habit.isArchived) "Unarchive habit" else "Archive habit",
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(5.dp))
-                }
-                Text(
-                    "Archiving hides a habit from future months while keeping all past cell history intact.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalLedgerPalette.current.muted,
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-    )
-    if (showAdd || editor != null) {
-        HabitEditorDialog(
-            initial = editor,
-            onDismiss = {
-                showAdd = false
-                editor = null
-            },
-            onSave = { habit ->
-                onSaveHabit(habit)
-                showAdd = false
-                editor = null
-            },
+    val overview = remember(habits, logs, month, today) {
+        habitOverviewForMonth(habits, logs, month, today)
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        MonthNavigator(
+            month = month,
+            onMonthChange = onMonthChange,
+            onOpenCalendar = onOpenCalendar,
         )
+        Spacer(Modifier.height(12.dp))
+        if (overview.isEmpty()) {
+            EmptyState(
+                title = "No habits to review",
+                body = "Add a habit in Manage to see completion, streaks and monthly progress.",
+                icon = LucideIcons.ChartNoAxesColumnIncreasing,
+                actions = {
+                    Button(
+                        onClick = onOpenManage,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Open Manage") }
+                },
+            )
+        } else {
+            overview.forEach { row ->
+                OverviewCard(row = row)
+                Spacer(Modifier.height(10.dp))
+            }
+        }
     }
 }
 
 @Composable
-internal fun HabitEditorDialog(
-    initial: HabitEntity?,
-    onDismiss: () -> Unit,
-    onSave: (HabitEntity) -> Unit,
+private fun OverviewCard(row: HabitOverviewRow) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${row.habit.icon} ${row.habit.title}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.textPrimary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${row.percent}%",
+                    fontFamily = NumericFont,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.accentText,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${row.done} / ${row.days} days",
+                    fontFamily = NumericFont,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "Streak ${row.streak} d",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
+            }
+            Spacer(Modifier.height(9.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .background(tokens.hairline, RoundedCornerShape(999.dp)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(row.percent.coerceIn(0, 100) / 100f)
+                        .fillMaxHeight()
+                        .background(tokens.accent, RoundedCornerShape(999.dp)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManageContent(
+    habits: List<HabitEntity>,
+    onAdd: () -> Unit,
+    onEdit: (HabitEntity) -> Unit,
+    onArchive: (HabitEntity) -> Unit,
+    onReorder: (HabitEntity, Int) -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
-    var title by rememberSaveable(initial?.id ?: -1L) { mutableStateOf(initial?.title ?: "") }
-    var icon by rememberSaveable(initial?.id ?: -1L) { mutableStateOf(initial?.icon ?: "✅") }
-    var targetHint by rememberSaveable(initial?.id ?: -1L) { mutableStateOf(initial?.targetHint ?: "") }
-    var mode by rememberSaveable(initial?.id ?: -1L) { mutableStateOf(initial?.cellMode ?: HabitCellMode.CHECK_CROSS) }
-    var valueFirst by rememberSaveable(initial?.id ?: -1L) { mutableStateOf(initial?.valueFirst ?: false) }
-    val emojiChoices = listOf("✅", "⏰", "😴", "🧘", "🏃", "☀️", "🥗", "💧", "📚", "🎬", "🧠", "📖", "✍️", "🌙")
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add habit" else "Edit habit") },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Habit title") }, modifier = Modifier.fillMaxWidth())
+    val tokens = LocalExecutingTokens.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = onAdd,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text("+ Add habit") }
+            Spacer(Modifier.width(8.dp))
+            IconButton(onClick = onOpenCalendar, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    LucideIcons.CalendarDays,
+                    contentDescription = "Open Calendar",
+                    tint = tokens.accentText,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        if (habits.isEmpty()) {
+            EmptyState(
+                title = "No habits yet",
+                body = "Add your first habit, then choose check/cross or time/value tracking.",
+                icon = LucideIcons.ListChecks,
+            )
+        } else {
+            habits.forEachIndexed { index, habit ->
+                ManageHabitRow(
+                    habit = habit,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < habits.lastIndex,
+                    onEdit = { onEdit(habit) },
+                    onArchive = { onArchive(habit) },
+                    onMove = { direction -> onReorder(habit, direction) },
+                )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = icon, onValueChange = { icon = it }, label = { Text("Icon / emoji") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    emojiChoices.take(7).forEach { emoji ->
-                        SmallAction(emoji, { icon = emoji }, tone = PillTone.SKY)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    emojiChoices.drop(7).forEach { emoji ->
-                        SmallAction(emoji, { icon = emoji }, tone = PillTone.SKY)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = targetHint, onValueChange = { targetHint = it }, label = { Text("Target note (5:00 AM, 2–3L…)") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = mode == HabitCellMode.CHECK_CROSS,
-                        onClick = { mode = HabitCellMode.CHECK_CROSS },
-                        label = { Text("✓ / ✗") },
-                        modifier = Modifier.weight(1f),
+            }
+            Text(
+                "Archiving hides a habit from future months while keeping all past cell history intact.",
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ManageHabitRow(
+    habit: HabitEntity,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onEdit: () -> Unit,
+    onArchive: () -> Unit,
+    onMove: (Int) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(contentPadding = 8.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = { onMove(-1) },
+                    enabled = canMoveUp,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        Icons.Default.KeyboardArrowUp,
+                        contentDescription = "Move ${habit.title} up",
+                        tint = if (canMoveUp) tokens.textSecondary else tokens.hairline,
                     )
-                    FilterChip(
-                        selected = mode == HabitCellMode.TIME_OR_VALUE,
-                        onClick = { mode = HabitCellMode.TIME_OR_VALUE },
-                        label = { Text("Time / value") },
-                        modifier = Modifier.weight(1f),
-                    )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = valueFirst && mode == HabitCellMode.TIME_OR_VALUE,
-                        onCheckedChange = { valueFirst = it },
-                        enabled = mode == HabitCellMode.TIME_OR_VALUE,
+                IconButton(
+                    onClick = { onMove(1) },
+                    enabled = canMoveDown,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Move ${habit.title} down",
+                        tint = if (canMoveDown) tokens.textSecondary else tokens.hairline,
                     )
-                    Text("Tap opens value keypad first", style = MaterialTheme.typography.bodySmall)
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (title.isBlank()) return@Button
-                    val cleanMode = mode
-                    val base = initial?.copy(
-                        title = title.trim(),
-                        icon = icon.ifBlank { "•" },
-                        targetHint = targetHint.trim(),
-                        cellMode = cleanMode,
-                        valueFirst = valueFirst && cleanMode == HabitCellMode.TIME_OR_VALUE,
-                    ) ?: HabitEntity(
-                        title = title.trim(),
-                        icon = icon.ifBlank { "•" },
-                        targetHint = targetHint.trim(),
-                        cellMode = cleanMode,
-                        createdAtEpochDay = LocalDate.now().toEpochDay(),
-                        valueFirst = valueFirst && cleanMode == HabitCellMode.TIME_OR_VALUE,
-                    )
-                    onSave(base)
-                },
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${habit.icon} ${habit.title}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (habit.isArchived) tokens.textMuted else tokens.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    buildString {
+                        append(if (habit.cellMode == HabitCellMode.TIME_OR_VALUE) "Time / value" else "Check / cross")
+                        if (habit.targetHint.isNotBlank()) append(" · ${habit.targetHint}")
+                        if (habit.isArchived) append(" · Archived")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = "Edit ${habit.title}",
+                    tint = tokens.textSecondary,
+                )
+            }
+            IconButton(onClick = onArchive, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (habit.isArchived) Icons.Default.Unarchive else Icons.Default.Archive,
+                    contentDescription = if (habit.isArchived) "Unarchive ${habit.title}" else "Archive ${habit.title}",
+                    tint = tokens.textSecondary,
+                )
+            }
+        }
+    }
 }

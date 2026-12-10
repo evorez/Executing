@@ -1,6 +1,6 @@
 # EXECUTING
 
-**Version 2.0-r2 (8) · R2 Home and Calendar.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
+**Version 2.0-r3 (9) · R3 Habits.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
 
 ## Build
 
