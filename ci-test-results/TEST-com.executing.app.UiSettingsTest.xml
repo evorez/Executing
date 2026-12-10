@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.executing.app.UiSettingsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-10T03:47:13" hostname="runnervm5g69j" time="0.047">
+  <properties/>
+  <testcase name="glassOffDisablesTranslucencyAndTypographyNeverDropsBelowTwelveSp" classname="com.executing.app.UiSettingsTest" time="0.027"/>
+  <testcase name="versionedVisualSettingsRoundTripWithoutTouchingHabitSchema" classname="com.executing.app.UiSettingsTest" time="0.002"/>
+  <testcase name="automaticGlassCapabilityUsesLiteBeforeRenderEffect" classname="com.executing.app.UiSettingsTest" time="0.0"/>
+  <testcase name="backupCarriesOptionalVisualSettingsAndOlderBackupsRemainValid" classname="com.executing.app.UiSettingsTest" time="0.005"/>
+  <testcase name="everyThemeAndAccentKeepsAccessibleTokenContrast" classname="com.executing.app.UiSettingsTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

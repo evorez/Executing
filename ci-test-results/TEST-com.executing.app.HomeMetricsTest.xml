@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.executing.app.HomeMetricsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-10T03:47:08" hostname="runnervm5g69j" time="0.013">
+  <properties/>
+  <testcase name="weekScoreAveragesSevenDailyScores" classname="com.executing.app.HomeMetricsTest" time="0.003"/>
+  <testcase name="executionScoreUsesFiftyThirtyTwentyWeights" classname="com.executing.app.HomeMetricsTest" time="0.001"/>
+  <testcase name="observationsStayLockedUntilFourteenRecordedDays" classname="com.executing.app.HomeMetricsTest" time="0.003"/>
+  <testcase name="completionIgnoresFutureHabitsAndMissedCells" classname="com.executing.app.HomeMetricsTest" time="0.001"/>
+  <testcase name="dailyIntentionAndHomeLayoutSurviveBackup" classname="com.executing.app.HomeMetricsTest" time="0.003"/>
+  <testcase name="widgetLayoutNormalizesAndRoundTrips" classname="com.executing.app.HomeMetricsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
