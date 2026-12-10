@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +59,7 @@ class MeeTubeGlassScreenshotTest {
         val app = RuntimeEnvironment.getApplication() as ExecutingApplication
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         val visual = UiSettings(theme = UiTheme.EVOREZ_DARK, fontScale = 1f)
+        val tick = mutableStateOf(0)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         activity.setContent {
@@ -71,31 +73,33 @@ class MeeTubeGlassScreenshotTest {
                         EvoDestination("Review", LucideIcons.CalendarDays),
                     )
                 }
-                Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
-                    MeeTubeBackdropHost(
-                        floating = {
-                            MeeTubeBottomNavigation(
-                                destinations = destinations,
-                                selected = selected,
-                                onSelect = { selected = it },
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
-                        },
-                    ) {
-                        Column(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(180.dp)
-                                .padding(bottom = 88.dp),
-                        ) {
-                            repeat(3) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(20.dp)
-                                        .background(if (it == 1) Color(0xFF3977C3) else Color(0xFFE3E3E3)),
+                key(tick.value) {
+                    Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
+                        MeeTubeBackdropHost(
+                            floating = {
+                                MeeTubeBottomNavigation(
+                                    destinations = destinations,
+                                    selected = selected,
+                                    onSelect = { selected = it },
+                                    modifier = Modifier.align(Alignment.BottomCenter),
                                 )
+                            },
+                        ) {
+                            Column(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(180.dp)
+                                    .padding(bottom = 88.dp),
+                            ) {
+                                repeat(3) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(20.dp)
+                                            .background(if (it == 1) Color(0xFF3977C3) else Color(0xFFE3E3E3)),
+                                    )
+                                }
                             }
                         }
                     }
@@ -129,6 +133,7 @@ class MeeTubeGlassScreenshotTest {
             }
             idle(root, 1)
         }
+        activity.runOnUiThread { tick.value++ }
         idle(root, 12)
         var lens = EvoGeometry.bounds("evo-nav-lens")
         var lensAttempts = 0
