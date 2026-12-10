@@ -77,12 +77,10 @@ fun QuickAddSheet(
     var blockEnd by rememberSaveable(epochDay) { mutableStateOf("09:00") }
     var habitTitle by rememberSaveable { mutableStateOf("") }
     var habitMode by rememberSaveable { mutableStateOf(HabitCellMode.CHECK_CROSS) }
-    val noteState = collectAsState(
-        container.database.dao().observeNote(epochDay),
-        initial = null,
-    )
-    val settingsState = collectAsState(
-        container.settings.settings,
+    val noteState = androidx.compose.runtime.remember(epochDay) {
+        container.database.dao().observeNote(epochDay)
+    }.collectAsState(initial = null)
+    val settingsState = container.settings.settings.collectAsState(
         initial = com.executing.app.data.Settings(),
     )
     val note = noteState.value
