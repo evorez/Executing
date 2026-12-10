@@ -42,7 +42,23 @@ jobs:
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
       - name: Unit tests and debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug 2>&1 | tee /tmp/executing-build.log
+          exit ${PIPESTATUS[0]}
+      - name: Capture failing test log
+        if: failure()
+        run: |
+          mkdir -p ci-test-results
+          cp app/build/test-results/testDebugUnitTest/*.xml ci-test-results/ 2>/dev/null || true
+          cp /tmp/executing-build.log ci-build-debug.log 2>/dev/null || true
+          git config user.name "CI Debug"
+          git config user.email "ci@example.invalid"
+          git add -f ci-build-debug.log ci-test-results
+          git commit -m "R1 CI diagnostics [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}" || true
       - name: Publish signed debug APK release asset
         env:
           GH_TOKEN: ${{ github.token }}
