@@ -662,19 +662,17 @@ internal fun MeeTubeBottomNavigation(
                 )
             }
 
-            if (lens.visible && lens.width > 0f && lens.height > 0f) {
-                MeeTubeLens(
-                    backdrop = backdrop,
-                    barLayer = barLayer.value,
-                    pillBounds = pillBounds.value,
-                    frame = lens,
-                    metrics = metrics,
-                    barScaleX = controller.barScaleX,
-                    barScaleY = controller.barScaleY,
-                    barTranslationX = controller.barTranslationX,
-                    dark = tokens.isDark,
-                )
-            }
+            // Keep the lens in the composition and let its layout/draw blocks observe the
+            // animated frame directly. Conditional composition on an animated value can miss
+            // the first drag frame (and makes the lens state depend on recomposition).
+            MeeTubeLens(
+                backdrop = backdrop,
+                barLayer = barLayer,
+                pillBounds = pillBounds,
+                controller = controller,
+                metrics = metrics,
+                dark = tokens.isDark,
+            )
         }
     }
 }
@@ -959,38 +957,30 @@ private fun pillEffect(
 @Composable
 private fun MeeTubeLens(
     backdrop: MeeTubeBackdrop?,
-    barLayer: GraphicsLayer?,
-    pillBounds: Rect?,
-    frame: LensFrame,
+    barLayer: androidx.compose.runtime.State<GraphicsLayer?>,
+    pillBounds: androidx.compose.runtime.State<Rect?>,
+    controller: NavLensController,
     metrics: LensMetrics,
-    barScaleX: Float,
-    barScaleY: Float,
-    barTranslationX: Float,
     dark: Boolean,
 ) {
     val density = LocalDensity.current.density
-    val frameState = rememberUpdatedState(frame)
-    val barLayerState = rememberUpdatedState(barLayer)
-    val pillBoundsState = rememberUpdatedState(pillBounds)
-    val barScaleXState = rememberUpdatedState(barScaleX)
-    val barScaleYState = rememberUpdatedState(barScaleY)
-    val barTranslationXState = rememberUpdatedState(barTranslationX)
     val darkState = rememberUpdatedState(dark)
-    val baseWidthDp = (frame.width / density).dp
-    val baseHeightDp = (frame.height / density).dp
+    // The geometry is fixed; only the snapshot-driven transform/alpha changes while dragging.
+    val baseWidthDp = (metrics.lensWidth / density).dp
+    val baseHeightDp = (metrics.lensHeight / density).dp
     Box(
         Modifier
             .offset {
-                val current = frameState.value
-                val left = barTranslationXState.value + metrics.pillWidth / 2f +
-                    (current.centerX - metrics.pillWidth / 2f) * barScaleXState.value - current.width / 2f
+                val current = controller.frame
+                val left = controller.barTranslationX + metrics.pillWidth / 2f +
+                    (current.centerX - metrics.pillWidth / 2f) * controller.barScaleX - metrics.lensWidth / 2f
                 val top = metrics.pillHeight / 2f +
-                    (current.centerY - metrics.pillHeight / 2f) * barScaleYState.value - current.height / 2f
+                    (current.centerY - metrics.pillHeight / 2f) * controller.barScaleY - metrics.lensHeight / 2f
                 IntOffset(left.roundToInt(), top.roundToInt())
             }
             .requiredSize(baseWidthDp, baseHeightDp)
             .graphicsLayer {
-                val current = frameState.value
+                val current = controller.frame
                 scaleX = current.scaleX
                 scaleY = current.scaleY
                 alpha = current.alpha
@@ -1036,11 +1026,12 @@ private fun MeeTubeLens(
                 )
                 onDrawWithContent {
                     val native = drawContext.canvas.nativeCanvas
-                    val current = frameState.value
-                    val currentBarLayer = barLayerState.value
-                    val currentBounds = pillBoundsState.value
-                    val currentBarScaleX = barScaleXState.value
-                    val currentBarScaleY = barScaleYState.value
+                    val current = controller.frame
+                    if (current.alpha <= 0.001f) return@onDrawWithContent
+                    val currentBarLayer = barLayer.value
+                    val currentBounds = pillBounds.value
+                    val currentBarScaleX = controller.barScaleX
+                    val currentBarScaleY = controller.barScaleY
                     val frost = if (darkState.value) {
                         Color.White.copy(alpha = MeeTubeLensFrost)
                     } else {
