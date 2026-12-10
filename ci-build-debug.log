@@ -3,8 +3,8 @@ Daemon will be stopped at the end of the build
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugResValues FROM-CACHE
 > Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues FROM-CACHE
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources FROM-CACHE
 > Task :app:mergeDebugResources FROM-CACHE
@@ -16,7 +16,6 @@ Daemon will be stopped at the end of the build
 > Task :app:processDebugManifest FROM-CACHE
 > Task :app:processDebugManifestForPackage FROM-CACHE
 > Task :app:processDebugResources FROM-CACHE
-> Task :app:kspDebugKotlin FROM-CACHE
 > Task :app:javaPreCompileDebug FROM-CACHE
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
@@ -41,32 +40,43 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/MainActivity.kt:152:26 'fun setDeviceCredentialAllowed(p0: Boolean): BiometricPrompt.PromptInfo.Builder' is deprecated. Deprecated in Java.
 
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/components/EvoBrand.kt:47:13 No parameter with name 'nodes' found.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/components/EvoBrand.kt:48:13 No value passed for parameter 'pathData'.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/components/EvoBrand.kt:51:13 No parameter with name 'nodes' found.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/components/EvoBrand.kt:52:13 No value passed for parameter 'pathData'.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/ExecutingRoot.kt:55:40 Unresolved reference 'TwoPageSpread'.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/ExecutingRoot.kt:124:39 Overload resolution ambiguity between candidates:
-fun WindowInsets(left: Dp = ..., top: Dp = ..., right: Dp = ..., bottom: Dp = ...): WindowInsets
-fun WindowInsets(left: Int = ..., top: Int = ..., right: Int = ..., bottom: Int = ...): WindowInsets
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/ExecutingRoot.kt:395:18 Unresolved reference 'width'.
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/theme/Theme.kt:234:25 Unresolved reference 'isAppearanceLightNavigationBar'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796877783097.json
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics FROM-CACHE
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeProjectDexDebug
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+UiSettingsTest > everyThemeAndAccentKeepsAccessibleTokenContrast FAILED
+    java.lang.AssertionError at UiSettingsTest.kt:86
+
+45 tests completed, 1 failed
+
+> Task :app:testDebugUnitTest FAILED
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796877953890.json
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Executing/Executing/app/build/reports/tests/testDebugUnitTest/index.html
 
 * Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
 > Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
 
-BUILD FAILED in 33s
-32 actionable tasks: 15 executed, 17 from cache
+BUILD FAILED in 2m 17s
+46 actionable tasks: 29 executed, 17 from cache
