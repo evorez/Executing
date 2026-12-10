@@ -3,6 +3,7 @@
 package com.executing.app
 
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -89,7 +90,13 @@ class MeeTubeGlassScreenshotTest {
             lens = EvoGeometry.bounds("evo-nav-lens")
             lensAttempts++
         }
-        val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging" }
+        val diagnostics = "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
+            "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
+            "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
+            "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
+            "sdk=${Build.VERSION.SDK_INT}"
+        File("/tmp/nav-state.txt").writeText(diagnostics)
+        val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $diagnostics" }
         check(liveLens.top < nav.top && liveLens.bottom > nav.bottom) {
             "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav"
         }
