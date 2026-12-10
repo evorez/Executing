@@ -660,6 +660,7 @@ private fun MeeTubePill(
     onDragCancel: () -> Unit,
 ) {
     val density = LocalDensity.current.density
+    val tabWidthPx = tabWidth.value * density
     val dark = tokens.isDark
     Box(
         Modifier
