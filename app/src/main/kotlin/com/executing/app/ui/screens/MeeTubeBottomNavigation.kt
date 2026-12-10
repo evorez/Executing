@@ -708,6 +708,7 @@ private fun MeeTubePill(
                 val effect = if (Build.VERSION.SDK_INT >= 31) {
                     pillEffect(size.width, size.height, metrics.barRadius, density)
                 } else null
+                EvoGeometry.flag("evo-shader", "pill", effect != null)
                 val grain = ShaderBrush(
                     BitmapShader(meeTubeNoiseBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT),
                 )
@@ -956,11 +957,13 @@ private fun MeeTubeLens(
                 scaleY = frame.scaleY
                 alpha = frame.alpha
             }
+            .evoGeometry("evo-nav-lens")
             .drawWithCache {
                 val layer = obtainGraphicsLayer()
                 val effect = if (Build.VERSION.SDK_INT >= 33) {
                     lensEffect(size.width, size.height, min(size.width, size.height) / 2f, density)
                 } else null
+                EvoGeometry.flag("evo-shader", "lens", effect != null)
                 val lensRadius = min(size.width, size.height) / 2f
                 val lensPath = Path().apply {
                     addRoundRect(

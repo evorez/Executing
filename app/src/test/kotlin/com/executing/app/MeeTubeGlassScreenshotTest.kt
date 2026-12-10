@@ -83,6 +83,10 @@ class MeeTubeGlassScreenshotTest {
         }
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")
+        val lens = EvoGeometry.require("evo-nav-lens")
+        check(lens.top < nav.top && lens.bottom > nav.bottom) {
+            "expanded lens must escape the bar vertically: lens=$lens nav=$nav"
+        }
         val rootLocation = IntArray(2).also { root.getLocationOnScreen(it) }
         File("/tmp/nav-state.txt").writeText(
             "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
@@ -91,7 +95,9 @@ class MeeTubeGlassScreenshotTest {
                 "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
                 "track=${EvoGeometry.flag("evo-nav-state", "track")} " +
                 "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
-                "tap=${EvoGeometry.flag("evo-nav-state", "tap")}\n" +
+                "tap=${EvoGeometry.flag("evo-nav-state", "tap")} " +
+                "pillShader=${EvoGeometry.flag("evo-shader", "pill")} " +
+                "lensShader=${EvoGeometry.flag("evo-shader", "lens")}\n" +
                 "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y",
         )
         activity.runOnUiThread {
