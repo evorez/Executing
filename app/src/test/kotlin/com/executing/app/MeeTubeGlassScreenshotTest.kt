@@ -17,11 +17,15 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.ui.components.EvoGeometry
+import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.screens.MeeTubeBottomNavigation
 import com.executing.app.ui.screens.EvoDestination
@@ -76,6 +81,20 @@ class MeeTubeGlassScreenshotTest {
                 }
                 val ground = if (tick.value % 2 == 0) Color(0xFF0B0B0D) else Color(0xFF0C0C0F)
                 Box(Modifier.fillMaxSize().background(ground)) {
+                    BoxWithConstraints(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .size(100.dp, 68.dp)
+                            .evoGeometry("diag-container"),
+                    ) {
+                        Box(Modifier.fillMaxSize())
+                        Box(
+                            Modifier
+                                .offset(y = (-3).dp)
+                                .requiredSize(20.dp, 74.dp)
+                                .evoGeometry("diag-lens"),
+                        )
+                    }
                     MeeTubeBackdropHost(
                         floating = {
                             MeeTubeBottomNavigation(
@@ -171,7 +190,10 @@ class MeeTubeGlassScreenshotTest {
         val container = EvoGeometry.bounds("evo-bar-container")
         val layoutValues = EvoGeometry.bounds("evo-lens-layout-values")
         val metricValues = EvoGeometry.bounds("evo-lens-metric-values")
-        val extended = diagnostics + " container=$container layout=$layoutValues metrics=$metricValues"
+        val diagContainer = EvoGeometry.bounds("diag-container")
+        val diagLens = EvoGeometry.bounds("diag-lens")
+        val extended = diagnostics +
+            " container=$container layout=$layoutValues metrics=$metricValues diag=$diagContainer/$diagLens"
         File("/tmp/nav-state.txt").writeText(extended)
         val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $extended" }
         File("/tmp/nav-state.txt").appendText(" liveLens=$liveLens nav=$nav")
