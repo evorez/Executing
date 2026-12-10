@@ -12,6 +12,7 @@ import androidx.compose.ui.node.RootForTest
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.ui.components.EvoGeometry
+import com.executing.app.ui.components.EvoNodeBounds
 import com.executing.app.ui.screens.ExecutingRoot
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.ExecutingTheme
@@ -198,7 +199,77 @@ class EvoLayoutGeometryTest {
         plannerLayoutContractHoldsInDarkAndLightAtBothFontScales()
         statsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         calendarAndCustomizeLayoutsHoldAtBothFontScales()
+        settingsAndTabBackReturnHomeWithPermanentFloatingNav()
         zeroHabitStartHereCardRetiresAfterDisciplineTemplate()
+    }
+
+    /** Back is Home-first, and the floating capsule never turns into a docked bar. */
+    private fun settingsAndTabBackReturnHomeWithPermanentFloatingNav() {
+        val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
+        try {
+            awaitGeometry("evo-header-action")
+            val homeNav = EvoGeometry.require("evo-bottom-nav")
+            val settings = EvoGeometry.require("evo-header-action")
+            tap(
+                activity.get(),
+                root,
+                (settings.left + settings.right) / 2f,
+                (settings.top + settings.bottom) / 2f,
+            )
+            EvoGeometry.reset()
+            idle(12)
+            awaitGeometry("evo-settings-back")
+            assertStableFloatingNav(homeNav, "Settings")
+
+            activity.get().runOnUiThread {
+                activity.get().onBackPressedDispatcher.onBackPressed()
+            }
+            EvoGeometry.reset()
+            idle(12)
+            awaitGeometry("home-greeting")
+            assertStableFloatingNav(homeNav, "Settings Back")
+
+            listOf(1 to "habits-top", 3 to "stats-top").forEach { (tab, marker) ->
+                val destination = EvoGeometry.require("evo-nav-$tab")
+                tap(
+                    activity.get(),
+                    root,
+                    (destination.left + destination.right) / 2f,
+                    (destination.top + destination.bottom) / 2f,
+                )
+                EvoGeometry.reset()
+                idle(12)
+                awaitGeometry(marker)
+                activity.get().runOnUiThread {
+                    activity.get().onBackPressedDispatcher.onBackPressed()
+                }
+                EvoGeometry.reset()
+                idle(12)
+                awaitGeometry("home-greeting")
+                assertStableFloatingNav(homeNav, "tab $tab Back")
+            }
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    private fun assertStableFloatingNav(
+        expected: EvoNodeBounds,
+        label: String,
+    ) {
+        val actual = EvoGeometry.require("evo-bottom-nav")
+        assertTrue(
+            "$label must keep the same floating capsule geometry",
+            abs(actual.left - expected.left) <= 1f &&
+                abs(actual.top - expected.top) <= 1f &&
+                abs(actual.right - expected.right) <= 1f &&
+                abs(actual.bottom - expected.bottom) <= 1f,
+        )
+        assertTrue(
+            "$label navigation must stay inset rather than docked",
+            actual.left >= 16f * density - 1f &&
+                actual.right <= (currentRoot?.width ?: actual.right.toInt()) - 16f * density + 1f,
+        )
     }
 
     private fun calendarAndCustomizeLayoutsHoldAtBothFontScales() {
