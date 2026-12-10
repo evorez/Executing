@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.executing.app.GlassUiSmokeTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-10T03:55:13" hostname="runnervm5g69j" time="0.825">
+  <properties/>
+  <testcase name="darkGlassRootComposesWithContentAndFloatingLayers" classname="com.executing.app.GlassUiSmokeTest" time="0.825"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
