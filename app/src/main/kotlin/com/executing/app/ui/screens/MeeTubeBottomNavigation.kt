@@ -534,21 +534,21 @@ internal fun MeeTubeBottomNavigation(
             val tabWidth = innerWidth / count
             val tabWidthPx = tabWidth.value * density
             val barPaddingPx = MeeTubeNavPaddingDp * density
-            val lensHeight = (MeeTubeNavInnerHeightDp + 18).toFloat() * density
-            val lensWidth = max(tabWidth.value + 24f, (MeeTubeNavInnerHeightDp + 18) * 1.55f) * density
-            val lensMetricsFor = {
+            val metrics = remember(maxWidth, count, density) {
+                val innerWidthPx = (maxWidth.value - MeeTubeNavPaddingDp * 2f).coerceAtLeast(0f) * density
+                val tabWidthPx = innerWidthPx / count
+                val lensHeight = (MeeTubeNavInnerHeightDp + 18f) * density
                 LensMetrics(
                     pillWidth = maxWidth.value * density,
                     pillHeight = MeeTubeNavOuterHeightDp * density,
                     tabWidth = tabWidthPx,
                     tabHeight = MeeTubeNavInnerHeightDp * density,
-                    barPadding = barPaddingPx,
+                    barPadding = MeeTubeNavPaddingDp * density,
                     barRadius = MeeTubeNavCornerDp * density,
-                    lensWidth = lensWidth,
+                    lensWidth = max(tabWidthPx + 24f * density, lensHeight * 1.55f),
                     lensHeight = lensHeight,
                 )
             }
-            val metrics = lensMetricsFor()
             val barLayer = remember { mutableStateOf<GraphicsLayer?>(null) }
             val pillBounds = remember { mutableStateOf<Rect?>(null) }
             val backdrop = LocalMeeTubeBackdrop.current
@@ -627,7 +627,8 @@ internal fun MeeTubeBottomNavigation(
                     pillBounds = pillBounds.value,
                     frame = lens,
                     metrics = metrics,
-                    barScale = controller.barScaleX,
+                    barScaleX = controller.barScaleX,
+                    barScaleY = controller.barScaleY,
                     dark = tokens.isDark,
                 )
             }
@@ -889,14 +890,15 @@ private fun MeeTubeLens(
     pillBounds: Rect?,
     frame: LensFrame,
     metrics: LensMetrics,
-    barScale: Float,
+    barScaleX: Float,
+    barScaleY: Float,
     dark: Boolean,
 ) {
     val density = LocalDensity.current.density
     val baseWidthDp = (frame.width / density).dp
     val baseHeightDp = (frame.height / density).dp
-    val baseLeft = metrics.pillWidth / 2f + (frame.centerX - metrics.pillWidth / 2f) * barScale - frame.width / 2f
-    val baseTop = metrics.pillHeight / 2f + (frame.centerY - metrics.pillHeight / 2f) * barScale - frame.height / 2f
+    val baseLeft = metrics.pillWidth / 2f + (frame.centerX - metrics.pillWidth / 2f) * barScaleX - frame.width / 2f
+    val baseTop = metrics.pillHeight / 2f + (frame.centerY - metrics.pillHeight / 2f) * barScaleY - frame.height / 2f
     Box(
         Modifier
             .offset { IntOffset(baseLeft.roundToInt(), baseTop.roundToInt()) }
@@ -935,8 +937,8 @@ private fun MeeTubeLens(
                                 layoutDirection = layoutDirection,
                                 size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                             ) {
-                                val sx = frame.magnify * barScale / frame.scaleX.coerceAtLeast(0.01f)
-                                val sy = frame.magnify * barScale / frame.scaleY.coerceAtLeast(0.01f)
+                                val sx = frame.magnify * barScaleX / frame.scaleX.coerceAtLeast(0.01f)
+                                val sy = frame.magnify * barScaleY / frame.scaleY.coerceAtLeast(0.01f)
                                 drawContext.canvas.save()
                                 drawContext.canvas.translate(size.width / 2f, size.height / 2f)
                                 drawContext.canvas.scale(sx, sy)
