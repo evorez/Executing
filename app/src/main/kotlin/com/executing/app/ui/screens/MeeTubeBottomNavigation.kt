@@ -495,6 +495,7 @@ internal fun MeeTubeBottomNavigation(
     val controller = remember(density) { NavLensController(scope, density) }
     val count = destinations.size.coerceAtLeast(1)
     val safeSelected = selected.coerceIn(0, count - 1)
+    EvoGeometry.flag("evo-nav-state", "selected$safeSelected", true)
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     var dragCenterX by remember { mutableStateOf(0f) }
     var hoveredIndex by remember { mutableStateOf<Int?>(null) }
@@ -578,6 +579,7 @@ internal fun MeeTubeBottomNavigation(
                     tabWidth = tabWidth,
                     onSelect = { index ->
                         EvoGeometry.flag("evo-nav-state", "tap", true)
+                        EvoGeometry.flag("evo-nav-state", "tap$index", true)
                         controller.tap(metrics, safeSelected, index, reducedMotion, lensSupported)
                         onSelect(index)
                     },
