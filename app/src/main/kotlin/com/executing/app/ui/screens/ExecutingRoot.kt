@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,7 +53,6 @@ import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.EvoBrandTopBar
 import com.executing.app.ui.components.EvoSegmentedControl
-import com.executing.app.ui.components.TwoPageSpread
 import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.glass.GlassBackdropHost
 import com.executing.app.ui.glass.rememberReducedMotion
@@ -121,7 +121,7 @@ fun ExecutingRoot(
             AmbientBackground(glowEnabled = visual.ambientBackground)
             Scaffold(
                 containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(),
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
                     EvoBrandTopBar(
                         onSettings = { customizeOpen = !customizeOpen },

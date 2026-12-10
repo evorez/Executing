@@ -44,11 +44,11 @@ private fun evorezMark(body: Color, slash: Color): ImageVector =
         viewportHeight = 48f,
     ).apply {
         addPath(
-            nodes = PathParser().parsePathString("M8,7 H15 V41 H8 Z M15,7 H36 V13 H15 Z M15,21 H32 V27 H15 Z M15,35 H37 V41 H15 Z").toNodes(),
+            pathData = PathParser().parsePathString("M8,7 H15 V41 H8 Z M15,7 H36 V13 H15 Z M15,21 H32 V27 H15 Z M15,35 H37 V41 H15 Z").toNodes(),
             fill = SolidColor(body),
         )
         addPath(
-            nodes = PathParser().parsePathString("M29,4 H40 L22,44 H11 Z").toNodes(),
+            pathData = PathParser().parsePathString("M29,4 H40 L22,44 H11 Z").toNodes(),
             fill = SolidColor(slash),
         )
     }.build()

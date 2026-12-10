@@ -231,7 +231,7 @@ fun ExecutingTheme(
                 if (window != null) {
                     WindowCompat.getInsetsController(window, view).apply {
                         isAppearanceLightStatusBars = !tokens.isDark
-                        isAppearanceLightNavigationBar = !tokens.isDark
+                        isAppearanceLightNavigationBars = !tokens.isDark
                     }
                 }
             }
