@@ -60,7 +60,23 @@ w: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796921691484.json
 
-BUILD SUCCESSFUL in 3m 24s
+MeeTubeGlassScreenshotTest > captureRestingAndDraggingGlass FAILED
+    java.lang.IllegalStateException at MeeTubeGlassScreenshotTest.kt:94
+
+80 tests completed, 1 failed
+
+> Task :app:testDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796923758544.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/Executing/Executing/app/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+BUILD FAILED in 2m 25s
 46 actionable tasks: 29 executed, 17 from cache
