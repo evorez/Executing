@@ -176,7 +176,9 @@ class MeeTubeGlassScreenshotTest {
                 "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
                 "tap=${EvoGeometry.flag("evo-nav-state", "tap")} " +
                 "pillShader=${EvoGeometry.flag("evo-shader", "pill")} " +
-                "lensShader=${EvoGeometry.flag("evo-shader", "lens")}\n" +
+                "lensShader=${EvoGeometry.flag("evo-shader", "lens")} " +
+                "lensError=${EvoGeometry.note("lens-effect-error")} " +
+                "rimError=${EvoGeometry.note("lens-rim-error")}\n" +
                 "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y " +
                 "$lensBounds",
         )
