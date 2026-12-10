@@ -1,7 +1,10 @@
 package com.executing.app.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +98,7 @@ fun EvoBrandTopBar(
     modifier: Modifier = Modifier,
     settingsOpen: Boolean = false,
 ) {
+    val tokens = LocalExecutingTokens.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -105,12 +111,23 @@ fun EvoBrandTopBar(
             Spacer(Modifier.width(10.dp))
             ExecutingWordmark()
         }
-        IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
-            Icon(
-                if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
-                contentDescription = if (settingsOpen) "Close Settings" else "Settings",
-                tint = if (settingsOpen) LocalExecutingTokens.current.accentText else LocalExecutingTokens.current.textSecondary,
-            )
+        // Pinned in the top app bar; a solid circular hit surface keeps the
+        // Settings target legible over every screen and at large text sizes.
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(tokens.surface)
+                .border(1.dp, tokens.hairline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
+                    contentDescription = if (settingsOpen) "Close Settings" else "Settings",
+                    tint = if (settingsOpen) tokens.accentText else tokens.textSecondary,
+                )
+            }
         }
     }
 }
@@ -119,6 +136,8 @@ fun EvoBrandTopBar(
 fun EvoCalendarTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onSettings: () -> Unit = {},
+    settingsOpen: Boolean = false,
 ) {
     val tokens = LocalExecutingTokens.current
     Row(
@@ -151,5 +170,22 @@ fun EvoCalendarTopBar(
         }
         Spacer(Modifier.weight(1f))
         EvoLogoMark()
+        Spacer(Modifier.width(4.dp))
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(tokens.surface)
+                .border(1.dp, tokens.hairline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
+                    contentDescription = if (settingsOpen) "Close Settings" else "Settings",
+                    tint = if (settingsOpen) tokens.accentText else tokens.textSecondary,
+                )
+            }
+        }
     }
 }

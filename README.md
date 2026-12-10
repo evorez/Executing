@@ -1,6 +1,6 @@
 # EXECUTING
 
-**Version 2.0-r4 (10) · R4 Planner.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
+**Version 2.0-r5 (11) · R5 navigation and Settings polish.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
 
 ## Build
 
@@ -33,7 +33,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - **Trackers:** clean 5-level or customizable raw 6-level mood dot-line canvas, 0–12h sleep bars with target line, split droplet water grids.
 - **Review:** hero Execution Score ring with grade/trend/seal, eight-week sparkline, ISO-week scorecard, custom counters, reflection fields, categorized ₹/custom-unit goals, settings and data ownership.
 - **Wide screens:** optional two-page spread with the habit grid on the left and Today/Trackers on the right.
-- **Appearance:** EVOREZ Dark is the fresh-install default; Paper Ledger and System remain available, with legacy appearance choices preserved; emerald and 11 other accents; Auto/Full/Lite/Off glass; Space Grotesk, Inter, Android default, Serif, Notebook, Script and Tech Mono choices; compact/default/large reading sizes. A collapsing glass header, static ambient glow and floating bottom pill use local design tokens.
+- **Appearance:** EVOREZ Dark is the fresh-install default; Paper Ledger and System remain available, with legacy appearance choices preserved; emerald and 11 other accents; Auto/Full/Lite/Off glass; Space Grotesk, Inter, Android default, Serif, Notebook, Script and Tech Mono choices; compact/default/large reading sizes. A collapsing glass header and static ambient glow use local design tokens. The floating bottom pill has a transparent surround, a drag-to-select thumb with a 100%-transparent fill and springy bend, plus a top-right Settings control that stays pinned while content scrolls and in Calendar.
 - **Customize v1:** live preview, theme, accent, glass quality and typography controls. Visual preferences and Home layout live in the versioned `ui_settings` DataStore, migrate legacy appearance once and travel in JSON backups without changing Room.
 
 ## Fonts and licensing
@@ -47,4 +47,7 @@ Glass uses Android `RenderEffect` on API 31+ and a RuntimeShader lens on API 33+
 - **P1/P2 complete:** glass foundation, appearance persistence, redesigned ledger screens and local Home widgets remain implemented and tested.
 - **R1 complete:** EVOREZ tokens/components, four-item Home/Habits/Planner/Stats navigation, E/slash branding, launcher/splash resources and dark defaults.
 - **R2 complete:** Home dashboard, DailyNote mood sheet, editable mantra, Calendar screen and Habits/Stats calendar entry points. Room schema, backup format and repositories are unchanged.
-- **Next phases:** R3 Habits, R4 Planner, R5 Stats and R6 quality/device QA are not started.
+- **R3 complete:** Habits Daily Grid, Overview and Manage views with week/month navigation, split/full month modes and real Room-backed progress.
+- **R4 complete:** Planner date/week navigation, Mood, schedule and Journal surfaces with Room-backed mood/notes and existing block/task behavior.
+- **R5 complete:** floating-pill bottom dock with a drag/tap slider, zero-alpha slider fill, jelly-like bend motion and pinned top-right Settings.
+- **Next phases:** Stats restyle and R6 quality/device QA remain outstanding.

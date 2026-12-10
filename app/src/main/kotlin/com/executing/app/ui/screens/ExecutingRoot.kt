@@ -1,11 +1,16 @@
 package com.executing.app.ui.screens
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,11 +21,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,18 +40,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.GlassQuality
@@ -56,6 +70,7 @@ import com.executing.app.ui.components.EvoCalendarTopBar
 import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.glass.GlassBackdropHost
+import com.executing.app.ui.glass.l3Glass
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
@@ -63,6 +78,8 @@ import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private data class EvoDestination(val label: String, val icon: ImageVector)
 
@@ -121,6 +138,7 @@ fun ExecutingRoot(
             3 -> spreadRightTab = 1
         }
     }
+    val showBottomNav = !customizeOpen && !calendarOpen && !keyboardVisible
 
     GlassBackdropHost(
         captureEnabled = !evorezDark && quality == GlassQuality.FULL,
@@ -137,6 +155,11 @@ fun ExecutingRoot(
                     if (calendarOpen) {
                         EvoCalendarTopBar(
                             onBack = { calendarOpen = false },
+                            onSettings = {
+                                calendarOpen = false
+                                customizeOpen = true
+                            },
+                            settingsOpen = customizeOpen,
                             modifier = barModifier,
                         )
                     } else {
@@ -148,12 +171,15 @@ fun ExecutingRoot(
                     }
                 },
                 bottomBar = {
-                    if (!customizeOpen && !calendarOpen && !keyboardVisible) {
-                        EvoBottomNavigation(
-                            destinations = destinations,
-                            selected = tab,
-                            onSelect = { tab = it },
-                            evorezDark = evorezDark,
+                    if (showBottomNav) {
+                        // Reserve the same footprint as the overlaying floating pill
+                        // so screen content never disappears behind it.
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(top = 4.dp, bottom = 12.dp)
+                                .height(64.dp),
                         )
                     }
                 },
@@ -285,7 +311,17 @@ fun ExecutingRoot(
                 }
             }
         },
-        floating = {},
+        floating = {
+            if (showBottomNav) {
+                Box(Modifier.align(Alignment.BottomCenter)) {
+                    EvoBottomNavigation(
+                        destinations = destinations,
+                        selected = tab,
+                        onSelect = { tab = it },
+                    )
+                }
+            }
+        },
     )
 }
 
@@ -360,56 +396,183 @@ private fun EvoBottomNavigation(
     destinations: List<EvoDestination>,
     selected: Int,
     onSelect: (Int) -> Unit,
-    evorezDark: Boolean,
 ) {
     val tokens = LocalExecutingTokens.current
-    val barColor = if (evorezDark) EvoTokens.NavBar else tokens.surface
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(barColor)
-            .navigationBarsPadding(),
-    ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.hairline))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(68.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-        destinations.forEachIndexed { index, destination ->
-            val active = index == selected
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .heightIn(min = 48.dp)
-                    .selectable(
-                        selected = active,
-                        role = Role.Tab,
-                        onClick = { onSelect(index) },
-                    )
-                    .semantics { contentDescription = destination.label },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    destination.icon,
-                    contentDescription = null,
-                    tint = if (active) tokens.accentText else tokens.textSecondary,
-                    modifier = Modifier.size(23.dp),
-                )
-                Text(
-                    destination.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (active) tokens.accentText else tokens.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    val reducedMotion = rememberReducedMotion()
+    val count = destinations.size.coerceAtLeast(1)
+    val scope = rememberCoroutineScope()
+    val currentSelected by rememberUpdatedState(selected)
+    val sliderPosition = remember { Animatable(selected.toFloat()) }
+    var settleTarget by remember { mutableStateOf(selected) }
+    var dragging by remember { mutableStateOf(false) }
+    var trackWidthPx by remember { mutableStateOf(0) }
+
+    LaunchedEffect(selected) { settleTarget = selected }
+    LaunchedEffect(settleTarget, dragging, reducedMotion) {
+        if (!dragging) {
+            if (reducedMotion) {
+                sliderPosition.snapTo(settleTarget.toFloat())
+            } else {
+                // A soft spring gives the thumb a jelly-like settle without moving the
+                // touch targets themselves.
+                sliderPosition.animateTo(
+                    targetValue = settleTarget.toFloat(),
+                    animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
                 )
             }
         }
+    }
+
+    val motion = when {
+        reducedMotion -> 0f
+        dragging -> 0.65f
+        else -> (abs(sliderPosition.velocity) / 7f).coerceIn(0f, 1f)
+    }
+    val bend by animateFloatAsState(
+        targetValue = motion,
+        animationSpec = spring(dampingRatio = 0.48f, stiffness = 520f),
+        label = "nav-thumb-bend",
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            // The dock is fully transparent; only the floating pill is painted.
+            .background(Color.Transparent)
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .height(64.dp)
+                .l3Glass(CircleShape, lens = false)
+                .onSizeChanged { trackWidthPx = it.width },
+        ) {
+            val tabWidth = maxWidth / count
+            // The thumb intentionally has no background or fill: its fill alpha is 0.
+            // A hairline outline keeps the draggable slider visible over the pill.
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (sliderPosition.value * tabWidth.toPx()).roundToInt(),
+                            y = 0,
+                        )
+                    }
+                    .width(tabWidth)
+                    .fillMaxHeight()
+                    // Explicit zero-alpha fill: the pill shows through the slider.
+                    .background(Color.Transparent)
+                    .graphicsLayer {
+                        val amount = bend.coerceIn(0f, 1f)
+                        scaleX = 1f + 0.20f * amount
+                        scaleY = 1f - 0.10f * amount
+                        rotationZ = (sliderPosition.velocity / 10f).coerceIn(-1f, 1f) * 2.5f
+                    }
+                    .border(1.dp, tokens.accentText.copy(alpha = 0.78f), CircleShape),
+            )
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(count) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                if (trackWidthPx > 0) {
+                                    dragging = true
+                                    val start = navigationPositionForX(
+                                        x = offset.x,
+                                        tabWidthPx = trackWidthPx / count.toFloat(),
+                                        count = count,
+                                    )
+                                    scope.launch { sliderPosition.snapTo(start) }
+                                }
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                if (trackWidthPx > 0) {
+                                    change.consume()
+                                    val tabWidthPx = trackWidthPx / count.toFloat()
+                                    val next = (sliderPosition.value + dragAmount / tabWidthPx)
+                                        .coerceIn(0f, (count - 1).toFloat())
+                                    scope.launch { sliderPosition.snapTo(next) }
+                                }
+                            },
+                            onDragEnd = {
+                                val targetIndex = navigationTargetForPosition(
+                                    sliderPosition.value,
+                                    count,
+                                )
+                                settleTarget = targetIndex
+                                dragging = false
+                                onSelect(targetIndex)
+                            },
+                            onDragCancel = {
+                                settleTarget = currentSelected
+                                dragging = false
+                            },
+                        )
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val highlighted = if (dragging) {
+                    navigationTargetForPosition(sliderPosition.value, count)
+                } else {
+                    selected
+                }
+                destinations.forEachIndexed { index, destination ->
+                    val active = index == selected
+                    val lit = index == highlighted
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 48.dp)
+                            .clip(CircleShape)
+                            .selectable(
+                                selected = active,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) },
+                            )
+                            .semantics { contentDescription = destination.label },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            destination.icon,
+                            contentDescription = null,
+                            tint = if (lit) tokens.accentText else tokens.textSecondary,
+                            modifier = Modifier.size(23.dp),
+                        )
+                        Text(
+                            destination.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (lit) tokens.accentText else tokens.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+/** Convert a horizontal touch position to a fractional tab position (tab centres). */
+internal fun navigationPositionForX(
+    x: Float,
+    tabWidthPx: Float,
+    count: Int,
+): Float {
+    if (count <= 1 || tabWidthPx <= 0f) return 0f
+    return (x / tabWidthPx - 0.5f).coerceIn(0f, (count - 1).toFloat())
+}
+
+/** Snap a dragged slider to the nearest real destination. */
+internal fun navigationTargetForPosition(position: Float, count: Int): Int {
+    if (count <= 0) return 0
+    return position.roundToInt().coerceIn(0, count - 1)
 }
 
 @Composable
