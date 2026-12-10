@@ -33,7 +33,7 @@ import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.ui.components.EvoGeometry
 import com.executing.app.ui.icons.LucideIcons
-import com.executing.app.ui.screens.EvoBottomNavigation
+import com.executing.app.ui.screens.MeeTubeBottomNavigation
 import com.executing.app.ui.screens.EvoDestination
 import com.executing.app.ui.screens.MeeTubeBackdropHost
 import com.executing.app.ui.theme.ExecutingTheme
@@ -74,7 +74,7 @@ class MeeTubeGlassScreenshotTest {
                 Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
                     MeeTubeBackdropHost(
                         floating = {
-                            EvoBottomNavigation(
+                            MeeTubeBottomNavigation(
                                 destinations = destinations,
                                 selected = selected,
                                 onSelect = { selected = it },
