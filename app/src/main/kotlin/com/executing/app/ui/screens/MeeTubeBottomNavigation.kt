@@ -972,6 +972,9 @@ private fun MeeTubeLens(
         Modifier
             .offset {
                 val current = controller.frame
+                EvoGeometry.flag("evo-nav-state", "offsetVisible", current.visible)
+                EvoGeometry.flag("evo-nav-state", "offsetCenterY", current.centerY > 0f)
+                EvoGeometry.flag("evo-nav-state", "offsetScale", current.scaleX > 0.7f)
                 val left = controller.barTranslationX + metrics.pillWidth / 2f +
                     (current.centerX - metrics.pillWidth / 2f) * controller.barScaleX - metrics.lensWidth / 2f
                 val top = metrics.pillHeight / 2f +
@@ -1028,6 +1031,8 @@ private fun MeeTubeLens(
                     val native = drawContext.canvas.nativeCanvas
                     val current = controller.frame
                     if (current.alpha <= 0.001f) return@onDrawWithContent
+                    EvoGeometry.flag("evo-nav-state", "drawVisible", current.visible)
+                    EvoGeometry.flag("evo-nav-state", "drawCenterY", current.centerY > 0f)
                     val currentBarLayer = barLayer.value
                     val currentBounds = pillBounds.value
                     val currentBarScaleX = controller.barScaleX

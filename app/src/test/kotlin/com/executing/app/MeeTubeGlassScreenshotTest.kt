@@ -148,8 +148,13 @@ class MeeTubeGlassScreenshotTest {
             "dragging=${EvoGeometry.flag("evo-nav-state", "draggingAfterStart")} " +
             "frameWrite=${EvoGeometry.flag("evo-nav-state", "frameWrite")} " +
             "writeVisible=${EvoGeometry.flag("evo-nav-state", "frameWriteVisible")} " +
-            "hiddenWrite=${EvoGeometry.flag("evo-nav-state", "frameHiddenWrite")} " +
-            "move=${EvoGeometry.flag("evo-nav-state", "dragMove")} " +
+               "hiddenWrite=${EvoGeometry.flag("evo-nav-state", "frameHiddenWrite")} " +
+                "offsetVisible=${EvoGeometry.flag("evo-nav-state", "offsetVisible")} " +
+                "offsetY=${EvoGeometry.flag("evo-nav-state", "offsetCenterY")} " +
+                "offsetScale=${EvoGeometry.flag("evo-nav-state", "offsetScale")} " +
+                "drawVisible=${EvoGeometry.flag("evo-nav-state", "drawVisible")} " +
+                "drawY=${EvoGeometry.flag("evo-nav-state", "drawCenterY")} " +
+                "move=${EvoGeometry.flag("evo-nav-state", "dragMove")} " +
             "end=${EvoGeometry.flag("evo-nav-state", "dragEnd")} " +
             "cancel=${EvoGeometry.flag("evo-nav-state", "dragCancel")} " +
             "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
