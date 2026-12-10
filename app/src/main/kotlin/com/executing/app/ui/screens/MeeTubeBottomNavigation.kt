@@ -265,8 +265,15 @@ private class NavLensController(
     private val scope: CoroutineScope,
     private val density: Float,
 ) {
-    var frame by mutableStateOf(LensFrame())
-        private set
+    private val frameState = mutableStateOf(LensFrame())
+    var frame: LensFrame
+        get() = frameState.value
+        private set(value) {
+            frameState.value = value
+            EvoGeometry.flag("evo-nav-state", "frameWrite", true)
+            EvoGeometry.flag("evo-nav-state", "frameWriteVisible", value.visible)
+            if (!value.visible) EvoGeometry.flag("evo-nav-state", "frameHiddenWrite", true)
+        }
     var barScaleX by mutableStateOf(1f)
         private set
     var barScaleY by mutableStateOf(1f)
@@ -522,6 +529,10 @@ internal fun MeeTubeBottomNavigation(
     var hoveredIndex by remember { mutableStateOf<Int?>(null) }
     val lensSupported = Build.VERSION.SDK_INT >= 33 && !reducedMotion
     EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
+    // Read lens state in this restartable scope so drag updates invalidate the navigation.
+    val lens = controller.frame
+    EvoGeometry.flag("evo-nav-state", "lens", lens.visible)
+    EvoGeometry.flag("evo-nav-state", "highlightSuppressed", controller.highlightSuppressed)
     // MeeTube's item background belongs to the selected tab. On older devices (no lens), dragging
     // still pops the tabs but leaves the pill on the current selection until the tab actually changes.
     val indicatorPosition = safeSelected.toFloat()
@@ -651,9 +662,6 @@ internal fun MeeTubeBottomNavigation(
                 )
             }
 
-            val lens = controller.frame
-            EvoGeometry.flag("evo-nav-state", "lens", lens.visible)
-            EvoGeometry.flag("evo-nav-state", "highlightSuppressed", controller.highlightSuppressed)
             if (lens.visible && lens.width > 0f && lens.height > 0f) {
                 MeeTubeLens(
                     backdrop = backdrop,

@@ -96,6 +96,9 @@ class MeeTubeGlassScreenshotTest {
             "tabWidth=${EvoGeometry.flag("evo-nav-state", "dragTabWidth")} " +
             "afterStart=${EvoGeometry.flag("evo-nav-state", "lensAfterStart")} " +
             "dragging=${EvoGeometry.flag("evo-nav-state", "draggingAfterStart")} " +
+            "frameWrite=${EvoGeometry.flag("evo-nav-state", "frameWrite")} " +
+            "writeVisible=${EvoGeometry.flag("evo-nav-state", "frameWriteVisible")} " +
+            "hiddenWrite=${EvoGeometry.flag("evo-nav-state", "frameHiddenWrite")} " +
             "move=${EvoGeometry.flag("evo-nav-state", "dragMove")} " +
             "end=${EvoGeometry.flag("evo-nav-state", "dragEnd")} " +
             "cancel=${EvoGeometry.flag("evo-nav-state", "dragCancel")} " +
