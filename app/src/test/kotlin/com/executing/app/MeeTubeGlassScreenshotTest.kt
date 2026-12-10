@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+    androidx.compose.ui.test.ExperimentalTestApi::class,
+)
 
 package com.executing.app
 
@@ -12,7 +15,6 @@ import android.view.MotionEvent
 import android.view.PixelCopy
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.test.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
@@ -39,7 +42,6 @@ import com.executing.app.ui.screens.MeeTubeBackdropHost
 import com.executing.app.ui.theme.ExecutingTheme
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -59,10 +61,10 @@ class MeeTubeGlassScreenshotTest {
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         val visual = UiSettings(theme = UiTheme.EVOREZ_DARK, fontScale = 1f)
         val tick = mutableStateOf(0)
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val activity = controller.get()
-        activity.setContent {
-            ExecutingTheme(uiSettings = visual) {
+        runAndroidComposeUiTest<ComponentActivity> {
+            mainClock.autoAdvance = false
+            setContent {
+                ExecutingTheme(uiSettings = visual) {
                 var selected by remember { mutableStateOf(0) }
                 val destinations = remember {
                     listOf(
@@ -103,9 +105,16 @@ class MeeTubeGlassScreenshotTest {
                     }
                 }
             }
-        }
-        val root = activity.findViewById<View>(android.R.id.content)
-        idle(root, 12)
+            }
+            val activity = checkNotNull(activity)
+            val root = activity.findViewById<View>(android.R.id.content)
+            fun idle(steps: Int) {
+                repeat(steps) {
+                    mainClock.advanceTimeBy(16)
+                    waitForIdle()
+                }
+            }
+            idle(12)
         capture(activity, root, "nav-rest.png")
         softwareCapture(root, "nav-rest-software.png")
         val nav = EvoGeometry.require("evo-bottom-nav")
@@ -113,30 +122,30 @@ class MeeTubeGlassScreenshotTest {
         val to = EvoGeometry.require("evo-nav-2")
         val y = (from.top + from.bottom) / 2f
         var time = SystemClock.uptimeMillis()
-        activity.runOnUiThread {
+        runOnUiThread {
             val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, (from.left + from.right) / 2f, y, 0)
             activity.dispatchTouchEvent(down)
             down.recycle()
         }
-        idle(root, 2)
+        idle(2)
         val start = (from.left + from.right) / 2f
         val end = (to.left + to.right) / 2f
         repeat(8) { step ->
             time += 16L
             val x = start + (end - start) * (step + 1) / 8f
-            activity.runOnUiThread {
+            runOnUiThread {
                 val move = MotionEvent.obtain(time, time, MotionEvent.ACTION_MOVE, x, y, 0)
                 activity.dispatchTouchEvent(move)
                 move.recycle()
             }
-            idle(root, 1)
+            idle(1)
         }
-        activity.runOnUiThread { tick.value++ }
-        idle(root, 12)
+        runOnUiThread { tick.value++ }
+        idle(12)
         var lens = EvoGeometry.bounds("evo-nav-lens")
         var lensAttempts = 0
         while (lens == null && lensAttempts < 12) {
-            idle(root, 2)
+            idle(2)
             lens = EvoGeometry.bounds("evo-nav-lens")
             lensAttempts++
         }
@@ -181,27 +190,27 @@ class MeeTubeGlassScreenshotTest {
                 "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y " +
                 "$lensBounds",
         )
-        activity.runOnUiThread {
+        runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, end, y, 0)
             activity.dispatchTouchEvent(up)
             up.recycle()
         }
-        idle(root, 12)
+        idle(12)
         val tapTarget = EvoGeometry.require("evo-nav-2")
         val tapX = (tapTarget.left + tapTarget.right) / 2f
         val tapY = (tapTarget.top + tapTarget.bottom) / 2f
-        activity.runOnUiThread {
+        runOnUiThread {
             val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, tapX, tapY, 0)
             activity.dispatchTouchEvent(down)
             down.recycle()
         }
-        idle(root, 2)
-        activity.runOnUiThread {
+        idle(2)
+        runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, tapX, tapY, 0)
             activity.dispatchTouchEvent(up)
             up.recycle()
         }
-        idle(root, 12)
+        idle(12)
         softwareCapture(root, "nav-tap-software.png")
         File("/tmp/nav-state.txt").appendText(
             "afterTap lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
@@ -223,15 +232,6 @@ class MeeTubeGlassScreenshotTest {
                     " pill$i=${EvoGeometry.flag("evo-nav-state", "pill$i")}\n",
             )
         }
-        controller.pause().stop().destroy()
-    }
-
-    private fun idle(root: View, steps: Int) {
-        repeat(steps) {
-            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-            shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
-            findRoot(root)?.measureAndLayoutForTest()
-            Thread.sleep(2)
         }
     }
 
