@@ -51,7 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tail -c 60000 /tmp/build.log > /tmp/build-tail.log
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "Build diagnosis $GITHUB_RUN_ID" --body-file /tmp/build-tail.log
+          gh gist create /tmp/build-tail.log --desc "Build diagnosis $GITHUB_RUN_ID"
       - name: Publish signed debug APK release asset
         env:
           GH_TOKEN: ${{ github.token }}
