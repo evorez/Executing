@@ -45,15 +45,6 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
-      - name: Upload navigation screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: navigation-screenshots
-          path: |
-            nav-*.png
-            nav-*.txt
-          if-no-files-found: ignore
       - name: Publish failure log for remote diagnosis
         if: failure()
         env:
@@ -75,6 +66,8 @@ jobs:
           gh release delete debug-latest --cleanup-tag --yes > /dev/null 2>&1 || true
           gh release create debug-latest \
             EXECUTING-debug.apk \
+            nav-rest.png \
+            nav-drag.png \
             --target "${{ github.sha }}" \
             --title "EXECUTING debug APK · run ${{ github.run_number }}" \
             --notes "Automatically built from ${{ github.ref_name }}. The debug APK is signed with the Android debug key." \
