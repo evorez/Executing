@@ -298,7 +298,8 @@ fun Modifier.monthSwipe(
     return this.pointerInput(month) {
         detectHorizontalDragGestures(
             onDragEnd = { dragged.floatValue = 0f },
-            onDragCancel = { dragged.floatValue = 0f },n        ) { _, amount ->
+            onDragCancel = { dragged.floatValue = 0f }
+        ) { _, amount ->
             dragged.floatValue += amount
             val threshold = 90.dp.toPx()
             if (abs(dragged.floatValue) >= threshold) {
