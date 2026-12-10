@@ -17,15 +17,11 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,13 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.test.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.ui.components.EvoGeometry
-import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.screens.MeeTubeBottomNavigation
 import com.executing.app.ui.screens.EvoDestination
@@ -81,20 +75,6 @@ class MeeTubeGlassScreenshotTest {
                 }
                 val ground = if (tick.value % 2 == 0) Color(0xFF0B0B0D) else Color(0xFF0C0C0F)
                 Box(Modifier.fillMaxSize().background(ground)) {
-                    BoxWithConstraints(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .size(100.dp, 68.dp)
-                            .evoGeometry("diag-container", clipBounds = false),
-                    ) {
-                        Box(Modifier.fillMaxSize())
-                        Box(
-                            Modifier
-                                .offset(y = (-3).dp)
-                                .requiredSize(20.dp, 74.dp)
-                                .evoGeometry("diag-lens", clipBounds = false),
-                        )
-                    }
                     MeeTubeBackdropHost(
                         floating = {
                             MeeTubeBottomNavigation(
@@ -171,36 +151,17 @@ class MeeTubeGlassScreenshotTest {
         val diagnostics = "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
             "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
             "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
-            "tabWidth=${EvoGeometry.flag("evo-nav-state", "dragTabWidth")} " +
             "afterStart=${EvoGeometry.flag("evo-nav-state", "lensAfterStart")} " +
             "dragging=${EvoGeometry.flag("evo-nav-state", "draggingAfterStart")} " +
-            "frameWrite=${EvoGeometry.flag("evo-nav-state", "frameWrite")} " +
-            "writeVisible=${EvoGeometry.flag("evo-nav-state", "frameWriteVisible")} " +
-               "hiddenWrite=${EvoGeometry.flag("evo-nav-state", "frameHiddenWrite")} " +
-                "offsetVisible=${EvoGeometry.flag("evo-nav-state", "offsetVisible")} " +
-                "offsetY=${EvoGeometry.flag("evo-nav-state", "offsetCenterY")} " +
-                "offsetScale=${EvoGeometry.flag("evo-nav-state", "offsetScale")} " +
-                "drawVisible=${EvoGeometry.flag("evo-nav-state", "drawVisible")} " +
-                "drawY=${EvoGeometry.flag("evo-nav-state", "drawCenterY")} " +
-                "move=${EvoGeometry.flag("evo-nav-state", "dragMove")} " +
+            "move=${EvoGeometry.flag("evo-nav-state", "dragMove")} " +
             "end=${EvoGeometry.flag("evo-nav-state", "dragEnd")} " +
             "cancel=${EvoGeometry.flag("evo-nav-state", "dragCancel")} " +
             "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
             "sdk=${Build.VERSION.SDK_INT}"
-        val container = EvoGeometry.bounds("evo-bar-container")
-        val layoutValues = EvoGeometry.bounds("evo-lens-layout-values")
-        val metricValues = EvoGeometry.bounds("evo-lens-metric-values")
-        val diagContainer = EvoGeometry.bounds("diag-container")
-        val diagLens = EvoGeometry.bounds("diag-lens")
-        val extended = diagnostics +
-            " container=$container layout=$layoutValues metrics=$metricValues diag=$diagContainer/$diagLens"
-        File("/tmp/nav-state.txt").writeText(extended)
-        val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $extended" }
-        File("/tmp/nav-state.txt").appendText(" liveLens=$liveLens nav=$nav")
+        File("/tmp/nav-state.txt").writeText(diagnostics)
+        val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $diagnostics" }
         check(liveLens.top < nav.top && liveLens.bottom > nav.bottom) {
-            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav " +
-                "container=$container layout=$layoutValues metrics=$metricValues " +
-                "diag=$diagContainer/$diagLens"
+            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav"
         }
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")
@@ -261,20 +222,7 @@ class MeeTubeGlassScreenshotTest {
                     " pill$i=${EvoGeometry.flag("evo-nav-state", "pill$i")}\n",
             )
         }
-            File("/tmp/nav-state.txt").appendText(
-                " container=$container layout=$layoutValues metrics=$metricValues",
-            )
         }
-    }
-
-    private fun findRoot(view: View): RootForTest? {
-        if (view is RootForTest) return view
-        if (view is android.view.ViewGroup) {
-            for (index in 0 until view.childCount) {
-                findRoot(view.getChildAt(index))?.let { return it }
-            }
-        }
-        return null
     }
 
     private fun softwareCapture(root: View, name: String) {

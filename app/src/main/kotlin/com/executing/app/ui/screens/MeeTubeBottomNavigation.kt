@@ -271,9 +271,6 @@ private class NavLensController(
         get() = frameState.value
         private set(value) {
             frameState.value = value
-            EvoGeometry.flag("evo-nav-state", "frameWrite", true)
-            EvoGeometry.flag("evo-nav-state", "frameWriteVisible", value.visible)
-            if (!value.visible) EvoGeometry.flag("evo-nav-state", "frameHiddenWrite", true)
         }
     var barScaleX by mutableStateOf(1f)
         private set
@@ -550,7 +547,6 @@ internal fun MeeTubeBottomNavigation(
                 .widthIn(max = MeeTubeNavMaxWidthDp.dp)
                 .fillMaxWidth()
                 .height(MeeTubeNavOuterHeightDp.dp)
-                .evoGeometry("evo-bar-container", clipBounds = false)
                 .semantics { contentDescription = "Primary navigation" },
         ) {
             val innerWidth = (maxWidth - (MeeTubeNavPaddingDp * 2).dp).coerceAtLeast(0.dp)
@@ -1023,8 +1019,6 @@ private fun MeeTubeLens(
                     val native = drawContext.canvas.nativeCanvas
                     val current = controller.frame
                     if (current.alpha <= 0.001f) return@onDrawWithContent
-                    EvoGeometry.flag("evo-nav-state", "drawVisible", current.visible)
-                    EvoGeometry.flag("evo-nav-state", "drawCenterY", current.centerY > 0f)
                     val currentBarLayer = barLayer.value
                     val currentBounds = pillBounds.value
                     val currentBarScaleX = controller.barScaleX
@@ -1095,26 +1089,10 @@ private fun MeeTubeLens(
         },
     ) { measurables, constraints ->
         val current = controller.frame
-        EvoGeometry.flag("evo-nav-state", "offsetVisible", current.visible)
-        EvoGeometry.flag("evo-nav-state", "offsetCenterY", current.centerY > 0f)
-        EvoGeometry.flag("evo-nav-state", "offsetScale", current.scaleX > 0.7f)
         val left = controller.barTranslationX + metrics.pillWidth / 2f +
             (current.centerX - metrics.pillWidth / 2f) * controller.barScaleX - metrics.lensWidth / 2f
         val top = metrics.pillHeight / 2f +
             (current.centerY - metrics.pillHeight / 2f) * controller.barScaleY - metrics.lensHeight / 2f
-        EvoGeometry.record(
-            "evo-lens-layout-values",
-            androidx.compose.ui.geometry.Rect(left, top, current.centerY, current.scaleY),
-        )
-        EvoGeometry.record(
-            "evo-lens-metric-values",
-            androidx.compose.ui.geometry.Rect(
-                metrics.pillHeight,
-                metrics.lensHeight,
-                metrics.pillWidth,
-                density,
-            ),
-        )
         val placeable = measurables.first().measure(
             Constraints.fixed(
                 metrics.lensWidth.roundToInt(),
