@@ -45,8 +45,35 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
+      - name: Surface focused test failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          messages = []
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  for problem in list(case):
+                      if problem.tag in ('failure', 'error'):
+                          text = (problem.get('message') or '') + '\n' + (problem.text or '')
+                          messages.append(case.get('name', 'test') + ': ' + text[:5000])
+          if not messages:
+              try:
+                  messages = [open('/tmp/build.log', errors='replace').read()[-5000:]]
+              except OSError:
+                  messages = ['Build failed before test results were written.']
+          for message in messages[-3:]:
+              encoded = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::error title=Focused test failure::' + encoded)
+          PY
       - name: Publish navigation captures for diagnosis
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -64,6 +91,7 @@ jobs:
           fi
       - name: Publish failure log for remote diagnosis
         if: failure()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
