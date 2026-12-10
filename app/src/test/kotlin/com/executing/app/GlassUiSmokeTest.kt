@@ -1,6 +1,7 @@
 package com.executing.app
 
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
@@ -28,7 +29,7 @@ private object GlassSmokeHarness {
             container.uiSettings.restore(visual)
             container.settings.current()
         }
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             // Exercise the glass root deterministically; activity preference collection is
             // covered separately by persistence tests.
@@ -53,6 +54,7 @@ private object GlassSmokeHarness {
                 Thread.sleep(20)
             }
             val content = controller.get().findViewById<View>(android.R.id.content)
+            content.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             assertTrue(content.isShown)
             assertTrue(content.width > 0)
             val bitmap = android.graphics.Bitmap.createBitmap(
@@ -138,7 +140,7 @@ private object HomeSmokeHarness {
             )
             container.settings.current()
         }
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             controller.get().setContent {
                 ExecutingTheme(
@@ -160,6 +162,7 @@ private object HomeSmokeHarness {
                 Thread.sleep(20)
             }
             val content = controller.get().findViewById<View>(android.R.id.content)
+            content.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             assertTrue(content.isShown)
             assertTrue(content.width > 0)
             val bitmap = android.graphics.Bitmap.createBitmap(
