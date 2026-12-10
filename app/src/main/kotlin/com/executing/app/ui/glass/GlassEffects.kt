@@ -62,7 +62,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
-import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.ExecutingTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlin.math.roundToInt
@@ -77,6 +76,7 @@ private data class BackdropSource(
 private val LocalBackdropSource = staticCompositionLocalOf<BackdropSource?> { null }
 private class LayerSlot {
     var layer: GraphicsLayer? = null
+    var originInRoot: Offset = Offset.Zero
 }
 
 @Composable
@@ -201,15 +201,26 @@ fun AmbientBackground(
                     )
                     if (!glowEnabled) return@onDrawBehind
                     if (evorez) {
-                        // One cheap Canvas radial glow: no blur, bitmap or RenderEffect.
+                        // Neutral, near-black ambience: red belongs to actions and active
+                        // labels, not a brown/red wash across every graphite card.
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    EvoTokens.AccentFill.copy(alpha = 0.15f),
+                                    Color.White.copy(alpha = 0.035f),
                                     Color.Transparent,
                                 ),
-                                center = Offset(size.width * 0.96f, 0f),
-                                radius = size.maxDimension * 0.62f,
+                                center = Offset(size.width * 0.92f, 0f),
+                                radius = size.maxDimension * 0.58f,
+                            ),
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF2B2B33).copy(alpha = 0.20f),
+                                    Color.Transparent,
+                                ),
+                                center = Offset(size.width * 0.08f, size.height * 0.82f),
+                                radius = size.maxDimension * 0.52f,
                             ),
                         )
                     } else if (tokens.isDark) {
@@ -268,32 +279,42 @@ fun GlassBackdropHost(
     floating: @Composable BoxScope.() -> Unit,
 ) {
     val slot = remember { LayerSlot() }
+    val backdrop = remember(slot, captureEnabled) { BackdropSource(slot, captureEnabled) }
     Box(modifier = modifier.fillMaxSize()) {
+        // FIX PASS 2 / Step 0A: this recorder must wrap the actual content. The previous
+        // implementation recorded an empty sibling, so every pill sampled transparency and
+        // the sharp, unblurred screen remained visible through the tint.
         Box(
-            Modifier.drawWithCache {
-                val layer = slot.layer ?: obtainGraphicsLayer().also { slot.layer = it }
-                onDrawWithContent {
-                    val hardwareAccelerated = drawContext.canvas.nativeCanvas.isHardwareAccelerated
-                    if (captureEnabled && hardwareAccelerated && size.width > 0f && size.height > 0f) {
-                        val recorded = runCatching {
-                            layer.record(
-                                density = this,
-                                layoutDirection = layoutDirection,
-                                size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                            ) { this@onDrawWithContent.drawContent() }
+            Modifier
+                .drawWithCache {
+                    val layer = slot.layer ?: obtainGraphicsLayer().also { slot.layer = it }
+                    onDrawWithContent {
+                        val hardwareAccelerated = drawContext.canvas.nativeCanvas.isHardwareAccelerated
+                        if (captureEnabled && hardwareAccelerated && size.width > 0f && size.height > 0f) {
+                            val recorded = runCatching {
+                                layer.record(
+                                    density = this,
+                                    layoutDirection = layoutDirection,
+                                    size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                                ) { this@onDrawWithContent.drawContent() }
+                            }
+                            if (recorded.isSuccess) drawLayer(layer) else drawContent()
+                        } else {
+                            drawContent()
                         }
-                        if (recorded.isSuccess) drawLayer(layer) else drawContent()
-                    } else {
-                        drawContent()
                     }
                 }
-            },
-        )
-        val backdrop = BackdropSource(slot, captureEnabled)
-        androidx.compose.runtime.CompositionLocalProvider(
-            LocalBackdropSource provides backdrop,
+                .onGloballyPositioned { coordinates ->
+                    slot.originInRoot = coordinates.positionInRoot()
+                },
         ) {
-            Box(Modifier.fillMaxSize()) { content() }
+            // Content must not sample the very layer that contains it. Floating siblings
+            // receive the source below; in-content cards keep their cheap non-backdrop glass.
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalBackdropSource provides null,
+            ) {
+                content()
+            }
         }
         androidx.compose.runtime.CompositionLocalProvider(
             LocalBackdropSource provides backdrop,
@@ -317,13 +338,35 @@ fun Modifier.floatingGlass(
     val layoutDirection = LocalLayoutDirection.current
     val radiusPx = with(density) { tokens.glass.blurRadiusDp.dp.toPx() }.coerceAtLeast(0.1f)
     val borderColor = if (tokens.isDark) Color.White else Color.Black
+    val rim = tokens.glass.rimBrightness.coerceIn(0f, 1f)
+    val tintAmount = tokens.glass.tintAlpha.coerceIn(0f, 1f)
+    val tint = when {
+        tintAmount <= 0.001f -> Color.Transparent
+        tokens.isDark -> Color(0xFF16161C).copy(
+            alpha = (tintAmount * 0.55f).coerceIn(0.16f, 0.50f),
+        )
+        else -> Color.White.copy(
+            alpha = (0.62f + tintAmount * 0.25f).coerceIn(0.65f, 0.86f),
+        )
+    }
+    val shadowAlpha = if (tokens.isDark) 0.46f else 0.24f
     return this
+        .graphicsLayer {
+            if (tokens.glass.isTranslucent) {
+                shadowElevation = if (tokens.isDark) 14.dp.toPx() else 8.dp.toPx()
+                this.shape = shape
+                ambientShadowColor = Color.Black.copy(alpha = shadowAlpha)
+                spotShadowColor = Color.Black.copy(alpha = shadowAlpha)
+            }
+            clip = false
+        }
         .clip(shape)
         .onGloballyPositioned { coordinates ->
             bounds.value = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
         }
         .drawWithCache {
             val layer = slot.layer ?: obtainGraphicsLayer().also { slot.layer = it }
+            val grain = buildGrainPaint(tokens.glass.noise)
             val canBlur = tokens.glass.realBlur && source?.enabled == true && Build.VERSION.SDK_INT >= 31
             val effect = if (canBlur) {
                 buildGlassRenderEffect(
@@ -336,12 +379,6 @@ fun Modifier.floatingGlass(
             } else {
                 null
             }
-            val tint = if (tokens.isDark) {
-                Color.Black.copy(alpha = tokens.glass.tintAlpha)
-            } else {
-                Color.White.copy(alpha = (tokens.glass.tintAlpha * 0.82f).coerceIn(0.35f, 0.82f))
-            }
-            val rim = tokens.glass.rimBrightness
             onDrawWithContent {
                 val hardwareAccelerated = drawContext.canvas.nativeCanvas.isHardwareAccelerated
                 if (!tokens.glass.isTranslucent) {
@@ -355,9 +392,11 @@ fun Modifier.floatingGlass(
                 }
                 val rect = bounds.value
                 val backdrop = source?.slot?.layer
+                val origin = source?.slot?.originInRoot ?: Offset.Zero
                 if (hardwareAccelerated && effect != null && source?.enabled == true && backdrop != null &&
                     rect != null && rect.width > 0f && rect.height > 0f
                 ) {
+                    val localRect = rect.translate(-origin.x, -origin.y)
                     layer.renderEffect = effect
                     val recorded = runCatching {
                         layer.record(
@@ -366,7 +405,7 @@ fun Modifier.floatingGlass(
                             size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                         ) {
                             drawContext.canvas.save()
-                            drawContext.canvas.translate(-rect.left, -rect.top)
+                            drawContext.canvas.translate(-localRect.left, -localRect.top)
                             drawLayer(backdrop)
                             drawContext.canvas.restore()
                         }
@@ -375,27 +414,54 @@ fun Modifier.floatingGlass(
                 } else {
                     drawFallbackGlass(tokens)
                 }
-                drawRect(color = tint)
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.10f * rim), Color.Transparent),
-                        startY = 0f,
-                        endY = size.height * 0.42f,
-                    ),
-                )
-                drawContent()
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            borderColor.copy(alpha = 0.48f * rim + 0.05f),
-                            borderColor.copy(alpha = 0.10f * rim),
-                            Color.Transparent,
+                if (tint.alpha > 0f) drawRect(color = tint)
+                if (grain != null) {
+                    drawIntoCanvas { canvas ->
+                        canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, grain)
+                    }
+                }
+                if (rim > 0f) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.14f * rim),
+                                Color.Transparent,
+                            ),
+                            startY = 0f,
+                            endY = size.height * 0.48f,
                         ),
-                    ),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
+                    )
+                }
+                drawContent()
+                if (rim > 0f) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                borderColor.copy(alpha = 0.56f * rim),
+                                borderColor.copy(alpha = 0.08f * rim),
+                                borderColor.copy(alpha = 0.16f * rim),
+                            ),
+                        ),
+                        style = Stroke(width = 0.9.dp.toPx()),
+                    )
+                }
             }
         }
+}
+
+private fun buildGrainPaint(alpha: Float): Paint? {
+    if (alpha <= 0.001f) return null
+    val random = Random(73_119)
+    val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+    val pixels = IntArray(64 * 64) { index ->
+        val value = 110 + random.nextInt(55)
+        android.graphics.Color.argb(255, value, value, value)
+    }
+    bitmap.setPixels(pixels, 0, 64, 0, 0, 64, 64)
+    return Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        this.alpha = (alpha.coerceIn(0f, 0.08f) * 255).roundToInt()
+    }
 }
 
 private fun ContentDrawScope.drawFallbackGlass(tokens: ExecutingTokens) {
@@ -472,20 +538,10 @@ fun Modifier.fakeGlass(
 
 /** Deterministic fine noise to suppress gradient banding without bitmap assets. */
 fun Modifier.fineNoise(alpha: Float): Modifier = drawWithCache {
-    if (alpha <= 0.001f) {
+    val paint = buildGrainPaint(alpha)
+    if (paint == null) {
         onDrawWithContent { drawContent() }
     } else {
-        val random = Random(73_119)
-        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-        val pixels = IntArray(64 * 64) { index ->
-            val value = 110 + random.nextInt(55)
-            android.graphics.Color.argb(255, value, value, value)
-        }
-        bitmap.setPixels(pixels, 0, 64, 0, 0, 64, 64)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-            this.alpha = (alpha.coerceIn(0f, 0.08f) * 255).roundToInt()
-        }
         onDrawWithContent {
             drawContent()
             drawIntoCanvas { canvas ->

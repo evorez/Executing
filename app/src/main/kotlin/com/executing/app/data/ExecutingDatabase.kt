@@ -24,10 +24,17 @@ abstract class ExecutingDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): ExecutingDatabase =
+            createForTest(context, "executing_ledger.db")
+
+        internal fun createForTest(context: Context, name: String): ExecutingDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 ExecutingDatabase::class.java,
-                "executing_ledger.db",
-            ).fallbackToDestructiveMigration().build()
+                name,
+            )
+                // Never trade the user's ledger for a fresh database. A future schema
+                // change must ship an explicit Migration; an unhandled upgrade now fails
+                // closed instead of silently deleting every habit and check-in.
+                .build()
     }
 }

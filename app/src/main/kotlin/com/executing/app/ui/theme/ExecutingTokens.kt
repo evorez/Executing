@@ -158,12 +158,12 @@ fun resolveExecutingTokens(
         card = if (evorezDark) EvoTokens.Card else surface,
         cardElevated = if (evorezDark) EvoTokens.CardElevated else surface,
         surfaceGradient = if (evorezDark) {
-            // Fake glass for cards: no blur, but a lighter top-left, a trace of
-            // the accent glow and translucent stops so the ambient layer reads through.
+            // Neutral translucent graphite only. No accent wash: the red accent is
+            // reserved for active controls and labels, not card tint.
             listOf(
-                Color(0xFF29292F).copy(alpha = 0.82f),
-                accent.copy(alpha = 0.055f),
-                Color(0xFF121216).copy(alpha = 0.66f),
+                Color(0xFF28282E).copy(alpha = 0.80f),
+                Color(0xFF19191E).copy(alpha = 0.72f),
+                Color(0xFF121216).copy(alpha = 0.68f),
             )
         } else if (dark) {
             listOf(Color.White.copy(alpha = 0.070f), Color.White.copy(alpha = 0.025f))

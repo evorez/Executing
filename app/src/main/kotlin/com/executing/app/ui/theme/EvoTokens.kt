@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * the legacy Glass/Paper palettes remain available for users who already saved them.
  */
 object EvoTokens {
-    val Background = Color(0xFF0B0B0D)
+    val Background = Color(0xFF0B0B0E)
     val Surface = Color(0xFF141417)
     val Card = Color(0xFF17171A)
     val CardElevated = Color(0xFF1C1C20)

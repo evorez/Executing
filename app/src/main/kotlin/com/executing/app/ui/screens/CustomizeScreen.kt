@@ -66,8 +66,19 @@ fun CustomizeScreen(
     val tokens = LocalExecutingTokens.current
     val context = LocalContext.current
     var iconGalleryOpen by rememberSaveable { mutableStateOf(false) }
+    var glassLabOpen by rememberSaveable { mutableStateOf(false) }
+    var glassTaps by rememberSaveable { mutableStateOf(0) }
     if (iconGalleryOpen) {
         IconDiagnosticsScreen(onBack = { iconGalleryOpen = false }, modifier = modifier)
+        return
+    }
+    if (glassLabOpen) {
+        GlassLabScreen(
+            settings = settings,
+            effectiveGlassQuality = effectiveGlassQuality,
+            onBack = { glassLabOpen = false },
+            modifier = modifier,
+        )
         return
     }
     Column(
@@ -93,6 +104,12 @@ fun CustomizeScreen(
             color = tokens.textSecondary,
         )
 
+        Text(
+            "Appearance",
+            style = MaterialTheme.typography.titleLarge,
+            color = tokens.textPrimary,
+        )
+
         LivePreview(settings = settings, effectiveGlassQuality = effectiveGlassQuality)
 
         CustomizeSection("Theme", "Evorez Dark is the default. Paper Ledger keeps the original light feel.") {
@@ -111,7 +128,17 @@ fun CustomizeScreen(
             )
         }
 
-        CustomizeSection("Glass quality", "Auto measures startup frame pacing once, then remembers the result.") {
+        CustomizeSection(
+            title = "Glass",
+            description = "Auto measures startup frame pacing once, then remembers the result. Tap this heading seven times for native diagnostics.",
+            onTitleTap = {
+                glassTaps += 1
+                if (glassTaps >= 7) {
+                    glassTaps = 0
+                    glassLabOpen = true
+                }
+            },
+        ) {
             ChoiceRows(
                 values = GlassQuality.choices,
                 selected = settings.glassQuality,
@@ -312,6 +339,7 @@ private fun PreviewStat(value: String, label: String, modifier: Modifier = Modif
 private fun CustomizeSection(
     title: String,
     description: String,
+    onTitleTap: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
@@ -323,6 +351,16 @@ private fun CustomizeSection(
     ) {
         Text(
             title,
+            modifier = if (onTitleTap == null) {
+                Modifier
+            } else {
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onTitleTap)
+                    .padding(vertical = 10.dp)
+                    .semantics { contentDescription = "$title heading. Tap seven times to open the Glass lab." }
+            },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = tokens.textPrimary,

@@ -14,15 +14,29 @@ android {
         applicationId = "com.executing.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "2.0-r7"
+        versionCode = 14
+        versionName = "2.0-r8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        // CI used the runner's throwaway Android debug key, which changed on every
+        // build and made the next APK look like a different publisher. Keep one
+        // non-secret debug identity in-repo so future updates preserve app data.
+        create("debugStable") {
+            storeType = "pkcs12"
+            storeFile = rootProject.file("keystore/executing-debug.p12")
+            storePassword = "android"
+            keyAlias = "executingdebug"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ""
+            signingConfig = signingConfigs.getByName("debugStable")
         }
         release {
             isMinifyEnabled = false

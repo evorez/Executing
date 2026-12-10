@@ -194,9 +194,41 @@ private object HomeSmokeHarness {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class GlassHomeUiSmokeTest {
+class GlassLabUiSmokeTest {
     @Test
-    fun homeFirstTabComposesDashboardAndLayoutEditorState() {
-        HomeSmokeHarness.launch()
+    fun nativeDiagnosticsRenderWithSoftwareSafeFallbacks() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        try {
+            controller.get().setContent {
+                ExecutingTheme(
+                    uiSettings = UiSettings(theme = UiTheme.AMOLED, glassQuality = GlassQuality.FULL),
+                    effectiveGlassQuality = GlassQuality.FULL,
+                ) {
+                    com.executing.app.ui.screens.GlassLabScreen(
+                        settings = UiSettings(theme = UiTheme.AMOLED, glassQuality = GlassQuality.FULL),
+                        effectiveGlassQuality = GlassQuality.FULL,
+                        onBack = {},
+                    )
+                }
+            }
+            repeat(12) {
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+                Thread.sleep(20)
+            }
+            val content = controller.get().findViewById<View>(android.R.id.content)
+            assertTrue(content.isShown)
+            assertTrue(content.width > 0)
+            content.draw(
+                android.graphics.Canvas(
+                    android.graphics.Bitmap.createBitmap(
+                        content.width.coerceAtLeast(1),
+                        content.height.coerceAtLeast(1),
+                        android.graphics.Bitmap.Config.ARGB_8888,
+                    ),
+                ),
+            )
+        } finally {
+            controller.pause().stop().destroy()
+        }
     }
 }

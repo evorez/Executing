@@ -1,6 +1,6 @@
 # EXECUTING
 
-**Version 2.0-r7 (13) · Fix Pass 1: complete icons, real glass, tighter habit grid.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
+**Version 2.0-r8 (14) · Fix Pass 2 / P1: native backdrop repair, honest Glass lab, non-destructive storage.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
 
 ## Build
 
@@ -33,14 +33,14 @@ app/build/outputs/apk/debug/app-debug.apk
 - **Trackers:** EVOREZ month navigator, monthly stat tiles, clean 5-level or customizable raw 6-level mood dot-line canvas, 0–12h sleep bars with target line and split droplet water grids.
 - **Review:** EVOREZ week navigator and section cards, Execution Score ring with grade/trend/seal, eight-week sparkline, wrapping ISO-week scorecard, custom counters, reflection fields, categorized ₹/custom-unit goals and the restyled legacy Settings panel.
 - **Wide screens:** optional two-page spread with the habit grid on the left and Today/Trackers on the right.
-- **Appearance:** EVOREZ Dark is the fresh-install default; Paper Ledger and System remain available, with legacy appearance choices preserved; emerald and 11 other accents; Auto/Full/Lite/Off glass; Space Grotesk, Inter, Android default, Serif, Notebook, Script and Tech Mono choices; compact/default/large reading sizes. A collapsing glass header and static ambient glow use local design tokens. The floating bottom pill has a transparent surround, a drag-to-select thumb with a 100%-transparent fill and springy bend, plus a top-right Settings control that stays pinned while content scrolls and in Calendar.
+- **Appearance:** EVOREZ Dark is the fresh-install default; Paper Ledger and System remain available, with legacy appearance choices preserved; emerald and 11 other accents; Auto/Full/Lite/Off glass; Space Grotesk, Inter, Android default, Serif, Notebook, Script and Tech Mono choices; compact/default/large reading sizes. A collapsing glass header and static ambient glow use local design tokens. The floating bottom pill has a transparent surround, a drag-to-select neutral thumb with springy bend, plus a top-right Settings control that stays pinned while content scrolls and in Calendar.
 - **Customize v1:** live preview, theme, accent, glass quality and typography controls. Visual preferences and Home layout live in the versioned `ui_settings` DataStore, migrate legacy appearance once and travel in JSON backups without changing Room.
 
 ## Fonts and licensing
 
 Bundled SIL Open Font License fonts: Space Grotesk, Inter, JetBrains Mono, Patrick Hand and Caveat. Local Lucide (ISC, with Feather-derived icons under MIT) path data uses one 2px stroke. Complete license texts are in `app/src/main/assets/licenses/`. All application libraries are free/open-source AndroidX, Kotlin, and KSP dependencies.
 
-Glass uses Android `RenderEffect` on API 31+ and a RuntimeShader lens on API 33+, with a translucent fallback on older/slower devices. Real backdrop blur is limited to floating layers; cards use inexpensive fake glass. No asset is fetched at runtime.
+Glass uses Android `RenderEffect` on API 31+ and a RuntimeShader lens on API 33+, with an honest fallback on older/software/slower modes. The backdrop host records the real content node; the previous host recorded an empty sibling, which is why sharp content remained visible through the pill. Real backdrop blur is limited to at most four floating layers; cards use inexpensive fake glass. The Glass lab under Appearance → Glass reports native mode, capabilities, frame percentiles and read-only ledger counts. Debug builds use a stable in-repo signing identity so updates no longer look like a different publisher. No asset is fetched at runtime.
 
 ## EXECUTING Glass phase status
 

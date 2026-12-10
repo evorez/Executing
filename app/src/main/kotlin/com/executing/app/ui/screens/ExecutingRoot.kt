@@ -164,7 +164,9 @@ fun ExecutingRoot(
 
     androidx.compose.runtime.CompositionLocalProvider(
         LocalEvoChromeInsets provides EvoChromeInsets(
-            top = statusTop + 64.dp,
+            // Header top is 4dp below the status bar and 56dp tall. Reserve the
+            // complete band plus a calm gap so the greeting never sits under EXECUTING.
+            top = statusTop + 72.dp,
             bottom = navigationBottom + 96.dp,
         ),
     ) {
@@ -172,12 +174,13 @@ fun ExecutingRoot(
             captureEnabled = quality == GlassQuality.FULL,
             modifier = modifier,
             content = {
-                AmbientBackground(glowEnabled = visual.ambientBackground)
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .nestedScroll(headerConnection),
-                ) {
+                Box(Modifier.fillMaxSize()) {
+                    AmbientBackground(glowEnabled = visual.ambientBackground)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .nestedScroll(headerConnection),
+                    ) {
                     if (customizeOpen) {
                         CustomizeScreen(
                             settings = visual,
@@ -299,6 +302,25 @@ fun ExecutingRoot(
                             }
                         }
                     }
+                    }
+                    if (showBottomNav) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(navigationBottom + 140.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0f to Color.Transparent,
+                                            0.42f to tokens.background.copy(alpha = 0.14f),
+                                            0.78f to tokens.background.copy(alpha = 0.52f),
+                                            1f to tokens.background.copy(alpha = 0.82f),
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
                 }
                 },
             floating = {
@@ -332,21 +354,6 @@ fun ExecutingRoot(
                     }
                 }
                 if (showBottomNav) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(navigationBottom + 152.dp)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0f to Color.Transparent,
-                                        0.48f to tokens.background.copy(alpha = 0.20f),
-                                        1f to tokens.background.copy(alpha = 0.92f),
-                                    ),
-                                ),
-                            ),
-                    )
                     Box(Modifier.align(Alignment.BottomCenter)) {
                         EvoBottomNavigation(
                             destinations = destinations,
@@ -492,8 +499,8 @@ private fun EvoBottomNavigation(
                 .onSizeChanged { trackWidthPx = it.width },
         ) {
             val tabWidth = maxWidth / count
-            // The thumb intentionally has no background or fill: its fill alpha is 0.
-            // A hairline outline keeps the draggable slider visible over the pill.
+            // P1 keeps the thumb as a quiet neutral lens seat. P2 adds the real
+            // displacement lens here; red stays on the active icon and label.
             Box(
                 modifier = Modifier
                     .offset {
@@ -509,22 +516,26 @@ private fun EvoBottomNavigation(
                         scaleX = 1f + 0.20f * amount
                         scaleY = 1f - 0.10f * amount
                         rotationZ = (sliderPosition.velocity / 10f).coerceIn(-1f, 1f) * 2.5f
-                        shadowElevation = 14.dp.toPx()
+                        shadowElevation = 10.dp.toPx()
                         shape = CircleShape
-                        ambientShadowColor = tokens.accent
-                        spotShadowColor = tokens.accent
+                        ambientShadowColor = Color.Black.copy(alpha = 0.34f)
+                        spotShadowColor = Color.Black.copy(alpha = 0.34f)
                     }
                     .padding(5.dp)
                     .background(
-                        Brush.radialGradient(
+                        Brush.verticalGradient(
                             colors = listOf(
-                                tokens.accent.copy(alpha = 0.32f),
-                                tokens.accent.copy(alpha = 0.16f),
+                                Color.White.copy(alpha = if (tokens.isDark) 0.10f else 0.52f),
+                                Color.White.copy(alpha = if (tokens.isDark) 0.035f else 0.22f),
                             ),
                         ),
                         CircleShape,
                     )
-                    .border(1.dp, tokens.accent.copy(alpha = 0.12f), CircleShape),
+                    .border(
+                        1.dp,
+                        (if (tokens.isDark) Color.White else Color.Black).copy(alpha = 0.13f),
+                        CircleShape,
+                    ),
             )
             Row(
                 Modifier
