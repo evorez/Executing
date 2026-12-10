@@ -89,6 +89,7 @@ fun TrackersScreen(
     compact: Boolean = false,
     container: AppContainer = ledgerContainer(),
     modifier: Modifier = Modifier,
+    onOpenCalendar: () -> Unit = {},
 ) {
     val dao = container.database.dao()
     val settingsState = container.settings.settings.collectAsLoadState()
@@ -104,7 +105,7 @@ fun TrackersScreen(
                 .fillMaxWidth()
                 .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
         ) {
-            MonthSwitcher(month, onMonthChange)
+            MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
             Spacer(Modifier.height(10.dp))
             BlankLoadingCard()
         }
@@ -135,7 +136,7 @@ fun TrackersScreen(
             .fillMaxWidth()
             .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
     ) {
-        MonthSwitcher(month, onMonthChange)
+        MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
         Spacer(Modifier.height(8.dp))
         Column(
             modifier = Modifier

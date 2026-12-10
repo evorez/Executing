@@ -131,7 +131,7 @@ private data class StarterHabit(
     val valueFirst: Boolean,
 )
 
-private data class CellEditorState(
+internal data class CellEditorState(
     val habit: HabitEntity,
     val epochDay: Long,
     val current: HabitLogEntity?,
@@ -144,6 +144,7 @@ fun HabitsScreen(
     compact: Boolean = false,
     container: AppContainer = ledgerContainer(),
     modifier: Modifier = Modifier,
+    onOpenCalendar: () -> Unit = {},
 ) {
     val dao = container.database.dao()
     val settingsState = container.settings.settings.collectAsLoadState()
@@ -163,7 +164,7 @@ fun HabitsScreen(
                 .fillMaxWidth()
                 .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
         ) {
-            MonthSwitcher(month, onMonthChange)
+            MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
             Spacer(Modifier.height(10.dp))
             BlankLoadingCard()
         }
@@ -200,7 +201,7 @@ fun HabitsScreen(
             .fillMaxWidth()
             .padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
     ) {
-        MonthSwitcher(month, onMonthChange)
+        MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
         Spacer(Modifier.height(8.dp))
         Column(
             modifier = Modifier
@@ -604,7 +605,7 @@ private fun HabitCell(
 }
 
 @Composable
-private fun ValueCellEditorDialog(
+internal fun ValueCellEditorDialog(
     state: CellEditorState,
     onDismiss: () -> Unit,
     onSave: (String?, String) -> Unit,
@@ -771,7 +772,7 @@ private fun HabitManagementDialog(
 }
 
 @Composable
-private fun HabitEditorDialog(
+internal fun HabitEditorDialog(
     initial: HabitEntity?,
     onDismiss: () -> Unit,
     onSave: (HabitEntity) -> Unit,

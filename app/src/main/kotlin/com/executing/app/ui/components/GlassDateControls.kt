@@ -170,6 +170,7 @@ fun GlassMonthSwitcher(
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCalendar: (() -> Unit)? = null,
 ) {
     val tokens = LocalExecutingTokens.current
     Row(
@@ -188,6 +189,15 @@ fun GlassMonthSwitcher(
         }
         IconButton(onClick = { onMonthChange(month.plusMonths(1)) }) {
             Icon(LucideIcons.ChevronRight, contentDescription = "Next month", tint = tokens.textPrimary)
+        }
+        if (onOpenCalendar != null) {
+            IconButton(onClick = onOpenCalendar) {
+                Icon(
+                    LucideIcons.CalendarDays,
+                    contentDescription = "Open Calendar",
+                    tint = tokens.accentText,
+                )
+            }
         }
     }
 }

@@ -107,6 +107,7 @@ fun ReviewScreen(
     onRequestNotificationPermission: () -> Unit,
     container: AppContainer = ledgerContainer(),
     modifier: Modifier = Modifier,
+    onOpenCalendar: () -> Unit = {},
 ) {
     val dao = container.database.dao()
     val scope = rememberCoroutineScope()
@@ -358,7 +359,7 @@ fun ReviewScreen(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                MonthSwitcher(month, onMonthChange)
+                MonthSwitcher(month, onMonthChange, onOpenCalendar = onOpenCalendar)
                 Spacer(Modifier.height(6.dp))
                 SmallAction("+ Add goal", { showAddGoal = true }, tone = PillTone.SKY, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))

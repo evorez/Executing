@@ -52,6 +52,7 @@ import com.executing.app.core.UiTheme
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.EvoBrandTopBar
+import com.executing.app.ui.components.EvoCalendarTopBar
 import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.glass.GlassBackdropHost
@@ -88,10 +89,17 @@ fun ExecutingRoot(
     }
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(0, 3)) }
     var customizeOpen by rememberSaveable { mutableStateOf(false) }
+    var calendarOpen by rememberSaveable { mutableStateOf(false) }
+    var calendarMonth by remember { mutableStateOf(YearMonth.now()) }
     var spreadRightTab by rememberSaveable { mutableStateOf(0) }
     var date by remember { mutableStateOf(LocalDate.now()) }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var week by remember { mutableStateOf(DateLedger.isoWeek(LocalDate.now())) }
+    fun openCalendar() {
+        calendarMonth = month
+        calendarOpen = true
+        customizeOpen = false
+    }
     val useSpread = isWide && settings.spreadMode && tab in 1..3 && !customizeOpen
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val destinations = remember {
@@ -123,16 +131,24 @@ fun ExecutingRoot(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    EvoBrandTopBar(
-                        onSettings = { customizeOpen = !customizeOpen },
-                        settingsOpen = customizeOpen,
-                        modifier = Modifier
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp),
-                    )
+                    val barModifier = Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp)
+                    if (calendarOpen) {
+                        EvoCalendarTopBar(
+                            onBack = { calendarOpen = false },
+                            modifier = barModifier,
+                        )
+                    } else {
+                        EvoBrandTopBar(
+                            onSettings = { customizeOpen = !customizeOpen },
+                            settingsOpen = customizeOpen,
+                            modifier = barModifier,
+                        )
+                    }
                 },
                 bottomBar = {
-                    if (!customizeOpen && !keyboardVisible) {
+                    if (!customizeOpen && !calendarOpen && !keyboardVisible) {
                         EvoBottomNavigation(
                             destinations = destinations,
                             selected = tab,
@@ -156,6 +172,20 @@ fun ExecutingRoot(
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
+                    } else if (calendarOpen) {
+                        CalendarScreen(
+                            container = container,
+                            month = calendarMonth,
+                            onMonthChange = { calendarMonth = it },
+                            onDaySelected = { selected ->
+                                date = selected
+                                month = YearMonth.from(selected)
+                                week = DateLedger.isoWeek(selected)
+                                tab = 2
+                                calendarOpen = false
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     } else {
                         Crossfade(
                             targetState = tab,
@@ -171,6 +201,7 @@ fun ExecutingRoot(
                                             compact = true,
                                             container = container,
                                             modifier = Modifier.fillMaxSize(),
+                                            onOpenCalendar = ::openCalendar,
                                         )
                                     },
                                     right = {
@@ -202,6 +233,7 @@ fun ExecutingRoot(
                                                         onExport = onExport,
                                                         onImport = onImport,
                                                         onRequestNotificationPermission = onRequestNotificationPermission,
+                                                        onOpenCalendar = ::openCalendar,
                                                     )
                                                 }
                                             }
@@ -220,12 +252,14 @@ fun ExecutingRoot(
                                         onOpenReview = { tab = 3 },
                                         onOpenToday = { tab = 2 },
                                         modifier = Modifier.fillMaxSize(),
+                                        onOpenHabits = { tab = 1 },
                                     )
                                     1 -> HabitsScreen(
                                         month = month,
                                         onMonthChange = { month = it },
                                         container = container,
                                         modifier = Modifier.fillMaxSize(),
+                                        onOpenCalendar = ::openCalendar,
                                     )
                                     2 -> PlannerDestination(
                                         container = container,
@@ -242,6 +276,7 @@ fun ExecutingRoot(
                                         onExport = onExport,
                                         onImport = onImport,
                                         onRequestNotificationPermission = onRequestNotificationPermission,
+                                        onOpenCalendar = ::openCalendar,
                                     )
                                 }
                             }
@@ -281,6 +316,7 @@ private fun StatsDestination(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onOpenCalendar: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -304,6 +340,7 @@ private fun StatsDestination(
                     onRequestNotificationPermission = onRequestNotificationPermission,
                     container = container,
                     modifier = Modifier.fillMaxSize(),
+                    onOpenCalendar = onOpenCalendar,
                 )
             } else {
                 TrackersScreen(
@@ -311,6 +348,7 @@ private fun StatsDestination(
                     onMonthChange = onMonthChange,
                     container = container,
                     modifier = Modifier.fillMaxSize(),
+                    onOpenCalendar = onOpenCalendar,
                 )
             }
         }

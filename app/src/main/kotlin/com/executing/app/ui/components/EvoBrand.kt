@@ -2,6 +2,7 @@ package com.executing.app.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,5 +112,44 @@ fun EvoBrandTopBar(
                 tint = if (settingsOpen) LocalExecutingTokens.current.accentText else LocalExecutingTokens.current.textSecondary,
             )
         }
+    }
+}
+
+@Composable
+fun EvoCalendarTopBar(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalExecutingTokens.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                LucideIcons.ChevronLeft,
+                contentDescription = "Back from Calendar",
+                tint = tokens.textPrimary,
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        Column {
+            Text(
+                "Calendar",
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.textPrimary,
+                maxLines = 1,
+            )
+            Text(
+                "Jump to a day",
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        EvoLogoMark()
     }
 }

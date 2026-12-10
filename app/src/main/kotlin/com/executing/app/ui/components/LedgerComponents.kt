@@ -243,8 +243,14 @@ fun MonthSwitcher(
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCalendar: (() -> Unit)? = null,
 ) {
-    GlassMonthSwitcher(month = month, onMonthChange = onMonthChange, modifier = modifier)
+    GlassMonthSwitcher(
+        month = month,
+        onMonthChange = onMonthChange,
+        modifier = modifier,
+        onOpenCalendar = onOpenCalendar,
+    )
 }
 
 @Composable
