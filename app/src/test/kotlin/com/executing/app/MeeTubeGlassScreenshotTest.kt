@@ -51,7 +51,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
+@Config(sdk = [35], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MeeTubeGlassScreenshotTest {
     @Test
