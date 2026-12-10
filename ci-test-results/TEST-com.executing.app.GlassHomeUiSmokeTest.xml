@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.executing.app.GlassHomeUiSmokeTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-10T03:46:51" hostname="runnervm5g69j" time="16.631">
-  <properties/>
-  <testcase name="homeFifthTabComposesDashboardAndLayoutEditorState" classname="com.executing.app.GlassHomeUiSmokeTest" time="16.631"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

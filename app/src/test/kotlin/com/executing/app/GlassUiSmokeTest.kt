@@ -32,11 +32,10 @@ private object GlassSmokeHarness {
         }
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
-            repeat(12) {
-                shadowOf(android.os.Looper.getMainLooper()).idle()
+            repeat(20) {
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
                 Thread.sleep(20)
             }
-            repeat(8) { shadowOf(android.os.Looper.getMainLooper()).idle() }
             val content = controller.get().findViewById<View>(android.R.id.content)
             assertTrue(content.isShown)
             assertTrue(content.width > 0)
@@ -112,8 +111,8 @@ private object HomeSmokeHarness {
                     )
                 }
             }
-            repeat(12) {
-                shadowOf(android.os.Looper.getMainLooper()).idle()
+            repeat(20) {
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
                 Thread.sleep(20)
             }
             val content = controller.get().findViewById<View>(android.R.id.content)
