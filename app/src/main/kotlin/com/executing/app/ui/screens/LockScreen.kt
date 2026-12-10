@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.executing.app.ui.components.EvoLogoMark
 import com.executing.app.ui.glass.AmbientBackground
 import com.executing.app.ui.theme.LocalLedgerPalette
 import com.executing.app.ui.theme.NumericFont
@@ -48,6 +49,8 @@ fun AppLockScreen(
             contentAlignment = Alignment.Center,
         ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            EvoLogoMark(Modifier.size(64.dp))
+            Spacer(Modifier.height(12.dp))
             Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
             Spacer(Modifier.height(8.dp))
             Text("Ledger locked", style = MaterialTheme.typography.titleLarge, color = palette.ink)

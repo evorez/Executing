@@ -36,6 +36,7 @@ import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.data.Settings
 import com.executing.app.security.PinHasher
+import com.executing.app.ui.components.EvoLogoMark
 import com.executing.app.ui.screens.AppLockScreen
 import com.executing.app.ui.screens.ExecutingRoot
 import com.executing.app.ui.screens.OnboardingScreen
@@ -221,6 +222,8 @@ private fun LoadingLedger() {
     val palette = LocalLedgerPalette.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         AmbientBackground()
+        EvoLogoMark(Modifier.size(64.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.size(16.dp))
         Text(
             "EXECUTING",
             fontFamily = LocalDisplayFontFamily.current,

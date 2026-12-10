@@ -76,7 +76,7 @@ class EvoLayoutGeometryTest {
         }
     }
 
-    private fun darkChromePixelsAreOpaqueRedAndGraphite() {
+    private fun darkChromeAndPermanentlyFloatingNavigation() {
         val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
         try {
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
@@ -88,11 +88,16 @@ class EvoLayoutGeometryTest {
                 (top.top + top.height / 2f).roundToInt().coerceIn(0, bitmap.height - 1),
             )
             assertColorClose(EvoTokens.Background.toArgb(), topPixel, "top bar")
-            val navPixel = bitmap.getPixel(
-                (nav.right - 3f * density).roundToInt().coerceIn(0, bitmap.width - 1),
-                (nav.top + 12f * density).roundToInt().coerceIn(0, bitmap.height - 1),
+            // The nav is a centred floating pill, not an opaque edge-to-edge dock.
+            assertTrue(
+                "floating nav must be inset from both screen edges",
+                nav.left >= 16f * density - 1f && nav.right <= root.width - 16f * density + 1f,
             )
-            assertColorClose(EvoTokens.NavBar.toArgb(), navPixel, "bottom nav")
+            assertTrue(
+                "floating nav must remain above the gesture area and inside the window",
+                nav.bottom <= root.height + 0.5f,
+            )
+            EvoGeometry.require("evo-nav-indicator")
             val active = EvoGeometry.require("evo-nav-0")
             val x = ((active.left + active.right) / 2f).roundToInt()
             var indicatorRed = false
@@ -188,7 +193,7 @@ class EvoLayoutGeometryTest {
     @Test
     fun evoLayoutAndChromeContractsHold() {
         tokenGeometryAndNavigationLabelsAreNotTruncated()
-        darkChromePixelsAreOpaqueRedAndGraphite()
+        darkChromeAndPermanentlyFloatingNavigation()
         homeLayoutContractHoldsInDarkAndLightAtBothFontScales()
         habitsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         plannerLayoutContractHoldsInDarkAndLightAtBothFontScales()

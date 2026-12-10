@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -24,9 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,34 +42,26 @@ import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
 
-/** Original angular E mark with a forward red slash; shared by brand surfaces. */
-private fun evorezMark(body: Color, slash: Color): ImageVector =
-    ImageVector.Builder(
-        name = "EvorezEMark",
-        defaultWidth = 48.dp,
-        defaultHeight = 48.dp,
-        viewportWidth = 48f,
-        viewportHeight = 48f,
-    ).apply {
-        addPath(
-            pathData = PathParser().parsePathString("M8,7 H15 V41 H8 Z M15,7 H36 V13 H15 Z M15,21 H32 V27 H15 Z M15,35 H37 V41 H15 Z").toNodes(),
-            fill = SolidColor(body),
-        )
-        addPath(
-            pathData = PathParser().parsePathString("M29,4 H40 L22,44 H11 Z").toNodes(),
-            fill = SolidColor(slash),
-        )
-    }.build()
-
+/** Image-2 monogram supplied for EVOREZ branding, shared by every surface. */
 @Composable
 fun EvoLogoMark(modifier: Modifier = Modifier) {
-    val tokens = LocalExecutingTokens.current
-    val mark = remember(tokens.textPrimary) { evorezMark(tokens.textPrimary, EvoTokens.AccentFill) }
-    Image(
-        imageVector = mark,
-        contentDescription = "EVOREZ mark",
-        modifier = modifier.size(28.dp).evoGeometry("evo-logo"),
-    )
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(EvoTokens.Background)
+            .evoGeometry("evo-logo"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(com.executing.app.R.drawable.evorez_monogram),
+            contentDescription = "EVOREZ monogram",
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier
+                .size(24.dp)
+                .padding(2.dp),
+        )
+    }
 }
 
 @Composable
@@ -88,9 +80,9 @@ fun ExecutingWordmark(
         color = color,
         fontFamily = LocalDisplayFontFamily.current,
         fontWeight = FontWeight.Bold,
-        fontSize = EvoTokens.TitleSize.sp,
-        lineHeight = EvoTokens.TitleLineHeight.sp,
-        letterSpacing = 2.sp,
+        fontSize = EvoTokens.TitleSize.sp * LocalExecutingTokens.current.fontScale,
+        lineHeight = EvoTokens.TitleLineHeight.sp * LocalExecutingTokens.current.fontScale,
+        letterSpacing = 2.sp * LocalExecutingTokens.current.fontScale,
         maxLines = 1,
     )
 }

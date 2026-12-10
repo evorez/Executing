@@ -134,9 +134,14 @@ fun resolveExecutingTokens(
     val danger = if (evorezDark) EvoTokens.Miss else if (dark) Color(0xFFFF8B8B) else Color(0xFFB42318)
     val warning = if (dark) Color(0xFFFFC766) else Color(0xFF9A5B00)
     val info = if (dark) EvoTokens.AccentText else Color(0xFFB42318)
+    val effectiveGlass = if (!settings.glassEffectsEnabled) {
+        com.executing.app.core.GlassQuality.OFF
+    } else {
+        effectiveQuality
+    }
     val glass = GlassTokens(
         requestedQuality = settings.glassQuality,
-        effectiveQuality = effectiveQuality,
+        effectiveQuality = effectiveGlass,
         blurRadiusDp = settings.blurRadiusDp.coerceIn(0f, 40f),
         tintAlpha = settings.glassTint.coerceIn(0.20f, 0.90f),
         rimBrightness = settings.rimBrightness.coerceIn(0f, 1f),
@@ -145,7 +150,8 @@ fun resolveExecutingTokens(
         noise = settings.noise.coerceIn(0f, 0.08f),
         // EVOREZ DARK uses the same real glass pipeline as the legacy themes;
         // FULL enables backdrop blur, LITE keeps translucent fallbacks, OFF is opaque.
-        isTranslucent = effectiveQuality != com.executing.app.core.GlassQuality.OFF,
+        isTranslucent = settings.glassEffectsEnabled &&
+            effectiveGlass != com.executing.app.core.GlassQuality.OFF,
     )
     return ExecutingTokens(
         isDark = dark,
@@ -188,7 +194,7 @@ fun resolveExecutingTokens(
         aura = accentText,
         radii = if (evorezDark) RadiusTokens(small = 12.dp, medium = 16.dp, large = 16.dp) else RadiusTokens(),
         glass = glass,
-        fontScale = settings.fontScale.coerceIn(0.90f, 1.20f),
+        fontScale = settings.fontScale.coerceIn(0.50f, 2.00f),
     )
 }
 

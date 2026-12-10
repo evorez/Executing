@@ -9,6 +9,12 @@ data class UiSettings(
     val theme: String = UiTheme.EVOREZ_DARK,
     val accentArgb: Long = 0xFFE5252A,
     val glassQuality: String = GlassQuality.AUTO,
+    /**
+     * Master switch for the translucent/blur treatment. Keeping this separate
+     * from [glassQuality] lets the user turn glass off without losing their
+     * selected Blur / Old glass style.
+     */
+    val glassEffectsEnabled: Boolean = true,
     val blurRadiusDp: Float = 20f,
     val glassTint: Float = 0.58f,
     val rimBrightness: Float = 0.50f,
@@ -65,8 +71,8 @@ object GlassQuality {
     val choices = listOf(AUTO, FULL, LITE, OFF)
 
     fun label(value: String): String = when (value) {
-        FULL -> "Full"
-        LITE -> "Lite"
+        FULL -> "Blur"
+        LITE -> "Old glass"
         OFF -> "Off"
         else -> "Auto"
     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.executing.app.data.AppContainer
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.EvoLogoMark
 import com.executing.app.ui.components.ledgerContainer
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
@@ -53,6 +54,8 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            EvoLogoMark(Modifier.size(72.dp))
+            Spacer(Modifier.height(12.dp))
             Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = tokens.textPrimary)
             Spacer(Modifier.height(5.dp))
             Text(

@@ -88,6 +88,7 @@ fun rememberEffectiveGlassQuality(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val requested = settings?.glassQuality ?: GlassQuality.AUTO
+    val effectsEnabled = settings?.glassEffectsEnabled ?: true
     var resumed by remember { mutableStateOf(true) }
     var detected by remember { mutableStateOf(settings?.autoResolvedQuality ?: GlassQuality.FULL) }
 
@@ -99,8 +100,17 @@ fun rememberEffectiveGlassQuality(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(settings?.glassQuality, settings?.autoQualityMeasured, settings?.autoResolvedQuality) {
+    LaunchedEffect(
+        settings?.glassQuality,
+        settings?.glassEffectsEnabled,
+        settings?.autoQualityMeasured,
+        settings?.autoResolvedQuality,
+    ) {
         val current = settings ?: return@LaunchedEffect
+        if (!current.glassEffectsEnabled) {
+            detected = GlassQuality.OFF
+            return@LaunchedEffect
+        }
         if (current.glassQuality != GlassQuality.AUTO) {
             detected = current.glassQuality
             return@LaunchedEffect
@@ -154,6 +164,8 @@ fun rememberEffectiveGlassQuality(
     }
     return when {
         settings == null -> GlassQuality.FULL
+        !effectsEnabled -> GlassQuality.OFF
+        requested == GlassQuality.OFF -> GlassQuality.OFF
         requested != GlassQuality.AUTO -> requested
         settings.autoQualityMeasured -> settings.autoResolvedQuality
         else -> detected

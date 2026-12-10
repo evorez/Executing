@@ -51,6 +51,7 @@ import com.executing.app.security.PinHasher
 import com.executing.app.ui.components.Chip
 import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.EvoLogoMark
 import com.executing.app.ui.components.SectionTitle
 import com.executing.app.ui.theme.LocalAppFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
@@ -58,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsPanel(
@@ -84,17 +86,22 @@ fun SettingsPanel(
 
     EvoCard(modifier = modifier) {
         Column(Modifier.fillMaxWidth()) {
-            Text(
-                "Settings",
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.textPrimary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Tracker defaults, reminders, privacy and local data.",
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textSecondary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                EvoLogoMark(Modifier.size(42.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        "Settings",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = tokens.textPrimary,
+                    )
+                    Text(
+                        "Tracker defaults, reminders, privacy and local data.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                    )
+                }
+            }
             Spacer(Modifier.height(16.dp))
 
             AppearanceFolder(settings = settings, container = container)
@@ -326,19 +333,16 @@ private fun AppearanceFolder(
     )
     var expanded by rememberSaveable { mutableStateOf(true) }
     val activeGlassQuality = when {
+        !ui.glassEffectsEnabled -> GlassQuality.OFF
         ui.glassQuality != GlassQuality.AUTO -> ui.glassQuality
         ui.autoQualityMeasured -> ui.autoResolvedQuality
         else -> GlassQuality.FULL
     }
     val summary = listOf(
         UiTheme.label(ui.theme),
-        "${GlassQuality.label(activeGlassQuality)} glass",
+        if (ui.glassEffectsEnabled) "${GlassQuality.label(activeGlassQuality)} glass" else "Glass off",
         "Modern typography",
-        when {
-            ui.fontScale <= 0.95f -> AppTextSize.label(AppTextSize.COMPACT)
-            ui.fontScale >= 1.075f -> AppTextSize.label(AppTextSize.LARGE)
-            else -> AppTextSize.label(AppTextSize.DEFAULT)
-        },
+        "${(ui.fontScale.coerceIn(0.5f, 2f) * 100).roundToInt()}% text",
     ).joinToString(" · ")
 
     fun updateUi(transform: (UiSettings) -> UiSettings) {
@@ -392,28 +396,49 @@ private fun AppearanceFolder(
                     )
 
                     Spacer(Modifier.height(14.dp))
-                    AppearanceLabel("Text size")
-                    SettingsChoiceRows(
-                        values = AppTextSize.choices,
-                        selected = when {
-                            ui.fontScale <= 0.95f -> AppTextSize.COMPACT
-                            ui.fontScale >= 1.075f -> AppTextSize.LARGE
-                            else -> AppTextSize.DEFAULT
-                        },
-                        label = AppTextSize::label,
-                        onSelect = { size -> updateUi { it.copy(fontScale = AppTextSize.factor(size)) } },
+                    TextSizeSlider(
+                        scale = ui.fontScale,
+                        onScaleChange = { scale -> updateUi { it.copy(fontScale = scale) } },
                     )
 
                     Spacer(Modifier.height(14.dp))
-                    AppearanceLabel("Glass quality")
+                    SettingsSwitchRow(
+                        title = "Glass / blur",
+                        subtitle = if (ui.glassEffectsEnabled) {
+                            "On — translucent surfaces and optional real blur."
+                        } else {
+                            "Off — solid surfaces. Your style is preserved."
+                        },
+                        checked = ui.glassEffectsEnabled,
+                        onCheckedChange = { enabled ->
+                            updateUi {
+                                it.copy(
+                                    glassEffectsEnabled = enabled,
+                                    glassQuality = if (enabled && it.glassQuality == GlassQuality.OFF) {
+                                        GlassQuality.AUTO
+                                    } else {
+                                        it.glassQuality
+                                    },
+                                )
+                            }
+                        },
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+                    AppearanceLabel("Glass style")
                     SettingsChoiceRows(
                         values = GlassQuality.choices,
-                        selected = ui.glassQuality,
+                        selected = if (!ui.glassEffectsEnabled) GlassQuality.OFF else ui.glassQuality,
                         label = GlassQuality::label,
                         onSelect = { quality ->
                             updateUi {
                                 it.copy(
-                                    glassQuality = quality,
+                                    glassEffectsEnabled = quality != GlassQuality.OFF,
+                                    glassQuality = if (quality == GlassQuality.OFF) {
+                                        if (it.glassQuality == GlassQuality.OFF) GlassQuality.AUTO else it.glassQuality
+                                    } else {
+                                        quality
+                                    },
                                     autoQualityMeasured = if (quality == GlassQuality.AUTO) {
                                         it.autoQualityMeasured
                                     } else {
@@ -426,15 +451,15 @@ private fun AppearanceFolder(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         when {
-                            activeGlassQuality == GlassQuality.OFF ->
+                            !ui.glassEffectsEnabled || activeGlassQuality == GlassQuality.OFF ->
                                 "Glass is off. Surfaces use the opaque fallback."
                             activeGlassQuality == GlassQuality.LITE ->
-                                "Lite is active: translucent surfaces without real backdrop blur."
+                                "Old glass is active: the original translucent gradient and rim, with no real backdrop blur."
                             Build.VERSION.SDK_INT < 31 ->
-                                "Full is selected, but this Android version uses the Lite fallback. Real blur needs Android 12+."
+                                "Blur is selected, but this Android version uses the Old glass fallback. Real blur needs Android 12+."
                             ui.glassQuality == GlassQuality.AUTO && ui.autoQualityMeasured ->
-                                "Auto selected Full for this device. Backdrop blur is enabled."
-                            else -> "Full is active. Backdrop blur is enabled on the pill and header."
+                                "Auto selected Blur for this device. Backdrop blur is enabled."
+                            else -> "Blur is active on floating surfaces. Cards keep the lightweight Old glass treatment."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.textMuted,

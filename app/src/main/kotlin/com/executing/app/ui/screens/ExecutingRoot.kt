@@ -1,11 +1,17 @@
 package com.executing.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,10 +24,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,13 +47,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.GlassQuality
@@ -56,6 +69,8 @@ import com.executing.app.ui.components.EvoCalendarTopBar
 import com.executing.app.ui.components.EvoChipRow
 import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.EvoSegmentedControl
+import com.executing.app.ui.glass.GlassBackdropHost
+import com.executing.app.ui.glass.l3Glass
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
@@ -86,7 +101,9 @@ fun ExecutingRoot(
     val configuration = LocalConfiguration.current
     val isWide = configuration.screenWidthDp > 720
     val visual = uiSettings ?: UiSettings()
-    val quality = effectiveGlassQuality ?: when {
+    val quality = when {
+        !visual.glassEffectsEnabled -> GlassQuality.OFF
+        effectiveGlassQuality != null -> effectiveGlassQuality
         visual.glassQuality == GlassQuality.AUTO && visual.autoQualityMeasured -> visual.autoResolvedQuality
         visual.glassQuality == GlassQuality.AUTO -> GlassQuality.FULL
         else -> visual.glassQuality
@@ -115,7 +132,16 @@ fun ExecutingRoot(
         )
     }
     val tokens = LocalExecutingTokens.current
-    val showBottomNav = !customizeOpen && !calendarOpen && !keyboardVisible
+    // The pill belongs to the root, not to an individual destination. It stays
+    // floating across tabs, Calendar and Settings so Back can never swap a dock
+    // for a floating bar.
+    val showBottomNav = !keyboardVisible
+
+    BackHandler(enabled = customizeOpen || calendarOpen || tab != 0) {
+        customizeOpen = false
+        calendarOpen = false
+        tab = 0
+    }
 
     LaunchedEffect(tab, customizeOpen) {
         if (customizeOpen) return@LaunchedEffect
@@ -125,19 +151,27 @@ fun ExecutingRoot(
         }
     }
 
-    // The activity/root already supplies the full window constraints. Keep
-    // the caller's modifier without forcing an extra fill pass here.
+    // Capture normal content once and place the navigation in the sibling
+    // floating layer. This keeps real blur available without blurring cards.
+    GlassBackdropHost(
+        captureEnabled = visual.glassEffectsEnabled && quality == GlassQuality.FULL,
+        modifier = modifier,
+        content = {
     Scaffold(
-            modifier = modifier,
+            modifier = Modifier.fillMaxSize(),
             containerColor = tokens.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 if (calendarOpen) {
                     EvoCalendarTopBar(
-                        onBack = { calendarOpen = false },
+                        onBack = {
+                            calendarOpen = false
+                            tab = 0
+                        },
                         onSettings = {
                             calendarOpen = false
                             customizeOpen = true
+                            tab = 0
                         },
                         settingsOpen = customizeOpen,
                     )
@@ -149,32 +183,24 @@ fun ExecutingRoot(
                 }
             },
             bottomBar = {
-                if (showBottomNav) {
-                    EvoBottomNavigation(
-                        destinations = destinations,
-                        selected = tab,
-                        onSelect = { tab = it },
-                    )
-                }
+                // Reserve the floating pill's footprint in layout only. The
+                // visible navigation is drawn by GlassBackdropHost.floating.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
+                        .height(EvoTokens.BottomNavHeight),
+                )
             },
         ) { innerPadding ->
-            // L1: screen pixels start below the reserved top bar and end above
-            // the docked nav. Scroll views add their own 16dp end clearance.
+            // Screen pixels start below the reserved top bar and end above
+            // the floating nav's layout reservation.
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(tokens.background)
                     .padding(innerPadding)
-                    // Calendar/Customize replace the bottom bar, so they must
-                    // reserve the gesture/navigation inset themselves. When the
-                    // docked bar is present it already owns this inset.
-                    .then(
-                        if (showBottomNav) {
-                            Modifier
-                        } else {
-                            Modifier.navigationBarsPadding()
-                        },
-                    )
                     .evoGeometry("evo-content"),
             ) {
                 if (customizeOpen) {
@@ -307,6 +333,22 @@ fun ExecutingRoot(
                 }
             }
         }
+    },
+        floating = {
+            if (showBottomNav) {
+                EvoBottomNavigation(
+                    destinations = destinations,
+                    selected = tab,
+                    onSelect = {
+                        tab = it
+                        customizeOpen = false
+                        calendarOpen = false
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        },
+    )
 }
 
 @Composable
@@ -457,67 +499,130 @@ private fun EvoBottomNavigation(
     destinations: List<EvoDestination>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = LocalExecutingTokens.current
-    Column(
-        Modifier
+    val reducedMotion = rememberReducedMotion()
+    val count = destinations.size.coerceAtLeast(1)
+    val safeSelected = selected.coerceIn(0, count - 1)
+    var trackWidthPx by remember { mutableStateOf(0) }
+    var dragPosition by remember { mutableStateOf<Float?>(null) }
+    val target = dragPosition ?: safeSelected.toFloat()
+    val animatedPosition by animateFloatAsState(
+        targetValue = target,
+        animationSpec = if (reducedMotion || dragPosition != null) {
+            snap()
+        } else {
+            spring(dampingRatio = 0.72f, stiffness = 420f)
+        },
+        label = "navigation-slider",
+    )
+    val sliderPosition = (dragPosition ?: animatedPosition).coerceIn(0f, (count - 1).toFloat())
+
+    Box(
+        modifier = modifier
             .fillMaxWidth()
-            .background(if (tokens.isDark) EvoTokens.NavBar else tokens.surface)
             .navigationBarsPadding()
-            .evoGeometry("evo-bottom-nav")
-            .semantics { contentDescription = "Primary navigation" },
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
+        BoxWithConstraints(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .height(1.dp)
-                .background(tokens.hairline),
-        )
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(EvoTokens.BottomNavHeight),
+                .height(EvoTokens.BottomNavHeight)
+                .l3Glass(CircleShape, lens = false)
+                .evoGeometry("evo-bottom-nav")
+                .onSizeChanged { trackWidthPx = it.width }
+                .semantics { contentDescription = "Primary navigation" },
         ) {
-            destinations.forEachIndexed { index, destination ->
-                val active = index == selected
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .heightIn(min = EvoTokens.TouchTarget)
-                        .clip(RoundedCornerShape(0.dp))
-                        .selectable(
-                            selected = active,
-                            role = Role.Tab,
-                            onClick = { onSelect(index) },
+            val tabWidth = maxWidth / count
+            Box(
+                Modifier
+                    .offset {
+                        IntOffset(
+                            x = (sliderPosition * tabWidth.toPx()).roundToInt(),
+                            y = 0,
                         )
-                        .evoGeometry("evo-nav-$index")
-                        .semantics { contentDescription = destination.label },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(EvoTokens.NavIndicatorHeight)
-                            .background(if (active) tokens.accentText else androidx.compose.ui.graphics.Color.Transparent),
-                    )
+                    }
+                    .width(tabWidth)
+                    .fillMaxHeight()
+                    .padding(5.dp)
+                    .background(tokens.accent.copy(alpha = 0.18f), CircleShape)
+                    .border(1.dp, tokens.accentText.copy(alpha = 0.82f), CircleShape)
+                    .evoGeometry("evo-nav-indicator"),
+            )
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(count) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                if (trackWidthPx > 0) {
+                                    dragPosition = navigationPositionForX(
+                                        x = offset.x,
+                                        tabWidthPx = trackWidthPx / count.toFloat(),
+                                        count = count,
+                                    )
+                                }
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                if (trackWidthPx > 0) {
+                                    change.consume()
+                                    val tabWidthPx = trackWidthPx / count.toFloat()
+                                    dragPosition = ((dragPosition ?: safeSelected.toFloat()) +
+                                        dragAmount / tabWidthPx).coerceIn(0f, (count - 1).toFloat())
+                                }
+                            },
+                            onDragEnd = {
+                                val targetIndex = navigationTargetForPosition(
+                                    dragPosition ?: safeSelected.toFloat(),
+                                    count,
+                                )
+                                dragPosition = null
+                                onSelect(targetIndex)
+                            },
+                            onDragCancel = {
+                                dragPosition = null
+                            },
+                        )
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val highlighted = if (dragPosition != null) {
+                    navigationTargetForPosition(sliderPosition, count)
+                } else {
+                    safeSelected
+                }
+                destinations.forEachIndexed { index, destination ->
+                    val active = index == safeSelected
+                    val lit = index == highlighted
                     Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = EvoTokens.TouchTarget)
+                            .clip(CircleShape)
+                            .selectable(
+                                selected = active,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) },
+                            )
+                            .evoGeometry("evo-nav-$index")
+                            .semantics { contentDescription = destination.label },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             destination.icon,
                             contentDescription = null,
-                            tint = if (active) tokens.accentText else tokens.textSecondary,
+                            tint = if (lit) tokens.accentText else tokens.textSecondary,
                             modifier = Modifier.size(23.dp),
                         )
                         Text(
                             destination.label,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (active) tokens.accentText else tokens.textSecondary,
+                            color = if (lit) tokens.accentText else tokens.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             onTextLayout = { result ->
