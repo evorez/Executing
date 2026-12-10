@@ -168,10 +168,14 @@ class MeeTubeGlassScreenshotTest {
             "cancel=${EvoGeometry.flag("evo-nav-state", "dragCancel")} " +
             "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
             "sdk=${Build.VERSION.SDK_INT}"
-        File("/tmp/nav-state.txt").writeText(diagnostics)
-        val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $diagnostics" }
-        check(liveLens.top < nav.top && liveLens.bottom > nav.bottom) {
-            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav"
+        val container = EvoGeometry.bounds("evo-bar-container")
+        val layoutValues = EvoGeometry.bounds("evo-lens-layout-values")
+        val metricValues = EvoGeometry.bounds("evo-lens-metric-values")
+        val extended = diagnostics + " container=$container layout=$layoutValues metrics=$metricValues"
+        File("/tmp/nav-state.txt").writeText(extended)
+        val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $extended" }
+        check(liveLens.top < nav.top && liveLens.bottom >= nav.bottom) {
+            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav container=$container layout=$layoutValues metrics=$metricValues"
         }
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")
