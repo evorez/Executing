@@ -81,10 +81,12 @@ class MeeTubeGlassScreenshotTest {
         }
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")
+        val rootLocation = IntArray(2).also { root.getLocationOnScreen(it) }
         File("/tmp/nav-state.txt").writeText(
             "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
                 "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
-                "lit2=${EvoGeometry.flag("evo-nav-2", "lit")}",
+                "lit2=${EvoGeometry.flag("evo-nav-2", "lit")}\n" +
+                "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y",
         )
         activity.runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, end, y, 0)
