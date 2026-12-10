@@ -236,6 +236,9 @@ class MeeTubeGlassScreenshotTest {
                     " pill$i=${EvoGeometry.flag("evo-nav-state", "pill$i")}\n",
             )
         }
+            File("/tmp/nav-state.txt").appendText(
+                " container=$container layout=$layoutValues metrics=$metricValues",
+            )
         }
     }
 
