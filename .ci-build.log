@@ -3,8 +3,8 @@ Daemon will be stopped at the end of the build
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
-> Task :app:checkDebugAarMetadata
 > Task :app:generateDebugResValues FROM-CACHE
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources FROM-CACHE
 > Task :app:mergeDebugResources FROM-CACHE
@@ -53,31 +53,26 @@ w: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executin
 > Task :app:mergeDebugGlobalSynthetics FROM-CACHE
 > Task :app:mergeDebugJavaResource
 > Task :app:mergeProjectDexDebug
+
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/Executing/Executing/app/src/test/kotlin/com/executing/app/MeeTubeGlassScreenshotTest.kt:92:29 This API is experimental and is likely to change in the future.
+
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
-> Task :app:assembleDebug
-> Task :app:compileDebugUnitTestKotlin
-> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
-
-> Task :app:testDebugUnitTest
-
-EvoLayoutGeometryTest > evoLayoutAndChromeContractsHold FAILED
-    java.lang.AssertionError at EvoLayoutGeometryTest.kt:114
-
-79 tests completed, 1 failed
-
-> Task :app:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796916484520.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796917050721.json
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:testDebugUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/Executing/Executing/app/build/reports/tests/testDebugUnitTest/index.html
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
 
 * Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
 > Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
 
-BUILD FAILED in 2m 14s
-46 actionable tasks: 29 executed, 17 from cache
+BUILD FAILED in 2m 8s
+44 actionable tasks: 27 executed, 17 from cache
