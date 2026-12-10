@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.executing.app.GlassUiSmokeTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-10T03:52:41" hostname="runnervmr193z" time="0.804">
-  <properties/>
-  <testcase name="darkGlassRootComposesWithContentAndFloatingLayers" classname="com.executing.app.GlassUiSmokeTest" time="0.804"/>
-  <system-out><![CDATA[GLASS_SMOKE theme=AMOLED stored=AMOLED rgb=8,20,19 size=360x800
-]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

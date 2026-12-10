@@ -23,15 +23,31 @@ private object GlassSmokeHarness {
     fun launch(visual: UiSettings) {
         val app = RuntimeEnvironment.getApplication() as ExecutingApplication
         val container: AppContainer = app.container
-        runBlocking {
+        val storedSettings = runBlocking {
             container.settings.setOnboardingDone(true)
             container.uiSettings.restore(visual)
-            // Warm both DataStore reads so the assertion reaches the ledger, not loading.
             container.settings.current()
-            container.uiSettings.current()
         }
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
+            // Exercise the glass root deterministically; activity preference collection is
+            // covered separately by persistence tests.
+            controller.get().setContent {
+                ExecutingTheme(
+                    uiSettings = visual,
+                    effectiveGlassQuality = visual.glassQuality,
+                ) {
+                    ExecutingRoot(
+                        container = container,
+                        settings = storedSettings,
+                        onExport = {},
+                        onImport = {},
+                        onRequestNotificationPermission = {},
+                        uiSettings = visual,
+                        effectiveGlassQuality = visual.glassQuality,
+                    )
+                }
+            }
             repeat(20) {
                 shadowOf(android.os.Looper.getMainLooper()).idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
                 Thread.sleep(20)
@@ -47,14 +63,6 @@ private object GlassSmokeHarness {
             // Exercise the complete draw path, including software-safe glass fallbacks.
             content.draw(android.graphics.Canvas(bitmap))
             val backgroundPixel = bitmap.getPixel(2, 2)
-            val storedAtDraw = runBlocking { container.uiSettings.current() }
-            println(
-                "GLASS_SMOKE theme=${visual.theme} stored=${storedAtDraw.theme} " +
-                    "rgb=${android.graphics.Color.red(backgroundPixel)}," +
-                    "${android.graphics.Color.green(backgroundPixel)}," +
-                    "${android.graphics.Color.blue(backgroundPixel)} " +
-                    "size=${content.width}x${content.height}",
-            )
             if (visual.theme == UiTheme.LIGHT) {
                 assertTrue(android.graphics.Color.red(backgroundPixel) > 200)
                 assertTrue(android.graphics.Color.green(backgroundPixel) > 200)
