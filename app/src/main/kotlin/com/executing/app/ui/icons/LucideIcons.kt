@@ -153,10 +153,6 @@ object LucideIcons {
         "M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0Z",
         "M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0Z",
     ))
-    val GlassWater: ImageVector  = lucide("glass-water", listOf(
-        "M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z",
-        "M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0",
-    ))
     val SlidersHorizontal: ImageVector  = lucide("sliders-horizontal", listOf(
         "M10 5H3",
         "M12 19H3",
@@ -242,7 +238,6 @@ object LucideIcons {
         "Text" to Text,
         "Type" to Type,
         "Palette" to Palette,
-        "GlassWater" to GlassWater,
         "SlidersHorizontal" to SlidersHorizontal,
         "Sun" to Sun,
         "Monitor" to Monitor,
