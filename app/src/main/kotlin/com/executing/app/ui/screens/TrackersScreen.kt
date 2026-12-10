@@ -516,7 +516,7 @@ private fun SleepChart(
             horizontalAlignment = Alignment.End,
         ) {
             listOf(12, 10, 8, 6, 4, 2, 0).forEach { label ->
-                Text(label.toString(), fontFamily = NumericFont, fontSize = 9.sp, color = palette.muted)
+                Text(label.toString(), fontFamily = NumericFont, fontSize = 12.sp, color = palette.muted)
             }
         }
         Column(Modifier.weight(1f).horizontalScroll(scrollState)) {

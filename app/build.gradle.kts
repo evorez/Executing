@@ -41,6 +41,14 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Robolectric fetches its compile SDK from Maven Central at test runtime.
+        // The Google-hosted Central mirror avoids shared-runner repo1 rate limits.
+        unitTests.all {
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2",
+            )
+        }
     }
     packaging {
         resources {

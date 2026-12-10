@@ -19,10 +19,12 @@ import org.junit.Before
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.io.File
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class UiSettingsRepositoryTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private lateinit var legacy: SettingsRepository

@@ -1,6 +1,6 @@
 # EXECUTING
 
-**Version 1.2 (5) · Phase 1 glass foundation.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
+**Version 1.3 (6) · Phase 2 screens, Home and Quick Add.** A tactile, offline-first bullet-journal habit and daily execution ledger for Android, modelled on the two attached paper planner spreads. Every value is stored locally in Room or Preferences DataStore; there are no demo entries, accounts, ads, analytics, or network permissions.
 
 ## Build
 
@@ -26,13 +26,15 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## Ledger structure
 
-- **Today:** weekday selector, 6-tag time blocks with live `NOW`, editable weekday/weekend templates, Top 3, swipeable other tasks with rollover, debounced lined notes, 10-second mood/sleep/water strip, mantra.
-- **Habits:** split 1–15 / 16–last or continuous horizontal sheet, sticky habit column, compact inline time/value cells, archive-safe history, streaks and completion.
+- **Home:** fifth-tab dashboard with greeting, explainable Execution Score, weekly focus, Top 3, Now/Next, quick logs, streak, 12-week heatmap, seven day rings, observation-only local insights and daily intention; widgets reorder/hide in a persistent layout sheet.
+- **Today:** glass week strip with completion rings and month popover, 6-tag time blocks with live `NOW` timeline marker, editable weekday/weekend templates, Top 3, swipeable other tasks with rollover, debounced lined notes, 10-second mood/sleep/water strip, mantra.
+- **Habits:** glass month switcher with swipe/month popover, split 1–15 / 16–last or continuous horizontal sheet, sticky habit column, compact inline time/value cells, archive-safe history, streaks and starter habits.
 - **Trackers:** clean 5-level or customizable raw 6-level mood dot-line canvas, 0–12h sleep bars with target line, split droplet water grids.
-- **Review:** ISO-week scorecard, custom counters, reflection fields, categorized ₹/custom-unit goals, settings and data ownership.
+- **Review:** hero Execution Score ring with grade/trend/seal, eight-week sparkline, ISO-week scorecard, custom counters, reflection fields, categorized ₹/custom-unit goals, settings and data ownership.
+- **Quick Add:** detached floating action button for tasks, time blocks, habits and mood/sleep/water check-ins on the selected day.
 - **Wide screens:** optional two-page spread with the habit grid on the left and Today/Trackers on the right.
 - **Appearance:** AMOLED, Midnight, Graphite, Paper or System themes; emerald and 11 other accents; Auto/Full/Lite/Off glass; Space Grotesk, Inter, Android default, Serif, Notebook, Script and Tech Mono choices; compact/default/large reading sizes. A collapsing glass header, static ambient glow and floating bottom pill use local design tokens.
-- **Customize v1:** live preview, theme, accent, glass quality and typography controls. Visual preferences live in the versioned `ui_settings` DataStore, migrate legacy appearance once and travel in JSON backups without changing Room.
+- **Customize v1:** live preview, theme, accent, glass quality and typography controls. Visual preferences and Home layout live in the versioned `ui_settings` DataStore, migrate legacy appearance once and travel in JSON backups without changing Room.
 
 ## Fonts and licensing
 

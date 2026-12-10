@@ -437,7 +437,7 @@ private fun HabitTable(
                                 Text(
                                     day.toString(),
                                     fontFamily = NumericFont,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                     color = palette.ink,
                                 )
                             }
@@ -482,7 +482,7 @@ private fun HabitTable(
                         Text(
                             "$done/${days.size}",
                             fontFamily = NumericFont,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             color = palette.ink,
                         )
                     }
