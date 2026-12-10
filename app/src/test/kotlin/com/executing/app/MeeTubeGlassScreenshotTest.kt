@@ -173,7 +173,8 @@ class MeeTubeGlassScreenshotTest {
 
     private fun idle(root: View, steps: Int) {
         repeat(steps) {
-            shadowOf(Looper.getMainLooper()).idleFor(30, TimeUnit.MILLISECONDS)
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+            shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
             findRoot(root)?.measureAndLayoutForTest()
             Thread.sleep(2)
         }
