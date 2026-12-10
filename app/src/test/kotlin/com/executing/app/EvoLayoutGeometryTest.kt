@@ -210,40 +210,35 @@ class EvoLayoutGeometryTest {
             awaitGeometry("evo-header-action")
             val homeNav = EvoGeometry.require("evo-bottom-nav")
             val settings = EvoGeometry.require("evo-header-action")
+            EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
             tap(
                 activity.get(),
                 root,
                 (settings.left + settings.right) / 2f,
                 (settings.top + settings.bottom) / 2f,
             )
-            EvoGeometry.reset()
-            idle(12)
             awaitGeometry("evo-settings-back")
             assertStableFloatingNav(homeNav, "Settings")
 
             activity.get().runOnUiThread {
                 activity.get().onBackPressedDispatcher.onBackPressed()
             }
-            EvoGeometry.reset()
+            EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
             idle(12)
             awaitGeometry("home-greeting")
             assertStableFloatingNav(homeNav, "Settings Back")
 
             listOf(1 to "habits-top", 3 to "stats-top").forEach { (tab, marker) ->
                 val destination = EvoGeometry.require("evo-nav-$tab")
-                tap(
-                    activity.get(),
-                    root,
-                    (destination.left + destination.right) / 2f,
-                    (destination.top + destination.bottom) / 2f,
-                )
-                EvoGeometry.reset()
-                idle(12)
+                val x = (destination.left + destination.right) / 2f
+                val y = (destination.top + destination.bottom) / 2f
+                EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
+                tap(activity.get(), root, x, y)
                 awaitGeometry(marker)
                 activity.get().runOnUiThread {
                     activity.get().onBackPressedDispatcher.onBackPressed()
                 }
-                EvoGeometry.reset()
+                EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
                 idle(12)
                 awaitGeometry("home-greeting")
                 assertStableFloatingNav(homeNav, "tab $tab Back")

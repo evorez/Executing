@@ -19,8 +19,10 @@ object EvoGeometry {
         nodes[id] = EvoNodeBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
     }
 
-    fun reset() {
+    fun reset(preserveIds: Set<String> = emptySet()) {
+        val preserved = nodes.filterKeys { it in preserveIds }
         nodes.clear()
+        nodes.putAll(preserved)
         flags.clear()
     }
 
