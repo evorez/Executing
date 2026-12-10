@@ -174,6 +174,7 @@ class MeeTubeGlassScreenshotTest {
         val extended = diagnostics + " container=$container layout=$layoutValues metrics=$metricValues"
         File("/tmp/nav-state.txt").writeText(extended)
         val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $extended" }
+        File("/tmp/nav-state.txt").appendText(" liveLens=$liveLens nav=$nav")
         check(liveLens.top < nav.top && liveLens.bottom > nav.bottom) {
             "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav container=$container layout=$layoutValues metrics=$metricValues"
         }
