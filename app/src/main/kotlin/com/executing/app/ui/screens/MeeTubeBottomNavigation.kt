@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -70,20 +72,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.executing.app.ui.components.EvoGeometry
 import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.motion.rememberReducedMotion
-import java.util.Random
-import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.util.Random
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -108,8 +111,8 @@ private const val MeeTubeNavCornerDp = 34
 private const val MeeTubeNavBlurDp = 3f
 private const val MeeTubeNavRefractionDp = 24f
 private const val MeeTubeNavSaturation = 1.5f
-private const val MeeTubeNavTintDark = 0x66121212
-private const val MeeTubeNavTintLight = 0x66FAFAFA
+private val MeeTubeNavTintDark = 0x66121212.toInt()
+private val MeeTubeNavTintLight = 0x66FAFAFA.toInt()
 private val MeeTubeNavFallbackDark = 0xEB121212.toInt()
 private val MeeTubeNavFallbackLight = 0xEBFAFAFA.toInt()
 private const val MeeTubeLensZoom = 1.12f
@@ -147,6 +150,8 @@ internal fun MeeTubeBackdropHost(
     content: @Composable () -> Unit,
 ) {
     val backdrop = remember { MeeTubeBackdrop() }
+    val ground = LocalExecutingTokens.current.background
+    val groundState = rememberUpdatedState(ground)
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -168,6 +173,7 @@ internal fun MeeTubeBackdropHost(
                                     layoutDirection = layoutDirection,
                                     size = IntSize(width, height),
                                 ) {
+                                    drawRect(groundState.value)
                                     this@onDrawWithContent.drawContent()
                                 }
                             }
@@ -349,8 +355,12 @@ private class NavLensController(
         } else {
             frame = LensFrame()
             highlightSuppressed = false
-            popBar(false, reducedMotion)
         }
+        popBar(false, reducedMotion)
+    }
+
+    fun nudge(direction: Int) {
+        jiggle(direction)
     }
 
     fun tap(
@@ -521,20 +531,11 @@ internal fun MeeTubeBottomNavigation(
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     var dragCenterX by remember { mutableStateOf(0f) }
     var hoveredIndex by remember { mutableStateOf<Int?>(null) }
-    val target = dragPosition ?: safeSelected.toFloat()
-    val animatedPosition by animateFloatAsState(
-        targetValue = target,
-        animationSpec = if (reducedMotion || dragPosition != null) {
-            androidx.compose.animation.core.snap()
-        } else {
-            spring(dampingRatio = 0.72f, stiffness = 420f)
-        },
-        label = "navigation-slider",
-    )
-    val sliderPosition = (dragPosition ?: animatedPosition).coerceIn(0f, (count - 1).toFloat())
     val lensSupported = Build.VERSION.SDK_INT >= 33 && !reducedMotion
     EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
-    val indicatorPosition = if (lensSupported) safeSelected.toFloat() else sliderPosition
+    // MeeTube's item background belongs to the selected tab. On older devices (no lens), dragging
+    // still pops the tabs but leaves the pill on the current selection until the tab actually changes.
+    val indicatorPosition = safeSelected.toFloat()
 
     LaunchedEffect(Unit) { controller.reset() }
 
@@ -640,7 +641,13 @@ internal fun MeeTubeBottomNavigation(
                         hoveredIndex = null
                         val from = if (controller.frame.visible) controller.frame.centerX else dragCenterX
                         controller.release(metrics, from, targetIndex, reducedMotion, lensSupported)
-                        if (targetIndex != safeSelected) onSelect(targetIndex)
+                        if (targetIndex != safeSelected) {
+                            if (!reducedMotion) {
+                                val targetX = barPaddingPx + tabWidthPx * (targetIndex + 0.5f)
+                                controller.nudge(if (targetX > from) 1 else -1)
+                            }
+                            onSelect(targetIndex)
+                        }
                     },
                     onDragCancel = {
                         dragPosition = null
@@ -698,6 +705,9 @@ private fun MeeTubePill(
     EvoGeometry.flag("evo-nav-state", "hovered0", hoveredIndex == 0)
     EvoGeometry.flag("evo-nav-state", "hovered2", hoveredIndex == 2)
     val dark = tokens.isDark
+    val darkState = rememberUpdatedState(dark)
+    val pillBoundsState = rememberUpdatedState(pillBounds)
+    val contentColor = if (dark) Color.White else Color.Black
     Box(
         Modifier
             .fillMaxSize()
@@ -714,6 +724,8 @@ private fun MeeTubePill(
                 )
                 onDrawWithContent {
                     val native = drawContext.canvas.nativeCanvas
+                    val currentDark = darkState.value
+                    val currentBounds = pillBoundsState.value
                     if (native.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31 && effect != null) {
                         val recorded = runCatching {
                             layer.record(
@@ -724,10 +736,10 @@ private fun MeeTubePill(
                                 clipPath(path) {
                                     this@onDrawWithContent.drawPillBackdrop(
                                         backdrop = backdrop,
-                                        bounds = pillBounds,
+                                        bounds = currentBounds,
                                         effect = effect,
                                         crop = cropLayer,
-                                        dark = dark,
+                                        dark = currentDark,
                                         fallback = false,
                                     )
                                     drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
@@ -739,10 +751,10 @@ private fun MeeTubePill(
                             clipPath(path) {
                                 this@onDrawWithContent.drawPillBackdrop(
                                     backdrop,
-                                    pillBounds,
+                                    currentBounds,
                                     null,
                                     cropLayer,
-                                    dark,
+                                    currentDark,
                                     fallback = true,
                                 )
                                 drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
@@ -751,7 +763,14 @@ private fun MeeTubePill(
                         }
                     } else {
                         clipPath(path) {
-                            this@onDrawWithContent.drawPillBackdrop(backdrop, pillBounds, null, cropLayer, dark, fallback = true)
+                            this@onDrawWithContent.drawPillBackdrop(
+                                backdrop,
+                                currentBounds,
+                                null,
+                                cropLayer,
+                                currentDark,
+                                fallback = true,
+                            )
                             drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
                             this@onDrawWithContent.drawContent()
                         }
@@ -773,8 +792,9 @@ private fun MeeTubePill(
                         .evoGeometry("evo-nav-indicator")
                         .drawWithCache {
                             onDrawWithContent {
-                                val fill = if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)
-                                val rim = if (dark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.20f)
+                                val currentDark = darkState.value
+                                val fill = if (currentDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)
+                                val rim = if (currentDark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.20f)
                                 drawRoundRect(
                                     color = fill,
                                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f),
@@ -841,13 +861,16 @@ private fun MeeTubePill(
                         Icon(
                             destination.icon,
                             contentDescription = null,
-                            tint = tokens.textPrimary,
+                            tint = contentColor,
                             modifier = Modifier.size(24.dp),
                         )
                         Text(
                             destination.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.textPrimary,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = contentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             onTextLayout = { result ->
@@ -915,18 +938,20 @@ private fun pillEffect(
     if (Build.VERSION.SDK_INT < 33 || width <= 0f || height <= 0f) {
         frost
     } else {
-        val shader = RuntimeShader(LIQUID_REFRACTION_AGSL)
-        val bend = MeeTubeNavRefractionDp * density
-        shader.setFloatUniform("size", width, height)
-        shader.setFloatUniform("radius", min(radius, min(width, height) / 2f))
-        shader.setFloatUniform("band", bend)
-        shader.setFloatUniform("amount", -bend)
-        shader.setFloatUniform("depth", 1f)
-        shader.setFloatUniform("dispersion", 1f)
-        RenderEffect.createChainEffect(
-            RenderEffect.createRuntimeShaderEffect(shader, "content"),
-            frost,
-        )
+        runCatching {
+            val shader = RuntimeShader(LIQUID_REFRACTION_AGSL)
+            val bend = MeeTubeNavRefractionDp * density
+            shader.setFloatUniform("size", width, height)
+            shader.setFloatUniform("radius", min(radius, min(width, height) / 2f))
+            shader.setFloatUniform("band", bend)
+            shader.setFloatUniform("amount", -bend)
+            shader.setFloatUniform("depthEffect", 1f)
+            shader.setFloatUniform("dispersion", 1f)
+            RenderEffect.createChainEffect(
+                RenderEffect.createRuntimeShaderEffect(shader, "content"),
+                frost,
+            )
+        }.getOrDefault(frost)
     }
 }.getOrNull()?.asComposeRenderEffect()
 
@@ -943,19 +968,31 @@ private fun MeeTubeLens(
     dark: Boolean,
 ) {
     val density = LocalDensity.current.density
+    val frameState = rememberUpdatedState(frame)
+    val barLayerState = rememberUpdatedState(barLayer)
+    val pillBoundsState = rememberUpdatedState(pillBounds)
+    val barScaleXState = rememberUpdatedState(barScaleX)
+    val barScaleYState = rememberUpdatedState(barScaleY)
+    val barTranslationXState = rememberUpdatedState(barTranslationX)
+    val darkState = rememberUpdatedState(dark)
     val baseWidthDp = (frame.width / density).dp
     val baseHeightDp = (frame.height / density).dp
-    val baseLeft = barTranslationX + metrics.pillWidth / 2f +
-        (frame.centerX - metrics.pillWidth / 2f) * barScaleX - frame.width / 2f
-    val baseTop = metrics.pillHeight / 2f + (frame.centerY - metrics.pillHeight / 2f) * barScaleY - frame.height / 2f
     Box(
         Modifier
-            .offset { IntOffset(baseLeft.roundToInt(), baseTop.roundToInt()) }
-            .size(baseWidthDp, baseHeightDp)
+            .offset {
+                val current = frameState.value
+                val left = barTranslationXState.value + metrics.pillWidth / 2f +
+                    (current.centerX - metrics.pillWidth / 2f) * barScaleXState.value - current.width / 2f
+                val top = metrics.pillHeight / 2f +
+                    (current.centerY - metrics.pillHeight / 2f) * barScaleYState.value - current.height / 2f
+                IntOffset(left.roundToInt(), top.roundToInt())
+            }
+            .requiredSize(baseWidthDp, baseHeightDp)
             .graphicsLayer {
-                scaleX = frame.scaleX
-                scaleY = frame.scaleY
-                alpha = frame.alpha
+                val current = frameState.value
+                scaleX = current.scaleX
+                scaleY = current.scaleY
+                alpha = current.alpha
             }
             .evoGeometry("evo-nav-lens")
             .drawWithCache {
@@ -998,12 +1035,17 @@ private fun MeeTubeLens(
                 )
                 onDrawWithContent {
                     val native = drawContext.canvas.nativeCanvas
-                    val frost = if (dark) {
+                    val current = frameState.value
+                    val currentBarLayer = barLayerState.value
+                    val currentBounds = pillBoundsState.value
+                    val currentBarScaleX = barScaleXState.value
+                    val currentBarScaleY = barScaleYState.value
+                    val frost = if (darkState.value) {
                         Color.White.copy(alpha = MeeTubeLensFrost)
                     } else {
                         Color.Black.copy(alpha = MeeTubeLensFrost)
                     }
-                    if (Build.VERSION.SDK_INT >= 33 && native.isHardwareAccelerated && barLayer != null && pillBounds != null) {
+                    if (Build.VERSION.SDK_INT >= 33 && native.isHardwareAccelerated && currentBarLayer != null && currentBounds != null) {
                         val recorded = runCatching {
                             layer.renderEffect = effect
                             layer.record(
@@ -1011,23 +1053,23 @@ private fun MeeTubeLens(
                                 layoutDirection = layoutDirection,
                                 size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                             ) {
-                                val sx = frame.magnify * barScaleX / frame.scaleX.coerceAtLeast(0.01f)
-                                val sy = frame.magnify * barScaleY / frame.scaleY.coerceAtLeast(0.01f)
+                                val sx = current.magnify * currentBarScaleX / current.scaleX.coerceAtLeast(0.01f)
+                                val sy = current.magnify * currentBarScaleY / current.scaleY.coerceAtLeast(0.01f)
                                 drawContext.canvas.save()
                                 drawContext.canvas.translate(size.width / 2f, size.height / 2f)
                                 drawContext.canvas.scale(sx, sy)
-                                drawContext.canvas.translate(-frame.centerX, -frame.centerY)
+                                drawContext.canvas.translate(-current.centerX, -current.centerY)
                                 if (backdrop?.layer != null) {
                                     drawContext.canvas.save()
                                     drawContext.canvas.translate(
-                                        backdrop.originInRoot.x - pillBounds.left,
-                                        backdrop.originInRoot.y - pillBounds.top,
+                                        backdrop.originInRoot.x - currentBounds.left,
+                                        backdrop.originInRoot.y - currentBounds.top,
                                     )
                                     drawLayer(backdrop.layer!!)
                                     drawContext.canvas.restore()
                                 }
                                 clipPath(barPath) {
-                                    drawLayer(barLayer)
+                                    drawLayer(currentBarLayer)
                                 }
                                 drawContext.canvas.restore()
                             }
@@ -1063,21 +1105,21 @@ private fun MeeTubeLens(
     )
 }
 
-private fun lensRimPaint(width: Float, height: Float, density: Float): NativePaint {
+private fun lensRimPaint(width: Float, height: Float, density: Float): NativePaint? = runCatching {
     val shader = RuntimeShader(LENS_HIGHLIGHT_AGSL)
     shader.setColorUniform("color", 0x80FFFFFF.toInt())
     shader.setFloatUniform("size", width, height)
     shader.setFloatUniform("radius", min(width, height) / 2f)
     shader.setFloatUniform("angle", (Math.PI / 4.0).toFloat())
     shader.setFloatUniform("falloff", 1f)
-    return NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+    NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
         style = NativePaint.Style.STROKE
         strokeWidth = density
         this.shader = shader
         maskFilter = BlurMaskFilter(0.25f * density, BlurMaskFilter.Blur.NORMAL)
         blendMode = android.graphics.BlendMode.PLUS
     }
-}
+}.getOrNull()
 
 private fun lensEffect(
     width: Float,
@@ -1091,7 +1133,7 @@ private fun lensEffect(
     shader.setFloatUniform("radius", radius)
     shader.setFloatUniform("band", bend)
     shader.setFloatUniform("amount", -bend)
-    shader.setFloatUniform("depth", 1f)
+    shader.setFloatUniform("depthEffect", 1f)
     shader.setFloatUniform("dispersion", 1f)
     RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
 }.getOrNull()
@@ -1135,7 +1177,7 @@ uniform float2 size;
 uniform float radius;
 uniform float band;
 uniform float amount;
-uniform float depth;
+uniform float depthEffect;
 uniform float dispersion;
 
 half4 main(float2 coord) {
@@ -1150,13 +1192,13 @@ half4 main(float2 coord) {
     float profile = 1.0 - sqrt(max(0.0, 1.0 - x * x));
     float reach = profile * amount;
     float normalRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
-    float2 normal = normalize(
+    float2 surfaceNormal = normalize(
         liquidNormal(centered, halfSize, normalRadius) +
-        depth * normalize(centered + float2(0.001, 0.001))
+        depthEffect * normalize(centered + float2(0.001, 0.001))
     );
-    float2 refracted = coord + reach * normal;
+    float2 refracted = coord + reach * surfaceNormal;
     float dispersionAmount = dispersion * ((centered.x * centered.y) / (halfSize.x * halfSize.y));
-    float2 spectral = reach * normal * dispersionAmount;
+    float2 spectral = reach * surfaceNormal * dispersionAmount;
 
     half4 result = half4(0.0);
     half4 sampleColor;
@@ -1207,9 +1249,9 @@ half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
     float2 centered = coord - halfSize;
     float normalRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
-    float2 normal = liquidNormal(centered, halfSize, normalRadius);
+    float2 surfaceNormal = liquidNormal(centered, halfSize, normalRadius);
     float2 lightDirection = float2(cos(angle), sin(angle));
-    float light = pow(abs(dot(normal, lightDirection)), falloff);
+    float light = pow(abs(dot(surfaceNormal, lightDirection)), falloff);
     return color * light;
 }
 """

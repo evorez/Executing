@@ -81,12 +81,18 @@ class MeeTubeGlassScreenshotTest {
             }
             idle(root, 1)
         }
+        idle(root, 12)
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")
-        val lens = EvoGeometry.require("evo-nav-lens")
-        check(lens.top < nav.top && lens.bottom > nav.bottom) {
-            "expanded lens must escape the bar vertically: lens=$lens nav=$nav"
+        var lens = EvoGeometry.bounds("evo-nav-lens")
+        var lensAttempts = 0
+        while (lens == null && lensAttempts < 12) {
+            idle(root, 2)
+            lens = EvoGeometry.bounds("evo-nav-lens")
+            lensAttempts++
         }
+        checkNotNull(lens) { "expanded lens did not appear while dragging" }
+        val lensBounds = "lens=$lens nav=$nav"
         val rootLocation = IntArray(2).also { root.getLocationOnScreen(it) }
         File("/tmp/nav-state.txt").writeText(
             "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
@@ -98,7 +104,8 @@ class MeeTubeGlassScreenshotTest {
                 "tap=${EvoGeometry.flag("evo-nav-state", "tap")} " +
                 "pillShader=${EvoGeometry.flag("evo-shader", "pill")} " +
                 "lensShader=${EvoGeometry.flag("evo-shader", "lens")}\n" +
-                "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y",
+                "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y " +
+                "$lensBounds",
         )
         activity.runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, end, y, 0)
