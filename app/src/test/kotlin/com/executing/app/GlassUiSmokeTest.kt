@@ -47,6 +47,14 @@ private object GlassSmokeHarness {
             // Exercise the complete draw path, including software-safe glass fallbacks.
             content.draw(android.graphics.Canvas(bitmap))
             val backgroundPixel = bitmap.getPixel(2, 2)
+            val storedAtDraw = runBlocking { container.uiSettings.current() }
+            println(
+                "GLASS_SMOKE theme=${visual.theme} stored=${storedAtDraw.theme} " +
+                    "rgb=${android.graphics.Color.red(backgroundPixel)}," +
+                    "${android.graphics.Color.green(backgroundPixel)}," +
+                    "${android.graphics.Color.blue(backgroundPixel)} " +
+                    "size=${content.width}x${content.height}",
+            )
             if (visual.theme == UiTheme.LIGHT) {
                 assertTrue(android.graphics.Color.red(backgroundPixel) > 200)
                 assertTrue(android.graphics.Color.green(backgroundPixel) > 200)
