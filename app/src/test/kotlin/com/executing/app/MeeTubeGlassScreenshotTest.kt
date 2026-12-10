@@ -5,6 +5,7 @@ package com.executing.app
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.PixelCopy
@@ -36,6 +37,7 @@ class MeeTubeGlassScreenshotTest {
     @Test
     fun captureRestingAndDraggingGlass() {
         val app = RuntimeEnvironment.getApplication() as ExecutingApplication
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         val (container, stored) = EvorezSmokeHarness.seed()
         val visual = UiSettings(theme = UiTheme.EVOREZ_DARK, fontScale = 1f)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
@@ -85,7 +87,11 @@ class MeeTubeGlassScreenshotTest {
         File("/tmp/nav-state.txt").writeText(
             "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
                 "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
-                "lit2=${EvoGeometry.flag("evo-nav-2", "lit")}\n" +
+                "lit2=${EvoGeometry.flag("evo-nav-2", "lit")} " +
+                "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
+                "track=${EvoGeometry.flag("evo-nav-state", "track")} " +
+                "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
+                "tap=${EvoGeometry.flag("evo-nav-state", "tap")}\n" +
                 "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y",
         )
         activity.runOnUiThread {

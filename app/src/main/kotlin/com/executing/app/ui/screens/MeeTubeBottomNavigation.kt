@@ -512,6 +512,8 @@ internal fun MeeTubeBottomNavigation(
     )
     val sliderPosition = (dragPosition ?: animatedPosition).coerceIn(0f, (count - 1).toFloat())
     val lensSupported = Build.VERSION.SDK_INT >= 33 && !reducedMotion
+    EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
+    EvoGeometry.flag("evo-nav-state", "track", trackWidthPx > 0)
     val indicatorPosition = if (lensSupported) safeSelected.toFloat() else sliderPosition
 
     LaunchedEffect(Unit) { controller.reset() }
@@ -577,10 +579,12 @@ internal fun MeeTubeBottomNavigation(
                     hoveredIndex = hoveredIndex,
                     tabWidth = tabWidth,
                     onSelect = { index ->
+                        EvoGeometry.flag("evo-nav-state", "tap", true)
                         controller.tap(metrics, safeSelected, index, reducedMotion, lensSupported)
                         onSelect(index)
                     },
                     onDragStart = { x ->
+                        EvoGeometry.flag("evo-nav-state", "dragStart", true)
                         if (trackWidthPx > 0) {
                             val position = navigationPositionForX(x, trackWidthPx / count.toFloat(), count)
                             dragPosition = position
