@@ -45,8 +45,8 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 w: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/MainActivity.kt:157:26 'fun setDeviceCredentialAllowed(p0: Boolean): BiometricPrompt.PromptInfo.Builder' is deprecated. Deprecated in Java.
 
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:processDebugJavaRes
 > Task :app:kspDebugUnitTestKotlin
 > Task :app:dexBuilderDebug
@@ -62,12 +62,12 @@ w: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executin
 > Task :app:testDebugUnitTest
 
 MeeTubeGlassScreenshotTest > captureRestingAndDraggingGlass FAILED
-    java.lang.IllegalStateException at MeeTubeGlassScreenshotTest.kt:94
+    java.lang.IllegalStateException at MeeTubeGlassScreenshotTest.kt:92
 
 80 tests completed, 1 failed
 
 > Task :app:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796923758544.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796923936187.json
 
 FAILURE: Build failed with an exception.
 
@@ -78,5 +78,5 @@ Execution failed for task ':app:testDebugUnitTest'.
 * Try:
 > Run with --scan to get full insights.
 
-BUILD FAILED in 2m 25s
+BUILD FAILED in 2m 16s
 46 actionable tasks: 29 executed, 17 from cache
