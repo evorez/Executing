@@ -85,14 +85,14 @@ class MeeTubeGlassScreenshotTest {
                         Modifier
                             .align(Alignment.TopStart)
                             .size(100.dp, 68.dp)
-                            .evoGeometry("diag-container"),
+                            .evoGeometry("diag-container", clipBounds = false),
                     ) {
                         Box(Modifier.fillMaxSize())
                         Box(
                             Modifier
                                 .offset(y = (-3).dp)
                                 .requiredSize(20.dp, 74.dp)
-                                .evoGeometry("diag-lens"),
+                                .evoGeometry("diag-lens", clipBounds = false),
                         )
                     }
                     MeeTubeBackdropHost(
@@ -198,7 +198,9 @@ class MeeTubeGlassScreenshotTest {
         val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $extended" }
         File("/tmp/nav-state.txt").appendText(" liveLens=$liveLens nav=$nav")
         check(liveLens.top < nav.top && liveLens.bottom > nav.bottom) {
-            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav container=$container layout=$layoutValues metrics=$metricValues"
+            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav " +
+                "container=$container layout=$layoutValues metrics=$metricValues " +
+                "diag=$diagContainer/$diagLens"
         }
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")

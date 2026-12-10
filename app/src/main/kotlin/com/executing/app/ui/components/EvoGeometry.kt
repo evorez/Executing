@@ -40,6 +40,7 @@ object EvoGeometry {
 }
 
 /** Records layout geometry without altering drawing, hit testing or semantics. */
-fun Modifier.evoGeometry(id: String): Modifier = onGloballyPositioned { coordinates ->
-    EvoGeometry.record(id, coordinates.boundsInWindow())
-}
+fun Modifier.evoGeometry(id: String, clipBounds: Boolean = true): Modifier =
+    onGloballyPositioned { coordinates ->
+        EvoGeometry.record(id, coordinates.boundsInWindow(clipBounds))
+    }

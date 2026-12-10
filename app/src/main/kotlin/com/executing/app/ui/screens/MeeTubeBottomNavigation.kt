@@ -549,7 +549,7 @@ internal fun MeeTubeBottomNavigation(
                 .widthIn(max = MeeTubeNavMaxWidthDp.dp)
                 .fillMaxWidth()
                 .height(MeeTubeNavOuterHeightDp.dp)
-                .evoGeometry("evo-bar-container")
+                .evoGeometry("evo-bar-container", clipBounds = false)
                 .semantics { contentDescription = "Primary navigation" },
         ) {
             val innerWidth = (maxWidth - (MeeTubeNavPaddingDp * 2).dp).coerceAtLeast(0.dp)
@@ -1004,7 +1004,7 @@ private fun MeeTubeLens(
                 scaleY = current.scaleY
                 alpha = current.alpha
             }
-            .evoGeometry("evo-nav-lens")
+            .evoGeometry("evo-nav-lens", clipBounds = false)
             .drawWithCache {
                 val layer = obtainGraphicsLayer()
                 val effect = if (Build.VERSION.SDK_INT >= 33) {
