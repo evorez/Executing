@@ -13,11 +13,29 @@ import android.view.PixelCopy
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.unit.dp
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.ui.components.EvoGeometry
-import com.executing.app.ui.screens.ExecutingRoot
+import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.screens.EvoBottomNavigation
+import com.executing.app.ui.screens.EvoDestination
+import com.executing.app.ui.screens.MeeTubeBackdropHost
 import com.executing.app.ui.theme.ExecutingTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,20 +57,49 @@ class MeeTubeGlassScreenshotTest {
     fun captureRestingAndDraggingGlass() {
         val app = RuntimeEnvironment.getApplication() as ExecutingApplication
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        val (container, stored) = EvorezSmokeHarness.seed()
         val visual = UiSettings(theme = UiTheme.EVOREZ_DARK, fontScale = 1f)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         activity.setContent {
             ExecutingTheme(uiSettings = visual) {
-                ExecutingRoot(
-                    container = container,
-                    settings = stored,
-                    onExport = {},
-                    onImport = {},
-                    onRequestNotificationPermission = {},
-                    uiSettings = visual,
-                )
+                var selected by remember { mutableStateOf(0) }
+                val destinations = remember {
+                    listOf(
+                        EvoDestination("Today", LucideIcons.House),
+                        EvoDestination("Habits", LucideIcons.ListChecks),
+                        EvoDestination("Trackers", LucideIcons.ChartNoAxesColumnIncreasing),
+                        EvoDestination("Review", LucideIcons.CalendarDays),
+                    )
+                }
+                Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
+                    MeeTubeBackdropHost(
+                        floating = {
+                            EvoBottomNavigation(
+                                destinations = destinations,
+                                selected = selected,
+                                onSelect = { selected = it },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        },
+                    ) {
+                        Column(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .padding(bottom = 88.dp),
+                        ) {
+                            repeat(3) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(20.dp)
+                                        .background(if (it == 1) Color(0xFF3977C3) else Color(0xFFE3E3E3)),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
         val root = activity.findViewById<View>(android.R.id.content)
