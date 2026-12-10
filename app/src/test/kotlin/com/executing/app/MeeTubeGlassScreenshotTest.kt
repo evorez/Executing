@@ -1,0 +1,139 @@
+package com.executing.app
+
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.PixelCopy
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.ui.node.RootForTest
+import com.executing.app.core.UiSettings
+import com.executing.app.core.UiTheme
+import com.executing.app.ui.components.EvoGeometry
+import com.executing.app.ui.screens.ExecutingRoot
+import com.executing.app.ui.theme.ExecutingTheme
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@RunWith(org.robolectric.RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MeeTubeGlassScreenshotTest {
+    @Test
+    fun captureRestingAndDraggingGlass() {
+        val app = RuntimeEnvironment.getApplication() as ExecutingApplication
+        val (container, stored) = EvorezSmokeHarness.seed()
+        val visual = UiSettings(theme = UiTheme.EVOREZ_DARK, fontScale = 1f)
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
+        activity.setContent {
+            ExecutingTheme(uiSettings = visual) {
+                ExecutingRoot(
+                    container = container,
+                    settings = stored,
+                    onExport = {},
+                    onImport = {},
+                    onRequestNotificationPermission = {},
+                    uiSettings = visual,
+                )
+            }
+        }
+        val root = activity.findViewById<View>(android.R.id.content)
+        idle(root, 12)
+        capture(activity, root, "nav-rest.png")
+        val nav = EvoGeometry.require("evo-bottom-nav")
+        val from = EvoGeometry.require("evo-nav-0")
+        val to = EvoGeometry.require("evo-nav-2")
+        val y = (from.top + from.bottom) / 2f
+        var time = SystemClock.uptimeMillis()
+        activity.runOnUiThread {
+            val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, (from.left + from.right) / 2f, y, 0)
+            root.dispatchTouchEvent(down)
+            down.recycle()
+        }
+        idle(root, 2)
+        val start = (from.left + from.right) / 2f
+        val end = (to.left + to.right) / 2f
+        repeat(8) { step ->
+            time += 16L
+            val x = start + (end - start) * (step + 1) / 8f
+            activity.runOnUiThread {
+                val move = MotionEvent.obtain(time, time, MotionEvent.ACTION_MOVE, x, y, 0)
+                root.dispatchTouchEvent(move)
+                move.recycle()
+            }
+            idle(root, 1)
+        }
+        capture(activity, root, "nav-drag.png")
+        activity.runOnUiThread {
+            val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, end, y, 0)
+            root.dispatchTouchEvent(up)
+            up.recycle()
+        }
+        idle(root, 12)
+        controller.pause().stop().destroy()
+    }
+
+    private fun idle(root: View, steps: Int) {
+        repeat(steps) {
+            shadowOf(Looper.getMainLooper()).idleFor(30, TimeUnit.MILLISECONDS)
+            findRoot(root)?.measureAndLayoutForTest()
+            Thread.sleep(2)
+        }
+    }
+
+    private fun findRoot(view: View): RootForTest? {
+        if (view is RootForTest) return view
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findRoot(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun capture(activity: ComponentActivity, root: View, name: String) {
+        val file = File(name)
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        val latch = CountDownLatch(1)
+        var status = -1
+        activity.runOnUiThread {
+            PixelCopy.request(
+                activity.window,
+                bitmap,
+                { result ->
+                    status = result
+                    latch.countDown()
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        }
+        repeat(30) {
+            if (latch.count == 0L) return@repeat
+            shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
+        }
+        latch.await(100, TimeUnit.MILLISECONDS)
+        if (status == PixelCopy.SUCCESS) {
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } else {
+            // Keep a geometry fallback even when the host cannot expose a hardware frame.
+            root.draw(android.graphics.Canvas(bitmap))
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            FileOutputStream(File(name.replace(".png", "-pixelcopy-status.txt"))).use {
+                it.write("PixelCopy status $status".toByteArray())
+            }
+        }
+    }
+}

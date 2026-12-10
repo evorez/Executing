@@ -45,6 +45,15 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
+      - name: Upload navigation screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: navigation-screenshots
+          path: |
+            nav-*.png
+            nav-*.txt
+          if-no-files-found: ignore
       - name: Publish failure log for remote diagnosis
         if: failure()
         env:
