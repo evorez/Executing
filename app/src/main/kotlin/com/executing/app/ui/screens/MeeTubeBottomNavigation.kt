@@ -276,6 +276,8 @@ private class NavLensController(
         private set
     var highlightSuppressed by mutableStateOf(false)
         private set
+    val isDragging: Boolean
+        get() = dragging
 
     private var lensJob: Job? = null
     private var motionJob: Job? = null
@@ -615,6 +617,7 @@ internal fun MeeTubeBottomNavigation(
                     },
                     onDragStart = { x ->
                         EvoGeometry.flag("evo-nav-state", "dragStart", true)
+                        EvoGeometry.flag("evo-nav-state", "dragTabWidth", tabWidthPx > 0f)
                         if (tabWidthPx > 0f) {
                             val position = navigationPositionForX(x, tabWidthPx, count)
                             dragPosition = position
@@ -622,9 +625,12 @@ internal fun MeeTubeBottomNavigation(
                             val center = barPaddingPx + (position + 0.5f) * tabWidthPx
                             dragCenterX = center
                             controller.dragStart(metrics, center, reducedMotion, lensSupported)
+                            EvoGeometry.flag("evo-nav-state", "lensAfterStart", controller.frame.visible)
+                            EvoGeometry.flag("evo-nav-state", "draggingAfterStart", controller.isDragging)
                         }
                     },
                     onDrag = { _, dragAmount ->
+                        EvoGeometry.flag("evo-nav-state", "dragMove", true)
                         if (tabWidthPx > 0f) {
                             val position = ((dragPosition ?: safeSelected.toFloat()) + dragAmount / tabWidthPx)
                                 .coerceIn(0f, (count - 1).toFloat())
@@ -636,6 +642,7 @@ internal fun MeeTubeBottomNavigation(
                         }
                     },
                     onDragEnd = {
+                        EvoGeometry.flag("evo-nav-state", "dragEnd", true)
                         val targetIndex = navigationTargetForPosition(dragPosition ?: safeSelected.toFloat(), count)
                         dragPosition = null
                         hoveredIndex = null
@@ -650,6 +657,7 @@ internal fun MeeTubeBottomNavigation(
                         }
                     },
                     onDragCancel = {
+                        EvoGeometry.flag("evo-nav-state", "dragCancel", true)
                         dragPosition = null
                         hoveredIndex = null
                         val from = if (controller.frame.visible) controller.frame.centerX else dragCenterX

@@ -66,7 +66,7 @@ class MeeTubeGlassScreenshotTest {
         var time = SystemClock.uptimeMillis()
         activity.runOnUiThread {
             val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, (from.left + from.right) / 2f, y, 0)
-            root.dispatchTouchEvent(down)
+            activity.dispatchTouchEvent(down)
             down.recycle()
         }
         idle(root, 2)
@@ -77,7 +77,7 @@ class MeeTubeGlassScreenshotTest {
             val x = start + (end - start) * (step + 1) / 8f
             activity.runOnUiThread {
                 val move = MotionEvent.obtain(time, time, MotionEvent.ACTION_MOVE, x, y, 0)
-                root.dispatchTouchEvent(move)
+                activity.dispatchTouchEvent(move)
                 move.recycle()
             }
             idle(root, 1)
@@ -93,6 +93,12 @@ class MeeTubeGlassScreenshotTest {
         val diagnostics = "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
             "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
             "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
+            "tabWidth=${EvoGeometry.flag("evo-nav-state", "dragTabWidth")} " +
+            "afterStart=${EvoGeometry.flag("evo-nav-state", "lensAfterStart")} " +
+            "dragging=${EvoGeometry.flag("evo-nav-state", "draggingAfterStart")} " +
+            "move=${EvoGeometry.flag("evo-nav-state", "dragMove")} " +
+            "end=${EvoGeometry.flag("evo-nav-state", "dragEnd")} " +
+            "cancel=${EvoGeometry.flag("evo-nav-state", "dragCancel")} " +
             "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
             "sdk=${Build.VERSION.SDK_INT}"
         File("/tmp/nav-state.txt").writeText(diagnostics)
@@ -119,7 +125,7 @@ class MeeTubeGlassScreenshotTest {
         )
         activity.runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, end, y, 0)
-            root.dispatchTouchEvent(up)
+            activity.dispatchTouchEvent(up)
             up.recycle()
         }
         idle(root, 12)
@@ -128,13 +134,13 @@ class MeeTubeGlassScreenshotTest {
         val tapY = (tapTarget.top + tapTarget.bottom) / 2f
         activity.runOnUiThread {
             val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, tapX, tapY, 0)
-            root.dispatchTouchEvent(down)
+            activity.dispatchTouchEvent(down)
             down.recycle()
         }
         idle(root, 2)
         activity.runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, tapX, tapY, 0)
-            root.dispatchTouchEvent(up)
+            activity.dispatchTouchEvent(up)
             up.recycle()
         }
         idle(root, 12)
