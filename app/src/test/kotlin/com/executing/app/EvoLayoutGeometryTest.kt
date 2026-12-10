@@ -208,9 +208,17 @@ class EvoLayoutGeometryTest {
         val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
         try {
             awaitGeometry("evo-header-action")
+            val preservedChrome = setOf(
+                "evo-bottom-nav",
+                "evo-nav-indicator",
+                "evo-nav-0",
+                "evo-nav-1",
+                "evo-nav-2",
+                "evo-nav-3",
+            )
             val homeNav = EvoGeometry.require("evo-bottom-nav")
             val settings = EvoGeometry.require("evo-header-action")
-            EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
+            EvoGeometry.reset(preserveIds = preservedChrome)
             tap(
                 activity.get(),
                 root,
@@ -223,7 +231,7 @@ class EvoLayoutGeometryTest {
             activity.get().runOnUiThread {
                 activity.get().onBackPressedDispatcher.onBackPressed()
             }
-            EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
+            EvoGeometry.reset(preserveIds = preservedChrome)
             idle(12)
             awaitGeometry("home-greeting")
             assertStableFloatingNav(homeNav, "Settings Back")
@@ -232,13 +240,13 @@ class EvoLayoutGeometryTest {
                 val destination = EvoGeometry.require("evo-nav-$tab")
                 val x = (destination.left + destination.right) / 2f
                 val y = (destination.top + destination.bottom) / 2f
-                EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
+                EvoGeometry.reset(preserveIds = preservedChrome)
                 tap(activity.get(), root, x, y)
                 awaitGeometry(marker)
                 activity.get().runOnUiThread {
                     activity.get().onBackPressedDispatcher.onBackPressed()
                 }
-                EvoGeometry.reset(preserveIds = setOf("evo-bottom-nav"))
+                EvoGeometry.reset(preserveIds = preservedChrome)
                 idle(12)
                 awaitGeometry("home-greeting")
                 assertStableFloatingNav(homeNav, "tab $tab Back")
