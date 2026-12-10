@@ -43,6 +43,18 @@ jobs:
         run: chmod +x ./gradlew
       - name: Unit tests and debug APK
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Capture failing test log
+        if: failure()
+        run: |
+          ./gradlew --no-daemon --console=plain testDebugUnitTest > ci-build-debug.log 2>&1 || true
+          mkdir -p ci-test-results
+          cp app/build/test-results/testDebugUnitTest/*.xml ci-test-results/ 2>/dev/null || true
+          git config user.name "CI Debug"
+          git config user.email "ci@example.invalid"
+          git add -f ci-build-debug.log ci-test-results
+          git commit -m "CI debug log [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}" || true
       - name: Publish signed debug APK release asset
         env:
           GH_TOKEN: ${{ github.token }}
