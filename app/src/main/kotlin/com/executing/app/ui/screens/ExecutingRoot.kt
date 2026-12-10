@@ -99,6 +99,7 @@ fun ExecutingRoot(
     val visual = uiSettings ?: UiSettings()
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(0, 3)) }
     var customizeOpen by rememberSaveable(initialCustomizeOpen) { mutableStateOf(initialCustomizeOpen) }
+    var settingsTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarOpen by rememberSaveable(initialCalendarOpen) { mutableStateOf(initialCalendarOpen) }
     var calendarMonth by remember { mutableStateOf(YearMonth.now()) }
     var spreadRightTab by rememberSaveable { mutableStateOf(0) }
@@ -136,6 +137,7 @@ fun ExecutingRoot(
     fun goHome() {
         customizeOpen = false
         calendarOpen = false
+        settingsTitle = null
         tab = 0
     }
 
@@ -154,7 +156,7 @@ fun ExecutingRoot(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 when {
-                    customizeOpen -> EvoSettingsTopBar(onBack = ::goHome)
+                    customizeOpen -> EvoSettingsTopBar(onBack = ::goHome, title = settingsTitle ?: "Settings")
                     calendarOpen -> EvoCalendarTopBar(
                         onBack = ::goHome,
                         onSettings = {
@@ -203,6 +205,7 @@ fun ExecutingRoot(
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         modifier = Modifier.fillMaxSize(),
                         standalone = true,
+                        onTitleChange = { settingsTitle = it },
                     )
                 } else if (calendarOpen) {
                     CalendarScreen(
@@ -332,6 +335,7 @@ fun ExecutingRoot(
                 onSelect = { destination ->
                     customizeOpen = false
                     calendarOpen = false
+                    settingsTitle = null
                     tab = destination
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),

@@ -247,6 +247,7 @@ fun EvoCalendarTopBar(
 fun EvoSettingsTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "Settings",
 ) {
     val tokens = LocalExecutingTokens.current
     Column(
@@ -260,7 +261,7 @@ fun EvoSettingsTopBar(
                 .statusBarsPadding()
                 .height(EvoTokens.TopBarHeight)
                 .evoGeometry("evo-top-bar")
-                .semantics { contentDescription = "Settings top bar" },
+                .semantics { contentDescription = "$title top bar" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.width(EvoTokens.Space4))
@@ -273,7 +274,7 @@ fun EvoSettingsTopBar(
             Spacer(Modifier.width(EvoTokens.Space4))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Settings",
+                    title,
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.textPrimary,
                     maxLines = 1,

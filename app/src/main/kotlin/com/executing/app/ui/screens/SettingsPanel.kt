@@ -85,12 +85,16 @@ fun SettingsPanel(
     onRequestNotificationPermission: () -> Unit,
     modifier: Modifier = Modifier,
     standalone: Boolean = false,
+    onTitleChange: (String?) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val tokens = LocalExecutingTokens.current
     var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT.ordinal) }
     val currentPage = SettingsPage.entries.getOrElse(page) { SettingsPage.ROOT }
+    androidx.compose.runtime.LaunchedEffect(currentPage) {
+        onTitleChange(if (currentPage == SettingsPage.ABOUT) "About EXECUTING" else null)
+    }
     val storedUi by container.uiSettings.settings.collectAsState(initial = null)
     val ui = storedUi ?: UiSettings()
 
@@ -138,7 +142,7 @@ fun SettingsPanel(
             Spacer(Modifier.height(16.dp))
         }
 
-        if (currentPage != SettingsPage.ROOT) {
+        if (currentPage != SettingsPage.ROOT && currentPage != SettingsPage.ABOUT) {
             SettingsDetailHeader(
                 title = currentPage.title,
                 onBack = { page = SettingsPage.ROOT.ordinal },
@@ -281,7 +285,7 @@ fun SettingsPanel(
             SettingsPage.DATA -> SettingsDetailCard {
                 DataSettingsContent(onExport = onExport, onImport = onImport)
             }
-            SettingsPage.ABOUT -> AboutContent(context = context)
+            SettingsPage.ABOUT -> AboutContent(context = context, showTitle = !standalone)
         }
     }
 
@@ -630,13 +634,24 @@ private fun DataSettingsContent(onExport: () -> Unit, onImport: () -> Unit) {
 }
 
 @Composable
-private fun AboutContent(context: android.content.Context) {
+private fun AboutContent(
+    context: android.content.Context,
+    showTitle: Boolean,
+) {
     val tokens = LocalExecutingTokens.current
     var diagnostics by remember { mutableStateOf(LocalDiagnostics.snapshot()) }
     val versionName = remember(context) { appVersion(context) }
     val versionCode = remember(context) { appVersionCode(context) }
 
     Column(Modifier.fillMaxWidth()) {
+        if (showTitle) {
+            Text(
+                "About EXECUTING",
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.textPrimary,
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         EvoLogoMark(Modifier.size(88.dp, 62.dp))
         Spacer(Modifier.height(12.dp))
         ExecutingWordmark()
