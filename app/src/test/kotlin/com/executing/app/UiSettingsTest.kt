@@ -2,9 +2,11 @@ package com.executing.app
 
 import com.executing.app.core.AccentPresets
 import com.executing.app.core.AppFontStyle
+import com.executing.app.core.AppTextSize
 import com.executing.app.core.BackupCodec
 import com.executing.app.core.BackupPayload
 import com.executing.app.core.GlassQuality
+import com.executing.app.core.GlassStyle
 import com.executing.app.core.LedgerJson
 import com.executing.app.core.SettingsSnapshot
 import com.executing.app.core.UiSettings
@@ -100,6 +102,35 @@ class UiSettingsTest {
         assertEquals(GlassQuality.LITE, GlassQuality.automaticCapability(30))
         assertEquals(GlassQuality.FULL, GlassQuality.automaticCapability(31))
         assertEquals(GlassQuality.FULL, GlassQuality.automaticCapability(34))
+    }
+
+    @Test
+    fun glassMasterSwitchOldGlassAndTextRangeResolveConsistently() {
+        val disabled = resolveExecutingTokens(
+            UiSettings(glassEnabled = false, glassQuality = GlassQuality.FULL),
+            effectiveQuality = GlassQuality.FULL,
+            systemDark = true,
+        )
+        assertFalse(disabled.glass.isTranslucent)
+        assertFalse(disabled.glass.realBlur)
+
+        val classic = resolveExecutingTokens(
+            UiSettings(glassStyle = GlassStyle.CLASSIC, glassQuality = GlassQuality.FULL),
+            effectiveQuality = GlassQuality.FULL,
+            systemDark = true,
+        )
+        assertTrue(classic.glass.isTranslucent)
+        assertTrue(classic.glass.classic)
+        assertFalse(classic.glass.realBlur)
+
+        assertEquals(0.5f, AppTextSize.clampScale(0.1f))
+        assertEquals(2f, AppTextSize.clampScale(4f))
+        val largeType = resolveExecutingTokens(
+            UiSettings(fontScale = 2f),
+            effectiveQuality = GlassQuality.FULL,
+            systemDark = true,
+        )
+        assertEquals(2f, largeType.fontScale)
     }
 
     @Test

@@ -88,7 +88,6 @@ fun rememberEffectiveGlassQuality(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val requested = settings?.glassQuality ?: GlassQuality.AUTO
-    val effectsEnabled = settings?.glassEffectsEnabled ?: true
     var resumed by remember { mutableStateOf(true) }
     var detected by remember { mutableStateOf(settings?.autoResolvedQuality ?: GlassQuality.FULL) }
 
@@ -102,12 +101,13 @@ fun rememberEffectiveGlassQuality(
 
     LaunchedEffect(
         settings?.glassQuality,
+        settings?.glassEnabled,
         settings?.glassEffectsEnabled,
         settings?.autoQualityMeasured,
         settings?.autoResolvedQuality,
     ) {
         val current = settings ?: return@LaunchedEffect
-        if (!current.glassEffectsEnabled) {
+        if (!current.glassEnabled || !current.glassEffectsEnabled) {
             detected = GlassQuality.OFF
             return@LaunchedEffect
         }
@@ -157,15 +157,14 @@ fun rememberEffectiveGlassQuality(
         if (result == GlassQuality.LITE) {
             Toast.makeText(
                 context,
-                "Lite glass enabled for smoother performance. You can override it in Customize.",
+                "Lite glass enabled for smoother performance. You can override it in Settings.",
                 Toast.LENGTH_LONG,
             ).show()
         }
     }
     return when {
         settings == null -> GlassQuality.FULL
-        !effectsEnabled -> GlassQuality.OFF
-        requested == GlassQuality.OFF -> GlassQuality.OFF
+        !settings.glassEnabled || !settings.glassEffectsEnabled -> GlassQuality.OFF
         requested != GlassQuality.AUTO -> requested
         settings.autoQualityMeasured -> settings.autoResolvedQuality
         else -> detected

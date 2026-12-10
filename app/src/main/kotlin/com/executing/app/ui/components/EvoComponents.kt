@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
+import com.executing.app.ui.glass.l2Glass
 import com.executing.app.ui.glass.rememberReducedMotion
 import com.executing.app.core.DateLedger
 import com.executing.app.ui.icons.LucideIcons
@@ -68,11 +69,15 @@ fun EvoCard(
     val tokens = LocalExecutingTokens.current
     val shape = RoundedCornerShape(EvoTokens.CardRadius)
     val container = if (elevated) tokens.cardElevated else tokens.card
-    // L7/S6: cards are always opaque and token-coloured. The old translucent
-    // fake-glass path is no longer part of the visible design.
-    val surface = Modifier
-        .background(container, shape)
-        .border(1.dp, tokens.hairline, shape)
+    // The optional old-glass mode restores the original translucent card
+    // treatment. Evorez mode stays crisp and opaque; Glass/Blur off forces opaque.
+    val surface = if (tokens.glass.classic && tokens.glass.isTranslucent) {
+        Modifier.l2Glass(shape = shape, tokens = tokens)
+    } else {
+        Modifier
+            .background(container, shape)
+            .border(1.dp, tokens.hairline, shape)
+    }
     Box(
         modifier = modifier
             .clip(shape)

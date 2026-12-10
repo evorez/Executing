@@ -9,12 +9,12 @@ data class UiSettings(
     val theme: String = UiTheme.EVOREZ_DARK,
     val accentArgb: Long = 0xFFE5252A,
     val glassQuality: String = GlassQuality.AUTO,
-    /**
-     * Master switch for the translucent/blur treatment. Keeping this separate
-     * from [glassQuality] lets the user turn glass off without losing their
-     * selected Blur / Old glass style.
-     */
+    /** Master Glass/Blur switch. Off always resolves to opaque surfaces, including legacy themes. */
+    val glassEnabled: Boolean = true,
+    /** Backward-compatible name for the same master switch. Either false value disables effects. */
     val glassEffectsEnabled: Boolean = true,
+    /** EVOREZ is the current backdrop-lens treatment; CLASSIC restores the old translucent glass. */
+    val glassStyle: String = GlassStyle.EVOREZ,
     val blurRadiusDp: Float = 20f,
     val glassTint: Float = 0.58f,
     val rimBrightness: Float = 0.50f,
@@ -62,6 +62,18 @@ object UiTheme {
     }
 }
 
+object GlassStyle {
+    const val EVOREZ = "EVOREZ"
+    const val CLASSIC = "CLASSIC"
+
+    val choices = listOf(EVOREZ, CLASSIC)
+
+    fun label(value: String): String = when (value) {
+        CLASSIC -> "Old glass"
+        else -> "Evorez glass"
+    }
+}
+
 object GlassQuality {
     const val AUTO = "AUTO"
     const val FULL = "FULL"
@@ -71,8 +83,8 @@ object GlassQuality {
     val choices = listOf(AUTO, FULL, LITE, OFF)
 
     fun label(value: String): String = when (value) {
-        FULL -> "Blur"
-        LITE -> "Old glass"
+        FULL -> "Full"
+        LITE -> "Lite"
         OFF -> "Off"
         else -> "Auto"
     }

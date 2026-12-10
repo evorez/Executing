@@ -54,8 +54,8 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            EvoLogoMark(Modifier.size(72.dp))
-            Spacer(Modifier.height(12.dp))
+            EvoLogoMark(Modifier.size(92.dp, 66.dp))
+            Spacer(Modifier.height(10.dp))
             Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = tokens.textPrimary)
             Spacer(Modifier.height(5.dp))
             Text(

@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -59,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.div
 import com.executing.app.core.DateLedger
 import com.executing.app.core.GlassQuality
 import com.executing.app.core.UiSettings
@@ -66,6 +66,7 @@ import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.EvoBrandTopBar
 import com.executing.app.ui.components.EvoCalendarTopBar
+import com.executing.app.ui.components.EvoSettingsTopBar
 import com.executing.app.ui.components.EvoChipRow
 import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.EvoSegmentedControl
@@ -101,9 +102,8 @@ fun ExecutingRoot(
     val configuration = LocalConfiguration.current
     val isWide = configuration.screenWidthDp > 720
     val visual = uiSettings ?: UiSettings()
-    val quality = when {
-        !visual.glassEffectsEnabled -> GlassQuality.OFF
-        effectiveGlassQuality != null -> effectiveGlassQuality
+    val quality = effectiveGlassQuality ?: when {
+        !visual.glassEnabled || !visual.glassEffectsEnabled -> GlassQuality.OFF
         visual.glassQuality == GlassQuality.AUTO && visual.autoQualityMeasured -> visual.autoResolvedQuality
         visual.glassQuality == GlassQuality.AUTO -> GlassQuality.FULL
         else -> visual.glassQuality
@@ -132,70 +132,75 @@ fun ExecutingRoot(
         )
     }
     val tokens = LocalExecutingTokens.current
-    // The pill belongs to the root, not to an individual destination. It stays
-    // floating across tabs, Calendar and Settings so Back can never swap a dock
-    // for a floating bar.
+    // The floating capsule is permanent chrome: it does not disappear or dock
+    // when Settings/Calendar opens, and its composition survives Back to Home.
     val showBottomNav = !keyboardVisible
 
-    BackHandler(enabled = customizeOpen || calendarOpen || tab != 0) {
-        customizeOpen = false
-        calendarOpen = false
-        tab = 0
-    }
-
-    LaunchedEffect(tab, customizeOpen) {
-        if (customizeOpen) return@LaunchedEffect
+    LaunchedEffect(tab, customizeOpen, calendarOpen) {
+        if (customizeOpen || calendarOpen) return@LaunchedEffect
         when (tab) {
             2 -> spreadRightTab = 0
             3 -> spreadRightTab = 1
         }
     }
 
-    // Capture normal content once and place the navigation in the sibling
-    // floating layer. This keeps real blur available without blurring cards.
+    fun goHome() {
+        customizeOpen = false
+        calendarOpen = false
+        tab = 0
+    }
+
+    // Any non-Home destination returns Home first. Only Home delegates Back to
+    // the activity, so a single Back press can never skip the home ledger.
+    BackHandler(enabled = customizeOpen || calendarOpen || tab != 0) {
+        goHome()
+    }
+
     GlassBackdropHost(
-        captureEnabled = visual.glassEffectsEnabled && quality == GlassQuality.FULL,
+        captureEnabled = tokens.glass.realBlur,
         modifier = modifier,
         content = {
-    Scaffold(
+        // The activity/root already supplies the full window constraints. Keep
+        // the caller's modifier without forcing an extra fill pass here.
+        Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = tokens.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                if (calendarOpen) {
-                    EvoCalendarTopBar(
-                        onBack = {
-                            calendarOpen = false
-                            tab = 0
-                        },
+                when {
+                    customizeOpen -> EvoSettingsTopBar(onBack = ::goHome)
+                    calendarOpen -> EvoCalendarTopBar(
+                        onBack = ::goHome,
                         onSettings = {
                             calendarOpen = false
                             customizeOpen = true
-                            tab = 0
                         },
-                        settingsOpen = customizeOpen,
+                        settingsOpen = false,
                     )
-                } else {
-                    EvoBrandTopBar(
-                        onSettings = { customizeOpen = !customizeOpen },
-                        settingsOpen = customizeOpen,
+                    else -> EvoBrandTopBar(
+                        onSettings = { customizeOpen = true },
+                        settingsOpen = false,
                     )
                 }
             },
             bottomBar = {
-                // Reserve the floating pill's footprint in layout only. The
-                // visible navigation is drawn by GlassBackdropHost.floating.
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
-                        .height(EvoTokens.BottomNavHeight),
-                )
+                // Reserve the floating capsule's footprint without painting a
+                // docked background. This also keeps the pill visible/stable
+                // while navigating to and from Settings.
+                if (showBottomNav) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .height(EvoTokens.FloatingNavReserve),
+                    )
+                } else {
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding())
+                }
             },
         ) { innerPadding ->
-            // Screen pixels start below the reserved top bar and end above
-            // the floating nav's layout reservation.
+            // L1: screen pixels start below the reserved top bar and end above
+            // the docked nav. Scroll views add their own 16dp end clearance.
             Box(
                 Modifier
                     .fillMaxSize()
@@ -204,13 +209,14 @@ fun ExecutingRoot(
                     .evoGeometry("evo-content"),
             ) {
                 if (customizeOpen) {
-                    CustomizeScreen(
-                        settings = visual,
-                        effectiveGlassQuality = quality,
-                        onUpdate = { transform ->
-                            scope.launch { container.uiSettings.update(transform) }
-                        },
+                    SettingsPanel(
+                        settings = settings,
+                        container = container,
+                        onExport = onExport,
+                        onImport = onImport,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
                         modifier = Modifier.fillMaxSize(),
+                        standalone = true,
                     )
                 } else if (calendarOpen) {
                     CalendarScreen(
@@ -333,16 +339,16 @@ fun ExecutingRoot(
                 }
             }
         }
-    },
+        },
         floating = {
             if (showBottomNav) {
                 EvoBottomNavigation(
                     destinations = destinations,
                     selected = tab,
-                    onSelect = {
-                        tab = it
+                    onSelect = { destination ->
                         customizeOpen = false
                         calendarOpen = false
+                        tab = destination
                     },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -537,6 +543,8 @@ private fun EvoBottomNavigation(
                 .semantics { contentDescription = "Primary navigation" },
         ) {
             val tabWidth = maxWidth / count
+            // The indicator is positioned from the same fractional value used
+            // for drag release. It therefore cannot stick to a prior tab.
             Box(
                 Modifier
                     .offset {
@@ -548,7 +556,7 @@ private fun EvoBottomNavigation(
                     .width(tabWidth)
                     .fillMaxHeight()
                     .padding(5.dp)
-                    .background(tokens.accent.copy(alpha = 0.18f), CircleShape)
+                    .background(tokens.accent.copy(alpha = 0.20f), CircleShape)
                     .border(1.dp, tokens.accentText.copy(alpha = 0.82f), CircleShape)
                     .evoGeometry("evo-nav-indicator"),
             )
@@ -582,9 +590,7 @@ private fun EvoBottomNavigation(
                                 dragPosition = null
                                 onSelect(targetIndex)
                             },
-                            onDragCancel = {
-                                dragPosition = null
-                            },
+                            onDragCancel = { dragPosition = null },
                         )
                     },
                 verticalAlignment = Alignment.CenterVertically,

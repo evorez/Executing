@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,10 +49,11 @@ import com.executing.app.core.UiTheme
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.GlassAppearanceControl
+import com.executing.app.ui.components.TextSizeControl
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.NumericFont
-import kotlin.math.roundToInt
 
 @Composable
 fun CustomizeScreen(
@@ -91,27 +91,16 @@ fun CustomizeScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            com.executing.app.ui.components.EvoLogoMark(Modifier.size(40.dp))
-            Spacer(Modifier.size(12.dp))
-            Column {
-                Text(
-                    "Settings",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontFamily = LocalDisplayFontFamily.current,
-                    color = tokens.textPrimary,
-                )
-                Text(
-                    "A calm surface, tuned to you.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.textSecondary,
-                )
-            }
-        }
         Text(
-            "Changes preview immediately and stay on this device.",
-            style = MaterialTheme.typography.bodySmall,
-            color = tokens.textMuted,
+            "Customize",
+            style = MaterialTheme.typography.displaySmall,
+            fontFamily = LocalDisplayFontFamily.current,
+            color = tokens.textPrimary,
+        )
+        Text(
+            "A calm surface, tuned to you. Changes preview immediately and stay on this device.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.textSecondary,
         )
 
         Text(
@@ -132,8 +121,8 @@ fun CustomizeScreen(
         }
 
         CustomizeSection(
-            title = "Glass & blur",
-            description = "Turn the effect off for solid surfaces. Choose Old glass for the original translucent look, or Blur for real backdrop blur. Tap this heading seven times for native diagnostics.",
+            title = "Glass",
+            description = "Persistent Glass/Blur on-off, the old glass renderer, and automatic quality controls.",
             onTitleTap = {
                 glassTaps += 1
                 if (glassTaps >= 7) {
@@ -142,93 +131,11 @@ fun CustomizeScreen(
                 }
             },
         ) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Glass / blur",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = tokens.textPrimary,
-                    )
-                    Text(
-                        if (settings.glassEffectsEnabled) {
-                            "On — glass is visible on supported surfaces."
-                        } else {
-                            "Off — cards and navigation use solid surfaces."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.textSecondary,
-                    )
-                }
-                Spacer(Modifier.size(12.dp))
-                Switch(
-                    checked = settings.glassEffectsEnabled,
-                    onCheckedChange = { enabled ->
-                        onUpdate {
-                            it.copy(
-                                glassEffectsEnabled = enabled,
-                                glassQuality = if (enabled && it.glassQuality == GlassQuality.OFF) {
-                                    GlassQuality.AUTO
-                                } else {
-                                    it.glassQuality
-                                },
-                            )
-                        }
-                    },
-                    modifier = Modifier.semantics { contentDescription = "Glass and blur" },
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Glass style",
-                style = MaterialTheme.typography.labelLarge,
-                color = tokens.textSecondary,
-            )
-            Spacer(Modifier.height(8.dp))
-            ChoiceRows(
-                values = GlassQuality.choices,
-                selected = if (!settings.glassEffectsEnabled) GlassQuality.OFF else settings.glassQuality,
-                label = GlassQuality::label,
-                onSelect = { quality ->
-                    onUpdate {
-                        it.copy(
-                            glassEffectsEnabled = quality != GlassQuality.OFF,
-                            glassQuality = if (quality == GlassQuality.OFF) {
-                                if (it.glassQuality == GlassQuality.OFF) GlassQuality.AUTO else it.glassQuality
-                            } else {
-                                quality
-                            },
-                        )
-                    }
-                },
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                when {
-                    !settings.glassEffectsEnabled ->
-                        "Glass is off. Turn it on to restore ${GlassQuality.label(settings.glassQuality)} without losing your selection."
-                    settings.glassQuality == GlassQuality.LITE ->
-                        "Old glass is active: the original translucent gradient and rim, with no real backdrop blur."
-                    settings.glassQuality == GlassQuality.OFF ->
-                        "Glass is off. Turn it on to restore ${GlassQuality.label(settings.glassQuality)} without losing your selection."
-                    settings.glassQuality != GlassQuality.AUTO ->
-                        "Using ${GlassQuality.label(settings.glassQuality)}. Your manual choice overrides Auto."
-                    settings.autoQualityMeasured ->
-                        "Auto resolved to ${GlassQuality.label(settings.autoResolvedQuality)} for this device."
-                    else -> "Auto is measuring this device now. Currently ${GlassQuality.label(effectiveGlassQuality)}."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textMuted,
-            )
+            GlassAppearanceControl(settings = settings, onUpdate = onUpdate)
         }
 
-        CustomizeSection(
-            "Typography",
-            "Space Grotesk display, Inter body and JetBrains Mono numerals. The 50%–200% scale applies across every screen.",
-        ) {
-            TextSizeSlider(
+        CustomizeSection("Typography", "Space Grotesk display, Inter body and JetBrains Mono numerals. Bundled families only.") {
+            TextSizeControl(
                 scale = settings.fontScale,
                 onScaleChange = { scale -> onUpdate { it.copy(fontScale = scale) } },
             )
@@ -433,42 +340,8 @@ private fun ChoiceRows(
     }
 }
 
-@Composable
-internal fun TextSizeSlider(
-    scale: Float,
-    onScaleChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tokens = LocalExecutingTokens.current
-    val safeScale = scale.coerceIn(0.50f, 2.00f)
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Text size",
-                style = MaterialTheme.typography.bodyLarge,
-                color = tokens.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "${(safeScale * 100).roundToInt()}%",
-                fontFamily = NumericFont,
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.accentText,
-            )
-        }
-        Slider(
-            value = safeScale,
-            onValueChange = { onScaleChange((it * 100).roundToInt() / 100f) },
-            valueRange = 0.50f..2.00f,
-            steps = 29,
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { contentDescription = "Text size, ${(safeScale * 100).roundToInt()} percent" },
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("50%", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
-            Text("100%", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
-            Text("200%", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
-        }
-    }
+private fun textSizeFor(scale: Float): String = when {
+    scale <= 0.95f -> AppTextSize.COMPACT
+    scale >= 1.075f -> AppTextSize.LARGE
+    else -> AppTextSize.DEFAULT
 }

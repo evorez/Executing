@@ -59,7 +59,7 @@ class EvoLayoutGeometryTest {
             val logo = EvoGeometry.require("evo-logo")
             val action = EvoGeometry.require("evo-header-action")
             assertDp(56f, top.height, "top bar height")
-            assertDp(28f, logo.width, "logo width")
+            assertDp(38f, logo.width, "logo width")
             assertDp(40f, action.width, "top action width")
             for (index in 0 until 4) {
                 val item = EvoGeometry.require("evo-nav-$index")
@@ -88,7 +88,6 @@ class EvoLayoutGeometryTest {
                 (top.top + top.height / 2f).roundToInt().coerceIn(0, bitmap.height - 1),
             )
             assertColorClose(EvoTokens.Background.toArgb(), topPixel, "top bar")
-            // The nav is a centred floating pill, not an opaque edge-to-edge dock.
             assertTrue(
                 "floating nav must be inset from both screen edges",
                 nav.left >= 16f * density - 1f && nav.right <= root.width - 16f * density + 1f,
@@ -318,7 +317,7 @@ class EvoLayoutGeometryTest {
             val end = EvoGeometry.require(endNode)
             val clearance = nav.top - end.bottom
             assertTrue(
-                "$label end content must stop at least 16dp above the docked nav " +
+                "$label end content must stop at least 16dp above the floating nav " +
                     "(clearance=${clearance / density}dp, end=$end, nav=$nav)",
                 clearance >= 16f * density - 1.5f,
             )

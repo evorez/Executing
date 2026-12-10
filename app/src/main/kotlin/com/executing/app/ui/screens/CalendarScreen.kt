@@ -1,8 +1,8 @@
 package com.executing.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,22 +45,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.HabitStats
+import com.executing.app.core.HabitStats.activeOn
 import com.executing.app.core.HabitStatus
-import com.executing.app.core.MoodLabels
-import com.executing.app.core.MoodScale
+import com.executing.app.core.TaskSlot
 import com.executing.app.core.evorezMonthSummary
 import com.executing.app.core.hasHabitActivity
 import com.executing.app.core.mondayFirstMonthGrid
 import com.executing.app.data.AppContainer
-import com.executing.app.data.DailyNoteEntity
 import com.executing.app.data.DailyTaskEntity
+import com.executing.app.data.DailyTimeBlockEntity
 import com.executing.app.data.HabitEntity
 import com.executing.app.data.HabitLogEntity
-import com.executing.app.data.Settings
 import com.executing.app.ui.components.BlankLoadingCard
-import com.executing.app.ui.components.Chip
-import com.executing.app.ui.components.DebouncedTextField
+import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoCard
+import com.executing.app.ui.components.EvoChipRow
 import com.executing.app.ui.components.MonthPickerPopover
 import com.executing.app.ui.components.SectionTitle
 import com.executing.app.ui.components.StatTile
@@ -73,13 +73,14 @@ import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private enum class CalendarDayFilter(val label: String) {
     ALL("All"),
     HABITS("Habits"),
     DONE("Kya kiya / Done"),
     NOT_DONE("Kya nahi / Not done"),
-    BODY("Mood & body"),
     JOURNAL("Journal"),
 }
 
@@ -94,27 +95,12 @@ fun CalendarScreen(
     val dao = container.database.dao()
     val today = remember { LocalDate.now() }
     val grid = remember(month) { mondayFirstMonthGrid(month) }
-    val scope = rememberCoroutineScope()
     val habitsState = dao.observeHabits().collectAsLoadState()
     val logsState = remember(month) {
         dao.observeHabitLogs(grid.first().toEpochDay(), grid.last().toEpochDay())
     }.collectAsLoadState()
-    var selectedDate by rememberSaveable(month) {
-        mutableStateOf(if (YearMonth.from(today) == month) today else month.atDay(1))
-    }
-    var filterName by rememberSaveable { mutableStateOf(CalendarDayFilter.ALL.name) }
-    val selectedEpoch = selectedDate.toEpochDay()
-    val noteState = remember(selectedEpoch) {
-        dao.observeNote(selectedEpoch)
-    }.collectAsLoadState()
-    val tasksState = remember(selectedEpoch) {
-        dao.observeTasks(selectedEpoch)
-    }.collectAsLoadState()
-    val settingsState = container.settings.settings.collectAsLoadState()
     val habitsReady = habitsState.readyState()
     val logsReady = logsState.readyState()
-    val tokens = LocalExecutingTokens.current
-
     if (habitsReady == null || logsReady == null) {
         Column(
             modifier
@@ -126,59 +112,51 @@ fun CalendarScreen(
                     bottom = EvoTokens.ScrollEndClearance,
                 ),
         ) {
-            CalendarMonthBar(
-                month = month,
-                onMonthChange = onMonthChange,
-                onToday = {
-                    selectedDate = today
-                    onMonthChange(YearMonth.from(today))
-                },
-            )
+            CalendarMonthBar(month = month, onMonthChange = onMonthChange, onToday = { onMonthChange(YearMonth.from(today)) })
             Spacer(Modifier.height(EvoTokens.CardGap))
             BlankLoadingCard()
         }
         return
     }
-
     val habits = habitsReady.value
     val logs = logsReady.value
-    val note = noteState.readyState()?.value
-    val tasks = tasksState.readyState()?.value.orEmpty()
-    val settings = settingsState.readyState()?.value
     val doneByDay = remember(logs) { HabitStats.doneIdsByDay(logs) }
     val summary = remember(habits, logs, month, today) {
         evorezMonthSummary(habits, logs, month, today)
     }
-    val filter = CalendarDayFilter.entries.firstOrNull { it.name == filterName }
-        ?: CalendarDayFilter.ALL
-    val dayLogs = remember(logs, selectedEpoch) {
-        logs.filter { it.epochDay == selectedEpoch }
+    var selectedDate by rememberSaveable { mutableStateOf(today) }
+    var filter by rememberSaveable { mutableStateOf(CalendarDayFilter.ALL.ordinal) }
+    val selectedEpoch = selectedDate.toEpochDay()
+    val note = dao.observeNote(selectedEpoch).collectAsLoadState().readyState()?.value
+    val tasks = dao.observeTasks(selectedEpoch).collectAsLoadState().readyState()?.value.orEmpty()
+    val blocks = dao.observeTimeBlocks(selectedEpoch).collectAsLoadState().readyState()?.value.orEmpty()
+    val tokens = LocalExecutingTokens.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    val dayLogs = remember(logs, selectedEpoch) { logs.filter { it.epochDay == selectedEpoch } }
+    val logByHabit = remember(dayLogs) { dayLogs.associateBy { it.habitId } }
+    val detailHabits = remember(habits, dayLogs, selectedEpoch) {
+        val loggedIds = dayLogs.map { it.habitId }.toSet()
+        habits
+            .filter { it.activeOn(selectedEpoch) || it.id in loggedIds }
+            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
     }
-    val dayLogByHabit = remember(dayLogs) {
-        dayLogs.associateBy { it.habitId }
-    }
-    val activeHabits = remember(habits, selectedEpoch) {
-        HabitStats.activeHabitsOn(habits, selectedEpoch)
-    }
-    val doneHabits = remember(activeHabits, dayLogByHabit) {
-        activeHabits.filter { dayLogByHabit[it.id]?.status == HabitStatus.DONE }
-    }
-    val notDoneHabits = remember(activeHabits, dayLogByHabit) {
-        activeHabits.filterNot { dayLogByHabit[it.id]?.status == HabitStatus.DONE }
-    }
-    val visibleHabits = when (filter) {
-        CalendarDayFilter.DONE -> doneHabits
-        CalendarDayFilter.NOT_DONE -> notDoneHabits
-        else -> activeHabits
-    }
+    val doneHabits = detailHabits.filter { logByHabit[it.id]?.status == HabitStatus.DONE }
+    val notDoneHabits = detailHabits.filter { logByHabit[it.id]?.status != HabitStatus.DONE }
+    val moodText = moodLabel(note?.moodScore)
+    val waterText = "${note?.waterGlasses ?: 0} glasses"
+    val sleepText = note?.sleepHours?.let { "${trimNumber(it)} h" } ?: "Not logged"
+    val activeFilter = CalendarDayFilter.entries[filter]
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = EvoTokens.ScreenPadding,
             end = EvoTokens.ScreenPadding,
             top = EvoTokens.Space8,
-            bottom = EvoTokens.ScrollEndClearance,
+            bottom = EvoTokens.ScrollEndClearance + 88.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(EvoTokens.CardGap),
     ) {
@@ -213,17 +191,21 @@ fun CalendarScreen(
                             week.forEach { day ->
                                 val inMonth = YearMonth.from(day) == month
                                 val active = hasHabitActivity(habits, doneByDay, day.toEpochDay())
-                                val selected = day == selectedDate
                                 CalendarDayCell(
                                     date = day,
                                     inMonth = inMonth,
                                     activity = active,
-                                    selected = selected,
+                                    selected = day == selectedDate,
                                     today = day == today,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .evoGeometry("calendar-day-${day.toEpochDay()}"),
-                                    onClick = { selectedDate = day },
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        selectedDate = day
+                                        scope.launch {
+                                            // Bring the complete day record into view;
+                                            // month browsing and Planner navigation stay separate.
+                                            listState.animateScrollToItem(3)
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -231,274 +213,260 @@ fun CalendarScreen(
                 }
             }
         }
+        item(key = "calendar-day-filters") {
+            EvoChipRow(
+                options = CalendarDayFilter.entries.map { it.label },
+                selectedIndex = filter,
+                onSelect = { filter = it },
+                geometryPrefix = "calendar-filter",
+            )
+        }
         item(key = "calendar-day-details") {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .evoGeometry("calendar-day-detail"),
-                verticalArrangement = Arrangement.spacedBy(EvoTokens.CardGap),
-            ) {
+            DayDetailsCard(
+                date = selectedDate,
+                isToday = selectedDate == today,
+                filter = activeFilter,
+                mood = moodText,
+                water = waterText,
+                sleep = sleepText,
+                doneHabits = doneHabits,
+                notDoneHabits = notDoneHabits,
+                logByHabit = logByHabit,
+                tasks = tasks,
+                blocks = blocks,
+                noteText = note?.notesText.orEmpty(),
+                onOpenPlanner = { onDaySelected(selectedDate) },
+                onCycleHabit = { habit ->
+                    scope.launch { container.repository.cycleHabitLog(habit, selectedEpoch) }
+                },
+                onSaveJournal = { text ->
+                    scope.launch { container.repository.setNoteText(selectedEpoch, text) }
+                },
+            )
+        }
+        if (activeFilter == CalendarDayFilter.ALL) {
+            item(key = "calendar-summary") {
+                Column(Modifier.fillMaxWidth()) {
+                    SectionTitle("Monthly Summary")
+                    Spacer(Modifier.height(EvoTokens.Space8))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+                        StatTile(
+                            value = "${summary.completionPercent}%",
+                            caption = "Completion",
+                            icon = LucideIcons.ChartNoAxesColumnIncreasing,
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            value = "${summary.bestStreak}",
+                            caption = "Best Streak",
+                            icon = LucideIcons.Flame,
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            value = "${summary.activeHabitsThisMonth}",
+                            caption = "Active This Month",
+                            icon = LucideIcons.ListChecks,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            item(key = "calendar-legend") {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (selectedDate == today) "Today" else DateLedger.formatDate(selectedDate),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = tokens.textPrimary,
-                        )
-                        Text(
-                            "${doneHabits.size} done · ${notDoneHabits.size} not done · ${activeHabits.size} active habits",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = tokens.textSecondary,
-                        )
-                    }
-                    TextButton(
-                        onClick = { onDaySelected(selectedDate) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text("Open Planner", color = tokens.accentText, maxLines = 1)
-                    }
-                }
-                CalendarFilterRow(
-                    selected = filter,
-                    onSelect = { filterName = it.name },
-                )
-                if (filter == CalendarDayFilter.ALL ||
-                    filter == CalendarDayFilter.HABITS ||
-                    filter == CalendarDayFilter.DONE ||
-                    filter == CalendarDayFilter.NOT_DONE
-                ) {
-                    DayHabitsCard(
-                        filter = filter,
-                        habits = visibleHabits,
-                        logByHabit = dayLogByHabit,
-                        doneCount = doneHabits.size,
-                        activeCount = activeHabits.size,
+                    Box(Modifier.size(7.dp).background(tokens.success, CircleShape))
+                    Spacer(Modifier.size(7.dp))
+                    Text(
+                        "Activity logged",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                    )
+                    Spacer(Modifier.size(16.dp))
+                    Box(
+                        Modifier
+                            .size(13.dp)
+                            .background(tokens.accent, RoundedCornerShape(4.dp)),
+                    )
+                    Spacer(Modifier.size(7.dp))
+                    Text(
+                        "Selected day",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
                     )
                 }
-                if (filter == CalendarDayFilter.ALL || filter == CalendarDayFilter.BODY) {
-                    DayBodyCard(note = note, settings = settings)
-                    DayTasksCard(tasks = tasks)
-                }
-                if (filter == CalendarDayFilter.ALL || filter == CalendarDayFilter.JOURNAL) {
-                    DayJournalCard(
-                        date = selectedDate,
-                        note = note,
-                        onNoteChange = { text ->
-                            scope.launch { container.repository.setNoteText(selectedEpoch, text) }
-                        },
-                    )
-                }
-            }
-        }
-        item(key = "calendar-summary") {
-            Column(Modifier.fillMaxWidth()) {
-                SectionTitle("Monthly Summary")
-                Spacer(Modifier.height(EvoTokens.Space8))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap),
-                ) {
-                    StatTile(
-                        value = "${summary.completionPercent}%",
-                        caption = "Completion",
-                        icon = LucideIcons.ChartNoAxesColumnIncreasing,
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatTile(
-                        value = "${summary.bestStreak}",
-                        caption = "Best Streak",
-                        icon = LucideIcons.Flame,
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatTile(
-                        value = "${summary.activeHabitsThisMonth}",
-                        caption = "Active This Month",
-                        icon = LucideIcons.ListChecks,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-        item(key = "calendar-legend") {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(7.dp).background(tokens.success, CircleShape))
-                Spacer(Modifier.size(7.dp))
-                Text(
-                    "Activity logged",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.textSecondary,
-                )
-                Spacer(Modifier.size(16.dp))
-                Box(
-                    Modifier
-                        .size(13.dp)
-                        .background(tokens.accent, RoundedCornerShape(4.dp)),
-                )
-                Spacer(Modifier.size(7.dp))
-                Text(
-                    "Selected",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.textSecondary,
-                )
             }
         }
     }
 }
 
 @Composable
-private fun CalendarFilterRow(
-    selected: CalendarDayFilter,
-    onSelect: (CalendarDayFilter) -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .evoGeometry("calendar-filters"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        CalendarDayFilter.entries.forEach { filter ->
-            Box(Modifier.evoGeometry("calendar-filter-${filter.name}")) {
-                Chip(
-                    text = filter.label,
-                    selected = filter == selected,
-                    onClick = { onSelect(filter) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DayHabitsCard(
+private fun DayDetailsCard(
+    date: LocalDate,
+    isToday: Boolean,
     filter: CalendarDayFilter,
-    habits: List<HabitEntity>,
+    mood: String,
+    water: String,
+    sleep: String,
+    doneHabits: List<HabitEntity>,
+    notDoneHabits: List<HabitEntity>,
     logByHabit: Map<Long, HabitLogEntity>,
-    doneCount: Int,
-    activeCount: Int,
+    tasks: List<DailyTaskEntity>,
+    blocks: List<DailyTimeBlockEntity>,
+    noteText: String,
+    onOpenPlanner: () -> Unit,
+    onCycleHabit: (HabitEntity) -> Unit,
+    onSaveJournal: (String) -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
-    EvoCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                when (filter) {
-                    CalendarDayFilter.DONE -> "Kya kiya / Done"
-                    CalendarDayFilter.NOT_DONE -> "Kya nahi / Not done"
-                    else -> "Habits"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.textPrimary,
-            )
-            Text(
-                "$doneCount of $activeCount completed",
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textSecondary,
-            )
-            Spacer(Modifier.height(10.dp))
-            if (habits.isEmpty()) {
-                Text(
-                    when (filter) {
-                        CalendarDayFilter.DONE -> "Nothing was marked done on this day."
-                        CalendarDayFilter.NOT_DONE -> "No incomplete active habits on this day."
-                        else -> "No active habits on this day."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.textMuted,
-                )
-            } else {
-                habits.forEachIndexed { index, habit ->
-                    if (index > 0) Spacer(Modifier.height(8.dp))
-                    DayHabitRow(habit = habit, log = logByHabit[habit.id])
+    val formatter = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH) }
+    var journalText by rememberSaveable(date, noteText) { mutableStateOf(noteText) }
+    val showHabits = filter == CalendarDayFilter.ALL || filter == CalendarDayFilter.HABITS ||
+        filter == CalendarDayFilter.DONE || filter == CalendarDayFilter.NOT_DONE
+    val showJournal = filter == CalendarDayFilter.ALL || filter == CalendarDayFilter.JOURNAL
+    val showTrackers = filter == CalendarDayFilter.ALL || filter == CalendarDayFilter.JOURNAL
+    val showPlan = filter == CalendarDayFilter.ALL
+    val doneRows = when (filter) {
+        CalendarDayFilter.NOT_DONE -> emptyList()
+        CalendarDayFilter.DONE -> doneHabits
+        else -> if (filter == CalendarDayFilter.JOURNAL) emptyList() else doneHabits
+    }
+    val notDoneRows = when (filter) {
+        CalendarDayFilter.DONE -> emptyList()
+        CalendarDayFilter.NOT_DONE -> notDoneHabits
+        else -> if (filter == CalendarDayFilter.JOURNAL) emptyList() else notDoneHabits
+    }
+
+    EvoCard(modifier = Modifier.evoGeometry("calendar-day-details")) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = "Complete details for ${formatter.format(date)}" },
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (isToday) "Today's details" else "Day details",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = tokens.textPrimary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        formatter.format(date),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                    )
+                }
+                TextButton(onClick = onOpenPlanner) {
+                    Text("Open in Planner", color = tokens.accentText, maxLines = 1)
                 }
             }
-        }
-    }
-}
+            Spacer(Modifier.height(12.dp))
 
-@Composable
-private fun DayHabitRow(
-    habit: HabitEntity,
-    log: HabitLogEntity?,
-) {
-    val tokens = LocalExecutingTokens.current
-    val done = log?.status == HabitStatus.DONE
-    val missed = log?.status == HabitStatus.MISSED
-    val status = when {
-        done && !log?.shortValue.isNullOrBlank() -> "Done · ${log?.shortValue}"
-        done -> "Done"
-        missed -> "Not done"
-        else -> "Not logged"
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .semantics {
-                contentDescription = "${habit.title}, $status"
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "${habit.icon} ${habit.title}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = tokens.textPrimary,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.size(8.dp))
-        Text(
-            status,
-            style = MaterialTheme.typography.labelMedium,
-            color = when {
-                done -> tokens.success
-                missed -> tokens.danger
-                else -> tokens.textMuted
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+            if (showTrackers) {
+                SectionTitle("Mood, Water & Sleep")
+                Spacer(Modifier.height(8.dp))
+                DayInfoRow("Mood", mood)
+                DayInfoRow("Water", water)
+                DayInfoRow("Sleep", sleep)
+                Spacer(Modifier.height(14.dp))
+            }
 
-@Composable
-private fun DayBodyCard(
-    note: DailyNoteEntity?,
-    settings: Settings?,
-) {
-    val tokens = LocalExecutingTokens.current
-    val scale = settings?.moodScale ?: MoodScale.CLEAN_5
-    val labels = MoodLabels.decode(settings?.moodLabelsJson ?: MoodLabels.DEFAULT_JSON)
-    val mood = note?.moodScore?.let { score ->
-        MoodScale.levelForScore(scale, score, labels)?.let { level ->
-            "${level.emoji} ${level.label} ($score/${MoodScale.max(scale)})"
-        } ?: "$score/${MoodScale.max(scale)}"
-    } ?: "Not logged"
-    val sleep = note?.sleepHours?.let { hours ->
-        if (hours % 1.0 == 0.0) "${hours.toInt()} h" else "$hours h"
-    } ?: "Not logged"
-    EvoCard(modifier = Modifier.fillMaxWidth().evoGeometry("calendar-day-body")) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                "Mood, water & sleep",
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.textPrimary,
-            )
-            Spacer(Modifier.height(10.dp))
-            DayInfoRow(label = "Mood", value = mood)
-            DayInfoRow(
-                label = "Water",
-                value = "${note?.waterGlasses ?: 0} / ${settings?.waterGoal ?: 8} glasses",
-            )
-            DayInfoRow(label = "Sleep", value = sleep)
+            if (showHabits) {
+                SectionTitle(
+                    when (filter) {
+                        CalendarDayFilter.DONE -> "Kya kiya · Done"
+                        CalendarDayFilter.NOT_DONE -> "Kya nahi · Not done"
+                        else -> "Habits"
+                    },
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${doneHabits.size} done · ${notDoneHabits.size} not done · ${doneHabits.size + notDoneHabits.size} tracked",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (doneRows.isEmpty() && notDoneRows.isEmpty()) {
+                    Text(
+                        "No habits match this filter for the selected day.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.textMuted,
+                    )
+                } else {
+                    doneRows.forEach { habit ->
+                        DayHabitRow(
+                            habit = habit,
+                            log = logByHabit[habit.id],
+                            done = true,
+                            onClick = { onCycleHabit(habit) },
+                        )
+                    }
+                    notDoneRows.forEach { habit ->
+                        DayHabitRow(
+                            habit = habit,
+                            log = logByHabit[habit.id],
+                            done = false,
+                            onClick = { onCycleHabit(habit) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            if (showPlan) {
+                SectionTitle("Plan & Tasks")
+                Spacer(Modifier.height(8.dp))
+                if (blocks.isEmpty() && tasks.isEmpty()) {
+                    Text(
+                        "No time blocks or tasks were planned.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.textMuted,
+                    )
+                } else {
+                    blocks.forEach { block ->
+                        DayInfoRow(
+                            "${block.startTime}–${block.endTime}",
+                            block.title + if (block.isCompleted) " · Done" else " · Not done",
+                        )
+                    }
+                    tasks.forEach { task ->
+                        DayInfoRow(
+                            if (task.slotType in TaskSlot.TOP3) "Top 3" else "Task",
+                            task.title + if (task.isCompleted) " · Done" else " · Not done",
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            if (showJournal) {
+                SectionTitle("Journal")
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = journalText,
+                    onValueChange = { journalText = it },
+                    label = { Text("What happened today?") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                EvoButton(
+                    text = "Save journal",
+                    onClick = { onSaveJournal(journalText) },
+                    primary = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (noteText.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Saved entry: $noteText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                    )
+                }
+            }
         }
     }
 }
@@ -509,113 +477,89 @@ private fun DayInfoRow(label: String, value: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp),
+            .heightIn(min = 34.dp)
+            .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(0.42f),
+            style = MaterialTheme.typography.bodySmall,
             color = tokens.textSecondary,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             value,
+            modifier = Modifier.weight(0.58f),
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.textPrimary,
-            textAlign = TextAlign.End,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun DayTasksCard(tasks: List<DailyTaskEntity>) {
-    val tokens = LocalExecutingTokens.current
-    val realTasks = tasks.filter { it.title.isNotBlank() }
-    val completed = realTasks.count { it.isCompleted }
-    EvoCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                "Planner tasks",
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.textPrimary,
-            )
-            Text(
-                "$completed of ${realTasks.size} completed",
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textSecondary,
-            )
-            Spacer(Modifier.height(8.dp))
-            if (realTasks.isEmpty()) {
-                Text(
-                    "No planner tasks tracked for this day.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.textMuted,
-                )
-            } else {
-                realTasks.forEach { task ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 40.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (task.isCompleted) "✓" else "○",
-                            color = if (task.isCompleted) tokens.success else tokens.textMuted,
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            task.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (task.isCompleted) tokens.textSecondary else tokens.textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DayJournalCard(
-    date: LocalDate,
-    note: DailyNoteEntity?,
-    onNoteChange: (String) -> Unit,
+private fun DayHabitRow(
+    habit: HabitEntity,
+    log: HabitLogEntity?,
+    done: Boolean,
+    onClick: () -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
-    EvoCard(modifier = Modifier.fillMaxWidth().evoGeometry("calendar-journal")) {
-        Column(Modifier.fillMaxWidth()) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(EvoTokens.ControlRadius))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .background(if (done) tokens.success.copy(alpha = 0.18f) else tokens.danger.copy(alpha = 0.14f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
-                "Journal",
-                style = MaterialTheme.typography.titleMedium,
+                if (done) "✓" else "×",
+                color = if (done) tokens.success else tokens.danger,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        Spacer(Modifier.size(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${habit.icon} ${habit.title}",
+                style = MaterialTheme.typography.bodyMedium,
                 color = tokens.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "${DateLedger.formatShort(date)} · saved automatically",
+                when {
+                    done && !log?.shortValue.isNullOrBlank() -> "Kya kiya · ${log?.shortValue}"
+                    done -> "Kya kiya · Completed"
+                    log?.status == HabitStatus.MISSED -> "Kya nahi · Marked not done"
+                    else -> "Kya nahi · Not marked"
+                },
                 style = MaterialTheme.typography.bodySmall,
-                color = tokens.textSecondary,
+                color = if (done) tokens.success else tokens.textMuted,
             )
-            Spacer(Modifier.height(10.dp))
-            if (note?.notesText.isNullOrBlank()) {
-                Text(
-                    "No journal entry for this day yet.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.textMuted,
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-            DebouncedTextField(
-                value = note?.notesText.orEmpty(),
-                onDebouncedChange = onNoteChange,
-                label = "Write about this day…",
-                minLines = 4,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = "Journal entry" },
+        }
+        if (done) {
+            Text(
+                "DONE",
+                fontFamily = NumericFont,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.success,
+            )
+        } else {
+            Text(
+                "NOT DONE",
+                fontFamily = NumericFont,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.danger,
             )
         }
     }
@@ -678,8 +622,15 @@ private fun CalendarDayCell(
             Modifier
                 .size(32.dp)
                 .background(
-                    if (selected) tokens.accent else androidx.compose.ui.graphics.Color.Transparent,
+                    if (selected) tokens.accent else Color.Transparent,
                     RoundedCornerShape(EvoTokens.ControlRadius),
+                )
+                .then(
+                    if (today && !selected) {
+                        Modifier.border(1.dp, tokens.accentText, RoundedCornerShape(EvoTokens.ControlRadius))
+                    } else {
+                        Modifier
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -702,9 +653,21 @@ private fun CalendarDayCell(
             Modifier
                 .size(5.dp)
                 .background(
-                    if (activity) tokens.success else androidx.compose.ui.graphics.Color.Transparent,
+                    if (activity) tokens.success else Color.Transparent,
                     CircleShape,
                 ),
         )
     }
 }
+
+private fun moodLabel(score: Int?): String = when (score) {
+    5 -> "Amazing"
+    4 -> "Good"
+    3 -> "Okay"
+    2 -> "Low"
+    1 -> "Bad"
+    else -> "Not logged"
+}
+
+private fun trimNumber(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()

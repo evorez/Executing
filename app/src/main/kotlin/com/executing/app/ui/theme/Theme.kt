@@ -205,9 +205,8 @@ fun ExecutingTheme(
     }
     val body = bodyFamily(uiSettings.fontFamily)
     val display = displayFamily(uiSettings.fontFamily)
-    val fontScale = uiSettings.fontScale.coerceIn(0.50f, 2.00f)
-    val typography = remember(uiSettings.fontFamily, fontScale) {
-        buildTypography(display, body, fontScale)
+    val typography = remember(uiSettings.fontFamily, uiSettings.fontScale) {
+        buildTypography(display, body, AppTextSize.clampScale(uiSettings.fontScale))
     }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalLedgerPalette provides palette,

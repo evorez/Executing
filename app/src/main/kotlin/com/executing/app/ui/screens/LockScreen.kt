@@ -49,8 +49,8 @@ fun AppLockScreen(
             contentAlignment = Alignment.Center,
         ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            EvoLogoMark(Modifier.size(64.dp))
-            Spacer(Modifier.height(12.dp))
+            EvoLogoMark(Modifier.size(84.dp, 60.dp))
+            Spacer(Modifier.height(8.dp))
             Text("EXECUTING", fontFamily = LocalDisplayFontFamily.current, style = MaterialTheme.typography.displaySmall, color = palette.ink)
             Spacer(Modifier.height(8.dp))
             Text("Ledger locked", style = MaterialTheme.typography.titleLarge, color = palette.ink)

@@ -42,4 +42,12 @@ object AppTextSize {
         LARGE -> "Large"
         else -> "Default"
     }
+
+    const val MIN_SCALE = 0.50f
+    const val MAX_SCALE = 2.00f
+
+    fun clampScale(scale: Float): Float =
+        scale.coerceIn(MIN_SCALE, MAX_SCALE)
+
+    fun percent(scale: Float): Int = (clampScale(scale) * 100f).toInt()
 }

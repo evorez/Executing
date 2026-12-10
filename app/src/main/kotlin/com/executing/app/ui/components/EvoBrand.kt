@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -25,7 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -37,31 +38,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.executing.app.R
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
 
-/** Image-2 monogram supplied for EVOREZ branding, shared by every surface. */
+/** The supplied EVOREZ monogram (image 2), shared by every brand surface. */
 @Composable
 fun EvoLogoMark(modifier: Modifier = Modifier) {
-    Box(
+    Image(
+        painter = painterResource(R.drawable.evorez_monogram),
+        contentDescription = "EVOREZ monogram",
+        contentScale = ContentScale.Fit,
         modifier = modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(EvoTokens.Background)
+            .width(38.dp)
+            .height(28.dp)
             .evoGeometry("evo-logo"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(com.executing.app.R.drawable.evorez_monogram),
-            contentDescription = "EVOREZ monogram",
-            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            modifier = Modifier
-                .size(24.dp)
-                .padding(2.dp),
-        )
-    }
+    )
 }
 
 @Composable
@@ -78,11 +72,11 @@ fun ExecutingWordmark(
         text = text,
         modifier = modifier.semantics { contentDescription = "EXECUTING" },
         color = color,
-        fontFamily = LocalDisplayFontFamily.current,
-        fontWeight = FontWeight.Bold,
-        fontSize = EvoTokens.TitleSize.sp * LocalExecutingTokens.current.fontScale,
-        lineHeight = EvoTokens.TitleLineHeight.sp * LocalExecutingTokens.current.fontScale,
-        letterSpacing = 2.sp * LocalExecutingTokens.current.fontScale,
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontFamily = LocalDisplayFontFamily.current,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp,
+        ),
         maxLines = 1,
     )
 }
@@ -230,6 +224,60 @@ fun EvoCalendarTopBar(
                 active = settingsOpen,
                 geometryId = "evo-calendar-settings",
             )
+            Spacer(Modifier.width(EvoTokens.Space8))
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.hairline),
+        )
+    }
+}
+/** Settings uses the same reserved chrome while its content follows the grouped-list design. */
+@Composable
+fun EvoSettingsTopBar(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalExecutingTokens.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(if (tokens.isDark) EvoTokens.TopBar else tokens.background),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(EvoTokens.TopBarHeight)
+                .evoGeometry("evo-top-bar")
+                .semantics { contentDescription = "Settings top bar" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.width(EvoTokens.Space4))
+            EvoHeaderAction(
+                icon = LucideIcons.ChevronLeft,
+                description = "Back to Home",
+                onClick = onBack,
+                geometryId = "evo-settings-back",
+            )
+            Spacer(Modifier.width(EvoTokens.Space4))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Settings",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.textPrimary,
+                    maxLines = 1,
+                )
+                Text(
+                    "Personalization, tracker and privacy",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                    maxLines = 1,
+                )
+            }
+            EvoLogoMark()
             Spacer(Modifier.width(EvoTokens.Space8))
         }
         Box(

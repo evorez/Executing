@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.GlassQuality
+import com.executing.app.core.GlassStyle
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
@@ -59,6 +60,27 @@ class UiSettingsRepositoryTest {
         assertEquals(UiTheme.AMOLED, updated.theme)
         assertEquals(GlassQuality.LITE, updated.glassQuality)
         assertEquals(ThemeMode.MIDNIGHT, legacy.current().themeMode)
+    }
+
+    @Test
+    fun glassSwitchOldGlassAndTextSizePersistExactly() = runBlocking {
+        repository.update {
+            it.copy(
+                glassEnabled = false,
+                glassStyle = GlassStyle.CLASSIC,
+                fontScale = 0.5f,
+            )
+        }
+        val half = repository.current()
+        assertFalse(half.glassEnabled)
+        assertEquals(GlassStyle.CLASSIC, half.glassStyle)
+        assertEquals(0.5f, half.fontScale)
+
+        repository.update { it.copy(glassEnabled = true, fontScale = 2f) }
+        val full = repository.current()
+        assertTrue(full.glassEnabled)
+        assertEquals(2f, full.fontScale)
+        assertEquals(GlassStyle.CLASSIC, full.glassStyle)
     }
 
     @Test

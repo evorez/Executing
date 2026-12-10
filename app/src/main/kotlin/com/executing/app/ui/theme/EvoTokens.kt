@@ -81,6 +81,7 @@ object EvoTokens {
     val SegmentedHeight = 44.dp
     val TopBarHeight = 56.dp
     val BottomNavHeight = 64.dp
+    val FloatingNavReserve = 88.dp
     val HeroHeight = 180.dp
     val HomeHabitRowHeight = 56.dp
     val HabitRowHeight = 52.dp
@@ -124,4 +125,5 @@ object EvoTokens {
 
     val RingSweepMillis = 600
     val TabCrossfadeMillis = 150
+    val MotionStandardForNav = 220
 }

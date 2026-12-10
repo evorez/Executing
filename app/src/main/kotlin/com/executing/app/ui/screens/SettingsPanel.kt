@@ -2,22 +2,19 @@
 
 package com.executing.app.ui.screens
 
+import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -34,32 +31,49 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.GlassQuality
-import com.executing.app.core.ThemeMode
+import com.executing.app.core.GlassStyle
 import com.executing.app.core.TimeLedger
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.security.PinHasher
-import com.executing.app.ui.components.Chip
 import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoCard
 import com.executing.app.ui.components.EvoLogoMark
-import com.executing.app.ui.components.SectionTitle
+import com.executing.app.ui.components.ExecutingWordmark
+import com.executing.app.ui.components.GlassAppearanceControl
+import com.executing.app.ui.components.SettingsChoiceRows
+import com.executing.app.ui.components.SettingsLabel
+import com.executing.app.ui.components.TextSizeControl
+import com.executing.app.ui.icons.LucideIcons
+import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalAppFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.math.roundToInt
+
+private enum class SettingsPage(val title: String) {
+    ROOT("Settings"),
+    APPEARANCE("Appearance & Themes"),
+    TEXT("Text size"),
+    GLASS("Glass & Blur"),
+    LAYOUT("Home & Layout"),
+    TRACKER("Tracker defaults"),
+    REMINDERS("Local reminders"),
+    PRIVACY("Privacy & Security"),
+    DATA("Your data"),
+    ABOUT("About EXECUTING"),
+}
 
 @Composable
 fun SettingsPanel(
@@ -69,10 +83,16 @@ fun SettingsPanel(
     onImport: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     modifier: Modifier = Modifier,
+    standalone: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val tokens = LocalExecutingTokens.current
+    var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT.ordinal) }
+    val currentPage = SettingsPage.entries.getOrElse(page) { SettingsPage.ROOT }
+    val storedUi by container.uiSettings.settings.collectAsState(initial = null)
+    val ui = storedUi ?: UiSettings()
+
     var morningText by rememberSaveable(settings.morningHour, settings.morningMinute) {
         mutableStateOf(formatReminderTime(settings.morningHour, settings.morningMinute))
     }
@@ -83,187 +103,190 @@ fun SettingsPanel(
     var sleepTargetText by rememberSaveable(settings.sleepTarget) { mutableStateOf(settings.sleepTarget.toString()) }
     var showPinDialog by remember { mutableStateOf(false) }
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    fun updateUi(transform: (UiSettings) -> UiSettings) {
+        scope.launch { container.uiSettings.update(transform) }
+    }
 
-    EvoCard(modifier = modifier) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EvoLogoMark(Modifier.size(42.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        "Settings",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = tokens.textPrimary,
-                    )
-                    Text(
-                        "Tracker defaults, reminders, privacy and local data.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.textSecondary,
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
+    BackHandler(enabled = currentPage != SettingsPage.ROOT) {
+        page = SettingsPage.ROOT.ordinal
+    }
 
-            AppearanceFolder(settings = settings, container = container)
-            SettingsDivider()
+    val contentModifier = if (standalone) {
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = EvoTokens.ScreenPadding)
+            .padding(top = EvoTokens.Space8, bottom = 120.dp)
+    } else {
+        modifier.fillMaxWidth()
+    }
 
-            SectionTitle("Tracker defaults")
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = waterGoalText,
-                    onValueChange = { waterGoalText = it.filter(Char::isDigit) },
-                    label = { Text("Water goal") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = sleepTargetText,
-                    onValueChange = { sleepTargetText = it },
-                    label = { Text("Sleep target h") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            SettingsSwitchRow(
-                title = "Auto-mark Drink Water habit",
-                subtitle = "Marks the habit when the daily goal is reached.",
-                checked = settings.autoMarkWaterHabit,
-                onCheckedChange = { scope.launch { container.settings.setAutoMarkWaterHabit(it) } },
-            )
-            Spacer(Modifier.height(10.dp))
-            EvoButton(
-                text = "Save tracker defaults",
-                onClick = {
-                    val goal = waterGoalText.toIntOrNull()
-                    val target = sleepTargetText.toDoubleOrNull()
-                    if (goal == null || target == null) {
-                        toast("Enter a whole-number water goal and a numeric sleep target.")
-                    } else scope.launch {
-                        container.settings.setWaterGoal(goal)
-                        container.settings.setSleepTarget(target)
-                        toast("Tracker defaults saved.")
-                    }
-                },
-                primary = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SettingsDivider()
-
-            SectionTitle("Local reminders")
-            Spacer(Modifier.height(10.dp))
-            SettingsSwitchRow(
-                title = "Morning plan",
-                subtitle = "A local reminder to set the day's plan.",
-                checked = settings.morningReminderEnabled,
-                onCheckedChange = { enabled ->
-                    scope.launch {
-                        val (hour, minute) = parseReminderTime(morningText, settings.morningHour, settings.morningMinute)
-                        container.settings.setMorningReminder(enabled, hour, minute)
-                        container.reminderScheduler.schedule(container.settings.current())
-                        if (enabled) onRequestNotificationPermission()
-                    }
-                },
-            )
-            SettingsSwitchRow(
-                title = "Night check-in",
-                subtitle = "A local reminder to close the day.",
-                checked = settings.nightReminderEnabled,
-                onCheckedChange = { enabled ->
-                    scope.launch {
-                        val (hour, minute) = parseReminderTime(nightText, settings.nightHour, settings.nightMinute)
-                        container.settings.setNightReminder(enabled, hour, minute)
-                        container.reminderScheduler.schedule(container.settings.current())
-                        if (enabled) onRequestNotificationPermission()
-                    }
-                },
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = morningText,
-                    onValueChange = { morningText = it },
-                    label = { Text("Morning HH:mm") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = nightText,
-                    onValueChange = { nightText = it },
-                    label = { Text("Night HH:mm") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            EvoButton(
-                text = "Save reminder times",
-                onClick = {
-                    val morning = TimeLedger.parseMinutes(morningText)
-                    val night = TimeLedger.parseMinutes(nightText)
-                    if (morning == null || night == null) {
-                        toast("Reminder times must be 24-hour HH:mm.")
-                    } else scope.launch {
-                        container.settings.setMorningReminder(settings.morningReminderEnabled, morning / 60, morning % 60)
-                        container.settings.setNightReminder(settings.nightReminderEnabled, night / 60, night % 60)
-                        container.reminderScheduler.schedule(container.settings.current())
-                        toast("Reminder times saved.")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SettingsDivider()
-
-            SectionTitle("Privacy lock")
-            Spacer(Modifier.height(10.dp))
-            SettingsSwitchRow(
-                title = "App lock",
-                subtitle = "Require a 4-digit PIN or device credential.",
-                checked = settings.appLockEnabled,
-                onCheckedChange = { enabled ->
-                    if (enabled && settings.pinHash.isBlank()) {
-                        showPinDialog = true
-                        toast("Set a 4-digit PIN first.")
-                    } else scope.launch { container.settings.setAppLockEnabled(enabled) }
-                },
-            )
-            SettingsSwitchRow(
-                title = "Hide from screenshots",
-                subtitle = "FLAG_SECURE also hides the app from recents.",
-                checked = settings.secureFlag,
-                onCheckedChange = { scope.launch { container.settings.setSecureFlag(it) } },
-            )
-            Spacer(Modifier.height(10.dp))
-            EvoButton(
-                text = "Set / change 4-digit PIN",
-                onClick = { showPinDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SettingsDivider()
-
-            SectionTitle("Your data")
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EvoButton(
-                    text = "Export JSON",
-                    onClick = onExport,
-                    modifier = Modifier.weight(1f),
-                )
-                EvoButton(
-                    text = "Import JSON",
-                    onClick = onImport,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+    Column(contentModifier) {
+        if (!standalone) {
             Text(
-                "100% offline: Room + DataStore only. No account, no network permission, no ads, no analytics. Storage Access Framework keeps every backup under your control.",
+                "Settings",
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.textPrimary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Personalization, tracker defaults, reminders, privacy and local data.",
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.textSecondary,
             )
+            Spacer(Modifier.height(16.dp))
+        }
+
+        if (currentPage != SettingsPage.ROOT) {
+            SettingsDetailHeader(
+                title = currentPage.title,
+                onBack = { page = SettingsPage.ROOT.ordinal },
+            )
+            Spacer(Modifier.height(14.dp))
+        }
+
+        when (currentPage) {
+            SettingsPage.ROOT -> SettingsRoot(
+                ui = ui,
+                settings = settings,
+                onOpen = { page = it.ordinal },
+                standalone = standalone,
+                context = context,
+            )
+            SettingsPage.APPEARANCE -> SettingsDetailCard {
+                SettingsLabel("Theme")
+                SettingsChoiceRows(
+                    values = UiTheme.choicesFor(ui.theme),
+                    selected = ui.theme,
+                    label = UiTheme::label,
+                    onSelect = { theme -> updateUi { it.copy(theme = theme) } },
+                )
+                Spacer(Modifier.height(16.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(EvoTokens.ControlRadius),
+                    color = tokens.cardElevated,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, tokens.hairline),
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(
+                            "Make today count.",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontFamily = LocalAppFontFamily.current,
+                            color = tokens.textPrimary,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "A clear plan, consistently executed.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.textSecondary,
+                        )
+                    }
+                }
+            }
+            SettingsPage.TEXT -> SettingsDetailCard {
+                TextSizeControl(
+                    scale = ui.fontScale,
+                    onScaleChange = { value -> updateUi { it.copy(fontScale = value) } },
+                )
+            }
+            SettingsPage.GLASS -> SettingsDetailCard {
+                GlassAppearanceControl(
+                    settings = ui,
+                    onUpdate = ::updateUi,
+                )
+            }
+            SettingsPage.LAYOUT -> SettingsDetailCard {
+                SettingsSwitchRow(
+                    title = "Two-page spread",
+                    subtitle = "Side-by-side pages on landscape and tablets.",
+                    checked = settings.spreadMode,
+                    onCheckedChange = { scope.launch { container.settings.setSpreadMode(it) } },
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Floating navigation stays enabled on every main screen, including Settings. System Back always returns Home first.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textMuted,
+                )
+            }
+            SettingsPage.TRACKER -> SettingsDetailCard {
+                TrackerDefaultsContent(
+                    settings = settings,
+                    waterGoalText = waterGoalText,
+                    onWaterGoalChange = { waterGoalText = it },
+                    sleepTargetText = sleepTargetText,
+                    onSleepTargetChange = { sleepTargetText = it },
+                    onAutoMarkChange = { enabled ->
+                        scope.launch { container.settings.setAutoMarkWaterHabit(enabled) }
+                    },
+                    onSave = {
+                        val goal = waterGoalText.toIntOrNull()
+                        val target = sleepTargetText.toDoubleOrNull()
+                        if (goal == null || target == null) {
+                            toast("Enter a whole-number water goal and a numeric sleep target.")
+                        } else scope.launch {
+                            container.settings.setWaterGoal(goal)
+                            container.settings.setSleepTarget(target)
+                            toast("Tracker defaults saved.")
+                        }
+                    },
+                )
+            }
+            SettingsPage.REMINDERS -> SettingsDetailCard {
+                ReminderSettingsContent(
+                    settings = settings,
+                    morningText = morningText,
+                    onMorningChange = { morningText = it },
+                    nightText = nightText,
+                    onNightChange = { nightText = it },
+                    onMorningToggle = { enabled ->
+                        scope.launch {
+                            val (hour, minute) = parseReminderTime(morningText, settings.morningHour, settings.morningMinute)
+                            container.settings.setMorningReminder(enabled, hour, minute)
+                            container.reminderScheduler.schedule(container.settings.current())
+                            if (enabled) onRequestNotificationPermission()
+                        }
+                    },
+                    onNightToggle = { enabled ->
+                        scope.launch {
+                            val (hour, minute) = parseReminderTime(nightText, settings.nightHour, settings.nightMinute)
+                            container.settings.setNightReminder(enabled, hour, minute)
+                            container.reminderScheduler.schedule(container.settings.current())
+                            if (enabled) onRequestNotificationPermission()
+                        }
+                    },
+                    onSave = {
+                        val morning = TimeLedger.parseMinutes(morningText)
+                        val night = TimeLedger.parseMinutes(nightText)
+                        if (morning == null || night == null) {
+                            toast("Reminder times must be 24-hour HH:mm.")
+                        } else scope.launch {
+                            container.settings.setMorningReminder(settings.morningReminderEnabled, morning / 60, morning % 60)
+                            container.settings.setNightReminder(settings.nightReminderEnabled, night / 60, night % 60)
+                            container.reminderScheduler.schedule(container.settings.current())
+                            toast("Reminder times saved.")
+                        }
+                    },
+                )
+            }
+            SettingsPage.PRIVACY -> SettingsDetailCard {
+                PrivacySettingsContent(
+                    settings = settings,
+                    onAppLockChange = { enabled ->
+                        if (enabled && settings.pinHash.isBlank()) {
+                            showPinDialog = true
+                            toast("Set a 4-digit PIN first.")
+                        } else scope.launch { container.settings.setAppLockEnabled(enabled) }
+                    },
+                    onSecureFlagChange = { scope.launch { container.settings.setSecureFlag(it) } },
+                    onSetPin = { showPinDialog = true },
+                )
+            }
+            SettingsPage.DATA -> SettingsDetailCard {
+                DataSettingsContent(onExport = onExport, onImport = onImport)
+            }
+            SettingsPage.ABOUT -> AboutContent(context = context)
         }
     }
 
@@ -284,7 +307,378 @@ fun SettingsPanel(
 }
 
 @Composable
-private fun SettingsSwitchRow(
+private fun SettingsRoot(
+    ui: UiSettings,
+    settings: Settings,
+    onOpen: (SettingsPage) -> Unit,
+    standalone: Boolean,
+    context: android.content.Context,
+) {
+    val glassSummary = when {
+        !ui.glassEnabled || !ui.glassEffectsEnabled || ui.glassQuality == GlassQuality.OFF -> "Off · Opaque"
+        ui.glassStyle == GlassStyle.CLASSIC -> "On · Old glass"
+        else -> "On · ${GlassQuality.label(ui.glassQuality)} · Evorez glass"
+    }
+    val reminderSummary = buildList {
+        if (settings.morningReminderEnabled) add("Morning")
+        if (settings.nightReminderEnabled) add("Night")
+    }.ifEmpty { listOf("Off") }.joinToString(" · ")
+
+    if (standalone) {
+        Text(
+            "Settings",
+            style = MaterialTheme.typography.displaySmall,
+            color = LocalExecutingTokens.current.textPrimary,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Make EXECUTING yours",
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalExecutingTokens.current.textSecondary,
+        )
+        Spacer(Modifier.height(22.dp))
+    }
+
+    SettingsGroup("Personalization") {
+        SettingsNavigationRow(
+            icon = LucideIcons.Palette,
+            title = "Appearance & Themes",
+            subtitle = "${UiTheme.label(ui.theme)} · Red",
+            onClick = { onOpen(SettingsPage.APPEARANCE) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.Type,
+            title = "Text size",
+            subtitle = "${AppTextSize.percent(ui.fontScale)}% · Modern",
+            onClick = { onOpen(SettingsPage.TEXT) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.GlassWater,
+            title = "Glass & Blur",
+            subtitle = glassSummary,
+            onClick = { onOpen(SettingsPage.GLASS) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.Monitor,
+            title = "Home & Layout",
+            subtitle = "Floating tabs · " + if (settings.spreadMode) "Two-page spread" else "Single page",
+            onClick = { onOpen(SettingsPage.LAYOUT) },
+        )
+    }
+
+    SettingsGroup("Tracker & Planning") {
+        SettingsNavigationRow(
+            icon = LucideIcons.Droplets,
+            title = "Tracker defaults",
+            subtitle = "Water ${settings.waterGoal} · Sleep ${settings.sleepTarget}h",
+            onClick = { onOpen(SettingsPage.TRACKER) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.Timer,
+            title = "Local reminders",
+            subtitle = "$reminderSummary · ${formatReminderTime(settings.morningHour, settings.morningMinute)} / ${formatReminderTime(settings.nightHour, settings.nightMinute)}",
+            onClick = { onOpen(SettingsPage.REMINDERS) },
+        )
+    }
+
+    SettingsGroup("Privacy & Data") {
+        SettingsNavigationRow(
+            icon = LucideIcons.Shield,
+            title = "Privacy & Security",
+            subtitle = "${if (settings.appLockEnabled) "App lock on" else "App lock off"} · ${if (settings.secureFlag) "Screenshots blocked" else "Accept all"}",
+            onClick = { onOpen(SettingsPage.PRIVACY) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.Folder,
+            title = "Your data",
+            subtitle = "Local JSON · Export / Import",
+            onClick = { onOpen(SettingsPage.DATA) },
+        )
+    }
+
+    SettingsGroup("Info") {
+        SettingsNavigationRow(
+            icon = LucideIcons.Info,
+            title = "About EXECUTING",
+            subtitle = "Version ${appVersion(context)} · @Evorez",
+            onClick = { onOpen(SettingsPage.ABOUT) },
+        )
+    }
+}
+
+@Composable
+private fun SettingsGroup(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    Text(
+        title.uppercase(Locale.US),
+        style = MaterialTheme.typography.labelMedium,
+        color = tokens.textMuted,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+    )
+    EvoCard(contentPadding = 0.dp) {
+        Column(Modifier.fillMaxWidth(), content = content)
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+private fun SettingsNavigationRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 70.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .background(tokens.cardElevated, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = tokens.accentText, modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = tokens.textPrimary,
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            LucideIcons.ChevronRight,
+            contentDescription = null,
+            tint = tokens.textMuted,
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingsRowDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 67.dp)
+            .height(1.dp)
+            .background(LocalExecutingTokens.current.hairline),
+    )
+}
+
+@Composable
+private fun SettingsDetailHeader(title: String, onBack: () -> Unit) {
+    val tokens = LocalExecutingTokens.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(42.dp)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(LucideIcons.ChevronLeft, contentDescription = "Back to Settings", tint = tokens.textPrimary)
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = tokens.textPrimary,
+        )
+    }
+}
+
+@Composable
+private fun SettingsDetailCard(content: @Composable ColumnScope.() -> Unit) {
+    EvoCard {
+        Column(Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
+private fun TrackerDefaultsContent(
+    settings: Settings,
+    waterGoalText: String,
+    onWaterGoalChange: (String) -> Unit,
+    sleepTargetText: String,
+    onSleepTargetChange: (String) -> Unit,
+    onAutoMarkChange: (Boolean) -> Unit,
+    onSave: () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = waterGoalText,
+            onValueChange = { onWaterGoalChange(it.filter(Char::isDigit)) },
+            label = { Text("Water goal") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = sleepTargetText,
+            onValueChange = onSleepTargetChange,
+            label = { Text("Sleep target h") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    SettingsSwitchRow(
+        title = "Auto-mark Drink Water habit",
+        subtitle = "Marks the habit when the daily goal is reached.",
+        checked = settings.autoMarkWaterHabit,
+        onCheckedChange = onAutoMarkChange,
+    )
+    Spacer(Modifier.height(10.dp))
+    EvoButton(text = "Save tracker defaults", onClick = onSave, primary = true, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "The water auto-mark preference is saved immediately when toggled.",
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textMuted,
+    )
+}
+
+@Composable
+private fun ReminderSettingsContent(
+    settings: Settings,
+    morningText: String,
+    onMorningChange: (String) -> Unit,
+    nightText: String,
+    onNightChange: (String) -> Unit,
+    onMorningToggle: (Boolean) -> Unit,
+    onNightToggle: (Boolean) -> Unit,
+    onSave: () -> Unit,
+) {
+    SettingsSwitchRow(
+        title = "Morning plan",
+        subtitle = "A local reminder to set the day's plan.",
+        checked = settings.morningReminderEnabled,
+        onCheckedChange = onMorningToggle,
+    )
+    SettingsSwitchRow(
+        title = "Night check-in",
+        subtitle = "A local reminder to close the day.",
+        checked = settings.nightReminderEnabled,
+        onCheckedChange = onNightToggle,
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = morningText,
+            onValueChange = onMorningChange,
+            label = { Text("Morning HH:mm") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = nightText,
+            onValueChange = onNightChange,
+            label = { Text("Night HH:mm") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+    EvoButton(text = "Save reminder times", onClick = onSave, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun PrivacySettingsContent(
+    settings: Settings,
+    onAppLockChange: (Boolean) -> Unit,
+    onSecureFlagChange: (Boolean) -> Unit,
+    onSetPin: () -> Unit,
+) {
+    SettingsSwitchRow(
+        title = "App lock",
+        subtitle = "Require a 4-digit PIN or device credential.",
+        checked = settings.appLockEnabled,
+        onCheckedChange = onAppLockChange,
+    )
+    SettingsSwitchRow(
+        title = "Hide from screenshots",
+        subtitle = "FLAG_SECURE also hides the app from recents.",
+        checked = settings.secureFlag,
+        onCheckedChange = onSecureFlagChange,
+    )
+    Spacer(Modifier.height(10.dp))
+    EvoButton(text = "Set / change 4-digit PIN", onClick = onSetPin, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun DataSettingsContent(onExport: () -> Unit, onImport: () -> Unit) {
+    val tokens = LocalExecutingTokens.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        EvoButton(text = "Export JSON", onClick = onExport, modifier = Modifier.weight(1f))
+        EvoButton(text = "Import JSON", onClick = onImport, modifier = Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "100% offline: Room + DataStore only. No account, no network permission, no ads, no analytics. Storage Access Framework keeps every backup under your control.",
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textSecondary,
+    )
+}
+
+@Composable
+private fun AboutContent(context: android.content.Context) {
+    val tokens = LocalExecutingTokens.current
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        EvoLogoMark(Modifier.size(74.dp, 54.dp))
+        Spacer(Modifier.height(10.dp))
+        ExecutingWordmark()
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Version ${appVersion(context)} · @Evorez",
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.textSecondary,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "EVOREZ LABS · BUILT TO EVOLVE",
+            style = MaterialTheme.typography.labelMedium,
+            color = tokens.textPrimary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "A private, offline daily execution ledger. Bundled fonts and Lucide icons; no network or tracking.",
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.textMuted,
+        )
+    }
+}
+
+@Composable
+fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -298,252 +692,24 @@ private fun SettingsSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.textPrimary,
-            )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.textSecondary,
-            )
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = tokens.textPrimary)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
-@Composable
-private fun AppearanceFolder(
-    settings: Settings,
-    container: AppContainer,
-) {
-    val scope = rememberCoroutineScope()
-    val tokens = LocalExecutingTokens.current
-    val storedUi by container.uiSettings.settings.collectAsState(initial = null)
-    val ui = storedUi ?: UiSettings(
-        theme = when (settings.themeMode) {
-            ThemeMode.MIDNIGHT -> UiTheme.MIDNIGHT
-            ThemeMode.SYSTEM -> UiTheme.AUTO
-            else -> UiTheme.LIGHT
-        },
-        fontFamily = settings.fontStyle,
-        fontScale = AppTextSize.factor(settings.textSize),
-    )
-    var expanded by rememberSaveable { mutableStateOf(true) }
-    val activeGlassQuality = when {
-        !ui.glassEffectsEnabled -> GlassQuality.OFF
-        ui.glassQuality != GlassQuality.AUTO -> ui.glassQuality
-        ui.autoQualityMeasured -> ui.autoResolvedQuality
-        else -> GlassQuality.FULL
-    }
-    val summary = listOf(
-        UiTheme.label(ui.theme),
-        if (ui.glassEffectsEnabled) "${GlassQuality.label(activeGlassQuality)} glass" else "Glass off",
-        "Modern typography",
-        "${(ui.fontScale.coerceIn(0.5f, 2f) * 100).roundToInt()}% text",
-    ).joinToString(" · ")
-
-    fun updateUi(transform: (UiSettings) -> UiSettings) {
-        scope.launch { container.uiSettings.update(transform) }
-    }
-
-    Column(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (expanded) Icons.Default.FolderOpen else Icons.Default.Folder,
-                    contentDescription = null,
-                    tint = tokens.accentText,
-                )
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Appearance",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = tokens.textPrimary,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.textSecondary,
-                        maxLines = 2,
-                    )
-                }
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(
-                        if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (expanded) "Collapse appearance" else "Expand appearance",
-                        tint = tokens.textPrimary,
-                    )
-                }
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 15.dp)) {
-                    AppearanceLabel("Theme")
-                    SettingsChoiceRows(
-                        values = UiTheme.choicesFor(ui.theme),
-                        selected = ui.theme,
-                        label = UiTheme::label,
-                        onSelect = { theme -> updateUi { it.copy(theme = theme) } },
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-                    TextSizeSlider(
-                        scale = ui.fontScale,
-                        onScaleChange = { scale -> updateUi { it.copy(fontScale = scale) } },
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-                    SettingsSwitchRow(
-                        title = "Glass / blur",
-                        subtitle = if (ui.glassEffectsEnabled) {
-                            "On — translucent surfaces and optional real blur."
-                        } else {
-                            "Off — solid surfaces. Your style is preserved."
-                        },
-                        checked = ui.glassEffectsEnabled,
-                        onCheckedChange = { enabled ->
-                            updateUi {
-                                it.copy(
-                                    glassEffectsEnabled = enabled,
-                                    glassQuality = if (enabled && it.glassQuality == GlassQuality.OFF) {
-                                        GlassQuality.AUTO
-                                    } else {
-                                        it.glassQuality
-                                    },
-                                )
-                            }
-                        },
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-                    AppearanceLabel("Glass style")
-                    SettingsChoiceRows(
-                        values = GlassQuality.choices,
-                        selected = if (!ui.glassEffectsEnabled) GlassQuality.OFF else ui.glassQuality,
-                        label = GlassQuality::label,
-                        onSelect = { quality ->
-                            updateUi {
-                                it.copy(
-                                    glassEffectsEnabled = quality != GlassQuality.OFF,
-                                    glassQuality = if (quality == GlassQuality.OFF) {
-                                        if (it.glassQuality == GlassQuality.OFF) GlassQuality.AUTO else it.glassQuality
-                                    } else {
-                                        quality
-                                    },
-                                    autoQualityMeasured = if (quality == GlassQuality.AUTO) {
-                                        it.autoQualityMeasured
-                                    } else {
-                                        false
-                                    },
-                                )
-                            }
-                        },
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        when {
-                            !ui.glassEffectsEnabled || activeGlassQuality == GlassQuality.OFF ->
-                                "Glass is off. Surfaces use the opaque fallback."
-                            activeGlassQuality == GlassQuality.LITE ->
-                                "Old glass is active: the original translucent gradient and rim, with no real backdrop blur."
-                            Build.VERSION.SDK_INT < 31 ->
-                                "Blur is selected, but this Android version uses the Old glass fallback. Real blur needs Android 12+."
-                            ui.glassQuality == GlassQuality.AUTO && ui.autoQualityMeasured ->
-                                "Auto selected Blur for this device. Backdrop blur is enabled."
-                            else -> "Blur is active on floating surfaces. Cards keep the lightweight Old glass treatment."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.textMuted,
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-                    SettingsSwitchRow(
-                        title = "Two-page spread",
-                        subtitle = "Side-by-side pages on landscape and tablets.",
-                        checked = settings.spreadMode,
-                        onCheckedChange = { scope.launch { container.settings.setSpreadMode(it) } },
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                        color = tokens.cardElevated,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, tokens.hairline),
-                    ) {
-                        Column(Modifier.padding(13.dp)) {
-                            Text(
-                                "Make today count.",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = LocalAppFontFamily.current,
-                                color = tokens.textPrimary,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                "A clear plan, consistently executed.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = tokens.textSecondary,
-                            )
-                        }
-                    }
-                }
-            }
+private fun appVersion(context: android.content.Context): String =
+    runCatching {
+        val manager = context.packageManager
+        if (Build.VERSION.SDK_INT >= 33) {
+            manager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0)).versionName
+        } else {
+            @Suppress("DEPRECATION")
+            manager.getPackageInfo(context.packageName, 0).versionName
         }
-}
-
-@Composable
-private fun SettingsChoiceRows(
-    values: List<String>,
-    selected: String,
-    label: (String) -> String,
-    onSelect: (String) -> Unit,
-) {
-    values.chunked(2).forEachIndexed { index, row ->
-        if (index > 0) Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { value ->
-                Chip(
-                    text = label(value),
-                    selected = value == selected,
-                    onClick = { onSelect(value) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun AppearanceLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = LocalExecutingTokens.current.textSecondary,
-        modifier = Modifier.padding(bottom = 6.dp),
-    )
-}
-
-@Composable
-private fun SettingsDivider() {
-    Spacer(Modifier.height(16.dp))
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(LocalExecutingTokens.current.hairline),
-    )
-    Spacer(Modifier.height(16.dp))
-}
+    }.getOrNull() ?: "unknown"
 
 @Composable
 private fun PinSetupDialog(
