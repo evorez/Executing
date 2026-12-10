@@ -121,7 +121,10 @@ class MeeTubeGlassScreenshotTest {
                 "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
                 "lit0=${EvoGeometry.flag("evo-nav-0", "lit")} " +
                 "lit2=${EvoGeometry.flag("evo-nav-2", "lit")} " +
-                "tap=${EvoGeometry.flag("evo-nav-state", "tap")}",
+                "tap=${EvoGeometry.flag("evo-nav-state", "tap")} " +
+                "hoveredNull=${EvoGeometry.flag("evo-nav-state", "hoveredNull")} " +
+                "hovered0=${EvoGeometry.flag("evo-nav-state", "hovered0")} " +
+                "hovered2=${EvoGeometry.flag("evo-nav-state", "hovered2")}",
         )
         for (i in 0 until 4) {
             File("/tmp/nav-state.txt").appendText(

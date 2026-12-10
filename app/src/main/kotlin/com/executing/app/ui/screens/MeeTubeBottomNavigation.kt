@@ -581,6 +581,8 @@ internal fun MeeTubeBottomNavigation(
                     onSelect = { index ->
                         EvoGeometry.flag("evo-nav-state", "tap", true)
                         EvoGeometry.flag("evo-nav-state", "tap$index", true)
+                        dragPosition = null
+                        hoveredIndex = null
                         controller.tap(metrics, safeSelected, index, reducedMotion, lensSupported)
                         onSelect(index)
                     },
@@ -665,6 +667,9 @@ private fun MeeTubePill(
     val density = LocalDensity.current.density
     val tabWidthPx = tabWidth.value * density
     EvoGeometry.flag("evo-nav-state", "pill$safeSelected", true)
+    EvoGeometry.flag("evo-nav-state", "hoveredNull", hoveredIndex == null)
+    EvoGeometry.flag("evo-nav-state", "hovered0", hoveredIndex == 0)
+    EvoGeometry.flag("evo-nav-state", "hovered2", hoveredIndex == 2)
     val dark = tokens.isDark
     Box(
         Modifier
