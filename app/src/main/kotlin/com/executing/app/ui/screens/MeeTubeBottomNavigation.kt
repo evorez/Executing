@@ -673,6 +673,7 @@ internal fun MeeTubeBottomNavigation(
                 controller = controller,
                 metrics = metrics,
                 dark = tokens.isDark,
+                modifier = Modifier.align(Alignment.TopStart),
             )
         }
     }
@@ -963,6 +964,7 @@ private fun MeeTubeLens(
     controller: NavLensController,
     metrics: LensMetrics,
     dark: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
     val darkState = rememberUpdatedState(dark)
@@ -970,7 +972,7 @@ private fun MeeTubeLens(
     val baseWidthDp = (metrics.lensWidth / density).dp
     val baseHeightDp = (metrics.lensHeight / density).dp
     Box(
-        Modifier
+        modifier
             .offset {
                 val current = controller.frame
                 EvoGeometry.flag("evo-nav-state", "offsetVisible", current.visible)
