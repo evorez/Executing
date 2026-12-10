@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -64,8 +65,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.dp
 import com.executing.app.ui.components.EvoGeometry
+import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.motion.rememberReducedMotion
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
@@ -561,7 +564,7 @@ internal fun MeeTubeBottomNavigation(
                     .evoGeometry("evo-bottom-nav"),
             ) { MeeTubePill(
                     tokens = tokens,
-                    controller = controller,
+                    destinations = destinations,
                     metrics = metrics,
                     backdrop = backdrop,
                     barLayer = barLayer,
@@ -634,7 +637,7 @@ internal fun MeeTubeBottomNavigation(
 @Composable
 private fun MeeTubePill(
     tokens: com.executing.app.ui.theme.ExecutingTokens,
-    controller: NavLensController,
+    destinations: List<EvoDestination>,
     metrics: LensMetrics,
     backdrop: MeeTubeBackdrop?,
     barLayer: androidx.compose.runtime.MutableState<GraphicsLayer?>,
@@ -674,7 +677,7 @@ private fun MeeTubePill(
                                 size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                             ) {
                                 clipPath(path) {
-                                    drawPillBackdrop(
+                                    this@onDrawWithContent.drawPillBackdrop(
                                         backdrop = backdrop,
                                         bounds = pillBounds,
                                         effect = effect,
@@ -692,7 +695,7 @@ private fun MeeTubePill(
                         }
                     } else {
                         clipPath(path) {
-                            drawPillBackdrop(backdrop, pillBounds, null, cropLayer, dark, fallback = true)
+                            this@onDrawWithContent.drawPillBackdrop(backdrop, pillBounds, null, cropLayer, dark, fallback = true)
                             this@onDrawWithContent.drawContent()
                         }
                     }
