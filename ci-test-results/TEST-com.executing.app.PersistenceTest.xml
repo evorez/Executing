@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.executing.app.PersistenceTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-10T03:39:15" hostname="runnervm5g69j" time="2.837">
+  <properties/>
+  <testcase name="appearanceChoicesPersistInLocalSettings" classname="com.executing.app.PersistenceTest" time="1.432"/>
+  <testcase name="habitLogUpsertReadBackSupportsCheckCrossAndTimeValue" classname="com.executing.app.PersistenceTest" time="1.171"/>
+  <testcase name="jsonExportImportRoundTripReplacesRoomContents" classname="com.executing.app.PersistenceTest" time="0.092"/>
+  <testcase name="fullDisciplineOnboardingSeedsTodayAndNeverOverwritesEditedDays" classname="com.executing.app.PersistenceTest" time="0.098"/>
+  <testcase name="dailyNoteUpsertReadsBackMoodSleepAndWater" classname="com.executing.app.PersistenceTest" time="0.044"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
