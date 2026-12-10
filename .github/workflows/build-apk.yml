@@ -45,6 +45,22 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
+      - name: Publish navigation captures for diagnosis
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/nav-shots
+          cp nav-rest.png nav-drag.png /tmp/nav-shots/ 2>/dev/null || true
+          { pwd; ls -la; find "$GITHUB_WORKSPACE" -maxdepth 3 -name 'nav-*' -ls; } > /tmp/nav-shots/listing.txt
+          tar -czf /tmp/nav-shots.tgz -C /tmp/nav-shots .
+          CONTENT=$(base64 -w0 /tmp/nav-shots.tgz)
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/contents/.ci-nav-shots.tgz?ref=$GITHUB_REF_NAME" --jq '.sha // empty' 2>/dev/null || true)
+          if [ -n "$SHA" ]; then
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/.ci-nav-shots.tgz" -f message="[skip ci] Navigation captures $GITHUB_RUN_ID" -f content="$CONTENT" -f branch="$GITHUB_REF_NAME" -f sha="$SHA" >/dev/null
+          else
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/.ci-nav-shots.tgz" -f message="[skip ci] Navigation captures $GITHUB_RUN_ID" -f content="$CONTENT" -f branch="$GITHUB_REF_NAME" >/dev/null
+          fi
       - name: Publish failure log for remote diagnosis
         if: failure()
         env:
@@ -66,8 +82,6 @@ jobs:
           gh release delete debug-latest --cleanup-tag --yes > /dev/null 2>&1 || true
           gh release create debug-latest \
             EXECUTING-debug.apk \
-            nav-rest.png \
-            nav-drag.png \
             --target "${{ github.sha }}" \
             --title "EXECUTING debug APK · run ${{ github.run_number }}" \
             --notes "Automatically built from ${{ github.ref_name }}. The debug APK is signed with the Android debug key." \
