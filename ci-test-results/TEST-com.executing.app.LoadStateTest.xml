@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.executing.app.LoadStateTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-10T03:39:15" hostname="runnervm5g69j" time="0.009">
-  <properties/>
-  <testcase name="nullablePayloadStillCountsAsARealEmission" classname="com.executing.app.LoadStateTest" time="0.008"/>
-  <testcase name="loadingIsDistinguishedFromAReadyValue" classname="com.executing.app.LoadStateTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

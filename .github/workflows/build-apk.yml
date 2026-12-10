@@ -46,7 +46,6 @@ jobs:
       - name: Capture failing test log
         if: failure()
         run: |
-          ./gradlew --no-daemon --console=plain testDebugUnitTest > ci-build-debug.log 2>&1 || true
           mkdir -p ci-test-results
           cp app/build/test-results/testDebugUnitTest/*.xml ci-test-results/ 2>/dev/null || true
           git config user.name "CI Debug"
