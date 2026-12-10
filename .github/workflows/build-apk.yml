@@ -52,7 +52,12 @@ jobs:
         run: |
           tail -c 60000 /tmp/build.log > /tmp/build-tail.log
           CONTENT=$(base64 -w0 /tmp/build-tail.log)
-          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/.ci-build.log"             -f message="[skip ci] Build diagnosis $GITHUB_RUN_ID"             -f content="$CONTENT"             -f branch="$GITHUB_REF_NAME"
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/contents/.ci-build.log?ref=$GITHUB_REF_NAME" --jq '.sha // empty' 2>/dev/null || true)
+          if [ -n "$SHA" ]; then
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/.ci-build.log"               -f message="[skip ci] Build diagnosis $GITHUB_RUN_ID"               -f content="$CONTENT"               -f branch="$GITHUB_REF_NAME"               -f sha="$SHA"
+          else
+            gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/.ci-build.log"               -f message="[skip ci] Build diagnosis $GITHUB_RUN_ID"               -f content="$CONTENT"               -f branch="$GITHUB_REF_NAME"
+          fi
       - name: Publish signed debug APK release asset
         env:
           GH_TOKEN: ${{ github.token }}
