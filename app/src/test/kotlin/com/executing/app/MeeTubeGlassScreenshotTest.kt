@@ -55,6 +55,7 @@ class MeeTubeGlassScreenshotTest {
         val root = activity.findViewById<View>(android.R.id.content)
         idle(root, 12)
         capture(activity, root, "nav-rest.png")
+        softwareCapture(root, "nav-rest-software.png")
         val nav = EvoGeometry.require("evo-bottom-nav")
         val from = EvoGeometry.require("evo-nav-0")
         val to = EvoGeometry.require("evo-nav-2")
@@ -79,6 +80,7 @@ class MeeTubeGlassScreenshotTest {
             idle(root, 1)
         }
         capture(activity, root, "nav-drag.png")
+        softwareCapture(root, "nav-drag-software.png")
         activity.runOnUiThread {
             val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, end, y, 0)
             root.dispatchTouchEvent(up)
@@ -104,6 +106,14 @@ class MeeTubeGlassScreenshotTest {
             }
         }
         return null
+    }
+
+    private fun softwareCapture(root: View, name: String) {
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(android.graphics.Canvas(bitmap))
+        val file = File("/tmp", name)
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        file.copyTo(File(System.getenv("GITHUB_WORKSPACE") ?: ".", name), overwrite = true)
     }
 
     private fun capture(activity: ComponentActivity, root: View, name: String) {
