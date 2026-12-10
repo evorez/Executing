@@ -43,8 +43,11 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/MeeTubeBottomNavigation.kt:745:42 Unresolved reference 'tabWidthPx'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796919782746.json
+e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/MeeTubeBottomNavigation.kt:643:58 Unresolved reference 'onDragSelect'.
+e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/MeeTubeBottomNavigation.kt:740:33 'fun ContentDrawScope.drawPillBackdrop(backdrop: MeeTubeBackdrop?, bounds: Rect?, effect: RenderEffect?, crop: GraphicsLayer, dark: Boolean, fallback: Boolean): Unit' cannot be called in this context with an implicit receiver. Use an explicit receiver if necessary.
+e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/MeeTubeBottomNavigation.kt:742:33 'fun drawContent(): Unit' cannot be called in this context with an implicit receiver. Use an explicit receiver if necessary.
+e: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/ui/screens/MeeTubeBottomNavigation.kt:823:35 Unresolved reference 'CircleShape'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796921555424.json
 
 FAILURE: Build failed with an exception.
 
@@ -59,5 +62,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 48s
+BUILD FAILED in 45s
 32 actionable tasks: 16 executed, 16 from cache
