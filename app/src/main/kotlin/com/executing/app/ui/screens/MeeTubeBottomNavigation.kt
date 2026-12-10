@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
@@ -65,6 +64,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.dp
@@ -968,37 +969,12 @@ private fun MeeTubeLens(
 ) {
     val density = LocalDensity.current.density
     val darkState = rememberUpdatedState(dark)
-    // The geometry is fixed; only the snapshot-driven transform/alpha changes while dragging.
-    val baseWidthDp = (metrics.lensWidth / density).dp
-    val baseHeightDp = (metrics.lensHeight / density).dp
-    Box(
-        modifier
-            .offset {
-                val current = controller.frame
-                EvoGeometry.flag("evo-nav-state", "offsetVisible", current.visible)
-                EvoGeometry.flag("evo-nav-state", "offsetCenterY", current.centerY > 0f)
-                EvoGeometry.flag("evo-nav-state", "offsetScale", current.scaleX > 0.7f)
-                val left = controller.barTranslationX + metrics.pillWidth / 2f +
-                    (current.centerX - metrics.pillWidth / 2f) * controller.barScaleX - metrics.lensWidth / 2f
-                val top = metrics.pillHeight / 2f +
-                    (current.centerY - metrics.pillHeight / 2f) * controller.barScaleY - metrics.lensHeight / 2f
-                EvoGeometry.record(
-                    "evo-lens-layout-values",
-                    androidx.compose.ui.geometry.Rect(left, top, current.centerY, current.scaleY),
-                )
-                EvoGeometry.record(
-                    "evo-lens-metric-values",
-                    androidx.compose.ui.geometry.Rect(
-                        metrics.pillHeight,
-                        metrics.lensHeight,
-                        metrics.pillWidth,
-                        density,
-                    ),
-                )
-                IntOffset(left.roundToInt(), top.roundToInt())
-            }
-            .requiredSize(baseWidthDp, baseHeightDp)
-            .graphicsLayer {
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(
+                Modifier
+                    .graphicsLayer {
                 val current = controller.frame
                 scaleX = current.scaleX
                 scaleY = current.scaleY
@@ -1112,10 +1088,43 @@ private fun MeeTubeLens(
                             blendMode = BlendMode.Plus,
                         )
                     }
-                    drawContent()
-                }
-            },
-    )
+                            drawContent()
+                        }
+                    },
+            )
+        },
+    ) { measurables, constraints ->
+        val current = controller.frame
+        EvoGeometry.flag("evo-nav-state", "offsetVisible", current.visible)
+        EvoGeometry.flag("evo-nav-state", "offsetCenterY", current.centerY > 0f)
+        EvoGeometry.flag("evo-nav-state", "offsetScale", current.scaleX > 0.7f)
+        val left = controller.barTranslationX + metrics.pillWidth / 2f +
+            (current.centerX - metrics.pillWidth / 2f) * controller.barScaleX - metrics.lensWidth / 2f
+        val top = metrics.pillHeight / 2f +
+            (current.centerY - metrics.pillHeight / 2f) * controller.barScaleY - metrics.lensHeight / 2f
+        EvoGeometry.record(
+            "evo-lens-layout-values",
+            androidx.compose.ui.geometry.Rect(left, top, current.centerY, current.scaleY),
+        )
+        EvoGeometry.record(
+            "evo-lens-metric-values",
+            androidx.compose.ui.geometry.Rect(
+                metrics.pillHeight,
+                metrics.lensHeight,
+                metrics.pillWidth,
+                density,
+            ),
+        )
+        val placeable = measurables.first().measure(
+            Constraints.fixed(
+                metrics.lensWidth.roundToInt(),
+                metrics.lensHeight.roundToInt(),
+            ),
+        )
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.place(left.roundToInt(), top.roundToInt())
+        }
+    }
 }
 
 private fun lensRimPaint(width: Float, height: Float, density: Float): NativePaint? = runCatching {
