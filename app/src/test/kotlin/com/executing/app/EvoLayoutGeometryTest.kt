@@ -97,21 +97,22 @@ class EvoLayoutGeometryTest {
                 "floating nav must remain above the gesture area and inside the window",
                 nav.bottom <= root.height + 0.5f,
             )
-            EvoGeometry.require("evo-nav-indicator")
+            val indicator = EvoGeometry.require("evo-nav-indicator")
+            assertTrue(
+                "selected glass tab highlight must stay inside the floating capsule",
+                indicator.left >= nav.left && indicator.right <= nav.right &&
+                    indicator.top >= nav.top && indicator.bottom <= nav.bottom,
+            )
             val active = EvoGeometry.require("evo-nav-0")
             val x = ((active.left + active.right) / 2f).roundToInt()
-            var indicatorRed = false
-            for (dy in 0 until (5f * density).roundToInt().coerceAtLeast(2)) {
-                val y = (nav.top + 1f + dy).roundToInt().coerceIn(0, bitmap.height - 1)
-                val pixel = bitmap.getPixel(x, y)
-                if (android.graphics.Color.red(pixel) > 180 &&
-                    android.graphics.Color.green(pixel) < 130 &&
-                    android.graphics.Color.blue(pixel) < 130
-                ) {
-                    indicatorRed = true
-                }
-            }
-            assertTrue("active nav indicator should be red", indicatorRed)
+            val y = ((indicator.top + indicator.bottom) / 2f).roundToInt()
+            val pixel = bitmap.getPixel(x.coerceIn(0, bitmap.width - 1), y.coerceIn(0, bitmap.height - 1))
+            assertTrue(
+                "active nav indicator should paint its translucent Glassy Glass highlight",
+                android.graphics.Color.red(pixel) > 25 &&
+                    android.graphics.Color.green(pixel) > 25 &&
+                    android.graphics.Color.blue(pixel) > 25,
+            )
         } finally {
             activity.pause().stop().destroy()
         }
