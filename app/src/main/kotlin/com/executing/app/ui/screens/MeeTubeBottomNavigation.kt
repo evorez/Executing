@@ -1119,10 +1119,7 @@ private fun lensRimPaint(width: Float, height: Float, density: Float): NativePai
         maskFilter = BlurMaskFilter(0.25f * density, BlurMaskFilter.Blur.NORMAL)
         blendMode = android.graphics.BlendMode.PLUS
     }
-}.getOrElse { error ->
-    EvoGeometry.note("lens-rim-error", error.toString())
-    null
-}
+}.getOrNull()
 
 private fun lensEffect(
     width: Float,
@@ -1139,10 +1136,7 @@ private fun lensEffect(
     shader.setFloatUniform("depthEffect", 1f)
     shader.setFloatUniform("dispersion", 1f)
     RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
-}.getOrElse { error ->
-    EvoGeometry.note("lens-effect-error", error.toString())
-    null
-}
+}.getOrNull()
 
 private val meeTubeNoise: Bitmap by lazy {
     val size = 96

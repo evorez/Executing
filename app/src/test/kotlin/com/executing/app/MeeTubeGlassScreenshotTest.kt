@@ -51,7 +51,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(org.robolectric.RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MeeTubeGlassScreenshotTest {
     @Test
@@ -171,14 +171,13 @@ class MeeTubeGlassScreenshotTest {
             "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
                 "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
                 "lit2=${EvoGeometry.flag("evo-nav-2", "lit")} " +
+                "sdk=${Build.VERSION.SDK_INT} " +
                 "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
                 "track=${EvoGeometry.flag("evo-nav-state", "track")} " +
                 "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
                 "tap=${EvoGeometry.flag("evo-nav-state", "tap")} " +
                 "pillShader=${EvoGeometry.flag("evo-shader", "pill")} " +
-                "lensShader=${EvoGeometry.flag("evo-shader", "lens")} " +
-                "lensError=${EvoGeometry.note("lens-effect-error")} " +
-                "rimError=${EvoGeometry.note("lens-rim-error")}\n" +
+                "lensShader=${EvoGeometry.flag("evo-shader", "lens")}\n" +
                 "root=${root.width}x${root.height} at=${rootLocation.toList()} nav=$nav from=$from to=$to y=$y " +
                 "$lensBounds",
         )

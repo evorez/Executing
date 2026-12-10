@@ -16,7 +16,6 @@ data class EvoNodeBounds(val left: Float, val top: Float, val right: Float, val 
 object EvoGeometry {
     private val nodes = mutableMapOf<String, EvoNodeBounds>()
     private val flags = mutableMapOf<String, Boolean>()
-    private val notes = mutableMapOf<String, String>()
 
     fun record(id: String, bounds: Rect) {
         nodes[id] = EvoNodeBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
@@ -40,12 +39,6 @@ object EvoGeometry {
     }
 
     fun flag(id: String, name: String): Boolean = flags["$id/$name"] ?: false
-
-    fun note(id: String, value: String) {
-        notes[id] = value
-    }
-
-    fun note(id: String): String? = notes[id]
 }
 
 /** Records layout geometry without altering drawing, hit testing or semantics. */
