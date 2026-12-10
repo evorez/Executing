@@ -50,22 +50,22 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
+> Task :app:kspDebugUnitTestKotlin
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-> Task :app:kspDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 
 MeeTubeGlassScreenshotTest > captureRestingAndDraggingGlass FAILED
-    java.lang.IllegalStateException at MeeTubeGlassScreenshotTest.kt:160
+    java.lang.IllegalStateException at MeeTubeGlassScreenshotTest.kt:158
 
 80 tests completed, 1 failed
 
 > Task :app:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796925783731.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796925977113.json
 
 FAILURE: Build failed with an exception.
 
@@ -76,5 +76,5 @@ Execution failed for task ':app:testDebugUnitTest'.
 * Try:
 > Run with --scan to get full insights.
 
-BUILD FAILED in 1m 55s
+BUILD FAILED in 1m 51s
 46 actionable tasks: 24 executed, 22 from cache
