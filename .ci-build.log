@@ -45,8 +45,8 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 w: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executing/app/MainActivity.kt:157:26 'fun setDeviceCredentialAllowed(p0: Boolean): BiometricPrompt.PromptInfo.Builder' is deprecated. Deprecated in Java.
 
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:processDebugJavaRes
 > Task :app:kspDebugUnitTestKotlin
 > Task :app:dexBuilderDebug
@@ -61,13 +61,13 @@ w: file:///home/runner/work/Executing/Executing/app/src/main/kotlin/com/executin
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 
-EvoLayoutGeometryTest > evoLayoutAndChromeContractsHold FAILED
-    java.lang.IllegalArgumentException at EvoLayoutGeometryTest.kt:232
+LucideIconsTest > diagnosticsCatalogueContainsEveryBundledIcon FAILED
+    java.lang.AssertionError at LucideIconsTest.kt:38
 
-85 tests completed, 1 failed
+79 tests completed, 1 failed
 
 > Task :app:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796911004093.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1796915419944.json
 
 FAILURE: Build failed with an exception.
 
@@ -78,5 +78,5 @@ Execution failed for task ':app:testDebugUnitTest'.
 * Try:
 > Run with --scan to get full insights.
 
-BUILD FAILED in 3m 39s
+BUILD FAILED in 3m 12s
 46 actionable tasks: 29 executed, 17 from cache
