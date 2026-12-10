@@ -511,7 +511,6 @@ internal fun MeeTubeBottomNavigation(
     val sliderPosition = (dragPosition ?: animatedPosition).coerceIn(0f, (count - 1).toFloat())
     val lensSupported = Build.VERSION.SDK_INT >= 33 && !reducedMotion
     EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
-    EvoGeometry.flag("evo-nav-state", "track", tabWidthPx > 0)
     val indicatorPosition = if (lensSupported) safeSelected.toFloat() else sliderPosition
 
     LaunchedEffect(Unit) { controller.reset() }
@@ -533,6 +532,7 @@ internal fun MeeTubeBottomNavigation(
             val innerWidth = (maxWidth - (MeeTubeNavPaddingDp * 2).dp).coerceAtLeast(0.dp)
             val tabWidth = innerWidth / count
             val tabWidthPx = tabWidth.value * density
+            EvoGeometry.flag("evo-nav-state", "track", tabWidthPx > 0f)
             val barPaddingPx = MeeTubeNavPaddingDp * density
             val metrics = remember(maxWidth, count, density) {
                 val innerWidthPx = (maxWidth.value - MeeTubeNavPaddingDp * 2f).coerceAtLeast(0f) * density
