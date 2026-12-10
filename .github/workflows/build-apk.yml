@@ -52,7 +52,8 @@ jobs:
         run: |
           mkdir -p /tmp/nav-shots
           cp nav-rest.png nav-drag.png /tmp/nav-shots/ 2>/dev/null || true
-          { pwd; ls -la; find "$GITHUB_WORKSPACE" -maxdepth 3 -name 'nav-*' -ls; } > /tmp/nav-shots/listing.txt
+          cp /tmp/nav-rest.png /tmp/nav-drag.png /tmp/nav-*-status.txt /tmp/nav-shots/ 2>/dev/null || true
+          { pwd; ls -la /tmp/nav-*; find "$GITHUB_WORKSPACE" -maxdepth 4 -name 'nav-*' -ls; } > /tmp/nav-shots/listing.txt
           tar -czf /tmp/nav-shots.tgz -C /tmp/nav-shots .
           CONTENT=$(base64 -w0 /tmp/nav-shots.tgz)
           SHA=$(gh api "repos/$GITHUB_REPOSITORY/contents/.ci-nav-shots.tgz?ref=$GITHUB_REF_NAME" --jq '.sha // empty' 2>/dev/null || true)

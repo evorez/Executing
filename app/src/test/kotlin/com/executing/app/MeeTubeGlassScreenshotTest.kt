@@ -107,7 +107,8 @@ class MeeTubeGlassScreenshotTest {
     }
 
     private fun capture(activity: ComponentActivity, root: View, name: String) {
-        val file = File(System.getenv("GITHUB_WORKSPACE") ?: ".", name)
+        val file = File("/tmp", name)
+        val workspaceCopy = File(System.getenv("GITHUB_WORKSPACE") ?: ".", name)
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         val latch = CountDownLatch(1)
         var status = -1
@@ -129,13 +130,16 @@ class MeeTubeGlassScreenshotTest {
         latch.await(100, TimeUnit.MILLISECONDS)
         if (status == PixelCopy.SUCCESS) {
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            file.copyTo(workspaceCopy, overwrite = true)
         } else {
             // Keep a geometry fallback even when the host cannot expose a hardware frame.
             root.draw(android.graphics.Canvas(bitmap))
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            FileOutputStream(File(System.getenv("GITHUB_WORKSPACE") ?: ".", name.replace(".png", "-pixelcopy-status.txt"))).use {
-                it.write("PixelCopy status $status".toByteArray())
-            }
+            file.copyTo(workspaceCopy, overwrite = true)
+            val statusFile = File("/tmp", name.replace(".png", "-pixelcopy-status.txt"))
+            statusFile.writeText("PixelCopy status $status")
+            statusFile.copyTo(File(System.getenv("GITHUB_WORKSPACE") ?: ".", statusFile.name), overwrite = true)
         }
+        check(file.exists() && file.length() > 0L) { "capture was not written: ${file.absolutePath}" }
     }
 }
