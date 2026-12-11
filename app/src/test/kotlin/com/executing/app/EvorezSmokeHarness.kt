@@ -134,7 +134,9 @@ internal object EvorezSmokeHarness {
                 darkFraction > 0.50f,
             )
             assertTrue(
-                "$label should draw real text/accent content, not only a loading surface",
+                "$label should draw real text/accent content, not only a loading surface " +
+                    "(contentFraction=$contentFraction, darkFraction=$darkFraction, " +
+                    "size=${bitmap.width}x${bitmap.height})",
                 contentFraction > 0.004f,
             )
         } finally {
