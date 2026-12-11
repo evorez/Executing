@@ -139,7 +139,9 @@ internal object EvorezSmokeHarness {
                     "size=${bitmap.width}x${bitmap.height}, column=" +
                     (0 until bitmap.height step 40).joinToString(",") { y ->
                         String.format("%08X", bitmap.getPixel(bitmap.width / 2, y))
-                    } + ")",
+                    } + ", homeHero=" + com.executing.app.ui.components.EvoGeometry.bounds("home-hero") +
+                    ", homeGreeting=" + com.executing.app.ui.components.EvoGeometry.bounds("home-greeting") +
+                    ", content=" + com.executing.app.ui.components.EvoGeometry.bounds("evo-content") + ")",
                 contentFraction > 0.004f,
             )
         } finally {
