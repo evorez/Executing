@@ -69,7 +69,7 @@ class UiSettingsTest {
         assertEquals(settings.uiSettings, restored.settings.uiSettings)
         // The payload carries the backup-format version; the UI settings keep their own stamp.
         assertEquals(1, restored.schemaVersion)
-        assertEquals(UiSettings.SCHEMA_VERSION, restored.settings.uiSettings.schemaVersion)
+        assertEquals(UiSettings.SCHEMA_VERSION, restored.settings.uiSettings?.schemaVersion)
         assertNull(BackupCodec.decode("""{"schemaVersion":1}""").settings.uiSettings)
     }
 
