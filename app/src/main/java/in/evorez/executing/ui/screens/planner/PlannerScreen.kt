@@ -123,7 +123,7 @@ fun PlannerScreen(
     val dayBlocks = remember(allBlocks, selectedIso) {
         allBlocks.filter { it.dateIso == selectedIso }.sortedBy { it.startMinutes }
     }
-    val overlaps = remember(dayBlocks) { OverlapDetector.findOverlaps(dayBlocks) }
+    val overlaps = remember(dayBlocks) { OverlapDetector.detectOverlaps(dayBlocks) }
 
     val pastIncompleteTasks = remember(allTasks, selectedIso) {
         allTasks.filter { !it.isCompleted && it.dateIso < selectedIso }
@@ -252,10 +252,14 @@ fun PlannerScreen(
             }
 
             item(key = "top3_header") {
-                SectionHeader("Top 3 Priorities (${topThree.size}/3)", actionLabel = "+ Add") {
-                    editingTask = null
-                    showTaskDialog = true
-                }
+                SectionHeader(
+                    title = "Top 3 Priorities (${topThree.size}/3)",
+                    actionLabel = "+ Add",
+                    onAction = {
+                        editingTask = null
+                        showTaskDialog = true
+                    }
+                )
             }
             if (topThree.isEmpty()) {
                 item(key = "top3_empty") {
@@ -280,10 +284,14 @@ fun PlannerScreen(
             }
 
             item(key = "tasks_header") {
-                SectionHeader("Tasks (${regularTasks.size})", actionLabel = "+ Task") {
-                    editingTask = null
-                    showTaskDialog = true
-                }
+                SectionHeader(
+                    title = "Tasks (${regularTasks.size})",
+                    actionLabel = "+ Task",
+                    onAction = {
+                        editingTask = null
+                        showTaskDialog = true
+                    }
+                )
             }
             if (regularTasks.isEmpty()) {
                 item(key = "tasks_empty") {
@@ -304,10 +312,14 @@ fun PlannerScreen(
             }
 
             item(key = "blocks_header") {
-                SectionHeader("Time Blocks (${dayBlocks.size})", actionLabel = "+ Block") {
-                    editingBlock = null
-                    showBlockDialog = true
-                }
+                SectionHeader(
+                    title = "Time Blocks (${dayBlocks.size})",
+                    actionLabel = "+ Block",
+                    onAction = {
+                        editingBlock = null
+                        showBlockDialog = true
+                    }
+                )
             }
             if (dayBlocks.isEmpty()) {
                 item(key = "blocks_empty") {
@@ -505,8 +517,8 @@ private fun PlannerTaskRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (task.note.isNotBlank()) {
-                    Text(task.note, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (task.notes.isNotBlank()) {
+                    Text(task.notes, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
@@ -528,7 +540,7 @@ private fun TaskEditorDialog(
 ) {
     val colors = ExecutingTheme.colors
     var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
-    var note by remember(initial) { mutableStateOf(initial?.note.orEmpty()) }
+    var note by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
     var isTopThree by remember(initial) { mutableStateOf(initial?.isTopThree ?: false) }
     var goalId by remember(initial) { mutableStateOf(initial?.linkedGoalId) }
 
@@ -575,7 +587,7 @@ private fun TaskEditorDialog(
                         onSave(
                             (initial ?: TaskEntity(title = title.trim(), dateIso = dateIso)).copy(
                                 title = title.trim(),
-                                note = note.trim(),
+                                notes = note.trim(),
                                 isTopThree = isTopThree,
                                 linkedGoalId = goalId
                             )

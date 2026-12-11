@@ -337,7 +337,7 @@ fun CalendarScreen(
                                 color = colors.textSecondary
                             )
                             Text(
-                                text = if (selectedDate == today) "TODAY" else selectedIso,
+                                text = if (selectedDate == today) "TODAY" else selectedDate.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.accent
                             )

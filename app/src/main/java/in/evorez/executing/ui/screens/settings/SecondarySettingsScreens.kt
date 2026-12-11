@@ -478,7 +478,7 @@ fun AboutScreen(
                         Text(
                             text = "EVOREZ",
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = ExecutingFonts.EditorialSerif,
+                                fontFamily = ExecutingFonts.SourceSerif4Family,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 1.6.sp
                             ),
