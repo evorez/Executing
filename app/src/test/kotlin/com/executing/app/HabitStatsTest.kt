@@ -106,8 +106,10 @@ class HabitStatsTest {
         // A skipped day does not break a streak of done days around it.
         assertEquals(2, HabitStats.currentDailyStreak(listOf(habit), logs, april1 + 2))
         assertEquals(2, HabitStats.longestStreakInRange(listOf(habit), logs, april1, april1 + 2))
-        // A missed day still breaks the streak.
-        val missed = logs + HabitLogEntity(1, april1 + 1, HabitStatus.MISSED)
+        // A missed day still breaks the streak. Logs are one row per habit-day (upsert), so the
+        // skipped cell becomes MISSED rather than gaining a second row.
+        val missed = logs.filter { it.epochDay != april1 + 1 } + HabitLogEntity(1, april1 + 1, HabitStatus.MISSED)
         assertEquals(1, HabitStats.currentDailyStreak(listOf(habit), missed, april1 + 2))
+        assertEquals(1, HabitStats.longestStreakInRange(listOf(habit), missed, april1, april1 + 2))
     }
 }
