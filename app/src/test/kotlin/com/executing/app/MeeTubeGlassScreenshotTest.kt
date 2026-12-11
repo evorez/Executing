@@ -56,8 +56,8 @@ import java.util.concurrent.TimeUnit
  * draw is only current after a draw. Any measurement of the lens has to draw first.
  */
 private fun drawOnce(root: View) {
-    runOnUiThread {
-        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        val bitmap = Bitmap.createBitmap(root.width.coerceAtLeast(1), root.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         root.draw(android.graphics.Canvas(bitmap))
         bitmap.recycle()
     }
@@ -379,7 +379,7 @@ class MeeTubeGlassScreenshotTest {
                 }
             }
             fun lensCentre(): Float {
-                drawOnce(root)
+                drawOnce(activity.findViewById<View>(android.R.id.content))
                 val lens = checkNotNull(EvoGeometry.bounds("evo-nav-lens")) { "lens has no bounds" }
                 return (lens.left + lens.right) / 2f
             }
