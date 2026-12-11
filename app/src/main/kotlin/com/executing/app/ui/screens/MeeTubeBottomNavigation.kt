@@ -17,6 +17,7 @@ import android.os.PowerManager
 import android.view.View
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1162,6 +1163,12 @@ private fun MeeTubePillContent(
                 // recomposes, and only when the hovered tab actually changes.
                 EvoGeometry.flag("evo-nav-$index", "lit", index == (controller.hovered ?: safeSelected))
                 val pop = controller.popState(index)
+                // Each tab owns its interaction source so `selectable` can stay pressable while
+                // drawing nothing: the Material indication (ripple plus its focus/hover state
+                // layer) is a flat grey capsule clipped to this tab, i.e. a second selection
+                // surface stacked over the glass. The lens is the only selection indicator, so
+                // the tab must not paint one.
+                val tabInteraction = remember { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -1176,6 +1183,8 @@ private fun MeeTubePillContent(
                             selected = index == safeSelected,
                             role = Role.Tab,
                             onClick = { onSelect(index) },
+                            interactionSource = tabInteraction,
+                            indication = null,
                         )
                         .evoGeometry("evo-nav-$index")
                         .semantics { contentDescription = destination.label },

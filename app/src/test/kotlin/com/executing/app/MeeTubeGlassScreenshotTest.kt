@@ -135,6 +135,34 @@ class MeeTubeGlassScreenshotTest {
         check(EvoGeometry.flag("evo-nav-state", "lens")) {
             "the single lens indicator must be visible while the bar is at rest"
         }
+        // Regression: the tabs themselves must never paint a second selection surface. Hold a
+        // press on an unselected tab: only the lens may react, so that tab's own pixels have to
+        // stay exactly as they were at rest. A Material ripple/state layer would brighten them.
+        val heldTab = EvoGeometry.require("evo-nav-2")
+        val heldX = (heldTab.left + heldTab.right) / 2f
+        val heldY = (heldTab.top + heldTab.bottom) / 2f
+        val heldTime = SystemClock.uptimeMillis()
+        runOnUiThread {
+            val down = MotionEvent.obtain(heldTime, heldTime, MotionEvent.ACTION_DOWN, heldX, heldY, 0)
+            activity.dispatchTouchEvent(down)
+            down.recycle()
+        }
+        idle(14)
+        val heldCapture = capture(activity, root, "nav-held.png")
+        val heldTabNow = EvoGeometry.require("evo-nav-2")
+        runOnUiThread {
+            // Cancel instead of releasing: the tab must not be selected by this probe.
+            val cancel = MotionEvent.obtain(heldTime, heldTime + 16L, MotionEvent.ACTION_CANCEL, heldX, heldY, 0)
+            activity.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
+        idle(8)
+        val restingTabLuma = meanLuminance(restingCapture, heldTab)
+        val heldTabLuma = meanLuminance(heldCapture, heldTabNow)
+        check(heldTabLuma - restingTabLuma < 6f) {
+            "pressing a tab painted a selection surface behind the lens: " +
+                "rest=$restingTabLuma held=$heldTabLuma"
+        }
         val from = EvoGeometry.require("evo-nav-0")
         val to = EvoGeometry.require("evo-nav-2")
         val y = (from.top + from.bottom) / 2f
@@ -438,6 +466,24 @@ class MeeTubeGlassScreenshotTest {
             idle(30)
             check(selections.last() == 2) { "interrupted settle must commit tab 2: $selections" }
         }
+    }
+
+    private fun meanLuminance(bitmap: Bitmap, bounds: EvoNodeBounds): Float {
+        var total = 0L
+        var count = 0L
+        val left = bounds.left.toInt().coerceIn(0, bitmap.width - 1)
+        val right = bounds.right.toInt().coerceIn(0, bitmap.width - 1)
+        val top = bounds.top.toInt().coerceIn(0, bitmap.height - 1)
+        val bottom = bounds.bottom.toInt().coerceIn(0, bitmap.height - 1)
+        for (y in top..bottom) {
+            for (x in left..right) {
+                val pixel = bitmap.getPixel(x, y)
+                total += (android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) +
+                    android.graphics.Color.blue(pixel)) / 3
+                count++
+            }
+        }
+        return if (count == 0L) 0f else total.toFloat() / count
     }
 
     private fun brightPixels(bitmap: Bitmap, bounds: EvoNodeBounds): Int {
