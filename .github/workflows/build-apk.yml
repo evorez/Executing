@@ -45,13 +45,29 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
-      - name: Surface test failures as annotations
+      - name: Surface build and test failures as annotations
         if: always()
         run: |
           python3 - <<'PY'
           import glob
+          import os
+          import re
           import xml.etree.ElementTree as ET
 
+          # 1. Compiler output, so a red build is readable without downloading logs.
+          compile_errors = 0
+          if os.path.exists('/tmp/build.log'):
+              for line in open('/tmp/build.log', errors='ignore'):
+                  match = re.match(r'^e: (?:file://)?([^:]+):(\d+):(\d+)\s+(.*)$', line.strip())
+                  if match:
+                      compile_errors += 1
+                      path = match.group(1).split('/Executing/')[-1]
+                      print(
+                          f"::error file={path},line={match.group(2)},col={match.group(3)},"
+                          f"title=Compile error::{match.group(4)}"
+                      )
+
+          # 2. JUnit XML, so a failing test names its assertion.
           failures = 0
           for path in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
               for case in ET.parse(path).getroot().iter('testcase'):
@@ -63,7 +79,7 @@ jobs:
                       lines = [line.strip() for line in (node.get('message') or node.text or '').splitlines() if line.strip()]
                       detail = lines[0] if lines else kind
                       print(f"::error title=Test failure::{case.get('classname')}.{case.get('name')}: {detail}")
-          print(f"{failures} failing test(s)")
+          print(f"{compile_errors} compile error(s), {failures} failing test(s)")
           PY
       - name: Publish signed debug APK release asset
         env:
