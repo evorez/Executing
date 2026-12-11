@@ -415,7 +415,9 @@ internal fun DockNavigation(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(tokens.surface)
+            // The dock band is the page background itself, so nothing shows through it: the
+            // segmented container sits on a fully opaque, completely dark surface.
+            .background(tokens.background)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
@@ -431,7 +433,9 @@ internal fun DockNavigation(
         ) {
             val metrics = remember(maxWidth, count, density) {
                 NavMetrics(
-                    tabWidth = maxWidth.value * density,
+                    // One tab's width, not the whole row: the pill, the tap targets and the
+                    // spring target all index by this value.
+                    tabWidth = maxWidth.value * density / count,
                     pillHeight = (EvoTokens.BottomNavHeight - DockPillInset * 2).value * density,
                     tabCount = count,
                 )

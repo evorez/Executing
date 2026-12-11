@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -199,12 +197,14 @@ fun ExecutingRoot(
                 // The opaque dock is the Scaffold's bottom bar, so page content ends exactly at
                 // its hairline. It stays in place while navigating to and from Settings; only
                 // the keyboard takes it away, and a scroll towards the end of a page slides it out.
+                // No fade: an alpha transition would let page content show through the dock
+                // and read as glass. The bar slides and resizes at full opacity only.
                 AnimatedVisibility(
                     visible = dockVisible,
                     enter = slideInVertically(animationSpec = tween(180)) { it } +
-                        expandVertically(animationSpec = tween(180)) + fadeIn(),
+                        expandVertically(animationSpec = tween(180)),
                     exit = slideOutVertically(animationSpec = tween(150)) { it } +
-                        shrinkVertically(animationSpec = tween(150)) + fadeOut(),
+                        shrinkVertically(animationSpec = tween(150)),
                 ) {
                     DockNavigation(
                         destinations = destinations,

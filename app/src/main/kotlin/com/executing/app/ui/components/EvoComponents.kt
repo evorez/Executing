@@ -66,7 +66,9 @@ fun EvoCard(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(EvoTokens.CardRadius)
-    Box(
+    // A Column, not a Box: cards that emit several children (label, spacer, title, button)
+    // must stack vertically instead of painting on top of each other.
+    Column(
         modifier = modifier
             .clip(shape)
             .opaqueSurface(shape, elevated)
