@@ -32,7 +32,7 @@ Statuses: `IMPLEMENTED AND VERIFIED` · `PARTIALLY VERIFIED` · `DEVICE TEST REQ
 | DATA-01 | Migrations, versioned backup, app lock | 4 | PARTIALLY VERIFIED | Backup format version 1 and UI-settings schema v2 decode older blobs (`ignoreUnknownKeys`; `UiSettingsTest` v1-blob and backup tests). Room stays at v1 because no table changed in 2.0, so no Room migration was needed and no migration test harness exists. App lock re-locks on `ON_STOP`; not device-tested |
 | ACCESS-01 | Accessibility | 4 | PARTIALLY VERIFIED | Every theme x accent is held to 4.5:1 in tests, nav targets are at least 48dp in the geometry test, heatmap canvases carry content descriptions. A full TalkBack pass was not done |
 | ARCH-01 | Architecture boundaries | 4 | PARTIALLY VERIFIED | `docs/ARCHITECTURE.md` records the layers and five rules; nothing enforces them in CI |
-| QA-01 | Test suite & QA pass | 5 | IMPLEMENTED AND VERIFIED | 29 test files, 95 tests, run on every push; green on run 48847390103 (`23c12e2`) |
+| QA-01 | Test suite & QA pass | 5 | IMPLEMENTED AND VERIFIED | 29 test files, 94 tests, run on every push; green on run 48853341599 (`03c90b6`) |
 | VERIFY-01 | Requirement-by-requirement verification + release report | 5 | IMPLEMENTED AND VERIFIED | Every row above was re-checked against the code and CI on 2026-12-11; release report in `docs/EXECUTING-2.0-REPORT.md`. Rows marked DEVICE TEST REQUIRED are the open verification work |
 
 ## Baseline audit (2026-12-09, commit `1640608`)

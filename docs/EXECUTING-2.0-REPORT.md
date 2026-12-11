@@ -1,7 +1,8 @@
 # EXECUTING 2.0 — Release Report (Hinglish)
 
-Branch `arena/cb107526-executing` · version 20 / `2.0-r14` · audit date 2026-12-11
-Code HEAD: `23c12e2` · last green CI: run 48847390103 · APK: release `debug-latest` ("run 199", 23.2 MB)
+Branch `arena/cb107526-executing` · version 20 / `2.0-r15` · audit date 2026-12-12
+Code HEAD: `03c90b6` · last green CI: run 48853341599 · APK: release `debug-latest` (22.9 MB)
+Pull request: https://github.com/evorez/Executing/pull/2
 
 Har status aur claim neeche evidence ke saath hai. Jahan evidence nahi hai, wahan YES nahi likha.
 
