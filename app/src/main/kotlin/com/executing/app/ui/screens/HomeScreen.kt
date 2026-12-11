@@ -848,7 +848,7 @@ private fun WeekRingsCard(habits: List<HabitEntity>, logs: List<HabitLogEntity>,
             Modifier
                 .fillMaxWidth()
                 .semantics {
-                    contentDescription = "Seven day completion rings, ${days.first} to ${days.last}"
+                    contentDescription = "Seven day completion rings, ${days.first()} to ${days.last()}"
                 },
             horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space8),
         ) {

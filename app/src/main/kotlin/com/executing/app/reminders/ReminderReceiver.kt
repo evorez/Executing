@@ -24,6 +24,7 @@ class ReminderReceiver : BroadcastReceiver() {
             PackageManager.PERMISSION_GRANTED
         if (!canNotify) return
 
+        val morning = kind == ReminderScheduler.KIND_MORNING
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             if (!morning) putExtra(MainActivity.EXTRA_OPEN_DEBRIEF, true)
@@ -34,7 +35,6 @@ class ReminderReceiver : BroadcastReceiver() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val morning = kind == ReminderScheduler.KIND_MORNING
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ledger)
             .setContentTitle(if (morning) "Open today's plan" else "Night check-in")
