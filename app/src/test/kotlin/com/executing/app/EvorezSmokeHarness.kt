@@ -115,7 +115,15 @@ internal object EvorezSmokeHarness {
                         android.graphics.Color.green(pixel) < 100 &&
                         android.graphics.Color.blue(pixel) < 100
                     ) darkPixels++
-                    if (android.graphics.Color.red(pixel) > 100) contentPixels++
+                    // Any clearly non-background pixel counts as drawn content: white text,
+                    // the accent, or a status colour. The removed dock used to supply a large
+                    // accent block here, so counting red alone no longer holds.
+                    if (android.graphics.Color.red(pixel) > 100 ||
+                        android.graphics.Color.green(pixel) > 100 ||
+                        android.graphics.Color.blue(pixel) > 100
+                    ) {
+                        contentPixels++
+                    }
                     samples++
                 }
             }
