@@ -66,7 +66,6 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -259,8 +258,8 @@ internal fun MeeTubeBackdropHost(
 
 /**
  * One immutable snapshot per frame: the only navigation state the UI observes. It is read
- * exclusively inside graphicsLayer and draw blocks, so a moving lens never recomposes,
- * re-measures or re-places the navigation.
+ * exclusively inside draw blocks, so a moving lens never recomposes, re-measures or re-places
+ * the navigation.
  */
 internal data class NavFrame(
     val visible: Boolean = false,
@@ -1502,10 +1501,10 @@ private fun pillEffect(
 /**
  * The one selection lens.
  *
- * Everything that moves is applied in the graphicsLayer of a fixed-size child: the lens is
- * measured once and never again, so an animation frame invalidates drawing only. Placement in
- * the layer is fractional, which is what keeps the motion smooth at 90 and 120Hz - integer
- * placement would quantise it to whole pixels and read as stutter.
+ * Everything that moves is applied to the canvas from inside the draw: the lens is measured
+ * once and never again, so an animation frame invalidates drawing only. The placement is
+ * fractional, which is what keeps the motion smooth at 90 and 120Hz - integer placement would
+ * quantise it to whole pixels and read as stutter.
  *
  * The refraction sample is re-recorded only when an input of the sample actually changed. The
  * bar's own settle lean and the lens alpha do not change what is sampled, so they must not pay
@@ -1526,7 +1525,7 @@ private fun MeeTubeLens(
         modifier = modifier,
         content = {
             // The node's own window position is stable: the lens is laid out once at the origin
-            // of the bar and moved only by its graphicsLayer. Reading it here, outside the layer,
+            // of the bar and moved only on the canvas. Reading it here, outside any transform,
             // is what makes the drawn geometry below exact.
             var lensOrigin = Offset.Zero
             Box(
@@ -1679,8 +1678,8 @@ private fun MeeTubeLens(
             )
         },
     ) { measurables, constraints ->
-        // Measured exactly once: the lens is a fixed-size layer whose position lives in its
-        // graphicsLayer, so no animation frame can invalidate layout.
+        // Measured exactly once: the lens is a fixed-size node whose position lives on the
+        // canvas, so no animation frame can invalidate layout.
         val placeable = measurables.first().measure(
             Constraints.fixed(
                 metrics.lensWidth.roundToInt(),

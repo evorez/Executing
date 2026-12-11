@@ -42,53 +42,9 @@ jobs:
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
       - name: Unit tests and debug APK
-        id: build
-        continue-on-error: true
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
-      - name: Surface build failure
-        if: steps.build.outcome == 'failure'
-        run: |
-          grep -nE "^e: |error: " /tmp/build.log | head -10 | while read -r line; do
-            echo "::error::$line"
-          done
-          python3 - <<'PYEOF'
-          import glob, xml.etree.ElementTree as ET
-          rows = []
-          for path in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception:
-                  continue
-              for case in root.iter('testcase'):
-                  node = case.find('failure')
-                  if node is None:
-                      node = case.find('error')
-                  if node is None:
-                      continue
-                  rows.append(case.get('name', '?') + ' :: ' + (node.get('message') or '')[:300])
-          for row in rows[:4]:
-              print('::error::' + row.replace('%', '%25'))
-          details = []
-          for path in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception:
-                  continue
-              for case in root.iter('testcase'):
-                  node = case.find('failure')
-                  if node is None:
-                      node = case.find('error')
-                  if node is None:
-                      continue
-                  text = (node.text or '').strip().splitlines()
-                  details.append(case.get('name', '?'))
-                  details += [line.strip()[:180] for line in text[:5]]
-          for line in details[:6]:
-              print('::error::' + line.replace('%', '%25'))
-          PYEOF
-          exit 1
       - name: Publish signed debug APK release asset
         env:
           GH_TOKEN: ${{ github.token }}
