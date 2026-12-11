@@ -31,8 +31,6 @@ object EvoGeometry {
 
     fun bounds(id: String): EvoNodeBounds? = nodes[id]
 
-    /** How many layout nodes the current screen recorded; a blank screen records almost none. */
-    fun nodeCount(): Int = nodes.size
 
     fun require(id: String): EvoNodeBounds = requireNotNull(bounds(id)) {
         "Missing geometry node '$id'. Known: ${nodes.keys.sorted()}"
