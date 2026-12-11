@@ -1127,7 +1127,14 @@ private fun StatsHeatmapCard(
         title = "12-week heatmap",
         subtitle = "Each cell is a day; brighter means more of the active habits were done.",
     ) {
-        Canvas(Modifier.fillMaxWidth().height(64.dp)) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .semantics {
+                    contentDescription = "Twelve week heatmap of daily habit completion"
+                },
+        ) {
             val gap = 2.dp.toPx()
             val cell = ((size.width - gap * (weeks - 1)) / weeks)
                 .coerceAtMost((size.height - gap * (daysPerWeek - 1)) / daysPerWeek)

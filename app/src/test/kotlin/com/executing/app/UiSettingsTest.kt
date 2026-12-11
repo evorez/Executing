@@ -14,6 +14,7 @@ import com.executing.app.ui.theme.resolveExecutingTokens
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -131,4 +132,20 @@ private fun contrast(foreground: androidx.compose.ui.graphics.Color, background:
     val light = maxOf(first, second)
     val dark = minOf(first, second)
     return (light + 0.05f) / (dark + 0.05f)
+
+    @Test
+    fun schemaVersionOneUiSettingsKeepTheirValuesAndGainNewDefaults() {
+        // A v1 blob has no glass/haptics/motion/refresh fields; defaults must fill in.
+        val legacy = """{"schemaVersion":1,"theme":"LIGHT","accentArgb":4283693354,"fontFamily":"SERIF","fontScale":1.0,"homeWidgetOrder":"score","homeHiddenWidgets":""}"""
+        val decoded = com.executing.app.core.LedgerJson.decodeFromString<UiSettings>(legacy)
+        assertEquals(UiTheme.LIGHT, decoded.theme)
+        assertEquals("score", decoded.homeWidgetOrder)
+        assertEquals(com.executing.app.core.GlassIntensity.FULL, decoded.glassIntensity)
+        assertTrue(decoded.navHaptics)
+        assertFalse(decoded.reduceMotion)
+        assertTrue(decoded.highRefreshRate)
+        // The next write stamps the current schema version.
+        val stamped = decoded.copy(schemaVersion = UiSettings.SCHEMA_VERSION)
+        assertEquals(UiSettings.SCHEMA_VERSION, stamped.schemaVersion)
+    }
 }

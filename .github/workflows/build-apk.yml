@@ -79,6 +79,17 @@ jobs:
                       lines = [line.strip() for line in (node.get('message') or node.text or '').splitlines() if line.strip()]
                       detail = lines[0] if lines else kind
                       print(f"::error title=Test failure::{case.get('classname')}.{case.get('name')}: {detail}")
+          # 3. Nothing parsed: surface the build log tail so a dependency or Gradle failure
+          #    is readable from the run annotations without downloading the log archive.
+          if compile_errors == 0 and failures == 0 and os.path.exists('/tmp/build.log'):
+              tail = [
+                  line.strip()
+                  for line in open('/tmp/build.log', errors='ignore').read().splitlines()
+                  if line.strip()
+              ][-80:]
+              for line in tail:
+                  print(f"::error title=Build output::{line}")
+
           print(f"{compile_errors} compile error(s), {failures} failing test(s)")
           PY
       - name: Publish signed debug APK release asset

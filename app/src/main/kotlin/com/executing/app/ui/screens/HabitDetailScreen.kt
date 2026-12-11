@@ -314,7 +314,14 @@ private fun HabitHeatmap(logs: List<com.executing.app.data.HabitLogEntity>, toda
     val daysPerWeek = 7
     val start = remember(today) { today.minusDays((weeks * daysPerWeek - 1).toLong()) }
     val byDay = remember(logs) { logs.associateBy { it.epochDay } }
-    Canvas(Modifier.fillMaxWidth().height(64.dp)) {
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .semantics {
+                contentDescription = "Twelve week heatmap for this habit"
+            },
+    ) {
         val gap = 2.dp.toPx()
         val cell = ((size.width - gap * (weeks - 1)) / weeks)
             .coerceAtMost((size.height - gap * (daysPerWeek - 1)) / daysPerWeek)

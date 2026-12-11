@@ -959,7 +959,7 @@ private fun PrivacySettingsContent(
 ) {
     SettingsSwitchRow(
         title = "App lock",
-        subtitle = "Require a 4-digit PIN or device credential.",
+        subtitle = "Require a 4-digit PIN or device credential. It re-locks when the app leaves the foreground.",
         checked = settings.appLockEnabled,
         onCheckedChange = onAppLockChange,
     )
@@ -985,6 +985,13 @@ private fun DataSettingsContent(onExport: () -> Unit, onImport: () -> Unit) {
         "Everything stays on this device. No account, no network, no ads, no analytics, and your backups stay under your control.",
         style = MaterialTheme.typography.bodySmall,
         color = tokens.textSecondary,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "Backup format v${com.executing.app.core.BackupCodec.SCHEMA_VERSION}. Importing never overwrites silently: " +
+            "the whole ledger is replaced by the file, and a file from a newer app version is refused.",
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textMuted,
     )
 }
 

@@ -845,7 +845,11 @@ private fun WeekRingsCard(habits: List<HabitEntity>, logs: List<HabitLogEntity>,
         Text("SEVEN DAYS", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
         Spacer(Modifier.height(10.dp))
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = "Seven day completion rings, ${days.first} to ${days.last}"
+                },
             horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space8),
         ) {
             days.forEachIndexed { index, day ->
@@ -892,7 +896,14 @@ private fun HomeHeatmapCard(habits: List<HabitEntity>, logs: List<HabitLogEntity
     EvoCard(modifier = Modifier.fillMaxWidth()) {
         Text("12-WEEK HEATMAP", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
         Spacer(Modifier.height(10.dp))
-        Canvas(Modifier.fillMaxWidth().height(58.dp)) {
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .semantics {
+                    contentDescription = "Twelve week heatmap; brighter cells mean more active habits were completed"
+                },
+        ) {
             val gap = 2.dp.toPx()
             val cell = ((size.width - gap * (weeks - 1)) / weeks)
                 .coerceAtMost((size.height - gap * (daysPerWeek - 1)) / daysPerWeek)
