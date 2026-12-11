@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -118,10 +116,9 @@ private const val MeeTubeNavCornerDp = 34
 private const val MeeTubeNavBlurDp = 3f
 private const val MeeTubeNavRefractionDp = 24f
 private const val MeeTubeNavSaturation = 1.5f
-private val MeeTubeNavTintDark = 0x66121212.toInt()
-private val MeeTubeNavTintLight = 0x66FAFAFA.toInt()
-private val MeeTubeNavFallbackDark = 0xEB121212.toInt()
-private val MeeTubeNavFallbackLight = 0xEBFAFAFA.toInt()
+// A whisper of tint so the glass reads as glass; anything denser hides the page behind it.
+private val MeeTubeNavTintDark = 0x14121212.toInt()
+private val MeeTubeNavTintLight = 0x14FAFAFA.toInt()
 private const val MeeTubeLensZoom = 1.12f
 private const val MeeTubeLensRefractionDp = 16f
 private const val MeeTubeLensFrost = 0.06f
@@ -432,21 +429,30 @@ internal class NavLensController(
     /** The tab a bar-local x sits in. */
     fun indexAt(metrics: LensMetrics, x: Float): Int = indexFor(metrics, x)
 
-    /** The finger landed on the bar: the lens swells a little, in place. */
-    fun press(metrics: LensMetrics, selectedIndex: Int, reducedMotion: Boolean) {
+    /**
+     * The finger landed on the bar: the bubble goes straight under it, with no animation in
+     * between, and swells a little. A new touch also takes the bubble back from a glide that is
+     * still running.
+     */
+    fun press(metrics: LensMetrics, x: Float, selectedIndex: Int, reducedMotion: Boolean) {
         metricsRef = metrics
         motionReduced = reducedMotion
         if (!initialised) {
             snapToRest(metrics, selectedIndex)
             return
         }
-        // A press must never interrupt a glide that is already on its way to a tab.
-        if (phase == LensPhase.Dragging || phase == LensPhase.Settling) return
+        if (phase == LensPhase.Dragging) return
         cancelLensJob()
-        lensTarget = centreOf(metrics, selectedIndex)
+        pointerX = clampCentre(metrics, x)
+        lensX = pointerX
+        lensVelocity = 0f
+        lensTarget = lensX
+        dragVelocity = 0f
+        lastDragX = lensX
         presenceTarget = LENS_PRESS_PRESENCE
         barScaleTarget = 1f
         updatePhase(LensPhase.Pressed)
+        writeFrame(metrics)
         startLoop(reducedMotion)
     }
 
@@ -1004,11 +1010,6 @@ internal fun MeeTubeBottomNavigation(
                         drawContent()
                         drawContext.canvas.restore()
                     }
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(MeeTubeNavCornerDp.dp),
-                        clip = false,
-                    )
                     .onGloballyPositioned {
                         val bounds = Rect(it.positionInRoot(), it.size.toSize())
                         pillBounds.value = bounds
@@ -1088,7 +1089,7 @@ internal fun MeeTubeBottomNavigation(
                         controller.tap(metrics, safeSelected, index, reducedMotion)
                         onSelect(index)
                     },
-                    onPress = { controller.press(metrics, safeSelected, reducedMotion) },
+                    onPress = { x -> controller.press(metrics, x, safeSelected, reducedMotion) },
                     // A tap commits here, in the bar's own gesture handler, on the release. The
                     // tab's click action is kept for accessibility services only.
                     onTap = { x -> onSelect(controller.indexAt(metrics, x)) },
@@ -1187,6 +1188,16 @@ private fun MeeTubePillGlass(
                         )
                         drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
                     }
+                    // The only edge the glass has: a single light hairline, no shadow tint.
+                    drawRoundRect(
+                        brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                            0f to Color(0x40FFFFFF),
+                            0.5f to Color(0x14FFFFFF),
+                            1f to Color(0x33FFFFFF),
+                        ),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(metrics.barRadius, metrics.barRadius),
+                        style = Stroke(width = density),
+                    )
                 }
             },
     ) {}
@@ -1256,6 +1267,9 @@ private fun MeeTubePillContent(
                     val downY = down.position.y
                     val slop = viewConfiguration.touchSlop
                     val pointerId = down.id
+                    // Claim the stream from the first touch so nothing above the bar - a scroll,
+                    // a pager - can take the gesture away from the finger.
+                    down.consume()
                     press.value(downX)
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -1429,7 +1443,8 @@ private fun ContentDrawScope.drawPillBackdrop(
 ) {
     val source = backdrop?.layer
     if (fallback || effect == null || source == null || bounds == null || bounds.width <= 0f || bounds.height <= 0f) {
-        drawRect(Color(if (dark) MeeTubeNavFallbackDark else MeeTubeNavFallbackLight))
+        // No blur source: draw nothing. The solid fill that used to be drawn here was the grey
+        // slab; the hairline border below is what keeps the edge visible.
         return
     }
     val generation = backdrop?.generation ?: -1
@@ -1456,7 +1471,6 @@ private fun ContentDrawScope.drawPillBackdrop(
         cache.width = width
         cache.height = height
         if (recorded.isFailure) {
-            drawRect(Color(if (dark) MeeTubeNavFallbackDark else MeeTubeNavFallbackLight))
             return
         }
     }

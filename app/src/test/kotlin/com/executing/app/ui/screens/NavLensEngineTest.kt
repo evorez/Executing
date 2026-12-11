@@ -47,7 +47,7 @@ class NavLensEngineTest {
         val scope = CoroutineScope(Dispatchers.Unconfined + clock)
         val controller = NavLensController(scope, density = 1f)
         // The first frame has to exist before anything can move.
-        controller.press(metrics, 0, reducedMotion = false)
+        controller.press(metrics, centre(0), 0, reducedMotion = false)
         controller.rest(metrics, 0, reducedMotion = false)
         try {
             Engine(controller, clock).block()

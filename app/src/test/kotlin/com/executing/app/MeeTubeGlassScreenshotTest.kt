@@ -164,7 +164,9 @@ class MeeTubeGlassScreenshotTest {
         // Regression: the tabs themselves must never paint a second selection surface. Hold a
         // press on an unselected tab: only the lens may react, so that tab's own pixels have to
         // stay exactly as they were at rest. A Material ripple/state layer would brighten them.
-        val heldTab = EvoGeometry.require("evo-nav-2")
+        // The bubble sits on the selected tab and follows a touch, so this probe holds the
+        // selected tab: any *additional* selection surface would still show up as a luma change.
+        val heldTab = EvoGeometry.require("evo-nav-0")
         val heldX = (heldTab.left + heldTab.right) / 2f
         val heldY = (heldTab.top + heldTab.bottom) / 2f
         val heldTime = SystemClock.uptimeMillis()
@@ -175,7 +177,7 @@ class MeeTubeGlassScreenshotTest {
         }
         idle(14)
         val heldCapture = capture(activity, root, "nav-held.png")
-        val heldTabNow = EvoGeometry.require("evo-nav-2")
+        val heldTabNow = EvoGeometry.require("evo-nav-0")
         runOnUiThread {
             // Cancel instead of releasing: the tab must not be selected by this probe.
             val cancel = MotionEvent.obtain(heldTime, heldTime + 16L, MotionEvent.ACTION_CANCEL, heldX, heldY, 0)
