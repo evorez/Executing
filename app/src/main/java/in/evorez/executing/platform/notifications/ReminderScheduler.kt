@@ -1,13 +1,16 @@
 package `in`.evorez.executing.platform.notifications
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -350,8 +353,17 @@ class ReminderReceiver : BroadcastReceiver() {
                     builder.addAction(0, "Snooze 15m", snoozePi)
                 }
 
-                if (NotificationChannels.hasNotificationPermission(context)) {
-                    NotificationManagerCompat.from(context).notify(notifId, builder.build())
+                val hasPostNotifPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                if (hasPostNotifPermission && NotificationChannels.hasNotificationPermission(context)) {
+                    try {
+                        NotificationManagerCompat.from(context).notify(notifId, builder.build())
+                    } catch (_: SecurityException) {
+                        // Permission revoked between check and notify
+                    }
                 }
                 ReminderScheduler.rescheduleAll(context)
             } finally {
