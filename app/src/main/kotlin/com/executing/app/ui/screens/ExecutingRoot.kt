@@ -2,16 +2,11 @@ package com.executing.app.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,19 +15,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,17 +39,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.UiSettings
@@ -128,7 +111,7 @@ fun ExecutingRoot(
         )
     }
     val tokens = LocalExecutingTokens.current
-    // The capsule is permanent chrome: it keeps its place when Settings/Calendar
+    // The glass capsule is permanent chrome: it keeps its place when Settings/Calendar
     // opens, and its composition survives Back to Home.
     val showBottomNav = !keyboardVisible
     com.executing.app.ui.components.EvoGeometry.flag("root-state", "tab$tab", true)
@@ -157,6 +140,27 @@ fun ExecutingRoot(
     Box(modifier = modifier.fillMaxSize().background(tokens.background)) {
         // The activity/root already supplies the full window constraints. Keep
         // the caller's modifier without forcing an extra fill pass here.
+        GlassBackdropHost(
+            modifier = Modifier.fillMaxSize(),
+            floating = {
+                if (showBottomNav) {
+                    EvoBottomNavigation(
+                        destinations = destinations,
+                        // While Settings is open no tab is selected: Settings is reached from the
+                        // top bar gear, never from a tab.
+                        selected = if (customizeOpen) null else tab,
+                        onSelect = { destination ->
+                            customizeOpen = false
+                            calendarOpen = false
+                            settingsPage = SettingsPage.ROOT.ordinal
+                            tab = destination
+                            com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            },
+        ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = tokens.background,
@@ -184,8 +188,8 @@ fun ExecutingRoot(
                 }
             },
             bottomBar = {
-                // Reserve the capsule's footprint without painting a bar background, so
-                // the pill stays visible and stable while navigating to and from Settings.
+                // Reserve the glass capsule's footprint without painting a bar background,
+                // so the pill stays visible and stable while navigating to and from Settings.
                 if (showBottomNav) {
                     Box(
                         Modifier
@@ -340,22 +344,6 @@ fun ExecutingRoot(
                 }
             }
         }
-        // Drawn after the Scaffold so the capsule sits above page content.
-        if (showBottomNav) {
-            EvoBottomNavigation(
-                destinations = destinations,
-                // While Settings is open no tab is selected: Settings is reached from the
-                // top bar gear, never from a tab.
-                selected = if (customizeOpen) null else tab,
-                onSelect = { destination ->
-                    customizeOpen = false
-                    calendarOpen = false
-                    settingsPage = SettingsPage.ROOT.ordinal
-                    tab = destination
-                    com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
-                },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }
@@ -496,11 +484,7 @@ private fun StatsDestination(
     }
 }
 
-/**
- * The dock-style capsule: an opaque, hairlined pill inset from both screen edges, with a
- * sliding highlight pill under the selected tab. A tap selects; a horizontal drag previews
- * the target and commits once, on release.
- */
+/** The floating glass navigation; see [GlassNavigation]. */
 @Composable
 private fun EvoBottomNavigation(
     destinations: List<EvoDestination>,
@@ -508,149 +492,12 @@ private fun EvoBottomNavigation(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = LocalExecutingTokens.current
-    val reducedMotion = rememberReducedMotion()
-    val count = destinations.size.coerceAtLeast(1)
-    val safeSelected = selected?.coerceIn(0, count - 1)
-    var trackWidthPx by remember { mutableStateOf(0) }
-    var dragPosition by remember { mutableStateOf<Float?>(null) }
-    val target = dragPosition ?: safeSelected?.toFloat() ?: 0f
-    val animatedPosition by animateFloatAsState(
-        targetValue = target,
-        animationSpec = if (reducedMotion || dragPosition != null) {
-            snap()
-        } else {
-            spring(dampingRatio = 0.72f, stiffness = 420f)
-        },
-        label = "navigation-slider",
+    GlassNavigation(
+        destinations = destinations,
+        selected = selected,
+        onSelect = onSelect,
+        modifier = modifier,
     )
-    val sliderPosition = (dragPosition ?: animatedPosition).coerceIn(0f, (count - 1).toFloat())
-    // With no selected tab (Settings is open) the highlight steps aside until a tab returns.
-    val showIndicator = safeSelected != null || dragPosition != null
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .widthIn(max = 420.dp)
-                .fillMaxWidth()
-                .height(EvoTokens.BottomNavHeight)
-                .clip(CircleShape)
-                .background(tokens.cardElevated, CircleShape)
-                .border(1.dp, tokens.hairline, CircleShape)
-                .evoGeometry("evo-bottom-nav")
-                .onSizeChanged { trackWidthPx = it.width }
-                .semantics { contentDescription = "Primary navigation" },
-        ) {
-            val tabWidth = maxWidth / count
-            // The indicator is positioned from the same fractional value used
-            // for drag release. It therefore cannot stick to a prior tab.
-            if (showIndicator) {
-                Box(
-                    Modifier
-                        .offset {
-                            IntOffset(
-                                x = (sliderPosition * tabWidth.toPx()).roundToInt(),
-                                y = 0,
-                            )
-                        }
-                        .width(tabWidth)
-                        .fillMaxHeight()
-                        .padding(5.dp)
-                        .background(tokens.surface, CircleShape)
-                        .border(1.dp, tokens.accentText, CircleShape)
-                        .evoGeometry("evo-nav-indicator"),
-                )
-            }
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(count) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset ->
-                                if (trackWidthPx > 0) {
-                                    dragPosition = navigationPositionForX(
-                                        x = offset.x,
-                                        tabWidthPx = trackWidthPx / count.toFloat(),
-                                        count = count,
-                                    )
-                                }
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                if (trackWidthPx > 0) {
-                                    change.consume()
-                                    val tabWidthPx = trackWidthPx / count.toFloat()
-                                    dragPosition = ((dragPosition ?: safeSelected?.toFloat() ?: 0f) +
-                                        dragAmount / tabWidthPx).coerceIn(0f, (count - 1).toFloat())
-                                }
-                            },
-                            onDragEnd = {
-                                val targetIndex = navigationTargetForPosition(
-                                    dragPosition ?: safeSelected?.toFloat() ?: 0f,
-                                    count,
-                                )
-                                dragPosition = null
-                                onSelect(targetIndex)
-                            },
-                            onDragCancel = { dragPosition = null },
-                        )
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val highlighted = if (dragPosition != null) {
-                    navigationTargetForPosition(sliderPosition, count)
-                } else {
-                    safeSelected
-                }
-                destinations.forEachIndexed { index, destination ->
-                    val active = index == safeSelected
-                    val lit = index == highlighted
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .heightIn(min = EvoTokens.TouchTarget)
-                            .clip(CircleShape)
-                            .selectable(
-                                selected = active,
-                                role = Role.Tab,
-                                onClick = { onSelect(index) },
-                            )
-                            .evoGeometry("evo-nav-$index")
-                            .semantics { contentDescription = destination.label },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            destination.icon,
-                            contentDescription = null,
-                            tint = if (lit) tokens.accentText else tokens.textSecondary,
-                            modifier = Modifier.size(23.dp),
-                        )
-                        Text(
-                            destination.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (lit) tokens.accentText else tokens.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { result ->
-                                com.executing.app.ui.components.EvoGeometry.flag(
-                                    "evo-nav-$index",
-                                    "truncated",
-                                    result.hasVisualOverflow,
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** Convert a horizontal touch position to a fractional tab position (tab centres). */

@@ -103,12 +103,20 @@ class EvoLayoutGeometryTest {
                 indicator.left >= nav.left && indicator.right <= nav.right &&
                     indicator.top >= nav.top && indicator.bottom <= nav.bottom,
             )
-            // The capsule is opaque: its highlight is the plain surface pill, sampled just
-            // inside its left edge where no icon or label is drawn.
-            val x = (indicator.left + 3f * density).roundToInt().coerceIn(0, bitmap.width - 1)
+            // The selection capsule is a translucent lift over the glass: sample just inside
+            // its left edge, where no icon or label is drawn, and compare with the background.
+            // (The glass itself needs hardware rendering; software capture shows the capsule.)
+            val x = (indicator.left + 11f * density).roundToInt().coerceIn(0, bitmap.width - 1)
             val y = ((indicator.top + indicator.bottom) / 2f).roundToInt().coerceIn(0, bitmap.height - 1)
             val pixel = bitmap.getPixel(x, y)
-            assertColorClose(EvoTokens.Surface.toArgb(), pixel, "selected tab pill")
+            val ground = EvoTokens.Background.toArgb()
+            assertTrue(
+                "selected tab capsule should lift the glass above the background: " +
+                    Integer.toHexString(pixel),
+                android.graphics.Color.red(pixel) >= android.graphics.Color.red(ground) + 6 &&
+                    android.graphics.Color.green(pixel) >= android.graphics.Color.green(ground) + 6 &&
+                    android.graphics.Color.blue(pixel) >= android.graphics.Color.blue(ground) + 6,
+            )
         } finally {
             activity.pause().stop().destroy()
         }
