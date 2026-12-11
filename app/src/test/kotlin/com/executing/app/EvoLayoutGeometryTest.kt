@@ -104,6 +104,7 @@ class EvoLayoutGeometryTest {
         val tabs = (0..3).map { EvoGeometry.require("evo-nav-$it") }
         // At rest the lens sits exactly on the selected tab: one indicator, in the right place.
         idle()
+        drawRoot(root)
         val lensCenter = EvoGeometry.metric("evo-nav-lens-center")
         val lensWidth = EvoGeometry.metric("evo-nav-lens-width")
         assertTrue("lens center must be published", lensCenter != null)
@@ -268,6 +269,7 @@ class EvoLayoutGeometryTest {
                 )
             }
             idle(2)
+            drawRoot(root)
             // Pressing anywhere on the bar takes the lens to the finger immediately.
             val pressedCentre = EvoGeometry.metric("evo-nav-lens-center")
             val expectedPress = startX - bar.left
@@ -294,6 +296,7 @@ class EvoLayoutGeometryTest {
                     )
                 }
                 idle(2)
+                drawRoot(root)
                 val draggedCentre = EvoGeometry.metric("evo-nav-lens-center")
                 val expectedDrag = x - bar.left
                 assertTrue(
@@ -312,6 +315,7 @@ class EvoLayoutGeometryTest {
                 )
             }
             idle(20)
+            drawRoot(root)
             awaitGeometry("habits-top")
             assertTrue(
                 "Home must be gone once the drag released onto Habits",
@@ -596,6 +600,17 @@ class EvoLayoutGeometryTest {
             }
             Thread.sleep(2)
         }
+    }
+
+    /**
+     * Forces a real draw pass. Layout alone never runs a `DrawScope` block, and the lens
+     * publishes its position and width from the draw phase, so a geometry reading of the
+     * selection has to be preceded by this.
+     */
+    private fun drawRoot(root: View) {
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(android.graphics.Canvas(bitmap))
+        bitmap.recycle()
     }
 
     private fun findRootForTest(view: View): RootForTest? {
