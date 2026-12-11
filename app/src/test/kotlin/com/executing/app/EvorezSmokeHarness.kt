@@ -96,6 +96,12 @@ internal object EvorezSmokeHarness {
                 Thread.sleep(20)
             }
             val root = controller.get().findViewById<View>(android.R.id.content)
+            // Let the first composition and its state collections settle before measuring:
+            // a LazyColumn that is still collecting its Room flows draws nothing yet.
+            repeat(40) {
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                Thread.sleep(20)
+            }
             root.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             assertTrue(root.isShown)
             assertTrue(root.width > 0)
