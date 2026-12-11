@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -262,7 +261,7 @@ class NavLensEngineTest {
 }
 
 /** A vsync clock the test pumps by hand, so a settle can be counted frame by frame. */
-private class TestFrameClock : MonotonicFrameClock {
+private class TestFrameClock : androidx.compose.runtime.MonotonicFrameClock {
     private var nanos = 0L
 
     override val key: CoroutineContext.Key<*> get() = Key

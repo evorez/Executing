@@ -51,6 +51,18 @@ import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/** What the engine says it did, so a failure explains itself instead of pointing at pixels. */
+private fun navState(): String =
+    "dragStart=" + EvoGeometry.flag("evo-nav-state", "dragStart") +
+        " dragging=" + EvoGeometry.flag("evo-nav-state", "draggingAfterStart") +
+        " move=" + EvoGeometry.flag("evo-nav-state", "dragMove") +
+        " end=" + EvoGeometry.flag("evo-nav-state", "dragEnd") +
+        " cancel=" + EvoGeometry.flag("evo-nav-state", "dragCancel") +
+        " lens=" + EvoGeometry.flag("evo-nav-state", "lens") +
+        " grown=" + EvoGeometry.flag("evo-nav-state", "lensGrown")
+
+
+
 @RunWith(org.robolectric.RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp", application = ExecutingApplication::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -206,7 +218,7 @@ class MeeTubeGlassScreenshotTest {
         File("/tmp/nav-state.txt").writeText(diagnostics)
         val liveLens = checkNotNull(lens) { "expanded lens did not appear while dragging: $diagnostics" }
         check(liveLens.top < nav.top && liveLens.bottom > nav.bottom) {
-            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav"
+            "expanded lens must escape the bar vertically: lens=$liveLens nav=$nav " + navState()
         }
         capture(activity, root, "nav-drag.png")
         softwareCapture(root, "nav-drag-software.png")
@@ -383,7 +395,7 @@ class MeeTubeGlassScreenshotTest {
                 idle(1)
                 val centre = lensCentre()
                 check(kotlin.math.abs(centre - x) <= 2.5f) {
-                    "lens did not follow the finger at step $step: lens=$centre finger=$x"
+                    "lens did not follow the finger at step $step: lens=$centre finger=$x " + navState()
                 }
             }
             check(selections.isEmpty()) {
