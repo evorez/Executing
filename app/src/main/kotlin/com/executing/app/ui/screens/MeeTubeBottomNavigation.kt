@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1199,78 +1200,91 @@ private fun MeeTubePillContent(
     val dragCancelHandler = rememberUpdatedState(onDragCancel)
     val tapHandler = rememberUpdatedState(onTap)
     val gestureEndHandler = rememberUpdatedState(onGestureEnd)
+    // The handler must keep the same identity for the life of the bar: Compose compares a
+    // pointerInput node by its lambda, so a lambda recreated on recomposition tears the node
+    // down, and with it any gesture in flight. The lambdas above are read through their State
+    // holders, so this block never has to be recreated.
+    val gestureHandler = remember(count) {
+        val press = pressHandler
+        val dragStart = dragStartHandler
+        val drag = dragHandler
+        val dragEnd = dragEndHandler
+        val dragCancel = dragCancelHandler
+        val tap = tapHandler
+        val gestureEnd = gestureEndHandler
+        suspend PointerInputScope.() -> Unit {
+            awaitEachGesture {
+                // A system cancel (shade pulled, window focus lost) delivers no pointer event at
+                // all: Compose cancels this coroutine instead. The gesture must still unwind, or
+                // the lens would stay grown under a finger that is already gone.
+                var finished = false
+                var dragging = false
+                try {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    val downX = down.position.x
+                    val downY = down.position.y
+                    val slop = viewConfiguration.touchSlop
+                    val pointerId = down.id
+                    press.value(downX)
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == pointerId }
+                            ?: event.changes.firstOrNull()
+                            ?: break
+                        if (change.isConsumed) {
+                            // Someone else took the pointer: unwind without committing anything.
+                            finished = true
+                            if (dragging) dragCancel.value() else gestureEnd.value()
+                            break
+                        }
+                        if (!change.pressed) {
+                            change.consume()
+                            finished = true
+                            if (dragging) {
+                                // The release is claimed too, so no tab click fires underneath a
+                                // drag that happens to end on it.
+                                dragEnd.value(change.position.x)
+                            } else {
+                                // A tap. Navigation commits here, once, on the release: there is
+                                // no second click path that could commit it again.
+                                tap.value(change.position.x)
+                                gestureEnd.value()
+                            }
+                            break
+                        }
+                        if (!dragging) {
+                            val dx = change.position.x - downX
+                            val dy = change.position.y - downY
+                            if (abs(dx) >= slop && abs(dx) >= abs(dy)) {
+                                dragging = true
+                                change.consume()
+                                dragStart.value(change.position.x, change.uptimeMillis)
+                            }
+                        } else {
+                            change.consume()
+                            drag.value(change.position.x, change.uptimeMillis)
+                        }
+                    }
+                } finally {
+                    if (!finished) {
+                        if (dragging) dragCancel.value() else gestureEnd.value()
+                    }
+                }
+            }
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()
             // One handler, at the bar level, for the whole bar: it owns the pointer from the
             // first down, so no tab child can consume a drag, and a tap commits here too. The
-            // handler sits outside the padding so the glass margin is draggable as well.
-            .pointerInput(count) {
-                // The bar resolves its gesture in the Initial pass: it claims the pointer before
-                // the tab semantics see it, so a drag that ends on a tab cannot also fire that
-                // tab's click. Exactly one commit happens, on the release.
-                awaitEachGesture {
-                    // A system cancel (shade pulled, window focus lost) does not deliver a pointer
-                    // event at all: Compose cancels this coroutine instead. The gesture must still
-                    // unwind, or the lens would stay grown under a finger that is already gone.
-                    var finished = false
-                    var dragging = false
-                    try {
-                        val down = awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Initial,
-                        )
-                        val downX = down.position.x
-                        val downY = down.position.y
-                        val slop = viewConfiguration.touchSlop
-                        val pointerId = down.id
-                        pressHandler.value(downX)
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                                ?: event.changes.firstOrNull()
-                                ?: break
-                            if (change.isConsumed) {
-                                // Someone else took the pointer: unwind without committing anything.
-                                finished = true
-                                if (dragging) dragCancelHandler.value() else gestureEndHandler.value()
-                                break
-                            }
-                            if (!change.pressed) {
-                                change.consume()
-                                finished = true
-                                if (dragging) {
-                                    // The release is claimed too, so no tab click fires underneath a
-                                    // drag that happens to end on it.
-                                    dragEndHandler.value(change.position.x)
-                                } else {
-                                    // A tap. Navigation still commits here, once, on the release:
-                                    // there is no second click path that could commit it again.
-                                    tapHandler.value(change.position.x)
-                                    gestureEndHandler.value()
-                                }
-                                break
-                            }
-                            if (!dragging) {
-                                val dx = change.position.x - downX
-                                val dy = change.position.y - downY
-                                if (abs(dx) >= slop && abs(dx) >= abs(dy)) {
-                                    dragging = true
-                                    change.consume()
-                                    dragStartHandler.value(change.position.x, change.uptimeMillis)
-                                }
-                            } else {
-                                change.consume()
-                                dragHandler.value(change.position.x, change.uptimeMillis)
-                            }
-                        }
-                    } finally {
-                        if (!finished) {
-                            if (dragging) dragCancelHandler.value() else gestureEndHandler.value()
-                        }
-                    }
-                }
-            }
+            // handler sits outside the padding so the glass margin is draggable as well, and it
+            // resolves in the Initial pass, before the tab semantics, so a drag that ends on a
+            // tab cannot also fire that tab's click. Exactly one commit happens, on release.
+            .pointerInput(count, gestureHandler)
             .padding(MeeTubeNavPaddingDp.dp),
     ) {
         Row(
