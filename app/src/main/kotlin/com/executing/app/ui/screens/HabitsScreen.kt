@@ -444,7 +444,7 @@ private fun DailyGridContent(
         MonthlyProgressFooter(completion = monthCompletion, month = month)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Tap: blank → ✓ → ✗ → blank. Long-press a time/value habit to enter compact values.",
+            "Tap a day to mark it done, then missed, then clear. Long-press to enter an exact value.",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textSecondary,
             modifier = Modifier.evoGeometry("habits-end"),
@@ -1148,16 +1148,23 @@ private fun OverviewContent(
             onOpenCalendar = onOpenCalendar,
         )
         Spacer(Modifier.height(12.dp))
+        val notStarted = month.isAfter(YearMonth.from(today))
         if (overview.isEmpty()) {
             EmptyState(
-                title = "No habits to review",
-                body = "Add a habit in Manage to see completion, streaks and monthly progress.",
+                title = if (notStarted) "This period hasn't started" else "No habits to review",
+                body = if (notStarted) {
+                    "This month is still ahead. Its completion, streaks and progress appear once it begins."
+                } else {
+                    "Add a habit in Manage to see completion, streaks and monthly progress."
+                },
                 icon = LucideIcons.ChartNoAxesColumnIncreasing,
                 actions = {
-                    Button(
-                        onClick = onOpenManage,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Open Manage") }
+                    if (!notStarted) {
+                        Button(
+                            onClick = onOpenManage,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text("Open Manage") }
+                    }
                 },
             )
         } else {

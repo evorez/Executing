@@ -16,7 +16,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.executing.app.ui.components.Chip
+import com.executing.app.ui.components.EvoSheetDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +44,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.LocalDiagnostics
+import com.executing.app.core.MoodLabels
+import com.executing.app.core.MoodScale
 import com.executing.app.core.TimeLedger
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
@@ -64,7 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private enum class SettingsPage(val title: String) {
+internal enum class SettingsPage(val title: String) {
     ROOT("Settings"),
     APPEARANCE("Appearance & Themes"),
     TEXT("Text size"),
@@ -73,6 +77,7 @@ private enum class SettingsPage(val title: String) {
     REMINDERS("Local reminders"),
     PRIVACY("Privacy & Security"),
     DATA("Your data"),
+    ADVANCED("Advanced"),
     ABOUT("About EXECUTING"),
 }
 
@@ -85,15 +90,17 @@ fun SettingsPanel(
     onRequestNotificationPermission: () -> Unit,
     modifier: Modifier = Modifier,
     standalone: Boolean = false,
+    initialPage: Int = SettingsPage.ROOT.ordinal,
+    onPageChange: (Int) -> Unit = {},
     onTitleChange: (String?) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val tokens = LocalExecutingTokens.current
-    var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT.ordinal) }
+    var page by rememberSaveable(initialPage) { mutableStateOf(initialPage) }
     val currentPage = SettingsPage.entries.getOrElse(page) { SettingsPage.ROOT }
     androidx.compose.runtime.LaunchedEffect(currentPage) {
-        onTitleChange(if (currentPage == SettingsPage.ABOUT) "About EXECUTING" else null)
+        onTitleChange(currentPage.title)
     }
     val storedUi by container.uiSettings.settings.collectAsState(initial = null)
     val ui = storedUi ?: UiSettings()
@@ -104,8 +111,38 @@ fun SettingsPanel(
     var nightText by rememberSaveable(settings.nightHour, settings.nightMinute) {
         mutableStateOf(formatReminderTime(settings.nightHour, settings.nightMinute))
     }
+    // Reminder times save themselves once they parse as a 24-hour time.
+    LaunchedEffect(morningText) {
+        val minutes = TimeLedger.parseMinutes(morningText) ?: return@LaunchedEffect
+        val hour = minutes / 60
+        val minute = minutes % 60
+        if (hour != settings.morningHour || minute != settings.morningMinute) {
+            container.settings.setMorningReminder(settings.morningReminderEnabled, hour, minute)
+            container.reminderScheduler.schedule(container.settings.current())
+        }
+    }
+    LaunchedEffect(nightText) {
+        val minutes = TimeLedger.parseMinutes(nightText) ?: return@LaunchedEffect
+        val hour = minutes / 60
+        val minute = minutes % 60
+        if (hour != settings.nightHour || minute != settings.nightMinute) {
+            container.settings.setNightReminder(settings.nightReminderEnabled, hour, minute)
+            container.reminderScheduler.schedule(container.settings.current())
+        }
+    }
     var waterGoalText by rememberSaveable(settings.waterGoal) { mutableStateOf(settings.waterGoal.toString()) }
     var sleepTargetText by rememberSaveable(settings.sleepTarget) { mutableStateOf(settings.sleepTarget.toString()) }
+    // Auto-save: a valid number is written as soon as it is typed, so no Save button is needed.
+    LaunchedEffect(waterGoalText) {
+        waterGoalText.toIntOrNull()?.let { goal ->
+            if (goal != settings.waterGoal) container.settings.setWaterGoal(goal)
+        }
+    }
+    LaunchedEffect(sleepTargetText) {
+        sleepTargetText.toDoubleOrNull()?.let { target ->
+            if (target != settings.sleepTarget) container.settings.setSleepTarget(target)
+        }
+    }
     var showPinDialog by remember { mutableStateOf(false) }
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     fun updateUi(transform: (UiSettings) -> UiSettings) {
@@ -113,7 +150,7 @@ fun SettingsPanel(
     }
 
     BackHandler(enabled = currentPage != SettingsPage.ROOT) {
-        page = SettingsPage.ROOT.ordinal
+        onPageChange(SettingsPage.ROOT.ordinal)
     }
 
     val contentModifier = if (standalone) {
@@ -142,19 +179,11 @@ fun SettingsPanel(
             Spacer(Modifier.height(16.dp))
         }
 
-        if (currentPage != SettingsPage.ROOT && currentPage != SettingsPage.ABOUT) {
-            SettingsDetailHeader(
-                title = currentPage.title,
-                onBack = { page = SettingsPage.ROOT.ordinal },
-            )
-            Spacer(Modifier.height(14.dp))
-        }
-
         when (currentPage) {
             SettingsPage.ROOT -> SettingsRoot(
                 ui = ui,
                 settings = settings,
-                onOpen = { page = it.ordinal },
+                onOpen = { onPageChange(it.ordinal) },
                 standalone = standalone,
                 context = context,
             )
@@ -219,17 +248,6 @@ fun SettingsPanel(
                     onAutoMarkChange = { enabled ->
                         scope.launch { container.settings.setAutoMarkWaterHabit(enabled) }
                     },
-                    onSave = {
-                        val goal = waterGoalText.toIntOrNull()
-                        val target = sleepTargetText.toDoubleOrNull()
-                        if (goal == null || target == null) {
-                            toast("Enter a whole-number water goal and a numeric sleep target.")
-                        } else scope.launch {
-                            container.settings.setWaterGoal(goal)
-                            container.settings.setSleepTarget(target)
-                            toast("Tracker defaults saved.")
-                        }
-                    },
                 )
             }
             SettingsPage.REMINDERS -> SettingsDetailCard {
@@ -255,18 +273,6 @@ fun SettingsPanel(
                             if (enabled) onRequestNotificationPermission()
                         }
                     },
-                    onSave = {
-                        val morning = TimeLedger.parseMinutes(morningText)
-                        val night = TimeLedger.parseMinutes(nightText)
-                        if (morning == null || night == null) {
-                            toast("Reminder times must be 24-hour HH:mm.")
-                        } else scope.launch {
-                            container.settings.setMorningReminder(settings.morningReminderEnabled, morning / 60, morning % 60)
-                            container.settings.setNightReminder(settings.nightReminderEnabled, night / 60, night % 60)
-                            container.reminderScheduler.schedule(container.settings.current())
-                            toast("Reminder times saved.")
-                        }
-                    },
                 )
             }
             SettingsPage.PRIVACY -> SettingsDetailCard {
@@ -285,6 +291,13 @@ fun SettingsPanel(
             SettingsPage.DATA -> SettingsDetailCard {
                 DataSettingsContent(onExport = onExport, onImport = onImport)
             }
+            SettingsPage.ADVANCED -> AdvancedSettingsContent(
+                settings = settings,
+                onScaleChange = { scale -> scope.launch { container.settings.setMoodScale(scale) } },
+                onLabelsChange = { labels ->
+                    scope.launch { container.settings.setMoodLabelsJson(MoodLabels.encode(labels)) }
+                },
+            )
             SettingsPage.ABOUT -> AboutContent(context = context, showTitle = !standalone)
         }
     }
@@ -349,6 +362,13 @@ private fun SettingsRoot(
         )
         SettingsRowDivider()
         SettingsNavigationRow(
+            icon = LucideIcons.SlidersHorizontal,
+            title = "Advanced",
+            subtitle = "Mood scale · ${if (settings.moodScale == MoodScale.RAW_6) "6 levels" else "5 levels"}",
+            onClick = { onOpen(SettingsPage.ADVANCED) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
             icon = LucideIcons.Monitor,
             title = "Home & Layout",
             subtitle = "Floating tabs · " + if (settings.spreadMode) "Two-page spread" else "Single page",
@@ -383,7 +403,7 @@ private fun SettingsRoot(
         SettingsNavigationRow(
             icon = LucideIcons.Folder,
             title = "Your data",
-            subtitle = "Local JSON · Export / Import",
+            subtitle = "Backup file · Export or import",
             onClick = { onOpen(SettingsPage.DATA) },
         )
     }
@@ -478,30 +498,60 @@ private fun SettingsRowDivider() {
 }
 
 @Composable
-private fun SettingsDetailHeader(title: String, onBack: () -> Unit) {
-    val tokens = LocalExecutingTokens.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(42.dp)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(LucideIcons.ChevronLeft, contentDescription = "Back to Settings", tint = tokens.textPrimary)
-        }
-        Spacer(Modifier.width(6.dp))
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = tokens.textPrimary,
-        )
-    }
-}
-
-@Composable
 private fun SettingsDetailCard(content: @Composable ColumnScope.() -> Unit) {
     EvoCard {
         Column(Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/**
+ * The mood scale is a raw configuration, so it lives only here, under Advanced: five levels by
+ * default, six when the extra level is wanted, with its own editable labels.
+ */
+@Composable
+private fun AdvancedSettingsContent(
+    settings: Settings,
+    onScaleChange: (String) -> Unit,
+    onLabelsChange: (com.executing.app.core.MoodLabelSet) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    var showLabels by rememberSaveable { mutableStateOf(false) }
+    SettingsLabel("Mood scale")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(
+            text = "5 levels",
+            selected = settings.moodScale != MoodScale.RAW_6,
+            onClick = { onScaleChange(MoodScale.CLEAN_5) },
+            modifier = Modifier.weight(1f),
+        )
+        Chip(
+            text = "6 levels",
+            selected = settings.moodScale == MoodScale.RAW_6,
+            onClick = { onScaleChange(MoodScale.RAW_6) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "Saved immediately. The Today mood row, the charts and the calendar all follow this choice.",
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textMuted,
+    )
+    Spacer(Modifier.height(12.dp))
+    EvoButton(
+        text = "Edit mood labels",
+        onClick = { showLabels = true },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (showLabels) {
+        MoodLabelsDialog(
+            initial = MoodLabels.decode(settings.moodLabelsJson),
+            onDismiss = { showLabels = false },
+            onSave = { labels ->
+                onLabelsChange(labels)
+                showLabels = false
+            },
+        )
     }
 }
 
@@ -513,7 +563,6 @@ private fun TrackerDefaultsContent(
     sleepTargetText: String,
     onSleepTargetChange: (String) -> Unit,
     onAutoMarkChange: (Boolean) -> Unit,
-    onSave: () -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -542,10 +591,8 @@ private fun TrackerDefaultsContent(
         onCheckedChange = onAutoMarkChange,
     )
     Spacer(Modifier.height(10.dp))
-    EvoButton(text = "Save tracker defaults", onClick = onSave, primary = true, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(8.dp))
     Text(
-        "The water auto-mark preference is saved immediately when toggled.",
+        "Every change here saves immediately.",
         style = MaterialTheme.typography.bodySmall,
         color = tokens.textMuted,
     )
@@ -560,7 +607,6 @@ private fun ReminderSettingsContent(
     onNightChange: (String) -> Unit,
     onMorningToggle: (Boolean) -> Unit,
     onNightToggle: (Boolean) -> Unit,
-    onSave: () -> Unit,
 ) {
     SettingsSwitchRow(
         title = "Morning plan",
@@ -592,7 +638,11 @@ private fun ReminderSettingsContent(
         )
     }
     Spacer(Modifier.height(10.dp))
-    EvoButton(text = "Save reminder times", onClick = onSave, modifier = Modifier.fillMaxWidth())
+    Text(
+        "Times save as soon as they are a valid 24-hour HH:mm.",
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalExecutingTokens.current.textMuted,
+    )
 }
 
 @Composable
@@ -610,7 +660,7 @@ private fun PrivacySettingsContent(
     )
     SettingsSwitchRow(
         title = "Hide from screenshots",
-        subtitle = "FLAG_SECURE also hides the app from recents.",
+        subtitle = "Also hides the app from the recent-apps screen.",
         checked = settings.secureFlag,
         onCheckedChange = onSecureFlagChange,
     )
@@ -622,12 +672,12 @@ private fun PrivacySettingsContent(
 private fun DataSettingsContent(onExport: () -> Unit, onImport: () -> Unit) {
     val tokens = LocalExecutingTokens.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        EvoButton(text = "Export JSON", onClick = onExport, modifier = Modifier.weight(1f))
-        EvoButton(text = "Import JSON", onClick = onImport, modifier = Modifier.weight(1f))
+        EvoButton(text = "Export backup", onClick = onExport, modifier = Modifier.weight(1f))
+        EvoButton(text = "Import backup", onClick = onImport, modifier = Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
     Text(
-        "100% offline: Room + DataStore only. No account, no network permission, no ads, no analytics. Storage Access Framework keeps every backup under your control.",
+        "Everything stays on this device. No account, no network, no ads, no analytics, and your backups stay under your control.",
         style = MaterialTheme.typography.bodySmall,
         color = tokens.textSecondary,
     )
@@ -731,7 +781,7 @@ private fun AboutContent(
         EvoCard {
             Column(Modifier.fillMaxWidth()) {
                 Text(
-                    "Local error log · ${diagnostics.caughtCount} caught " +
+                    "Error log · ${diagnostics.caughtCount} caught " +
                         "${if (diagnostics.caughtCount == 1) "exception" else "exceptions"} (last 50)",
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.textPrimary,
@@ -782,14 +832,13 @@ private fun AboutContent(
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "Bundled fonts: Space Grotesk, Inter, JetBrains Mono, Patrick Hand and Caveat " +
-                "(SIL Open Font License 1.1); Lucide icons (ISC; Feather-derived MIT).",
+            "Type: Space Grotesk and Inter (SIL Open Font License 1.1); Lucide icons (ISC).",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "100% offline. No account, network permission, ads, analytics or tracking. " +
+            "No account, no network, no ads and no analytics. " +
                 "Update checks open GitHub Releases in your browser.",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted,
@@ -879,7 +928,7 @@ private fun PinSetupDialog(
     var first by rememberSaveable { mutableStateOf("") }
     var second by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text("Set 4-digit PIN") },
         text = {

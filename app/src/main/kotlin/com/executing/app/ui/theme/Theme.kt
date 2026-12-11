@@ -69,8 +69,6 @@ val LocalLedgerPalette = staticCompositionLocalOf { MidnightPalette }
 val LocalAppFontFamily = staticCompositionLocalOf<FontFamily> { Inter }
 val LocalDisplayFontFamily = staticCompositionLocalOf<FontFamily> { SpaceGrotesk }
 
-private val Handwriting = FontFamily(Font(R.font.patrick_hand, FontWeight.Normal))
-private val Script = FontFamily(Font(R.font.caveat_variable, FontWeight.Normal))
 private val Inter = FontFamily(
     Font(R.font.inter_variable, FontWeight.Normal),
     Font(R.font.inter_variable, FontWeight.Medium),
@@ -83,17 +81,10 @@ private val SpaceGrotesk = FontFamily(
     Font(R.font.space_grotesk_variable, FontWeight.SemiBold),
     Font(R.font.space_grotesk_variable, FontWeight.Bold),
 )
-private val JetBrainsMono = FontFamily(
-    Font(R.font.jetbrains_mono_variable, FontWeight.Normal),
-    Font(R.font.jetbrains_mono_variable, FontWeight.Medium),
-    Font(R.font.jetbrains_mono_variable, FontWeight.Bold),
-)
-
-val HandwritingFont: FontFamily get() = Handwriting
-val ScriptFont: FontFamily get() = Script
+// Two families only: Space Grotesk carries headings and numbers, Inter carries body and labels.
 val BodyFont: FontFamily get() = Inter
 val DisplayFont: FontFamily get() = SpaceGrotesk
-val NumericFont: FontFamily get() = JetBrainsMono
+val NumericFont: FontFamily get() = SpaceGrotesk
 
 @Suppress("UNUSED_PARAMETER")
 private fun bodyFamily(fontStyle: String): FontFamily = Inter

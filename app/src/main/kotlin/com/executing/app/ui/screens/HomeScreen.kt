@@ -34,7 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.executing.app.ui.components.EvoSheetDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -1036,7 +1036,7 @@ private fun MantraEditorDialog(
     onSave: (String) -> Unit,
 ) {
     var quote by rememberSaveable(initial) { mutableStateOf(initial) }
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit life simulation") },
         text = {

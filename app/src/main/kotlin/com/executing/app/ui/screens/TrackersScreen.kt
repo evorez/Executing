@@ -17,7 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.executing.app.ui.components.EvoSheetDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -151,7 +151,6 @@ fun TrackersScreen(
     var moodDay by remember { mutableStateOf<Long?>(null) }
     var sleepDay by remember { mutableStateOf<Long?>(null) }
     var waterDay by remember { mutableStateOf<Long?>(null) }
-    var showMoodLabels by remember { mutableStateOf(false) }
     val noteByDay = notes.associateBy { it.epochDay }
     val moodValues = notes.mapNotNull { it.moodScore?.toDouble() }
     val sleepValues = notes.mapNotNull { it.sleepHours }
@@ -211,24 +210,6 @@ fun TrackersScreen(
                 title = "Mood",
                 subtitle = "Monthly average: ${averageMoodLevel?.let { "${it.emoji} " } ?: ""}$moodAverage / $moodMax",
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip(
-                        text = "Clean 5-Level",
-                        selected = settings.moodScale == MoodScale.CLEAN_5,
-                        onClick = { scope.launch { container.settings.setMoodScale(MoodScale.CLEAN_5) } },
-                        modifier = Modifier.weight(1f),
-                    )
-                    Chip(
-                        text = "Raw 6-Level",
-                        selected = settings.moodScale == MoodScale.RAW_6,
-                        onClick = { scope.launch { container.settings.setMoodScale(MoodScale.RAW_6) } },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    EvoButton("Edit raw labels", { showMoodLabels = true })
-                }
                 Spacer(Modifier.height(EvoTokens.Space8))
                 MoodChart(
                     month = month,
@@ -348,19 +329,6 @@ fun TrackersScreen(
             onSave = { count ->
                 scope.launch { container.repository.setWaterGlasses(day, count) }
                 waterDay = null
-            },
-        )
-    }
-    if (showMoodLabels) {
-        MoodLabelsDialog(
-            initial = labels,
-            onDismiss = { showMoodLabels = false },
-            onSave = { updated ->
-                scope.launch {
-                    container.settings.setMoodLabelsJson(MoodLabels.encode(updated))
-                    container.settings.setMoodScale(MoodScale.RAW_6)
-                }
-                showMoodLabels = false
             },
         )
     }
@@ -838,7 +806,7 @@ private fun MoodEntryDialog(
     onDismiss: () -> Unit,
     onSave: (Int?) -> Unit,
 ) {
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text("Mood · ${DateLedger.formatShort(day)}") },
         text = {
@@ -858,8 +826,9 @@ private fun MoodEntryDialog(
     )
 }
 
+/** The six raw mood labels; opened from Settings > Advanced, not from the Insights charts. */
 @Composable
-private fun MoodLabelsDialog(
+internal fun MoodLabelsDialog(
     initial: MoodLabelSet,
     onDismiss: () -> Unit,
     onSave: (MoodLabelSet) -> Unit,
@@ -871,7 +840,7 @@ private fun MoodLabelsDialog(
         raw[index] = value
         labels = labels.copy(raw = raw.take(6))
     }
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text("Customize raw 6 mood labels") },
         text = {
@@ -901,7 +870,7 @@ private fun SleepEntryDialog(
     onSave: (Double?) -> Unit,
 ) {
     var hours by rememberSaveable(day.toEpochDay()) { mutableStateOf(current ?: 8.0) }
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sleep · ${DateLedger.formatShort(day)}") },
         text = {
@@ -940,7 +909,7 @@ private fun WaterEntryDialog(
     onSave: (Int) -> Unit,
 ) {
     var count by rememberSaveable(day.toEpochDay()) { mutableStateOf(current.toString()) }
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text("Water · ${DateLedger.formatShort(day)}") },
         text = {

@@ -1,12 +1,14 @@
 package com.executing.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -20,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.AppTextSize
 import com.executing.app.ui.theme.LocalDisplayFontFamily
@@ -36,12 +40,14 @@ fun TextSizeControl(
     val tokens = LocalExecutingTokens.current
     var liveScale by remember(scale) { mutableFloatStateOf(AppTextSize.clampScale(scale)) }
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
                     "Text size",
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "Applies to every screen and is saved on this device.",
@@ -49,11 +55,20 @@ fun TextSizeControl(
                     color = tokens.textSecondary,
                 )
             }
-            Text(
-                "${AppTextSize.percent(liveScale)}%",
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.accentText,
-            )
+            // A fixed slot, so the percentage can never run into the description at any scale.
+            Box(
+                Modifier
+                    .widthIn(min = 64.dp)
+                    .padding(start = 12.dp),
+                contentAlignment = Alignment.TopEnd,
+            ) {
+                Text(
+                    "${AppTextSize.percent(liveScale)}%",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.accentText,
+                    maxLines = 1,
+                )
+            }
         }
         Slider(
             value = liveScale,
@@ -73,10 +88,31 @@ fun TextSizeControl(
                 .fillMaxWidth()
                 .semantics { contentDescription = "Text size, 50 to 200 percent" },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("50%", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
-            Text("100%", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
-            Text("200%", style = MaterialTheme.typography.labelSmall, color = tokens.textMuted)
+        // Three equal slots: the tick labels share the width instead of overlapping it.
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                "50%",
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.textMuted,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "100%",
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.textMuted,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "200%",
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.textMuted,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
         }
         Spacer(Modifier.height(12.dp))
         EvoCard(contentPadding = 14.dp) {

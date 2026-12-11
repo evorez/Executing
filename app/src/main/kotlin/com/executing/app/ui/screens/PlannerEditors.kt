@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
+import com.executing.app.ui.components.EvoSheetDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -61,7 +61,7 @@ internal fun TimeBlockEditorDialog(
     }
     var error by remember { mutableStateOf("") }
     val palette = LocalLedgerPalette.current
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(EvoTokens.CardRadius),
         title = { Text(if (initial == null) "Add time block" else "Edit time block") },
@@ -162,7 +162,7 @@ internal fun TemplateEditorDialog(
         val index = tags.indexOfFirst { it.name == current }
         return tags[(index + 1).coerceAtLeast(0) % tags.size].name
     }
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(EvoTokens.CardRadius),
         modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp),

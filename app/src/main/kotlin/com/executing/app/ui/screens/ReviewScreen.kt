@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,7 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
+import com.executing.app.ui.components.EvoSheetBody
+import com.executing.app.ui.components.EvoSheetDialog
+import com.executing.app.ui.components.EvoSheetTitle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,13 +43,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import com.executing.app.core.DateLedger
 import com.executing.app.core.GoalScope
 import com.executing.app.core.HomeMetrics
@@ -157,6 +163,8 @@ fun ReviewScreen(
     val tasks = historyTasks.filter { it.epochDay in startDay..endDay }
     val notes = historyNotes.filter { it.epochDay in startDay..endDay }
     val scorecard = WeeklyStats.compute(habits, logs, tasks, notes, startDay, endDay)
+    // A week with nothing ticked must not pretend a score: the ring says so instead.
+    val hasCompletion = logs.any { it.status == HabitStatus.DONE }
     val weekScore = HomeMetrics.weekScore(habits, historyLogs, historyTasks, historyNotes, settings.waterGoal, weekStart)
     val previousWeekScore = HomeMetrics.weekScore(
         habits,
@@ -192,6 +200,7 @@ fun ReviewScreen(
         "${averageMoodLevel.emoji} ${formatDecimal(scorecard.avgMood)}"
     }
     var goalFilter by rememberSaveable(initialGoalScope) { mutableStateOf(initialGoalScope) }
+    var showScoreInfo by rememberSaveable { mutableStateOf(false) }
     var goalEditor by remember { mutableStateOf<GoalEntity?>(null) }
     var showAddGoal by remember { mutableStateOf(false) }
 
@@ -248,6 +257,8 @@ fun ReviewScreen(
                 trend = trend,
                 grade = HomeMetrics.gradeFor(weekScore),
                 habitCount = habits.size,
+                hasData = hasCompletion,
+                onInfo = { showScoreInfo = true },
             )
             Spacer(Modifier.height(12.dp))
             EvoSectionCard(
@@ -460,6 +471,10 @@ fun ReviewScreen(
         }
     }
 
+    if (showScoreInfo) {
+        ScoreInfoSheet(onDismiss = { showScoreInfo = false })
+    }
+
     if (showAddGoal || goalEditor != null) {
         GoalEditorDialog(
             initial = goalEditor,
@@ -490,50 +505,104 @@ private fun WeekHeroCard(
     trend: Int,
     grade: String,
     habitCount: Int,
+    hasData: Boolean,
+    onInfo: () -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
     EvoCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ProgressRing(
-                progress = score / 100f,
+                progress = if (hasData) score / 100f else 0f,
                 diameter = 108.dp,
                 strokeWidth = 8.dp,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        score.toString(),
-                        fontFamily = NumericFont,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = tokens.textPrimary,
-                    )
-                    Text(
-                        grade,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tokens.accentText,
-                    )
+                    if (hasData) {
+                        Text(
+                            score.toString(),
+                            fontFamily = NumericFont,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = tokens.textPrimary,
+                        )
+                        Text(
+                            grade,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.accentText,
+                        )
+                    } else {
+                        Text(
+                            "No data yet",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tokens.textSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    "Execution Score",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = tokens.textPrimary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Execution Score",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = tokens.textPrimary,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        LucideIcons.Info,
+                        contentDescription = "How the score works",
+                        tint = tokens.textMuted,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onInfo)
+                            .padding(6.dp),
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
-                DeltaPill(delta = trend, label = "vs last week")
-                Spacer(Modifier.height(8.dp))
+                if (hasData) {
+                    DeltaPill(delta = trend, label = "vs last week")
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(
-                    if (habitCount == 0) "Add habits to build a complete score."
-                    else "$habitCount habit${if (habitCount == 1) "" else "s"} ${if (habitCount == 1) "contributes" else "contribute"} to this week.",
+                    if (habitCount == 0) {
+                        "Add habits to build a complete score."
+                    } else if (!hasData) {
+                        "Tick a habit today and the score for this week starts here."
+                    } else {
+                        "$habitCount habit${if (habitCount == 1) "" else "s"} ${if (habitCount == 1) "contributes" else "contribute"} to this week."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )
-                Spacer(Modifier.height(EvoTokens.Space8))
-                WeekSeal(score = score)
+                if (hasData) {
+                    Spacer(Modifier.height(EvoTokens.Space8))
+                    WeekSeal(score = score)
+                }
             }
         }
     }
+}
+
+/** One sentence, one sheet: the score is habits, top tasks and daily logs, weighted. */
+@Composable
+private fun ScoreInfoSheet(onDismiss: () -> Unit) {
+    EvoSheetDialog(
+        onDismissRequest = onDismiss,
+        title = { EvoSheetTitle("How the score works") },
+        text = {
+            EvoSheetBody(
+                "Each day scores your habits at 50%, your top three tasks at 30% and your mood, " +
+                    "sleep and water at 20%; the week is the average of its seven days.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Got it", color = LocalExecutingTokens.current.accentText)
+            }
+        },
+    )
 }
 
 @Composable
@@ -572,7 +641,7 @@ private fun WeekSeal(score: Int) {
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            if (earned) "Week sealed" else "Seal at 80",
+            if (earned) "Week sealed" else "Complete 80% to seal the week",
             style = MaterialTheme.typography.labelMedium,
             color = if (earned) tokens.accentText else tokens.textMuted,
         )
@@ -789,7 +858,7 @@ private fun GoalEditorDialog(
         GoalScope.YEARLY -> month.year.toString()
         else -> ""
     }
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Add goal" else "Edit goal") },
         text = {

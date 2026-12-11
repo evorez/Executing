@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -79,7 +78,7 @@ fun MantraCard(
     }
     if (editing) {
         var quote by rememberSaveable(settings.quoteText) { mutableStateOf(settings.quoteText) }
-        AlertDialog(
+        EvoSheetDialog(
             onDismissRequest = { editing = false },
             title = { Text("Edit life simulation") },
             text = {

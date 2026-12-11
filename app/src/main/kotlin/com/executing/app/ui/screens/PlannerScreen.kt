@@ -31,7 +31,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
+import com.executing.app.ui.components.EvoSheetDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -542,7 +542,7 @@ private fun MoodContent(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Compact MoodScale labels use your saved scale and labels.",
+                    "Choose the mood that fits the day.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )
@@ -1329,7 +1329,7 @@ private fun MoodPickerDialog(
     onDismiss: () -> Unit,
     onSave: (Int?) -> Unit,
 ) {
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(EvoTokens.CardRadius),
         title = { Text("Mood · ${DateLedger.formatShort(day)}") },

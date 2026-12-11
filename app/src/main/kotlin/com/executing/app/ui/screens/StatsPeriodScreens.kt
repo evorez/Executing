@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +29,9 @@ import com.executing.app.core.HabitStats
 import com.executing.app.core.evorezMonthSummary
 import com.executing.app.data.AppContainer
 import com.executing.app.ui.components.BlankLoadingCard
-import com.executing.app.ui.components.EvoButton
 import com.executing.app.ui.components.EvoCard
 import com.executing.app.ui.components.EvoMonthNavigator
+import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.components.EvoSectionCard
 import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
@@ -67,18 +69,23 @@ internal fun EvoYearNavigator(
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = LocalExecutingTokens.current
     EvoCard(modifier = modifier, contentPadding = EvoTokens.Space4) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            EvoButton("Previous", { onMonthChange(month.minusYears(1)) })
+            IconButton(onClick = { onMonthChange(month.minusYears(1)) }) {
+                Icon(LucideIcons.ChevronLeft, contentDescription = "Previous year", tint = tokens.textPrimary)
+            }
             Text(
                 month.year.toString(),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge,
                 fontFamily = NumericFont,
-                color = LocalExecutingTokens.current.textPrimary,
+                color = tokens.textPrimary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            EvoButton("Next", { onMonthChange(month.plusYears(1)) })
+            IconButton(onClick = { onMonthChange(month.plusYears(1)) }) {
+                Icon(LucideIcons.ChevronRight, contentDescription = "Next year", tint = tokens.textPrimary)
+            }
         }
     }
 }
@@ -116,6 +123,24 @@ private fun MonthOverview(
         }
         if (habitsReady == null || logsReady == null) {
             BlankLoadingCard()
+            return@Column
+        }
+        if (month.isAfter(YearMonth.from(today))) {
+            EvoCard {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        "This period hasn't started",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = LocalExecutingTokens.current.textPrimary,
+                    )
+                    Spacer(Modifier.height(EvoTokens.Space4))
+                    Text(
+                        "This month is still ahead, so there is nothing to report yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalExecutingTokens.current.textSecondary,
+                    )
+                }
+            }
             return@Column
         }
         val habits = habitsReady.value
@@ -227,6 +252,24 @@ private fun YearOverview(
         }
         if (habitsReady == null || logsReady == null) {
             BlankLoadingCard()
+            return@Column
+        }
+        if (month.year > today.year) {
+            EvoCard {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        "This period hasn't started",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = LocalExecutingTokens.current.textPrimary,
+                    )
+                    Spacer(Modifier.height(EvoTokens.Space4))
+                    Text(
+                        "This year is still ahead, so there is nothing to report yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = LocalExecutingTokens.current.textSecondary,
+                    )
+                }
+            }
             return@Column
         }
         val elapsed = summaries.filter { (summaryMonth, _) -> !summaryMonth.isAfter(YearMonth.from(today)) }

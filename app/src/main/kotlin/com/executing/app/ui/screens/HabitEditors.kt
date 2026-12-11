@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.executing.app.ui.components.EvoSheetDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -62,14 +62,14 @@ internal fun ValueCellEditorDialog(
         listOf("7", "8", "9"),
         listOf(":", ".", "h", "⌫"),
     )
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(EvoTokens.CardRadius),
         title = { Text("${state.habit.icon} ${state.habit.title}") },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 Text(
-                    "Day ${DateLedger.fromEpochDay(state.epochDay).dayOfMonth} · compact cell value",
+                    "Day ${DateLedger.fromEpochDay(state.epochDay).dayOfMonth} · enter a value",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -149,7 +149,7 @@ internal fun HabitEditorDialog(
         mutableStateOf(initial?.valueFirst ?: false)
     }
     val emojiChoices = listOf("✅", "⏰", "😴", "🧘", "🏃", "☀️", "🥗", "💧", "📚", "🎬", "🧠", "📖", "✍️", "🌙")
-    AlertDialog(
+    EvoSheetDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(EvoTokens.CardRadius),
         title = { Text(if (initial == null) "Add habit" else "Edit habit") },

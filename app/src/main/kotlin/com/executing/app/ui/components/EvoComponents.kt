@@ -311,7 +311,7 @@ fun EvoSegmentedControl(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(EvoTokens.SegmentedHeight)
+            .heightIn(min = EvoTokens.SegmentedHeight)
             .background(tokens.surface, shape)
             .border(1.dp, tokens.hairline, shape)
             .padding(EvoTokens.Space4),
@@ -323,7 +323,7 @@ fun EvoSegmentedControl(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .fillMaxHeight()
+                    .heightIn(min = EvoTokens.SegmentedHeight - EvoTokens.Space8)
                     .clip(shape)
                     .background(if (selected) tokens.accent else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(index) }

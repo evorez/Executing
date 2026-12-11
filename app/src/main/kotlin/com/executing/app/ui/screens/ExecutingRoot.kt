@@ -102,7 +102,9 @@ fun ExecutingRoot(
     val visual = uiSettings ?: UiSettings()
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab.coerceIn(0, 3)) }
     var customizeOpen by rememberSaveable(initialCustomizeOpen) { mutableStateOf(initialCustomizeOpen) }
-    var settingsTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    // Settings owns one Back button, the one in the top bar: it leaves a sub-page before it
+    // leaves Settings, and the panel reports its page up to here so the bar can label itself.
+    var settingsPage by rememberSaveable { mutableStateOf(SettingsPage.ROOT.ordinal) }
     var calendarOpen by rememberSaveable(initialCalendarOpen) { mutableStateOf(initialCalendarOpen) }
     var calendarMonth by remember { mutableStateOf(YearMonth.now()) }
     var spreadRightTab by rememberSaveable { mutableStateOf(0) }
@@ -141,7 +143,7 @@ fun ExecutingRoot(
     fun goHome() {
         customizeOpen = false
         calendarOpen = false
-        settingsTitle = null
+        settingsPage = SettingsPage.ROOT.ordinal
         tab = 0
     }
 
@@ -166,7 +168,7 @@ fun ExecutingRoot(
                         onSelect = { destination ->
                             customizeOpen = false
                             calendarOpen = false
-                            settingsTitle = null
+                            settingsPage = SettingsPage.ROOT.ordinal
                             tab = destination
                             com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
                         },
@@ -181,10 +183,22 @@ fun ExecutingRoot(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 when {
-                    customizeOpen -> EvoSettingsTopBar(onBack = ::goHome, title = settingsTitle ?: "Settings")
+                    customizeOpen -> EvoSettingsTopBar(
+                        onBack = {
+                            if (settingsPage == SettingsPage.ROOT.ordinal) {
+                                goHome()
+                            } else {
+                                settingsPage = SettingsPage.ROOT.ordinal
+                            }
+                        },
+                        title = SettingsPage.entries.getOrElse(settingsPage) { SettingsPage.ROOT }.title,
+                    )
                     calendarOpen -> EvoCalendarTopBar(onBack = ::goHome)
                     else -> EvoBrandTopBar(
-                        onSettings = { customizeOpen = true },
+                        onSettings = {
+                            settingsPage = SettingsPage.ROOT.ordinal
+                            customizeOpen = true
+                        },
                         settingsOpen = false,
                     )
                 }
@@ -223,7 +237,8 @@ fun ExecutingRoot(
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         modifier = Modifier.fillMaxSize(),
                         standalone = true,
-                        onTitleChange = { settingsTitle = it },
+                        page = settingsPage,
+                        onPageChange = { settingsPage = it },
                     )
                 } else if (calendarOpen) {
                     CalendarScreen(

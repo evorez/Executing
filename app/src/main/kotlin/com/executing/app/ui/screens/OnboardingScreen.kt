@@ -112,7 +112,7 @@ fun OnboardingScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "No network permission · no analytics · no ads · Room + DataStore · JSON export/import owned by you",
+                "No network permission · no analytics · no ads · your data stays on this device",
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
                 color = tokens.textSecondary,
