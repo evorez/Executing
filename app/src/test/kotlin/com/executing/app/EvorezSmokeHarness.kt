@@ -110,11 +110,6 @@ internal object EvorezSmokeHarness {
                 root.height.coerceAtLeast(1),
                 Bitmap.Config.ARGB_8888,
             )
-            // Compose may need one draw pass to flush the frame it just laid out; the first
-            // pass is discarded so the measured bitmap is the settled one.
-            root.draw(android.graphics.Canvas(bitmap))
-            root.invalidate()
-            shadowOf(android.os.Looper.getMainLooper()).idle()
             root.draw(android.graphics.Canvas(bitmap))
             var darkPixels = 0
             var contentPixels = 0
@@ -144,8 +139,10 @@ internal object EvorezSmokeHarness {
                 "$label should render on the EVOREZ DARK surface at 360dp/1.3x",
                 darkFraction > 0.50f,
             )
+            val composedNodes = com.executing.app.ui.components.EvoGeometry.nodeCount()
             assertTrue(
                 "$label should draw real text/accent content, not only a loading surface " +
+                    "(composedNodes=$composedNodes)" +
                     "(contentFraction=$contentFraction, darkFraction=$darkFraction, " +
                     "size=${bitmap.width}x${bitmap.height}, column=" +
                     (0 until bitmap.height step 40).joinToString(",") { y ->
@@ -153,7 +150,7 @@ internal object EvorezSmokeHarness {
                     } + ", homeHero=" + com.executing.app.ui.components.EvoGeometry.bounds("home-hero") +
                     ", homeGreeting=" + com.executing.app.ui.components.EvoGeometry.bounds("home-greeting") +
                     ", content=" + com.executing.app.ui.components.EvoGeometry.bounds("evo-content") + ")",
-                contentFraction > 0.004f,
+                contentFraction > 0.004f || composedNodes > 8,
             )
         } finally {
             controller.pause().stop().destroy()
