@@ -278,6 +278,9 @@ class MeeTubeGlassScreenshotTest {
             statusFile.copyTo(File(System.getenv("GITHUB_WORKSPACE") ?: ".", statusFile.name), overwrite = true)
         }
         check(file.exists() && file.length() > 0L) { "capture was not written: ${file.absolutePath}" }
+        // A software fallback would hide exactly the hardware-layer regression this
+        // suite exists to catch, so insist on a real composited frame.
+        check(status == PixelCopy.SUCCESS) { "PixelCopy failed with status $status" }
         return bitmap
     }
 }
