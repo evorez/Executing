@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +73,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
@@ -106,7 +105,6 @@ private const val MeeTubeNavMaxWidthDp = 480
 private const val MeeTubeNavOuterHeightDp = 68
 private const val MeeTubeNavInnerHeightDp = 56
 private const val MeeTubeNavPaddingDp = 6
-private const val MeeTubeNavSelectedInsetDp = 4
 private const val MeeTubeNavCornerDp = 34
 private const val MeeTubeNavBlurDp = 3f
 private const val MeeTubeNavRefractionDp = 24f
@@ -280,8 +278,6 @@ private class NavLensController(
         private set
     var barTranslationX by mutableStateOf(0f)
         private set
-    var highlightSuppressed by mutableStateOf(false)
-        private set
     val isDragging: Boolean
         get() = dragging
 
@@ -289,6 +285,9 @@ private class NavLensController(
     private var motionJob: Job? = null
     private var dragGrowthJob: Job? = null
     private var dragging = false
+    private var followDrag = false
+    private var animatingIndex: Int? = null
+    private var restingIndex: Int? = null
 
     fun dragStart(
         metrics: LensMetrics,
@@ -302,9 +301,14 @@ private class NavLensController(
             lensJob?.cancel()
             motionJob?.cancel()
             dragGrowthJob?.cancel()
-            if (lensSupported && !reducedMotion) {
-                val startScaleX = if (frame.visible) frame.scaleX else (metrics.tabWidth - 4f * density) / metrics.lensWidth
-                val startScaleY = if (frame.visible) frame.scaleY else metrics.tabHeight / metrics.lensHeight
+            animatingIndex = null
+            restingIndex = null
+            followDrag = lensSupported && !reducedMotion
+            if (followDrag) {
+                // The same lens that rests on the selection grows into the drag lens.
+                val startScaleX = if (frame.visible) frame.scaleX else restScaleX(metrics)
+                val startScaleY = if (frame.visible) frame.scaleY else restScaleY(metrics)
+                val startMagnify = if (frame.visible) frame.magnify else 1f
                 frame = LensFrame(
                     visible = true,
                     centerX = centerX,
@@ -314,38 +318,33 @@ private class NavLensController(
                     scaleX = startScaleX,
                     scaleY = startScaleY,
                     alpha = 1f,
-                    magnify = MeeTubeLensZoom,
+                    magnify = startMagnify,
                 )
-                highlightSuppressed = true
                 dragGrowthJob = scope.launch {
                     val started = withFrameNanos { it }
                     while (true) {
                         val now = withFrameNanos { it }
                         val t = ((now - started) / 1_000_000f / MeeTubeGrowMs).coerceIn(0f, 1f)
                         val eased = MeeTubeEmphasizedDecelerate.transform(t)
-                        val current = frame
-                        frame = current.copy(
+                        frame = frame.copy(
                             scaleX = lerp(startScaleX, 1f, eased),
                             scaleY = lerp(startScaleY, 1f, eased),
                             alpha = 1f,
-                            magnify = MeeTubeLensZoom,
+                            magnify = lerp(startMagnify, MeeTubeLensZoom, eased),
                         )
                         if (t >= 1f) break
                     }
                 }
-            } else {
-                frame = LensFrame()
-                highlightSuppressed = false
             }
             popBar(true, reducedMotion)
         }
-        if (frame.visible) {
+        if (followDrag && frame.visible) {
             frame = frame.copy(centerX = centerX)
         }
     }
 
     fun dragTo(centerX: Float) {
-        if (frame.visible) frame = frame.copy(centerX = centerX)
+        if (followDrag && frame.visible) frame = frame.copy(centerX = centerX)
     }
 
     fun release(
@@ -357,12 +356,15 @@ private class NavLensController(
     ) {
         dragging = false
         dragGrowthJob?.cancel()
+        followDrag = false
         val targetX = metrics.barPadding + metrics.tabWidth * (targetIndex + 0.5f)
         if (lensSupported && !reducedMotion) {
-            play(metrics, fromX, targetX, grown = true)
+            play(metrics, fromX, targetX, grown = true, targetIndex)
         } else {
-            frame = LensFrame()
-            highlightSuppressed = false
+            lensJob?.cancel()
+            animatingIndex = null
+            restingIndex = targetIndex
+            frame = restFrame(metrics, targetX)
         }
         popBar(false, reducedMotion)
     }
@@ -383,13 +385,49 @@ private class NavLensController(
         val toX = metrics.barPadding + metrics.tabWidth * (toIndex + 0.5f)
         if (lensSupported && !reducedMotion) {
             jiggle(if (toX > fromX) 1 else -1)
-            play(metrics, fromX, toX, grown = false)
+            play(metrics, fromX, toX, grown = false, toIndex)
         } else {
-            frame = LensFrame()
-            highlightSuppressed = false
+            lensJob?.cancel()
+            animatingIndex = null
+            restingIndex = toIndex
+            frame = restFrame(metrics, toX)
             if (!reducedMotion) jiggle(if (toX > fromX) 1 else -1)
         }
     }
+
+    /** Keep the one lens resting on [index]; glide there when it is already on screen. */
+    fun rest(metrics: LensMetrics, index: Int) {
+        if (dragging) return
+        if (animatingIndex == index && lensJob?.isActive == true) return
+        if (restingIndex == index && frame.visible && animatingIndex == null) return
+        val targetX = metrics.barPadding + metrics.tabWidth * (index + 0.5f)
+        if (frame.visible) {
+            play(metrics, frame.centerX, targetX, grown = false, index)
+        } else {
+            lensJob?.cancel()
+            animatingIndex = null
+            restingIndex = index
+            frame = restFrame(metrics, targetX)
+        }
+    }
+
+    private fun restScaleX(metrics: LensMetrics): Float =
+        (metrics.tabWidth - 4f * density) / metrics.lensWidth
+
+    private fun restScaleY(metrics: LensMetrics): Float =
+        metrics.tabHeight / metrics.lensHeight
+
+    private fun restFrame(metrics: LensMetrics, centerX: Float): LensFrame = LensFrame(
+        visible = true,
+        centerX = centerX,
+        centerY = metrics.pillHeight / 2f,
+        width = metrics.lensWidth,
+        height = metrics.lensHeight,
+        scaleX = restScaleX(metrics),
+        scaleY = restScaleY(metrics),
+        alpha = 1f,
+        magnify = 1f,
+    )
 
     private fun popBar(out: Boolean, reducedMotion: Boolean) {
         motionJob?.cancel()
@@ -442,8 +480,16 @@ private class NavLensController(
         }
     }
 
-    private fun play(metrics: LensMetrics, fromX: Float, toX: Float, grown: Boolean) {
+    private fun play(
+        metrics: LensMetrics,
+        fromX: Float,
+        toX: Float,
+        grown: Boolean,
+        targetIndex: Int,
+    ) {
         lensJob?.cancel()
+        animatingIndex = targetIndex
+        restingIndex = null
         val glide = LensSpring(0f, 1f, 0f, 1000f, 0.82f, 0.004f)
         val glideMs = max(1L, glide.durationMs)
         var peakSpeed = 0.001f
@@ -454,28 +500,27 @@ private class NavLensController(
         val reach = min(1f, abs(toX - fromX) / max(1f, metrics.tabWidth))
         val settleAt = MeeTubeGlideDelayMs + glideMs * 0.7f
         val total = settleAt + MeeTubeSettleMs
-        val restScaleX = (metrics.tabWidth - 4f * density) / metrics.lensWidth
-        val restScaleY = metrics.tabHeight / metrics.lensHeight
-        highlightSuppressed = true
-        frame = frame.copy(
+        val restX = restScaleX(metrics)
+        val restY = restScaleY(metrics)
+        frame = LensFrame(
             visible = true,
+            centerX = fromX,
             centerY = metrics.pillHeight / 2f,
             width = metrics.lensWidth,
             height = metrics.lensHeight,
+            scaleX = if (frame.visible) frame.scaleX else restX,
+            scaleY = if (frame.visible) frame.scaleY else restY,
+            alpha = 1f,
+            magnify = if (frame.visible) frame.magnify else 1f,
         )
         lensJob = scope.launch {
             val started = withFrameNanos { it }
-            var handedBack = false
             while (true) {
                 val now = withFrameNanos { it }
                 val ms = (now - started) / 1_000_000f
                 val grow = if (grown) 1f else MeeTubeEmphasizedDecelerate.transform((ms / MeeTubeGrowMs).coerceIn(0f, 1f))
                 val travel = ((ms - MeeTubeGlideDelayMs) / glideMs).coerceIn(0f, 1f)
                 val settle = MeeTubeStandard.transform(((ms - settleAt) / MeeTubeSettleMs).coerceIn(0f, 1f))
-                if (settle > 0f && !handedBack) {
-                    handedBack = true
-                    highlightSuppressed = false
-                }
                 val presence = grow * (1f - settle)
                 val speed = if (travel <= 0f || travel >= 1f) {
                     0f
@@ -488,15 +533,16 @@ private class NavLensController(
                     centerY = metrics.pillHeight / 2f,
                     width = metrics.lensWidth,
                     height = metrics.lensHeight,
-                    scaleX = lerp(restScaleX, 1f, presence) * (1f + MeeTubeStretch * speed),
-                    scaleY = lerp(restScaleY, 1f, presence) * (1f - MeeTubeStretch / 3f * speed),
-                    alpha = (presence * 1.6f).coerceIn(0f, 1f),
+                    scaleX = lerp(restX, 1f, presence) * (1f + MeeTubeStretch * speed),
+                    scaleY = lerp(restY, 1f, presence) * (1f - MeeTubeStretch / 3f * speed),
+                    alpha = 1f,
                     magnify = lerp(1f, MeeTubeLensZoom, presence),
                 )
                 if (ms >= total) break
             }
-            frame = LensFrame()
-            highlightSuppressed = false
+            frame = restFrame(metrics, toX)
+            animatingIndex = null
+            restingIndex = targetIndex
         }
     }
 }
@@ -532,10 +578,6 @@ internal fun MeeTubeBottomNavigation(
     // Read lens state in this restartable scope so drag updates invalidate the navigation.
     val lens = controller.frame
     EvoGeometry.flag("evo-nav-state", "lens", lens.visible)
-    EvoGeometry.flag("evo-nav-state", "highlightSuppressed", controller.highlightSuppressed)
-    // MeeTube's item background belongs to the selected tab. On older devices (no lens), dragging
-    // still pops the tabs but leaves the pill on the current selection until the tab actually changes.
-    val indicatorPosition = safeSelected.toFloat()
 
     Box(
         modifier = modifier
@@ -574,6 +616,9 @@ internal fun MeeTubeBottomNavigation(
             val barLayer = remember { mutableStateOf<GraphicsLayer?>(null) }
             val pillBounds = remember { mutableStateOf<Rect?>(null) }
             val backdrop = LocalMeeTubeBackdrop.current
+            // The lens is the only selection indicator: it rests on the selected tab and
+            // glides there when selection changes from outside the navigation gestures.
+            LaunchedEffect(safeSelected, metrics) { controller.rest(metrics, safeSelected) }
 
             Box(
                 Modifier
@@ -597,10 +642,8 @@ internal fun MeeTubeBottomNavigation(
                     backdrop = backdrop,
                     barLayer = barLayer,
                     pillBounds = pillBounds.value,
-                    sliderPosition = indicatorPosition,
                     count = count,
                     safeSelected = safeSelected,
-                    highlightSuppressed = controller.highlightSuppressed,
                     hoveredIndex = hoveredIndex,
                     tabWidth = tabWidth,
                     onSelect = { index ->
@@ -686,10 +729,8 @@ private fun MeeTubePill(
     backdrop: MeeTubeBackdrop?,
     barLayer: androidx.compose.runtime.MutableState<GraphicsLayer?>,
     pillBounds: Rect?,
-    sliderPosition: Float,
     count: Int,
     safeSelected: Int,
-    highlightSuppressed: Boolean,
     hoveredIndex: Int?,
     tabWidth: androidx.compose.ui.unit.Dp,
     onSelect: (Int) -> Unit,
@@ -783,32 +824,6 @@ private fun MeeTubePill(
                 .fillMaxSize()
                 .padding(MeeTubeNavPaddingDp.dp),
         ) {
-            if (!highlightSuppressed) {
-                Box(
-                    Modifier
-                        .offset { IntOffset((sliderPosition * tabWidth.toPx()).roundToInt(), 0) }
-                        .padding(top = MeeTubeNavSelectedInsetDp.dp, bottom = MeeTubeNavSelectedInsetDp.dp)
-                        .size(tabWidth, (MeeTubeNavInnerHeightDp - 2 * MeeTubeNavSelectedInsetDp).dp)
-                        .evoGeometry("evo-nav-indicator")
-                        .drawWithCache {
-                            onDrawWithContent {
-                                val currentDark = darkState.value
-                                val fill = if (currentDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.12f)
-                                val rim = if (currentDark) Color.White.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.20f)
-                                drawRoundRect(
-                                    color = fill,
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f),
-                                )
-                                drawRoundRect(
-                                    color = rim,
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f),
-                                    style = Stroke(width = density),
-                                )
-                                drawContent()
-                            }
-                        },
-                )
-            }
             Row(
                 Modifier
                     .fillMaxSize()
@@ -979,6 +994,7 @@ private fun MeeTubeLens(
                 alpha = current.alpha
             }
             .evoGeometry("evo-nav-lens", clipBounds = false)
+            .evoGeometry("evo-nav-indicator", clipBounds = false)
             .drawWithCache {
                 val layer = obtainGraphicsLayer()
                 val effect = if (Build.VERSION.SDK_INT >= 33) {

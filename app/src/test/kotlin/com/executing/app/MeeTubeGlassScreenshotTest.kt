@@ -126,6 +126,14 @@ class MeeTubeGlassScreenshotTest {
         }
         softwareCapture(root, "nav-rest-software.png")
         val nav = EvoGeometry.require("evo-bottom-nav")
+        val restingLens = EvoGeometry.require("evo-nav-lens")
+        check(
+            restingLens.left >= nav.left && restingLens.right <= nav.right &&
+                restingLens.top >= nav.top && restingLens.bottom <= nav.bottom
+        ) { "resting lens indicator must stay inside the capsule: lens=$restingLens nav=$nav" }
+        check(EvoGeometry.flag("evo-nav-state", "lens")) {
+            "the single lens indicator must be visible while the bar is at rest"
+        }
         val from = EvoGeometry.require("evo-nav-0")
         val to = EvoGeometry.require("evo-nav-2")
         val y = (from.top + from.bottom) / 2f
@@ -158,7 +166,6 @@ class MeeTubeGlassScreenshotTest {
             lensAttempts++
         }
         val diagnostics = "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
-            "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
             "dragStart=${EvoGeometry.flag("evo-nav-state", "dragStart")} " +
             "afterStart=${EvoGeometry.flag("evo-nav-state", "lensAfterStart")} " +
             "dragging=${EvoGeometry.flag("evo-nav-state", "draggingAfterStart")} " +
@@ -178,8 +185,7 @@ class MeeTubeGlassScreenshotTest {
         val rootLocation = IntArray(2).also { root.getLocationOnScreen(it) }
         File("/tmp/nav-state.txt").writeText(
             "lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
-                "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
-                "lit2=${EvoGeometry.flag("evo-nav-2", "lit")} " +
+                    "lit2=${EvoGeometry.flag("evo-nav-2", "lit")} " +
                 "sdk=${Build.VERSION.SDK_INT} " +
                 "reduced=${EvoGeometry.flag("evo-nav-state", "reducedMotion")} " +
                 "track=${EvoGeometry.flag("evo-nav-state", "track")} " +
@@ -214,8 +220,7 @@ class MeeTubeGlassScreenshotTest {
         softwareCapture(root, "nav-tap-software.png")
         File("/tmp/nav-state.txt").appendText(
             "afterTap lens=${EvoGeometry.flag("evo-nav-state", "lens")} " +
-                "suppressed=${EvoGeometry.flag("evo-nav-state", "highlightSuppressed")} " +
-                "lit0=${EvoGeometry.flag("evo-nav-0", "lit")} " +
+                    "lit0=${EvoGeometry.flag("evo-nav-0", "lit")} " +
                 "lit2=${EvoGeometry.flag("evo-nav-2", "lit")} " +
                 "tap=${EvoGeometry.flag("evo-nav-state", "tap")} " +
                 "hoveredNull=${EvoGeometry.flag("evo-nav-state", "hoveredNull")} " +
