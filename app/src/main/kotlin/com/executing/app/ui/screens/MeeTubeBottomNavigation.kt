@@ -1473,7 +1473,7 @@ private fun MeeTubeLens(
             var lensOrigin = Offset.Zero
             Box(
                 Modifier
-                    .onGloballyPositioned { lensOrigin = it.positionInWindow() }
+                    .onGloballyPositioned { lensOrigin = it.localToWindow(Offset.Zero) }
                     .graphicsLayer {
                         val current = controller.frame
                         // Fractional placement: the lens is laid out once at the origin and moved
