@@ -15,7 +15,9 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.Color
+import androidx.glance.unit.ColorProvider
+import androidx.glance.appwidget.provideContent
+import androidx.compose.ui.graphics.Color
 import com.executing.app.core.HabitStats
 import com.executing.app.core.HabitStatus
 import com.executing.app.data.ExecutingDatabase
@@ -45,7 +47,7 @@ class ExecutingWidget : GlanceAppWidget() {
                 Text(
                     text = "TODAY",
                     style = TextStyle(
-                        color = Color(0xFFA0A0A8.toInt()),
+                        color = ColorProvider(Color(0xFFA0A0A8)),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                     ),
@@ -54,7 +56,7 @@ class ExecutingWidget : GlanceAppWidget() {
                 Text(
                     text = "$done of ${active.size} done",
                     style = TextStyle(
-                        color = Color(0xFFF2F2F4.toInt()),
+                        color = ColorProvider(Color(0xFFF2F2F4)),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                     ),
@@ -63,7 +65,7 @@ class ExecutingWidget : GlanceAppWidget() {
                 Text(
                     text = "$percent% · tap to open the ledger",
                     style = TextStyle(
-                        color = Color(0xFFFF4B4B.toInt()),
+                        color = ColorProvider(Color(0xFFFF4B4B)),
                         fontSize = 12.sp,
                     ),
                 )

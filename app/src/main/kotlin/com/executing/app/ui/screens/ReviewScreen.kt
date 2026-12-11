@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,6 +77,7 @@ import com.executing.app.core.WeeklyReviewField
 import com.executing.app.core.WeeklyStats
 import com.executing.app.data.AppContainer
 import com.executing.app.data.GoalEntity
+import com.executing.app.data.HabitLogEntity
 import com.executing.app.data.Settings
 import com.executing.app.data.WeeklyReviewEntity
 import com.executing.app.ui.components.BlankLoadingCard
