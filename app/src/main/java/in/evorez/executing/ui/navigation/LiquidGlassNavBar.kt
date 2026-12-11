@@ -63,7 +63,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import `in`.evorez.executing.domain.model.GraphicsQuality
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.launch
@@ -72,17 +71,20 @@ import kotlin.math.abs
 /**
  * EXECUTING Minimal Floating Pill Navigation Bar.
  *
- * - Minimal Floating capsule with soft translucent glass sheen and crisp specular rim.
- * - Single authoritative indicator (`lensPosition` Animatable).
+ * - Preserves exact pill dimensions, margins, full-capsule shape, 4 tabs (`Home`, `Tasks`,
+ *   `Plan`, `Insights`), icons, labels, and the accent (red) active tab indicator pill.
+ * - When hosted inside [LiquidGlassView] (`useExternalGlassSurface = true`), the container
+ *   background is completely transparent so the hardware RenderNode Gaussian blur + AGSL
+ *   refraction + frosted charcoal wash + specular rim shows cleanly underneath.
  * - Uses `rememberUpdatedState` inside `pointerInput` so tap/drag ALWAYS read live
- *   `selectedTab`, `selectedIndex`, and `onSelectTab` — guaranteeing Home and every tab
- *   switches reliably on every single tap or swipe.
+ *   `selectedTab`, `selectedIndex`, and `onSelectTab`.
  */
 @Composable
 fun ExecutingBottomNavBar(
     selectedTab: PrimaryTab,
     onSelectTab: (PrimaryTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    useExternalGlassSurface: Boolean = false
 ) {
     val settings = ExecutingTheme.settings
     val colors = ExecutingTheme.colors
@@ -98,7 +100,6 @@ fun ExecutingBottomNavBar(
     val lensExpansion = remember { Animatable(0f) }
     var isDragging by remember { mutableStateOf(false) }
 
-    // Live state holders so pointerInput never captures stale tab/callback closures
     val currentSelectedTab by rememberUpdatedState(selectedTab)
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
     val currentOnSelectTab by rememberUpdatedState(onSelectTab)
@@ -128,293 +129,346 @@ fun ExecutingBottomNavBar(
 
     val capsuleShape = RoundedCornerShape(ExecutingRadii.pill)
     val navHeight = if (settings.showNavLabels) 64.dp else 54.dp
-    val effectiveGlass = settings.glassEffectsEnabled && settings.graphicsQuality != GraphicsQuality.REDUCED
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        colors.background.copy(alpha = 0.62f),
-                        colors.background.copy(alpha = 0.92f)
-                    )
-                )
-            )
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .widthIn(max = 500.dp)
+    if (useExternalGlassSurface) {
+        ExecutingBottomNavPillContent(
+            tabs = tabs,
+            selectedTab = selectedTab,
+            lensPosition = lensPosition,
+            lensExpansion = lensExpansion,
+            currentSelectedTab = currentSelectedTab,
+            currentSelectedIndex = currentSelectedIndex,
+            currentOnSelectTab = currentOnSelectTab,
+            currentHapticsEnabled = currentHapticsEnabled,
+            currentReducedMotion = currentReducedMotion,
+            springStiffness = springStiffness,
+            springDamping = springDamping,
+            showNavLabels = settings.showNavLabels,
+            reducedMotion = settings.reducedMotion,
+            isDraggingProvider = { isDragging },
+            onDraggingChange = { isDragging = it },
+            scope = scope,
+            density = density,
+            touchSlop = touchSlop,
+            haptics = haptics,
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color.Transparent)
+        )
+    } else {
+        Box(
+            modifier = modifier
                 .fillMaxWidth()
-                .height(navHeight)
-                .shadow(
-                    elevation = if (colors.isDark) 16.dp else 12.dp,
-                    shape = capsuleShape,
-                    ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.50f else 0.12f),
-                    spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.58f else 0.14f)
-                )
-                .clip(capsuleShape)
-                .background(
-                    brush = if (effectiveGlass) {
-                        val alphaBoost = (0.76f + settings.glassIntensity * 0.18f).coerceIn(0.72f, 0.94f)
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                colors.glassFill.copy(alpha = alphaBoost),
-                                colors.glassBottomFill.copy(alpha = (alphaBoost + 0.04f).coerceAtMost(0.97f))
-                            )
-                        )
-                    } else {
-                        Brush.verticalGradient(colors = listOf(colors.surfaceElevated, colors.surface))
-                    },
-                    shape = capsuleShape
-                )
-                .border(
-                    width = 0.75.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            if (effectiveGlass) colors.glassHighlight.copy(alpha = 0.65f) else colors.border,
-                            colors.borderSubtle
-                        )
-                    ),
-                    shape = capsuleShape
-                )
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
-            val containerWidthPx = with(density) { maxWidth.toPx() }
-            val containerHeightPx = with(density) { maxHeight.toPx() }
-            val innerHorizontalPadPx = with(density) { 6.dp.toPx() }
-            val usableWidthPx = (containerWidthPx - innerHorizontalPadPx * 2f).coerceAtLeast(1f)
-            val tabWidthPx = usableWidthPx / tabs.size
-
-            val lensWidthPx = tabWidthPx * (0.94f + 0.06f * lensExpansion.value)
-            val lensCenterX = innerHorizontalPadPx + tabWidthPx * (lensPosition.value + 0.5f)
-            val lensCenterY = containerHeightPx / 2f
-            val lensHeightPx = containerHeightPx - with(density) { 10.dp.toPx() } +
-                with(density) { (2.dp * lensExpansion.value).toPx() }
-
-            // Soft minimal floating pill indicator (no harsh clipped edges)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val left = (lensCenterX - lensWidthPx / 2f).coerceIn(
-                    innerHorizontalPadPx,
-                    size.width - innerHorizontalPadPx - lensWidthPx
-                )
-                val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(4f)
-                val radius = lensHeightPx / 2f
-
-                // Soft frosted elevated pill
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            if (colors.isDark) colors.surfaceElevated.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.92f),
-                            if (colors.isDark) colors.surfaceMuted.copy(alpha = 0.85f) else colors.surfaceMuted.copy(alpha = 0.65f)
-                        ),
-                        startY = top,
-                        endY = top + lensHeightPx
-                    ),
-                    topLeft = Offset(left, top),
-                    size = Size(lensWidthPx, lensHeightPx),
-                    cornerRadius = CornerRadius(radius, radius)
-                )
-
-                // Subtle accent wash + soft top specular rim
-                drawRoundRect(
-                    color = colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.10f),
-                    topLeft = Offset(left, top),
-                    size = Size(lensWidthPx, lensHeightPx),
-                    cornerRadius = CornerRadius(radius, radius)
-                )
-
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            colors.glassHighlight.copy(alpha = if (colors.isDark) 0.30f else 0.85f),
-                            colors.accentBorder.copy(alpha = 0.35f)
-                        ),
-                        startY = top,
-                        endY = top + lensHeightPx
-                    ),
-                    topLeft = Offset(left, top),
-                    size = Size(lensWidthPx, lensHeightPx),
-                    cornerRadius = CornerRadius(radius, radius),
-                    style = Stroke(width = 0.8.dp.toPx())
-                )
-            }
-
-            Row(
+            val fallbackFill = if (colors.isDark) Color(0xEC1C1C1E) else Color(0xECFFFFFF)
+            ExecutingBottomNavPillContent(
+                tabs = tabs,
+                selectedTab = selectedTab,
+                lensPosition = lensPosition,
+                lensExpansion = lensExpansion,
+                currentSelectedTab = currentSelectedTab,
+                currentSelectedIndex = currentSelectedIndex,
+                currentOnSelectTab = currentOnSelectTab,
+                currentHapticsEnabled = currentHapticsEnabled,
+                currentReducedMotion = currentReducedMotion,
+                springStiffness = springStiffness,
+                springDamping = springDamping,
+                showNavLabels = settings.showNavLabels,
+                reducedMotion = settings.reducedMotion,
+                isDraggingProvider = { isDragging },
+                onDraggingChange = { isDragging = it },
+                scope = scope,
+                density = density,
+                touchSlop = touchSlop,
+                haptics = haptics,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 6.dp)
-                    .pointerInput(tabs.size, tabWidthPx) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val velocityTracker = VelocityTracker()
-                            velocityTracker.addPosition(down.uptimeMillis, down.position)
+                    .widthIn(max = 500.dp)
+                    .fillMaxWidth()
+                    .height(navHeight)
+                    .shadow(
+                        elevation = if (colors.isDark) 16.dp else 12.dp,
+                        shape = capsuleShape,
+                        ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.50f else 0.12f),
+                        spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.58f else 0.14f)
+                    )
+                    .clip(capsuleShape)
+                    .background(fallbackFill, shape = capsuleShape)
+                    .border(
+                        width = 0.85.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0x8CFFFFFF),
+                                Color(0x38FFFFFF),
+                                Color(0x4AFFFFFF)
+                            )
+                        ),
+                        shape = capsuleShape
+                    )
+            )
+        }
+    }
+}
 
-                            val downTab = ((down.position.x / tabWidthPx).toInt()).coerceIn(0, tabs.size - 1)
-                            val startedOnSelected = downTab == currentSelectedIndex ||
-                                abs(down.position.x - lensCenterX) <= tabWidthPx * 0.65f
+@Composable
+private fun ExecutingBottomNavPillContent(
+    tabs: List<PrimaryTab>,
+    selectedTab: PrimaryTab,
+    lensPosition: Animatable<Float, *>,
+    lensExpansion: Animatable<Float, *>,
+    currentSelectedTab: PrimaryTab,
+    currentSelectedIndex: Int,
+    currentOnSelectTab: (PrimaryTab) -> Unit,
+    currentHapticsEnabled: Boolean,
+    currentReducedMotion: Boolean,
+    springStiffness: Float,
+    springDamping: Float,
+    showNavLabels: Boolean,
+    reducedMotion: Boolean,
+    isDraggingProvider: () -> Boolean,
+    onDraggingChange: (Boolean) -> Unit,
+    scope: kotlinx.coroutines.CoroutineScope,
+    density: androidx.compose.ui.unit.Density,
+    touchSlop: Float,
+    haptics: androidx.compose.ui.hapticfeedback.HapticFeedback,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExecutingTheme.colors
 
-                            if (startedOnSelected && !currentReducedMotion) {
-                                scope.launch {
-                                    lensExpansion.animateTo(1f, tween(110))
-                                }
+    // Keep live references for pointerInput
+    val liveSelectedTab by rememberUpdatedState(currentSelectedTab)
+    val liveSelectedIndex by rememberUpdatedState(currentSelectedIndex)
+    val liveOnSelectTab by rememberUpdatedState(currentOnSelectTab)
+    val liveHapticsEnabled by rememberUpdatedState(currentHapticsEnabled)
+    val liveReducedMotion by rememberUpdatedState(currentReducedMotion)
+
+    BoxWithConstraints(modifier = modifier) {
+        val containerWidthPx = with(density) { maxWidth.toPx() }
+        val containerHeightPx = with(density) { maxHeight.toPx() }
+        val innerHorizontalPadPx = with(density) { 6.dp.toPx() }
+        val usableWidthPx = (containerWidthPx - innerHorizontalPadPx * 2f).coerceAtLeast(1f)
+        val tabWidthPx = usableWidthPx / tabs.size
+
+        val lensWidthPx = tabWidthPx * (0.94f + 0.06f * lensExpansion.value)
+        val lensCenterX = innerHorizontalPadPx + tabWidthPx * (lensPosition.value + 0.5f)
+        val lensCenterY = containerHeightPx / 2f
+        val lensHeightPx = containerHeightPx - with(density) { 10.dp.toPx() } +
+            with(density) { (2.dp * lensExpansion.value).toPx() }
+
+        // Crisp accent (red) active tab indicator pill
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val left = (lensCenterX - lensWidthPx / 2f).coerceIn(
+                innerHorizontalPadPx,
+                size.width - innerHorizontalPadPx - lensWidthPx
+            )
+            val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(4f)
+            val radius = lensHeightPx / 2f
+
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        colors.accent,
+                        colors.accent.copy(alpha = 0.92f)
+                    ),
+                    startY = top,
+                    endY = top + lensHeightPx
+                ),
+                topLeft = Offset(left, top),
+                size = Size(lensWidthPx, lensHeightPx),
+                cornerRadius = CornerRadius(radius, radius)
+            )
+
+            // Subtle top specular highlight along the active pill
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.24f),
+                        Color.Transparent
+                    ),
+                    startY = top,
+                    endY = top + lensHeightPx
+                ),
+                topLeft = Offset(left, top),
+                size = Size(lensWidthPx, lensHeightPx),
+                cornerRadius = CornerRadius(radius, radius),
+                style = Stroke(width = 0.75.dp.toPx())
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp)
+                .pointerInput(tabs.size, tabWidthPx) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val velocityTracker = VelocityTracker()
+                        velocityTracker.addPosition(down.uptimeMillis, down.position)
+
+                        val downTab = ((down.position.x / tabWidthPx).toInt()).coerceIn(0, tabs.size - 1)
+                        val startedOnSelected = downTab == liveSelectedIndex ||
+                            abs(down.position.x - lensCenterX) <= tabWidthPx * 0.65f
+
+                        if (startedOnSelected && !liveReducedMotion) {
+                            scope.launch {
+                                lensExpansion.animateTo(1f, tween(110))
                             }
+                        }
 
-                            var totalDx = 0f
-                            var dragged = false
-                            var canceled = false
+                        var totalDx = 0f
+                        var dragged = false
+                        var canceled = false
 
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) {
-                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                    break
-                                }
-                                if (change.isConsumed) {
-                                    canceled = true
-                                    break
-                                }
-                                val delta = change.positionChange()
-                                totalDx += delta.x
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
                                 velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                break
+                            }
+                            if (change.isConsumed) {
+                                canceled = true
+                                break
+                            }
+                            val delta = change.positionChange()
+                            totalDx += delta.x
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
 
-                                if (!dragged && abs(totalDx) > touchSlop) {
-                                    dragged = true
-                                    isDragging = true
-                                    if (currentHapticsEnabled) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                }
-
-                                if (dragged) {
-                                    change.consume()
-                                    val nextPos = NavPhysics.applyDragDelta(
-                                        currentPosition = lensPosition.value,
-                                        deltaPx = delta.x,
-                                        tabWidthPx = tabWidthPx,
-                                        tabCount = tabs.size
-                                    )
-                                    scope.launch {
-                                        lensPosition.snapTo(nextPos)
-                                        if (!currentReducedMotion) lensExpansion.snapTo(1f)
-                                    }
+                            if (!dragged && abs(totalDx) > touchSlop) {
+                                dragged = true
+                                onDraggingChange(true)
+                                if (liveHapticsEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
                             }
 
-                            val velocity = velocityTracker.calculateVelocity().x
-                            isDragging = false
-
-                            if (canceled) {
-                                scope.launch {
-                                    lensExpansion.animateTo(0f, tween(160))
-                                    lensPosition.animateTo(
-                                        currentSelectedIndex.toFloat(),
-                                        spring(dampingRatio = springDamping, stiffness = springStiffness)
-                                    )
-                                }
-                            } else if (dragged) {
-                                val targetIdx = NavPhysics.resolveReleaseTargetTab(
+                            if (dragged) {
+                                change.consume()
+                                val nextPos = NavPhysics.applyDragDelta(
                                     currentPosition = lensPosition.value,
-                                    velocityPxPerSec = velocity,
+                                    deltaPx = delta.x,
                                     tabWidthPx = tabWidthPx,
                                     tabCount = tabs.size
                                 )
-                                val targetTab = tabs[targetIdx]
-                                if (targetTab != currentSelectedTab) {
-                                    if (currentHapticsEnabled) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    currentOnSelectTab(targetTab)
-                                }
                                 scope.launch {
-                                    lensExpansion.animateTo(0f, tween(180))
-                                }
-                                scope.launch {
-                                    if (currentReducedMotion) {
-                                        lensPosition.snapTo(targetIdx.toFloat())
-                                    } else {
-                                        lensPosition.animateTo(
-                                            targetValue = targetIdx.toFloat(),
-                                            initialVelocity = (velocity / tabWidthPx).coerceIn(-8f, 8f),
-                                            animationSpec = spring(
-                                                dampingRatio = springDamping,
-                                                stiffness = springStiffness
-                                            )
-                                        )
-                                    }
-                                }
-                            } else {
-                                val tappedIdx = ((down.position.x / tabWidthPx).toInt()).coerceIn(0, tabs.size - 1)
-                                val tappedTab = tabs[tappedIdx]
-                                scope.launch {
-                                    lensExpansion.animateTo(0f, tween(150))
-                                }
-                                if (tappedTab != currentSelectedTab) {
-                                    if (currentHapticsEnabled) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                    currentOnSelectTab(tappedTab)
+                                    lensPosition.snapTo(nextPos)
+                                    if (!liveReducedMotion) lensExpansion.snapTo(1f)
                                 }
                             }
                         }
-                    },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    val proximity = NavPhysics.tabProximityWeight(index, lensPosition.value)
-                    val isSelected = tab == selectedTab
-                    val iconScale = if (settings.reducedMotion) 1f else (0.98f + 0.07f * proximity)
-                    val tint by animateColorAsState(
-                        targetValue = if (proximity > 0.55f) colors.textPrimary else colors.textSecondary,
-                        animationSpec = tween(140),
-                        label = "navTint"
-                    )
-                    val iconTint by animateColorAsState(
-                        targetValue = if (proximity > 0.55f) colors.accent else colors.textSecondary,
-                        animationSpec = tween(140),
-                        label = "navIconTint"
-                    )
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .semantics {
-                                selected = isSelected
-                                contentDescription = "${tab.label} tab"
-                            },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = if (proximity > 0.55f) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier
-                                .size(21.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                    alpha = 0.72f + 0.28f * proximity
-                                }
-                        )
-                        if (settings.showNavLabels) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    letterSpacing = 0.2.sp,
-                                    fontWeight = if (proximity > 0.55f) FontWeight.SemiBold else FontWeight.Medium
-                                ),
-                                color = tint,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        val velocity = velocityTracker.calculateVelocity().x
+                        onDraggingChange(false)
+
+                        if (canceled) {
+                            scope.launch {
+                                lensExpansion.animateTo(0f, tween(160))
+                                lensPosition.animateTo(
+                                    liveSelectedIndex.toFloat(),
+                                    spring(dampingRatio = springDamping, stiffness = springStiffness)
+                                )
+                            }
+                        } else if (dragged) {
+                            val targetIdx = NavPhysics.resolveReleaseTargetTab(
+                                currentPosition = lensPosition.value,
+                                velocityPxPerSec = velocity,
+                                tabWidthPx = tabWidthPx,
+                                tabCount = tabs.size
                             )
+                            val targetTab = tabs[targetIdx]
+                            if (targetTab != liveSelectedTab) {
+                                if (liveHapticsEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                                liveOnSelectTab(targetTab)
+                            }
+                            scope.launch {
+                                lensExpansion.animateTo(0f, tween(180))
+                            }
+                            scope.launch {
+                                if (liveReducedMotion) {
+                                    lensPosition.snapTo(targetIdx.toFloat())
+                                } else {
+                                    lensPosition.animateTo(
+                                        targetValue = targetIdx.toFloat(),
+                                        initialVelocity = (velocity / tabWidthPx).coerceIn(-8f, 8f),
+                                        animationSpec = spring(
+                                            dampingRatio = springDamping,
+                                            stiffness = springStiffness
+                                        )
+                                    )
+                                }
+                            }
+                        } else {
+                            val tappedIdx = ((down.position.x / tabWidthPx).toInt()).coerceIn(0, tabs.size - 1)
+                            val tappedTab = tabs[tappedIdx]
+                            scope.launch {
+                                lensExpansion.animateTo(0f, tween(150))
+                            }
+                            if (tappedTab != liveSelectedTab) {
+                                if (liveHapticsEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                liveOnSelectTab(tappedTab)
+                            }
                         }
+                    }
+                },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val inactiveLabelColor = if (colors.isDark) Color(0xFFD2D5DE) else Color(0xFF3E424D)
+            tabs.forEachIndexed { index, tab ->
+                val proximity = NavPhysics.tabProximityWeight(index, lensPosition.value)
+                val isSelected = tab == selectedTab
+                val iconScale = if (reducedMotion) 1f else (0.98f + 0.07f * proximity)
+                val labelColor by animateColorAsState(
+                    targetValue = if (proximity > 0.55f) colors.onAccent else inactiveLabelColor,
+                    animationSpec = tween(140),
+                    label = "navLabelTint"
+                )
+                val iconColor by animateColorAsState(
+                    targetValue = if (proximity > 0.55f) colors.onAccent else inactiveLabelColor,
+                    animationSpec = tween(140),
+                    label = "navIconTint"
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .semantics {
+                            selected = isSelected
+                            contentDescription = "${tab.label} tab"
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (proximity > 0.55f) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = null,
+                        tint = iconColor,
+                        modifier = Modifier
+                            .size(21.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                                alpha = 0.85f + 0.15f * proximity
+                            }
+                    )
+                    if (showNavLabels) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                letterSpacing = 0.2.sp,
+                                fontWeight = if (proximity > 0.55f) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = labelColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
