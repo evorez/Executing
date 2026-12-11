@@ -54,7 +54,6 @@ import com.executing.app.core.AccentPresets
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.LocalDiagnostics
-import com.executing.app.core.GlassIntensity
 import com.executing.app.core.HomeWidgets
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
@@ -88,7 +87,7 @@ internal enum class SettingsPage(val title: String) {
     FONT_STUDIO("Font Studio"),
     TEXT("Text size"),
     LAYOUT("Home & Layout"),
-    NAVIGATION("Navigation & Effects"),
+    NAVIGATION("Motion"),
     TRACKER("Tracker defaults"),
     REMINDERS("Local reminders"),
     PRIVACY("Privacy & Security"),
@@ -263,13 +262,13 @@ fun SettingsPanel(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "The habit list, mood row and mantra stay on Home so the core loop is never hidden. " +
-                        "Floating navigation stays enabled on every main screen, including Settings.",
+                        "The bottom navigation stays available on every main screen, including Settings.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textMuted,
                 )
             }
             SettingsPage.NAVIGATION -> SettingsDetailCard {
-                NavigationEffectsContent(
+                MotionContent(
                     ui = ui,
                     onUpdate = { next -> updateUi { next } },
                 )
@@ -420,9 +419,8 @@ private fun SettingsRoot(
         SettingsRowDivider()
         SettingsNavigationRow(
             icon = LucideIcons.Sparkles,
-            title = "Navigation & Effects",
-            subtitle = "${GlassIntensity.label(ui.glassIntensity)} glass · " +
-                if (ui.reduceMotion) "Reduced motion" else "Full motion",
+            title = "Motion",
+            subtitle = if (ui.reduceMotion) "Reduced motion" else "Full motion",
             onClick = { onOpen(SettingsPage.NAVIGATION) },
         )
     }
@@ -671,53 +669,22 @@ private fun HomeLayoutContent(
     }
 }
 
-/** NAV-01 + PERF-01: the user-facing switches for the glass, motion and refresh behaviour. */
+/** Motion: the app-level reduced-motion switch, on top of the system setting. */
 @Composable
-private fun NavigationEffectsContent(
+private fun MotionContent(
     ui: UiSettings,
     onUpdate: (UiSettings) -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
-    SettingsLabel("Glass intensity")
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassIntensity.choices.forEach { intensity ->
-            Chip(
-                text = GlassIntensity.label(intensity),
-                selected = ui.glassIntensity == intensity,
-                onClick = { onUpdate(ui.copy(glassIntensity = intensity)) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-    Spacer(Modifier.height(6.dp))
-    Text(
-        "Full samples and blurs the page behind the floating navigation. Subtle halves the blur; " +
-            "Off draws a quiet opaque capsule and skips sampling entirely.",
-        style = MaterialTheme.typography.bodySmall,
-        color = tokens.textMuted,
-    )
-    Spacer(Modifier.height(12.dp))
-    SettingsSwitchRow(
-        title = "Haptic ticks",
-        subtitle = "A light tick when a tab selection commits.",
-        checked = ui.navHaptics,
-        onCheckedChange = { enabled -> onUpdate(ui.copy(navHaptics = enabled)) },
-    )
     SettingsSwitchRow(
         title = "Reduce motion",
         subtitle = "Minimise non-essential animation, on top of the system setting.",
         checked = ui.reduceMotion,
         onCheckedChange = { enabled -> onUpdate(ui.copy(reduceMotion = enabled)) },
     )
-    SettingsSwitchRow(
-        title = "High refresh rate",
-        subtitle = "Use 90/120Hz displays while the navigation lens is moving.",
-        checked = ui.highRefreshRate,
-        onCheckedChange = { enabled -> onUpdate(ui.copy(highRefreshRate = enabled)) },
-    )
     Spacer(Modifier.height(10.dp))
     Text(
-        "Drag the lens to preview: the selection commits once, when you let go.",
+        "The bottom capsule still moves the highlight between tabs; it simply snaps instead of gliding.",
         style = MaterialTheme.typography.bodySmall,
         color = tokens.textMuted,
     )

@@ -11,8 +11,8 @@ Statuses: `IMPLEMENTED AND VERIFIED` · `PARTIALLY VERIFIED` · `DEVICE TEST REQ
 |----|----------------------|-------|--------|------------------|
 | AUDIT-01 | Audit codebase, record baseline, create checkpoint + tracker | 1 | IMPLEMENTED AND VERIFIED | `docs/EXECUTING-2.0-TRACKER.md`; tag `v2.0-baseline`; audit notes below |
 | DESIGN-01 | Centralized design tokens (color, type, spacing, radii, motion) | 1 | PARTIALLY IMPLEMENTED | `EvoTokens.kt` + `ExecutingTokens.kt` exist; semantic state/elevation tokens and usage audit pending |
-| NAV-01 | Liquid-glass navigation + gesture engine IDLE→PRESSED→DRAGGING→SETTLING, commit once, Settings → Navigation & Effects | 1 | PARTIALLY IMPLEMENTED | `MeeTubeBottomNavigation.kt` has `LensPhase` + commit-on-release; settings page + haptics/effects toggles pending |
-| PERF-01 | 60/90/120Hz targets, caching, performance settings | 1 | PARTIALLY IMPLEMENTED | `rememberFrameRateHint` + draw-phase state reads exist; user-facing perf settings + frame budget tests pending |
+| NAV-01 | Liquid-glass navigation + gesture engine IDLE→PRESSED→DRAGGING→SETTLING, commit once, Settings → Navigation & Effects | 1 | NOT APPLICABLE | Reverted by user decision (2026-12-11): the floating glass pill was replaced by the previous dock-style capsule (opaque, hairlined, inset 16dp, sliding highlight, drag commits once on release). `MeeTubeBottomNavigation.kt`, the glass-intensity/haptic/refresh settings and the lens tests were deleted; the inset-capsule geometry tests still pass in CI |
+| PERF-01 | 60/90/120Hz targets, caching, performance settings | 1 | PARTIALLY IMPLEMENTED | Draw-phase state reads and cached layer work remain in screens; the lens refresh-rate hint was removed together with the glass navigation (user decision), and there are no frame-budget tests |
 | THEME-01 | Obsidian AMOLED / Evorez Dark / Paper Ledger / System + 5 accents (Crimson default) | 1 | PARTIALLY IMPLEMENTED | 6 themes + 13 legacy accents exist; Obsidian label, 5 new accents, Crimson default pending |
 | FONT-01 | 5 styles (Modern/Notebook/Editorial/Terminal/Neo) + Font Studio | 1 | NOT IMPLEMENTED | Only Space Grotesk + Inter bundled; 4 new OFL families + studio pending |
 | HOME-01 | Dashboard hierarchy, Next Up, Home & Layout settings | 2 | PARTIALLY IMPLEMENTED | `homeWidgetOrder`/`homeHiddenWidgets` stored but not rendered; Next Up widget pending |
@@ -59,4 +59,6 @@ Statuses: `IMPLEMENTED AND VERIFIED` · `PARTIALLY VERIFIED` · `DEVICE TEST REQ
 
 | Date | Commit | Summary |
 |------|--------|---------|
-| 2026-12-09 | pending | Baseline checkpoint + tracker created |
+| 2026-12-09 | `e9f666e` | Baseline checkpoint + tracker created (tag `v2.0-baseline`) |
+| 2026-12-09 | `4996e88` → `2bba823` | Phases 1–4 implemented and fixed against CI; green run 48834616526 on `2bba823` |
+| 2026-12-11 | see git log | Navigation: dock-style capsule restored by user decision; floating glass pill, its settings and tests removed |

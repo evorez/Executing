@@ -24,9 +24,6 @@ import com.executing.app.core.AppTextSize
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
-import com.executing.app.ui.motion.LocalGlassIntensity
-import com.executing.app.ui.motion.LocalHighRefreshRate
-import com.executing.app.ui.motion.LocalNavHaptics
 import com.executing.app.ui.motion.LocalReduceMotion
 
 data class LedgerPalette(
@@ -256,9 +253,6 @@ fun ExecutingTheme(
         LocalDisplayFontFamily provides display,
         LocalNumericFontFamily provides numeric,
         LocalReduceMotion provides uiSettings.reduceMotion,
-        LocalHighRefreshRate provides uiSettings.highRefreshRate,
-        LocalGlassIntensity provides uiSettings.glassIntensity,
-        LocalNavHaptics provides uiSettings.navHaptics,
     ) {
         val view = LocalView.current
         if (!view.isInEditMode) {

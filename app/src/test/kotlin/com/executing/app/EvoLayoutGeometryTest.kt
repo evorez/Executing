@@ -99,20 +99,16 @@ class EvoLayoutGeometryTest {
             )
             val indicator = EvoGeometry.require("evo-nav-indicator")
             assertTrue(
-                "selected glass tab highlight must stay inside the floating capsule",
+                "selected tab highlight must stay inside the capsule",
                 indicator.left >= nav.left && indicator.right <= nav.right &&
                     indicator.top >= nav.top && indicator.bottom <= nav.bottom,
             )
-            val active = EvoGeometry.require("evo-nav-0")
-            val x = ((active.left + active.right) / 2f).roundToInt()
-            val y = ((indicator.top + indicator.bottom) / 2f).roundToInt()
-            val pixel = bitmap.getPixel(x.coerceIn(0, bitmap.width - 1), y.coerceIn(0, bitmap.height - 1))
-            assertTrue(
-                "active nav indicator should paint its translucent Glassy Glass highlight",
-                android.graphics.Color.red(pixel) > 25 &&
-                    android.graphics.Color.green(pixel) > 25 &&
-                    android.graphics.Color.blue(pixel) > 25,
-            )
+            // The capsule is opaque: its highlight is the plain surface pill, sampled just
+            // inside its left edge where no icon or label is drawn.
+            val x = (indicator.left + 3f * density).roundToInt().coerceIn(0, bitmap.width - 1)
+            val y = ((indicator.top + indicator.bottom) / 2f).roundToInt().coerceIn(0, bitmap.height - 1)
+            val pixel = bitmap.getPixel(x, y)
+            assertColorClose(EvoTokens.Surface.toArgb(), pixel, "selected tab pill")
         } finally {
             activity.pause().stop().destroy()
         }
@@ -204,7 +200,7 @@ class EvoLayoutGeometryTest {
         zeroHabitStartHereCardRetiresAfterDisciplineTemplate()
     }
 
-    /** Back is Home-first, and the floating capsule never turns into a docked bar. */
+    /** Back is Home-first, and the inset capsule keeps its geometry on every destination. */
     private fun settingsAndTabBackReturnHomeWithPermanentFloatingNav() {
         val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
         try {
@@ -263,14 +259,14 @@ class EvoLayoutGeometryTest {
     ) {
         val actual = EvoGeometry.require("evo-bottom-nav")
         assertTrue(
-            "$label must keep the same floating capsule geometry",
+            "$label must keep the same capsule geometry",
             abs(actual.left - expected.left) <= 1f &&
                 abs(actual.top - expected.top) <= 1f &&
                 abs(actual.right - expected.right) <= 1f &&
                 abs(actual.bottom - expected.bottom) <= 1f,
         )
         assertTrue(
-            "$label navigation must stay inset rather than docked",
+            "$label navigation must stay inset from the screen edges",
             actual.left >= 16f * density - 1f &&
                 actual.right <= (currentRoot?.width ?: actual.right.toInt()) - 16f * density + 1f,
         )

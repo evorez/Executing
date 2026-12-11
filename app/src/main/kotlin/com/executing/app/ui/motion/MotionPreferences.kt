@@ -16,19 +16,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.executing.app.core.GlassIntensity
 
-/** App-level reduced-motion switch (Settings > Navigation & Effects). */
+/** App-level reduced-motion switch (Settings > Motion). */
 val LocalReduceMotion = staticCompositionLocalOf { false }
-
-/** PERF-01: request the display's highest refresh mode only while the lens moves. */
-val LocalHighRefreshRate = staticCompositionLocalOf { true }
-
-/** NAV-01: how strongly the floating glass samples the page behind it. */
-val LocalGlassIntensity = staticCompositionLocalOf { GlassIntensity.FULL }
-
-/** NAV-01: a light haptic tick when a tab selection commits. */
-val LocalNavHaptics = staticCompositionLocalOf { true }
 
 /** Whether the platform or the user asks the app to minimise non-essential animation. */
 @Composable

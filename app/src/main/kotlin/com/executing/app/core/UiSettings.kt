@@ -14,14 +14,8 @@ data class UiSettings(
     /** Home layout is visual preference only; order/hide keys never touch habit data. */
     val homeWidgetOrder: String = HomeWidgets.DEFAULT_ORDER.joinToString(","),
     val homeHiddenWidgets: String = "",
-    /** Navigation & Effects (NAV-01): how strongly the glass samples the page behind it. */
-    val glassIntensity: String = GlassIntensity.FULL,
-    /** Navigation & Effects: a light haptic tick when a tab selection commits. */
-    val navHaptics: Boolean = true,
-    /** Navigation & Effects: app-level reduced motion, on top of the system setting. */
+    /** Motion: app-level reduced motion, on top of the system setting. */
     val reduceMotion: Boolean = false,
-    /** Performance (PERF-01): request the display's highest mode only while the lens moves. */
-    val highRefreshRate: Boolean = true,
 ) {
     companion object {
         const val SCHEMA_VERSION = 2
@@ -54,22 +48,6 @@ object UiTheme {
         LIGHT -> "Paper Ledger"
         AUTO -> "System"
         else -> "AMOLED Black"
-    }
-}
-
-/** How strongly the floating navigation samples and blurs the page behind it. */
-object GlassIntensity {
-    const val OFF = "OFF"
-    const val SUBTLE = "SUBTLE"
-    const val FULL = "FULL"
-
-    val choices = listOf(OFF, SUBTLE, FULL)
-
-    fun label(value: String): String = when (value) {
-        OFF -> "Off"
-        SUBTLE -> "Subtle"
-        FULL -> "Full"
-        else -> "Full"
     }
 }
 

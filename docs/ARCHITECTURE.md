@@ -20,7 +20,7 @@
    `ExecutingTokens` resolves them per theme and exposes semantic roles (`accent`, `card`,
    `hairline`, `elevation`). Screens must not introduce one-off colours or radii.
 4. **Settings are split by meaning.** Behavioural settings (reminders, water goal, focus minutes)
-   live in `SettingsRepository`; visual preferences (theme, font, glass intensity) live in the
+   live in `SettingsRepository`; visual preferences (theme, font, motion) live in the
    versioned `UiSettings` blob. Both are included in backups.
 5. **No network, no account, no analytics.** The manifest declares no `INTERNET` permission.
    Sharing uses the system sheet; update checks open the browser.

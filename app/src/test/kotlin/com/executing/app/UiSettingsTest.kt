@@ -126,10 +126,7 @@ class UiSettingsTest {
         val decoded = com.executing.app.core.LedgerJson.decodeFromString<UiSettings>(legacy)
         assertEquals(UiTheme.LIGHT, decoded.theme)
         assertEquals("score", decoded.homeWidgetOrder)
-        assertEquals(com.executing.app.core.GlassIntensity.FULL, decoded.glassIntensity)
-        assertTrue(decoded.navHaptics)
         assertFalse(decoded.reduceMotion)
-        assertTrue(decoded.highRefreshRate)
         // The next write stamps the current schema version.
         val stamped = decoded.copy(schemaVersion = UiSettings.SCHEMA_VERSION)
         assertEquals(UiSettings.SCHEMA_VERSION, stamped.schemaVersion)
