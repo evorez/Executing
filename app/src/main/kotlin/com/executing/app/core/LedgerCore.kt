@@ -38,6 +38,8 @@ object HabitCellMode {
 object HabitStatus {
     const val DONE = "DONE"
     const val MISSED = "MISSED"
+    /** An intentional rest day: neither done nor missed, and not counted against completion. */
+    const val SKIPPED = "SKIPPED"
 }
 
 object TaskSlot {
@@ -308,6 +310,12 @@ object HabitStats {
             .groupBy { it.epochDay }
             .mapValues { (_, dayLogs) -> dayLogs.map { it.habitId }.toSet() }
 
+    /** Skipped habit-days are neutral: they are removed from the denominator, never the numerator. */
+    fun skippedIdsByDay(logs: List<HabitLogEntity>): Map<Long, Set<Long>> =
+        logs.filter { it.status == HabitStatus.SKIPPED }
+            .groupBy { it.epochDay }
+            .mapValues { (_, dayLogs) -> dayLogs.map { it.habitId }.toSet() }
+
     /**
      * Completion is DONE habit-days divided by every active habit-day through [throughDay].
      * Both CHECK_CROSS and TIME_OR_VALUE DONE entries count; MISSED and blank cells do not.
@@ -323,12 +331,15 @@ object HabitStats {
         val lastDay = minOf(endDay, throughDay)
         if (lastDay < startDay) return 0
         val doneByDay = doneIdsByDay(logs)
+        val skippedByDay = skippedIdsByDay(logs)
         var possible = 0
         var done = 0
         for (day in startDay..lastDay) {
             val active = activeHabitsOn(habits, day)
-            possible += active.size
-            done += active.count { it.id in (doneByDay[day] ?: emptySet()) }
+            val skipped = skippedByDay[day] ?: emptySet()
+            val counted = active.filter { it.id !in skipped }
+            possible += counted.size
+            done += counted.count { it.id in (doneByDay[day] ?: emptySet()) }
         }
         return if (possible == 0) 0 else (done * 100f / possible).roundToInt()
     }
@@ -340,13 +351,17 @@ object HabitStats {
         endDay: Long,
     ): Int {
         val doneByDay = doneIdsByDay(logs)
+        val skippedByDay = skippedIdsByDay(logs)
         var streak = 0
         var day = endDay
         repeat(3660) {
             val active = activeHabitsOn(habits, day)
             if (active.isEmpty()) return streak
+            val skipped = skippedByDay[day] ?: emptySet()
+            val counted = active.filter { it.id !in skipped }
+            if (counted.isEmpty()) return streak
             val done = doneByDay[day] ?: emptySet()
-            if (!active.all { it.id in done }) return streak
+            if (!counted.all { it.id in done }) return streak
             streak++
             day--
         }
@@ -360,12 +375,15 @@ object HabitStats {
         endDay: Long,
     ): Int {
         val doneByDay = doneIdsByDay(logs)
+        val skippedByDay = skippedIdsByDay(logs)
         var longest = 0
         var current = 0
         for (day in startDay..endDay) {
             val active = activeHabitsOn(habits, day)
+            val skipped = skippedByDay[day] ?: emptySet()
+            val counted = active.filter { it.id !in skipped }
             val done = doneByDay[day] ?: emptySet()
-            val allDone = active.isNotEmpty() && active.all { it.id in done }
+            val allDone = counted.isNotEmpty() && counted.all { it.id in done }
             current = if (allDone) current + 1 else 0
             longest = maxOf(longest, current)
         }

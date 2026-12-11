@@ -92,4 +92,22 @@ class HabitStatsTest {
     fun noActiveHabitsProducesZeroCompletion() {
         assertEquals(0, HabitStats.monthlyCompletion(emptyList(), emptyList(), april1, april1 + 30))
     }
+
+    @Test
+    fun skippedDaysAreNeutralForCompletionAndStreaks() {
+        val habit = habit(1)
+        val logs = listOf(
+            HabitLogEntity(1, april1, HabitStatus.DONE),
+            HabitLogEntity(1, april1 + 1, HabitStatus.SKIPPED),
+            HabitLogEntity(1, april1 + 2, HabitStatus.DONE),
+        )
+        // The skipped day leaves the denominator: 2 possible, 2 done.
+        assertEquals(100, HabitStats.monthlyCompletion(listOf(habit), logs, april1, april1 + 2))
+        // A skipped day does not break a streak of done days around it.
+        assertEquals(2, HabitStats.currentDailyStreak(listOf(habit), logs, april1 + 2))
+        assertEquals(2, HabitStats.longestStreakInRange(listOf(habit), logs, april1, april1 + 2))
+        // A missed day still breaks the streak.
+        val missed = logs + HabitLogEntity(1, april1 + 1, HabitStatus.MISSED)
+        assertEquals(1, HabitStats.currentDailyStreak(listOf(habit), missed, april1 + 2))
+    }
 }

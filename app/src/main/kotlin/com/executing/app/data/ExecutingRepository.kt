@@ -64,14 +64,17 @@ class ExecutingRepository(
             HabitStatus.DONE -> dao.upsertHabitLog(
                 current.copy(status = HabitStatus.MISSED),
             )
-            HabitStatus.MISSED -> dao.deleteHabitLog(current)
+            HabitStatus.MISSED -> dao.upsertHabitLog(
+                current.copy(status = HabitStatus.SKIPPED),
+            )
+            HabitStatus.SKIPPED -> dao.deleteHabitLog(current)
             else -> dao.upsertHabitLog(current.copy(status = HabitStatus.DONE))
         }
     }
 
     suspend fun setHabitLog(habit: HabitEntity, epochDay: Long, status: String?, shortValue: String) {
         val value = shortValue.trim()
-        if (status == null || status !in setOf(HabitStatus.DONE, HabitStatus.MISSED)) {
+        if (status == null || status !in setOf(HabitStatus.DONE, HabitStatus.MISSED, HabitStatus.SKIPPED)) {
             dao.habitLogOnce(habit.id, epochDay)?.let { dao.deleteHabitLog(it) }
             return
         }
@@ -124,6 +127,18 @@ class ExecutingRepository(
     suspend fun saveTimeBlock(block: DailyTimeBlockEntity) = dao.upsertTimeBlock(block)
     suspend fun deleteTimeBlock(block: DailyTimeBlockEntity) = dao.deleteTimeBlock(block)
     suspend fun toggleTimeBlock(block: DailyTimeBlockEntity) = dao.upsertTimeBlock(block.copy(isCompleted = !block.isCompleted))
+
+    /** PLAN-01: drop a block at [toIndex]; every block on that day gets a clean, stable order. */
+    suspend fun moveTimeBlock(block: DailyTimeBlockEntity, toIndex: Int, epochDay: Long) {
+        val blocks = dao.timeBlocksOnce(epochDay).sortedBy { it.sortOrder }.toMutableList()
+        val from = blocks.indexOfFirst { it.id == block.id }
+        if (from < 0) return
+        val moved = blocks.removeAt(from)
+        blocks.add(toIndex.coerceIn(0, blocks.size), moved)
+        blocks.forEachIndexed { index, item ->
+            if (item.sortOrder != index) dao.upsertTimeBlock(item.copy(sortOrder = index))
+        }
+    }
 
     // Tasks
     suspend fun setTop3Task(epochDay: Long, slot: String, title: String) {

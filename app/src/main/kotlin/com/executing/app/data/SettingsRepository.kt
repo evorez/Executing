@@ -56,6 +56,10 @@ data class Settings(
     val defaultWeeklyCountersJson: String = WeeklyMetrics.DEFAULT_JSON,
     val dailyIntentionDay: Long = 0L,
     val dailyIntentionText: String = "",
+    /** FOCUS-01: today's focus minutes and completed sessions, reset by day. */
+    val focusDay: Long = 0L,
+    val focusMinutes: Int = 0,
+    val focusSessions: Int = 0,
 )
 
 fun Settings.toSnapshot(): SettingsSnapshot = SettingsSnapshot(
@@ -84,6 +88,9 @@ fun Settings.toSnapshot(): SettingsSnapshot = SettingsSnapshot(
     defaultWeeklyCountersJson = defaultWeeklyCountersJson,
     dailyIntentionDay = dailyIntentionDay,
     dailyIntentionText = dailyIntentionText,
+    focusDay = focusDay,
+    focusMinutes = focusMinutes,
+    focusSessions = focusSessions,
 )
 
 class SettingsRepository(
@@ -116,6 +123,9 @@ class SettingsRepository(
         val DEFAULT_COUNTERS = stringPreferencesKey("default_weekly_counters")
         val DAILY_INTENTION_DAY = longPreferencesKey("daily_intention_day")
         val DAILY_INTENTION_TEXT = stringPreferencesKey("daily_intention_text")
+        val FOCUS_DAY = longPreferencesKey("focus_day")
+        val FOCUS_MINUTES = intPreferencesKey("focus_minutes")
+        val FOCUS_SESSIONS = intPreferencesKey("focus_sessions")
     }
 
     private val dataStore: DataStore<Preferences> = dataStoreOverride ?: context.executingDataStore
@@ -149,6 +159,9 @@ class SettingsRepository(
                 defaultWeeklyCountersJson = prefs[Keys.DEFAULT_COUNTERS] ?: WeeklyMetrics.DEFAULT_JSON,
                 dailyIntentionDay = prefs[Keys.DAILY_INTENTION_DAY] ?: 0L,
                 dailyIntentionText = prefs[Keys.DAILY_INTENTION_TEXT] ?: "",
+                focusDay = prefs[Keys.FOCUS_DAY] ?: 0L,
+                focusMinutes = prefs[Keys.FOCUS_MINUTES] ?: 0,
+                focusSessions = prefs[Keys.FOCUS_SESSIONS] ?: 0,
             )
         }
 
@@ -192,6 +205,16 @@ class SettingsRepository(
     }
     suspend fun setDefaultWeeklyCountersJson(value: String) = edit { it[Keys.DEFAULT_COUNTERS] = value }
 
+    /** FOCUS-01: minutes are added to today's total, starting a new day's counter when needed. */
+    suspend fun addFocusMinutes(epochDay: Long, minutes: Int, session: Boolean) = edit { prefs ->
+        val sameDay = (prefs[Keys.FOCUS_DAY] ?: 0L) == epochDay
+        val baseMinutes = if (sameDay) prefs[Keys.FOCUS_MINUTES] ?: 0 else 0
+        val baseSessions = if (sameDay) prefs[Keys.FOCUS_SESSIONS] ?: 0 else 0
+        prefs[Keys.FOCUS_DAY] = epochDay
+        prefs[Keys.FOCUS_MINUTES] = baseMinutes + minutes
+        prefs[Keys.FOCUS_SESSIONS] = baseSessions + if (session) 1 else 0
+    }
+
     suspend fun setDailyIntention(epochDay: Long, text: String) = edit {
         it[Keys.DAILY_INTENTION_DAY] = epochDay
         it[Keys.DAILY_INTENTION_TEXT] = text.trim()
@@ -224,6 +247,9 @@ class SettingsRepository(
         prefs[Keys.DEFAULT_COUNTERS] = snapshot.defaultWeeklyCountersJson
         prefs[Keys.DAILY_INTENTION_DAY] = snapshot.dailyIntentionDay
         prefs[Keys.DAILY_INTENTION_TEXT] = snapshot.dailyIntentionText
+        prefs[Keys.FOCUS_DAY] = snapshot.focusDay
+        prefs[Keys.FOCUS_MINUTES] = snapshot.focusMinutes
+        prefs[Keys.FOCUS_SESSIONS] = snapshot.focusSessions
     }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {

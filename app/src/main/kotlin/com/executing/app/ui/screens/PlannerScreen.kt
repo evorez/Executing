@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,10 +61,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -163,6 +169,7 @@ fun TodayScreen(
     var showAddBlock by remember { mutableStateOf(false) }
     var blockEditor by remember { mutableStateOf<DailyTimeBlockEntity?>(null) }
     var moodDialogDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showFocus by rememberSaveable { mutableStateOf(false) }
     val now by produceState(initialValue = LocalTime.now()) {
         while (true) {
             value = LocalTime.now()
@@ -275,6 +282,10 @@ fun TodayScreen(
                         onToggleBlock = { block ->
                             scope.launch { container.repository.toggleTimeBlock(block) }
                         },
+                        onMoveBlock = { block, toIndex ->
+                            scope.launch { container.repository.moveTimeBlock(block, toIndex, epochDay) }
+                        },
+                        onFocus = { showFocus = true },
                         onTop3Change = { slot, text ->
                             scope.launch { container.repository.setTop3Task(epochDay, slot, text) }
                         },
@@ -313,6 +324,27 @@ fun TodayScreen(
                 }
             }
         }
+    }
+
+    if (showFocus) {
+        val focusedBlock = blocksReady?.value?.firstOrNull { !it.isCompleted }
+        val focusSettings = settingsReady?.value?.takeIf { it.focusDay == epochDay }
+        FocusSheet(
+            todayFocusMinutes = focusSettings?.focusMinutes ?: 0,
+            todaySessions = focusSettings?.focusSessions ?: 0,
+            targetLabel = focusedBlock?.let { "Focused on: ${it.title.ifBlank { "Untitled block" }}" }
+                ?: "Focused on: one clear block",
+            onDismiss = { showFocus = false },
+            onComplete = { minutes ->
+                scope.launch {
+                    container.repository.addFocusMinutes(epochDay, minutes, session = true)
+                    focusedBlock?.let { block ->
+                        container.repository.saveTimeBlock(block.copy(isCompleted = true))
+                    }
+                    toast("Focus session logged: $minutes minutes.")
+                }
+            },
+        )
     }
 
     if (showTemplateEditor) {
@@ -885,6 +917,8 @@ private fun PlannerContent(
     onAddBlock: () -> Unit,
     onEditBlock: (DailyTimeBlockEntity) -> Unit,
     onToggleBlock: (DailyTimeBlockEntity) -> Unit,
+    onMoveBlock: (DailyTimeBlockEntity, Int) -> Unit,
+    onFocus: () -> Unit,
     onTop3Change: (String, String) -> Unit,
     onToggleTask: (DailyTaskEntity) -> Unit,
     onDeleteTask: (DailyTaskEntity) -> Unit,
@@ -898,6 +932,10 @@ private fun PlannerContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
+        if (blocks.isNotEmpty()) {
+            RoutineProgressCard(blocks = blocks)
+            Spacer(Modifier.height(12.dp))
+        }
         EvoCard {
             Column(Modifier.fillMaxWidth()) {
                 Text(
@@ -936,6 +974,12 @@ private fun PlannerContent(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                Chip(
+                    text = "Focus session",
+                    onClick = onFocus,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -960,15 +1004,15 @@ private fun PlannerContent(
                 },
             )
         } else {
-            blocks.forEach { block ->
-                PlannerBlockRow(
-                    block = block,
-                    now = date == today && TimeLedger.isNowInBlock(now, block.startTime, block.endTime),
-                    onToggle = { onToggleBlock(block) },
-                    onEdit = { onEditBlock(block) },
-                )
-                Spacer(Modifier.height(8.dp))
-            }
+            DraggableBlockList(
+                blocks = blocks,
+                date = date,
+                today = today,
+                now = now,
+                onToggle = onToggleBlock,
+                onEdit = onEditBlock,
+                onMove = onMoveBlock,
+            )
         }
         Spacer(Modifier.height(4.dp))
         TopThreeCard(
@@ -986,6 +1030,134 @@ private fun PlannerContent(
             onRollOver = onRollOver,
         )
         Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("planner-end"))
+    }
+}
+
+/**
+ * ROUTINE-01: the day's routine at a glance - how much of the shaped day is done, and what
+ * comes next. It only reads the day's blocks; the template buttons above still own editing.
+ */
+@Composable
+private fun RoutineProgressCard(blocks: List<DailyTimeBlockEntity>) {
+    val tokens = LocalExecutingTokens.current
+    val done = blocks.count { it.isCompleted }
+    val next = blocks.firstOrNull { !it.isCompleted }
+    val fraction = if (blocks.isEmpty()) 0f else done.toFloat() / blocks.size
+    EvoCard(modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "ROUTINE",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.textMuted,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "$done of ${blocks.size} blocks done",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.textPrimary,
+                )
+                next?.let { block ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Next: ${TimeLedger.formatRange(block.startTime, block.endTime)} · " +
+                            block.title.ifBlank { "Untitled block" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(EvoTokens.Space12))
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(tokens.hairline.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxHeight(fraction.coerceIn(0f, 1f))
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .background(tokens.accent.copy(alpha = 0.35f)),
+                )
+                Text(
+                    "${(fraction * 100f).roundToInt()}%",
+                    fontFamily = LocalNumericFontFamily.current,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.textPrimary,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * PLAN-01: long-press and drag a block to reorder the day. The drop commits once, through the
+ * repository, and the list re-renders from Room rather than from a local guess.
+ */
+@Composable
+private fun DraggableBlockList(
+    blocks: List<DailyTimeBlockEntity>,
+    date: LocalDate,
+    today: LocalDate,
+    now: LocalTime,
+    onToggle: (DailyTimeBlockEntity) -> Unit,
+    onEdit: (DailyTimeBlockEntity) -> Unit,
+    onMove: (DailyTimeBlockEntity, Int) -> Unit,
+) {
+    val density = LocalDensity.current
+    val rowHeightPx = with(density) { 64.dp.toPx() }
+    var draggingIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffset by remember { mutableStateOf(0f) }
+    Column(Modifier.fillMaxWidth()) {
+        blocks.forEachIndexed { index, block ->
+            val isDragging = draggingIndex == index
+            Box(
+                Modifier
+                    .zIndex(if (isDragging) 1f else 0f)
+                    .offset { IntOffset(0, if (isDragging) dragOffset.roundToInt() else 0) }
+                    .graphicsLayer {
+                        scaleX = if (isDragging) 1.02f else 1f
+                        scaleY = if (isDragging) 1.02f else 1f
+                        shadowElevation = if (isDragging) 12f else 0f
+                    }
+                    .pointerInput(block.id, blocks.size) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                draggingIndex = index
+                                dragOffset = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                dragOffset += amount.y
+                            },
+                            onDragEnd = {
+                                val target = (index + (dragOffset / rowHeightPx).roundToInt())
+                                    .coerceIn(0, blocks.lastIndex)
+                                if (target != index) onMove(block, target)
+                                draggingIndex = null
+                                dragOffset = 0f
+                            },
+                            onDragCancel = {
+                                draggingIndex = null
+                                dragOffset = 0f
+                            },
+                        )
+                    },
+            ) {
+                PlannerBlockRow(
+                    block = block,
+                    now = date == today && TimeLedger.isNowInBlock(now, block.startTime, block.endTime),
+                    onToggle = { onToggle(block) },
+                    onEdit = { onEdit(block) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }
 

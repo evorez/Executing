@@ -39,6 +39,9 @@ data class SettingsSnapshot(
     val defaultWeeklyCountersJson: String = WeeklyMetrics.DEFAULT_JSON,
     val dailyIntentionDay: Long = 0L,
     val dailyIntentionText: String = "",
+    val focusDay: Long = 0L,
+    val focusMinutes: Int = 0,
+    val focusSessions: Int = 0,
     /** Null means a pre-visual-settings backup; importing it leaves the current visual theme untouched. */
     val uiSettings: UiSettings? = null,
 )

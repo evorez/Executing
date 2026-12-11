@@ -139,6 +139,7 @@ fun HabitsScreen(
     var cellEditor by remember { mutableStateOf<CellEditorState?>(null) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editorHabit by remember { mutableStateOf<HabitEntity?>(null) }
+    var detailHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     fun onCellClick(habit: HabitEntity, epochDay: Long, current: HabitLogEntity?) {
         if (habit.cellMode == HabitCellMode.TIME_OR_VALUE && habit.valueFirst) {
@@ -261,6 +262,24 @@ fun HabitsScreen(
                     scope.launch { container.repository.reorderHabit(habit, direction) }
                 },
                 onOpenCalendar = onOpenCalendar,
+                onOpenDetail = { habit -> detailHabitId = habit.id },
+            )
+        }
+    }
+
+    detailHabitId?.let { id ->
+        Box(Modifier.fillMaxSize()) {
+            HabitDetailScreen(
+                habitId = id,
+                container = container,
+                onBack = { detailHabitId = null },
+                onEdit = { habit ->
+                    detailHabitId = null
+                    openEditor(habit)
+                },
+                onArchive = { habit ->
+                    scope.launch { container.repository.archiveHabit(habit, !habit.isArchived) }
+                },
             )
         }
     }
@@ -1063,11 +1082,13 @@ private fun HabitCell(
         ?: when (log?.status) {
             HabitStatus.DONE -> "✓"
             HabitStatus.MISSED -> "✗"
+            HabitStatus.SKIPPED -> "–"
             else -> ""
         }
     val targetInk = when (log?.status) {
         HabitStatus.DONE -> palette.done
         HabitStatus.MISSED -> palette.missed
+        HabitStatus.SKIPPED -> tokens.textMuted
         else -> tokens.textPrimary
     }
     val reduced = rememberReducedMotion()
@@ -1119,6 +1140,7 @@ private fun cellStateLabel(log: HabitLogEntity?): String {
     return when (log?.status) {
         HabitStatus.DONE -> if (value == null) "done" else "done, $value"
         HabitStatus.MISSED -> if (value == null) "missed" else "missed, $value"
+        HabitStatus.SKIPPED -> if (value == null) "skipped" else "skipped, $value"
         else -> "not logged"
     }
 }
@@ -1238,6 +1260,7 @@ private fun ManageContent(
     onArchive: (HabitEntity) -> Unit,
     onReorder: (HabitEntity, Int) -> Unit,
     onOpenCalendar: () -> Unit,
+    onOpenDetail: (HabitEntity) -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
     Column(
@@ -1276,6 +1299,7 @@ private fun ManageContent(
                     onEdit = { onEdit(habit) },
                     onArchive = { onArchive(habit) },
                     onMove = { direction -> onReorder(habit, direction) },
+                    onOpen = { onOpenDetail(habit) },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -1296,6 +1320,7 @@ private fun ManageHabitRow(
     onEdit: () -> Unit,
     onArchive: () -> Unit,
     onMove: (Int) -> Unit,
+    onOpen: () -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
     EvoCard(contentPadding = 8.dp) {
@@ -1325,7 +1350,13 @@ private fun ManageHabitRow(
                 }
             }
             Spacer(Modifier.width(6.dp))
-            Column(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clickable(onClick = onOpen)
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 2.dp),
+            ) {
                 Text(
                     "${habit.icon} ${habit.title}",
                     style = MaterialTheme.typography.bodyLarge,

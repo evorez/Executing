@@ -74,6 +74,7 @@ import com.executing.app.ui.components.TextSizeControl
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalAppFontFamily
+import com.executing.app.ui.theme.LocalDisplayFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.Dispatchers
