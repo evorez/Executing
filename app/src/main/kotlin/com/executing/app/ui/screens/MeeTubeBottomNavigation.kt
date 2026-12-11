@@ -1191,6 +1191,7 @@ private fun MeeTubePillContent(
     val dragEndHandler = rememberUpdatedState(onDragEnd)
     val dragCancelHandler = rememberUpdatedState(onDragCancel)
     val tapHandler = rememberUpdatedState(onTap)
+    val gestureEndHandler = rememberUpdatedState(onGestureEnd)
     Box(
         Modifier
             .fillMaxSize()
