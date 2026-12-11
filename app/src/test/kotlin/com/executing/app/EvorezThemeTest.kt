@@ -79,7 +79,7 @@ class EvorezThemeTest {
 
     @Test
     fun legacySavedThemesRemainRenderable() {
-        assertTrue(UiTheme.AMOLED in UiTheme.legacyChoices)
+        assertTrue(UiTheme.AMOLED in UiTheme.choices)
         assertTrue(UiTheme.AMOLED in UiTheme.choicesFor(UiTheme.AMOLED))
         val tokens = resolveExecutingTokens(UiSettings(theme = UiTheme.AMOLED), systemDark = true)
         assertTrue(tokens.isDark)

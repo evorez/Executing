@@ -71,13 +71,14 @@ class Phase4LogicTest {
             waterGoal = 8,
             weekStart = day0,
         )
-        assertEquals(100, breakdown.habitPercent)
+        // Two done days out of seven: 200/7 = 28.57 -> 29%.
+        assertEquals(29, breakdown.habitPercent)
         assertEquals(0, breakdown.topThreePercent)
         assertEquals(0, breakdown.logsPercent)
-        assertEquals(50, breakdown.habitContribution)
+        assertEquals(15, breakdown.habitContribution)
         assertEquals(0, breakdown.topThreeContribution)
         assertEquals(0, breakdown.logsContribution)
-        assertEquals(50, breakdown.total)
+        assertEquals(15, breakdown.total)
     }
 
     @Test

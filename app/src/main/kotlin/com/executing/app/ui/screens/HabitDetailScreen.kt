@@ -361,11 +361,17 @@ internal fun habitStreak(
         today
     }
     var streak = 0
-    while (byDay[day.toEpochDay()]?.status == HabitStatus.DONE) {
-        streak++
-        day = day.minusDays(1)
+    while (true) {
+        when (byDay[day.toEpochDay()]?.status) {
+            HabitStatus.DONE -> {
+                streak++
+                day = day.minusDays(1)
+            }
+            // A skipped day is neutral: it neither continues nor breaks the run.
+            HabitStatus.SKIPPED -> day = day.minusDays(1)
+            else -> return streak
+        }
     }
-    return streak
 }
 
 internal fun habitBestStreak(
@@ -378,7 +384,11 @@ internal fun habitBestStreak(
     var current = 0
     var day = start
     while (!day.isAfter(end)) {
-        current = if (byDay[day.toEpochDay()]?.status == HabitStatus.DONE) current + 1 else 0
+        when (byDay[day.toEpochDay()]?.status) {
+            HabitStatus.DONE -> current++
+            HabitStatus.SKIPPED -> Unit
+            else -> current = 0
+        }
         best = maxOf(best, current)
         day = day.plusDays(1)
     }

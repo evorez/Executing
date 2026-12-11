@@ -168,7 +168,9 @@ class HomeMetricsTest {
     fun homeWidgetOrderMovesOneSlotAndClamps() {
         val order = HomeWidgets.DEFAULT_ORDER
         val moved = HomeWidgets.moved(order, 0, 2)
-        assertEquals(order[2], moved[2])
+        // Removing the first item and inserting it at index 2 shifts the middle items left.
+        assertEquals(order[0], moved[2])
+        assertEquals(order[2], moved[1])
         assertEquals(order.size, moved.size)
         assertEquals(moved.toSet(), order.toSet())
         // Out-of-range targets clamp instead of throwing.

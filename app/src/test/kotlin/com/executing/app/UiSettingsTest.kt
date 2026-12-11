@@ -30,7 +30,7 @@ class UiSettingsTest {
         )
         val restored = LedgerJson.decodeFromString<UiSettings>(LedgerJson.encodeToString(original))
         assertEquals(original, restored)
-        assertEquals(1, restored.schemaVersion)
+        assertEquals(UiSettings.SCHEMA_VERSION, restored.schemaVersion)
     }
 
     @Test
@@ -67,7 +67,7 @@ class UiSettingsTest {
         val payload = BackupPayload(settings = settings)
         val restored = BackupCodec.decode(BackupCodec.encode(payload))
         assertEquals(settings.uiSettings, restored.settings.uiSettings)
-        assertEquals(1, restored.schemaVersion)
+        assertEquals(UiSettings.SCHEMA_VERSION, restored.schemaVersion)
         assertNull(BackupCodec.decode("""{"schemaVersion":1}""").settings.uiSettings)
     }
 
@@ -116,22 +116,6 @@ class UiSettingsTest {
         assertTrue(LedgerTypography.labelSmall.fontSize.value >= 12f)
         assertTrue(LedgerTypography.bodySmall.fontSize.value >= 12f)
     }
-}
-
-private fun contrast(foreground: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color): Float {
-    fun luminance(color: androidx.compose.ui.graphics.Color): Float {
-        fun channel(value: Float): Float {
-            val c = value.toDouble()
-            return if (c <= 0.04045) (c / 12.92).toFloat()
-            else Math.pow((c + 0.055) / 1.055, 2.4).toFloat()
-        }
-        return 0.2126f * channel(color.red) + 0.7152f * channel(color.green) + 0.0722f * channel(color.blue)
-    }
-    val first = luminance(foreground)
-    val second = luminance(background)
-    val light = maxOf(first, second)
-    val dark = minOf(first, second)
-    return (light + 0.05f) / (dark + 0.05f)
 
     @Test
     fun schemaVersionOneUiSettingsKeepTheirValuesAndGainNewDefaults() {
@@ -149,3 +133,20 @@ private fun contrast(foreground: androidx.compose.ui.graphics.Color, background:
         assertEquals(UiSettings.SCHEMA_VERSION, stamped.schemaVersion)
     }
 }
+
+private fun contrast(foreground: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color): Float {
+    fun luminance(color: androidx.compose.ui.graphics.Color): Float {
+        fun channel(value: Float): Float {
+            val c = value.toDouble()
+            return if (c <= 0.04045) (c / 12.92).toFloat()
+            else Math.pow((c + 0.055) / 1.055, 2.4).toFloat()
+        }
+        return 0.2126f * channel(color.red) + 0.7152f * channel(color.green) + 0.0722f * channel(color.blue)
+    }
+    val first = luminance(foreground)
+    val second = luminance(background)
+    val light = maxOf(first, second)
+    val dark = minOf(first, second)
+    return (light + 0.05f) / (dark + 0.05f)
+}
+

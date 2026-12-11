@@ -359,7 +359,11 @@ object HabitStats {
             if (active.isEmpty()) return streak
             val skipped = skippedByDay[day] ?: emptySet()
             val counted = active.filter { it.id !in skipped }
-            if (counted.isEmpty()) return streak
+            if (counted.isEmpty()) {
+                // Every active habit was skipped: a neutral day, not a broken streak.
+                day--
+                return@repeat
+            }
             val done = doneByDay[day] ?: emptySet()
             if (!counted.all { it.id in done }) return streak
             streak++

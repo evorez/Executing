@@ -288,7 +288,8 @@ fun HomeScreen(
         widgetOrder.forEach { widget ->
             if (widget in hiddenWidgets) return@forEach
             when (widget) {
-                HomeWidgets.GREETING -> item(key = "home-greeting") {
+                HomeWidgets.GREETING -> {
+                    item(key = "home-greeting") {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -310,6 +311,11 @@ fun HomeScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    }
+                    // The hero belongs with the greeting: it is the top of the day, not a widget.
+                    item(key = "home-hero") {
+                        EvorezMountainHero(collapse = heroCollapse)
                     }
                 }
                 HomeWidgets.SCORE -> item(key = "home-today-progress") {
@@ -505,9 +511,6 @@ fun HomeScreen(
                     }
                 }
             }
-        }
-        item(key = "home-hero") {
-            EvorezMountainHero(collapse = heroCollapse)
         }
         if (!showStartHere) item(key = "home-habits-title") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
