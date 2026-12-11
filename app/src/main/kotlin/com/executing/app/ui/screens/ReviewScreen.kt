@@ -1029,7 +1029,7 @@ private fun GoalEditorDialog(
             }
         },
     )
-
+}
 
 /** STATS-01: habits 50%, Top 3 30%, mood/sleep/water 20% - shown, not just claimed. */
 @Composable
@@ -1175,7 +1175,7 @@ private fun StreakCard(current: Int, best: Int) {
             }
         }
     }
-
+}
 
 /** DISCIPLINE-01: days with at least 80% of the active (non-skipped) habits done. */
 @Composable
@@ -1206,7 +1206,7 @@ private fun DisciplineCard(current: Int, monthDays: Int) {
             }
         }
     }
-
+}
 
 /** REPORT-01: the report is plain text the user can read before the share sheet opens. */
 @Composable
