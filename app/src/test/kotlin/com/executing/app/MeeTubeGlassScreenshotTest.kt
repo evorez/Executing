@@ -114,7 +114,16 @@ class MeeTubeGlassScreenshotTest {
                 }
             }
             idle(12)
-        capture(activity, root, "nav-rest.png")
+        val restingCapture = capture(activity, root, "nav-rest.png")
+        // Regression: hardware backdrop recording must never make the page itself disappear.
+        val contentPixel = restingCapture.getPixel(
+            restingCapture.width / 2,
+            (restingCapture.height * 0.8125f).toInt(), // centre of the 3977C3 test band
+        )
+        check(contentPixel == android.graphics.Color.rgb(0x39, 0x77, 0xC3)) {
+            "hardware capture lost page content behind the backdrop: " +
+                "pixel=%08x".format(contentPixel)
+        }
         softwareCapture(root, "nav-rest-software.png")
         val nav = EvoGeometry.require("evo-bottom-nav")
         val from = EvoGeometry.require("evo-nav-0")
@@ -234,7 +243,7 @@ class MeeTubeGlassScreenshotTest {
         file.copyTo(File(System.getenv("GITHUB_WORKSPACE") ?: ".", name), overwrite = true)
     }
 
-    private fun capture(activity: ComponentActivity, root: View, name: String) {
+    private fun capture(activity: ComponentActivity, root: View, name: String): Bitmap {
         val file = File("/tmp", name)
         val workspaceCopy = File(System.getenv("GITHUB_WORKSPACE") ?: ".", name)
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
@@ -269,5 +278,6 @@ class MeeTubeGlassScreenshotTest {
             statusFile.copyTo(File(System.getenv("GITHUB_WORKSPACE") ?: ".", statusFile.name), overwrite = true)
         }
         check(file.exists() && file.length() > 0L) { "capture was not written: ${file.absolutePath}" }
+        return bitmap
     }
 }

@@ -162,6 +162,10 @@ internal fun MeeTubeBackdropHost(
                         var layer: GraphicsLayer? = null
                     }
                     onDrawWithContent {
+                        // Always paint the page directly. A recorded GraphicsLayer is only a
+                        // sampling source for the glass; hardware drivers and Robolectric can
+                        // both hand back an empty display list, which must never blank the app.
+                        drawContent()
                         val native = drawContext.canvas.nativeCanvas
                         val width = size.width.roundToInt()
                         val height = size.height.roundToInt()
@@ -178,10 +182,8 @@ internal fun MeeTubeBackdropHost(
                                 }
                             }
                             backdrop.layer = if (recorded.isSuccess) layer else null
-                            if (recorded.isSuccess) drawLayer(layer) else drawContent()
                         } else {
                             backdrop.layer = null
-                            drawContent()
                         }
                     }
                 },
