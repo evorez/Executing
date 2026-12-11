@@ -82,6 +82,18 @@ object HomeWidgets {
     }
 }
 
+/** The three components of the Execution Score, before weighting. */
+data class WeekBreakdown(
+    val habitPercent: Int,
+    val topThreePercent: Int,
+    val logsPercent: Int,
+) {
+    val habitContribution: Int get() = (habitPercent * 0.50f).roundToInt()
+    val topThreeContribution: Int get() = (topThreePercent * 0.30f).roundToInt()
+    val logsContribution: Int get() = (logsPercent * 0.20f).roundToInt()
+    val total: Int get() = (habitPercent * 0.50f + topThreePercent * 0.30f + logsPercent * 0.20f).roundToInt()
+}
+
 data class DailyExecution(
     val score: Int,
     val habitPercent: Int,
@@ -153,6 +165,37 @@ object HomeMetrics {
     fun weekStart(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
 
     fun weekDays(start: LocalDate): List<LocalDate> = List(7) { start.plusDays(it.toLong()) }
+
+    /**
+     * STATS-01: the exact 50/30/20 split, averaged over the week's seven days. Returned as
+     * three percentages so the audit card can show where a score came from.
+     */
+    fun weekBreakdown(
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        tasks: List<DailyTaskEntity>,
+        notes: List<DailyNoteEntity>,
+        waterGoal: Int,
+        weekStart: LocalDate,
+    ): WeekBreakdown {
+        val noteByDay = notes.associateBy { it.epochDay }
+        val days = weekDays(weekStart).map { day ->
+            val epoch = day.toEpochDay()
+            dailyExecution(
+                habits = habits,
+                logs = logs,
+                tasks = tasks.filter { it.epochDay == epoch },
+                note = noteByDay[epoch],
+                waterGoal = waterGoal,
+                epochDay = epoch,
+            )
+        }
+        return WeekBreakdown(
+            habitPercent = days.map { it.habitPercent }.average().roundToInt(),
+            topThreePercent = days.map { it.topThreePercent }.average().roundToInt(),
+            logsPercent = days.map { it.logsPercent }.average().roundToInt(),
+        )
+    }
 
     fun weekScore(
         habits: List<HabitEntity>,

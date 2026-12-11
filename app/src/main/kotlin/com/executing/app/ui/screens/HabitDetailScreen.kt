@@ -257,13 +257,14 @@ fun HabitDetailScreen(
         Spacer(Modifier.height(EvoTokens.ScrollEndClearance))
     }
 
-    if (confirmArchive) {
+    val archivedHabit = habit
+    if (confirmArchive && archivedHabit != null) {
         EvoSheetDialog(
             onDismissRequest = { confirmArchive = false },
-            title = { Text(if (habit.isArchived) "Unarchive this habit?" else "Archive this habit?") },
+            title = { Text(if (archivedHabit.isArchived) "Unarchive this habit?" else "Archive this habit?") },
             text = {
                 Text(
-                    if (habit.isArchived) {
+                    if (archivedHabit.isArchived) {
                         "It will return to future days with all of its history."
                     } else {
                         "It disappears from future days. Past check-ins stay in the ledger."
@@ -272,7 +273,7 @@ fun HabitDetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onArchive(habit)
+                    onArchive(archivedHabit)
                     confirmArchive = false
                 }) { Text("Confirm") }
             },

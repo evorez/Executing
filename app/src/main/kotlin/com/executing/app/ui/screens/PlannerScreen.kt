@@ -5,6 +5,7 @@ package com.executing.app.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -258,6 +259,13 @@ fun TodayScreen(
                         blocks = blocks,
                         tasks = tasks,
                         isWeekend = isWeekend,
+                        templateSummary = templatesReady?.value
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { rows ->
+                                val sorted = rows.sortedBy { it.startTime }
+                                "${rows.size} blocks · ${sorted.first().startTime}–${sorted.last().endTime}"
+                            }
+                            ?: "No template yet",
                         onLoadTemplate = {
                             scope.launch {
                                 val loaded = container.repository.loadTemplateForDay(epochDay)
@@ -337,7 +345,7 @@ fun TodayScreen(
             onDismiss = { showFocus = false },
             onComplete = { minutes ->
                 scope.launch {
-                    container.repository.addFocusMinutes(epochDay, minutes, session = true)
+                    container.settings.addFocusMinutes(epochDay, minutes, session = true)
                     focusedBlock?.let { block ->
                         container.repository.saveTimeBlock(block.copy(isCompleted = true))
                     }
@@ -911,6 +919,7 @@ private fun PlannerContent(
     blocks: List<DailyTimeBlockEntity>,
     tasks: List<DailyTaskEntity>,
     isWeekend: Boolean,
+    templateSummary: String,
     onLoadTemplate: () -> Unit,
     onSaveTemplate: () -> Unit,
     onEditTemplate: () -> Unit,
@@ -944,7 +953,7 @@ private fun PlannerContent(
                     color = tokens.textPrimary,
                 )
                 Text(
-                    "${if (isWeekend) "Weekend" else "Weekday"} · tap a block to edit",
+                    "${if (isWeekend) "Weekend" else "Weekday"} · $templateSummary · tap a block to edit",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textSecondary,
                 )

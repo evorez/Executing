@@ -169,6 +169,20 @@ internal fun TemplateEditorDialog(
         title = { Text("${if (isWeekend) "Weekend" else "Weekday"} template") },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                val sortedPreview = rows.sortedBy { it.startTime }.filter { it.title.isNotBlank() }
+                Text(
+                    if (sortedPreview.isEmpty()) {
+                        "No blocks yet. Add the first block of the routine below."
+                    } else {
+                        "${sortedPreview.size} blocks · ${sortedPreview.first().startTime}–" +
+                            sortedPreview.last().endTime + " · " + sortedPreview.joinToString(" · ") {
+                                "${it.startTime} ${it.title}"
+                            }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
+                Spacer(Modifier.height(8.dp))
                 SmallAction(
                     "+ Add template block",
                     {

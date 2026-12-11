@@ -405,6 +405,62 @@ data class WeeklyScorecard(
     val topThreePossible: Int = 21,
 )
 
+/**
+ * DISCIPLINE-01: a discipline day is a day with at least one active habit where at least
+ * [DAY_THRESHOLD] of the non-skipped habits were done. The metric is descriptive: it counts
+ * days, it does not judge them.
+ */
+object Discipline {
+    const val DAY_THRESHOLD = 0.8f
+
+    fun isDisciplineDay(
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        epochDay: Long,
+    ): Boolean {
+        val active = HabitStats.activeHabitsOn(habits, epochDay)
+        if (active.isEmpty()) return false
+        val skipped = HabitStats.skippedIdsByDay(logs)[epochDay] ?: emptySet()
+        val counted = active.filter { it.id !in skipped }
+        if (counted.isEmpty()) return false
+        val done = HabitStats.doneIdsByDay(logs)[epochDay] ?: emptySet()
+        return counted.count { it.id in done }.toFloat() / counted.size >= DAY_THRESHOLD
+    }
+
+    fun qualifyingDays(
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        startDay: Long,
+        endDay: Long,
+    ): Int {
+        var days = 0
+        for (day in startDay..endDay) {
+            if (isDisciplineDay(habits, logs, day)) days++
+        }
+        return days
+    }
+
+    fun currentStreak(
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        endDay: Long,
+    ): Int {
+        var streak = 0
+        var day = endDay
+        // Today only joins the streak once it actually qualifies; an open day is not a break.
+        if (!isDisciplineDay(habits, logs, day)) day--
+        repeat(3660) {
+            if (isDisciplineDay(habits, logs, day)) {
+                streak++
+                day--
+            } else {
+                return streak
+            }
+        }
+        return streak
+    }
+}
+
 object WeeklyStats {
     fun compute(
         habits: List<HabitEntity>,

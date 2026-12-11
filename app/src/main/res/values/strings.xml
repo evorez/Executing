@@ -3,4 +3,5 @@
     <string name="app_name">EXECUTING</string>
     <string name="reminder_channel_name">Daily ledger reminders</string>
     <string name="reminder_channel_description">Optional local morning plan and night check-in reminders.</string>
+    <string name="widget_description">Today's habit check-ins from your local EXECUTING ledger.</string>
 </resources>

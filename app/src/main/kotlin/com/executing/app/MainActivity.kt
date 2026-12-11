@@ -52,6 +52,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_OPEN_DEBRIEF = "open_debrief"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -174,6 +178,9 @@ class MainActivity : AppCompatActivity() {
                     fontScale = AppTextSize.factor(legacy.textSize),
                 )
             } ?: UiSettings()
+            val openDebrief = remember {
+                activity.intent?.getBooleanExtra(EXTRA_OPEN_DEBRIEF, false) == true
+            }
             ExecutingTheme(uiSettings = visualSettings) {
                 when {
                     current == null || storedUiSettings == null -> LoadingLedger()
@@ -190,6 +197,7 @@ class MainActivity : AppCompatActivity() {
                     else -> ExecutingRoot(
                         container = container,
                         settings = current,
+                        initialDebriefOpen = openDebrief,
                         onExport = { exportLauncher.launch("executing-backup.json") },
                         onImport = { importLauncher.launch(arrayOf("application/json")) },
                         onRequestNotificationPermission = ::requestNotificationPermission,
@@ -223,3 +231,4 @@ private fun LoadingLedger() {
         }
     }
 }
+

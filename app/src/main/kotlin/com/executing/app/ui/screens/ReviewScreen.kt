@@ -2,6 +2,8 @@
 
 package com.executing.app.ui.screens
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,12 +41,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
@@ -54,7 +60,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import com.executing.app.core.DateLedger
+import com.executing.app.core.Discipline
+import com.executing.app.core.ReportBuilder
 import com.executing.app.core.GoalScope
+import com.executing.app.core.HabitStats
+import com.executing.app.data.HabitEntity
+import com.executing.app.core.WeekBreakdown
 import com.executing.app.core.HabitStatus
 import com.executing.app.core.HomeMetrics
 import com.executing.app.core.MoodLabels
@@ -262,6 +273,24 @@ fun ReviewScreen(
                 onInfo = { showScoreInfo = true },
             )
             Spacer(Modifier.height(12.dp))
+            // STATS-01: the same numbers the score is built from, in the open.
+            ScoreBreakdownCard(
+                breakdown = HomeMetrics.weekBreakdown(
+                    habits = habits,
+                    logs = historyLogs,
+                    tasks = historyTasks,
+                    notes = historyNotes,
+                    waterGoal = settings.waterGoal,
+                    weekStart = weekStart,
+                ),
+            )
+            Spacer(Modifier.height(12.dp))
+            StatsHeatmapCard(
+                habits = habits,
+                logs = historyLogs,
+                today = LocalDate.now(),
+            )
+            Spacer(Modifier.height(12.dp))
             EvoSectionCard(
                 title = "Eight-week execution trend",
                 subtitle = "Weekly Execution Score averages seven daily scores (50% habits, 30% Top 3, 20% logs).",
@@ -312,6 +341,26 @@ fun ReviewScreen(
             }
             Spacer(Modifier.height(12.dp))
 
+            DisciplineCard(
+                current = Discipline.currentStreak(habits, historyLogs, LocalDate.now().toEpochDay()),
+                monthDays = Discipline.qualifyingDays(
+                    habits,
+                    historyLogs,
+                    LocalDate.now().withDayOfMonth(1).toEpochDay(),
+                    LocalDate.now().toEpochDay(),
+                ),
+            )
+            Spacer(Modifier.height(12.dp))
+            StreakCard(
+                current = HabitStats.currentDailyStreak(habits, historyLogs, LocalDate.now().toEpochDay()),
+                best = HabitStats.longestStreakInRange(
+                    habits,
+                    historyLogs,
+                    LocalDate.now().minusDays(364).toEpochDay(),
+                    LocalDate.now().toEpochDay(),
+                ),
+            )
+            Spacer(Modifier.height(12.dp))
             EvoSectionCard(
                 title = "Weekly output counters",
                 subtitle = "Track the numbers that matter this week, then reuse them as defaults.",
@@ -372,6 +421,44 @@ fun ReviewScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            ShareReportCard(
+                report = ReportBuilder.weekReport(
+                    weekStart = weekStart,
+                    score = weekScore,
+                    breakdown = HomeMetrics.weekBreakdown(
+                        habits = habits,
+                        logs = historyLogs,
+                        tasks = historyTasks,
+                        notes = historyNotes,
+                        waterGoal = settings.waterGoal,
+                        weekStart = weekStart,
+                    ),
+                    habitDone = scorecard.habitExecutionPercent * habits.size / 100,
+                    habitActive = habits.size,
+                    topThreeDone = scorecard.topThreeCompleted,
+                    topThreePossible = scorecard.topThreePossible,
+                    avgSleep = scorecard.avgSleep,
+                    avgMood = scorecard.avgMood,
+                    currentStreak = HabitStats.currentDailyStreak(
+                        habits,
+                        historyLogs,
+                        LocalDate.now().toEpochDay(),
+                    ),
+                    bestStreak = HabitStats.longestStreakInRange(
+                        habits,
+                        historyLogs,
+                        LocalDate.now().minusDays(364).toEpochDay(),
+                        LocalDate.now().toEpochDay(),
+                    ),
+                    disciplineDays = Discipline.qualifyingDays(
+                        habits,
+                        historyLogs,
+                        LocalDate.now().withDayOfMonth(1).toEpochDay(),
+                        LocalDate.now().toEpochDay(),
+                    ),
+                ),
+            )
             }
             if (statsPage == -1 || statsPage == 5) {
             Spacer(Modifier.height(12.dp))
@@ -942,4 +1029,218 @@ private fun GoalEditorDialog(
             }
         },
     )
+
+
+/** STATS-01: habits 50%, Top 3 30%, mood/sleep/water 20% - shown, not just claimed. */
+@Composable
+private fun ScoreBreakdownCard(breakdown: WeekBreakdown) {
+    val tokens = LocalExecutingTokens.current
+    EvoSectionCard(
+        title = "Score breakdown",
+        subtitle = "Habits 50% · Top 3 30% · Mood, sleep and water 20%",
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(EvoTokens.Space8)) {
+            BreakdownRow("Habits", breakdown.habitPercent, breakdown.habitContribution, 50)
+            BreakdownRow("Top 3", breakdown.topThreePercent, breakdown.topThreeContribution, 30)
+            BreakdownRow("Logs", breakdown.logsPercent, breakdown.logsContribution, 20)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(tokens.hairline),
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Week total",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "${breakdown.total}",
+                    fontFamily = LocalNumericFontFamily.current,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.accentText,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BreakdownRow(
+    label: String,
+    percent: Int,
+    contribution: Int,
+    weight: Int,
+) {
+    val tokens = LocalExecutingTokens.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "$label · $weight%",
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "$percent% → $contribution pts",
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.textPrimary,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(tokens.hairline),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(percent.coerceIn(0, 100) / 100f)
+                    .fillMaxHeight()
+                    .background(tokens.accent.copy(alpha = 0.65f)),
+            )
+        }
+    }
+}
+
+/** STATS-01: twelve weeks of days, one cell per day, so streaks and gaps are visible. */
+@Composable
+private fun StatsHeatmapCard(
+    habits: List<HabitEntity>,
+    logs: List<HabitLogEntity>,
+    today: LocalDate,
+) {
+    val tokens = LocalExecutingTokens.current
+    val weeks = 12
+    val daysPerWeek = 7
+    val start = remember(today) { today.minusDays((weeks * daysPerWeek - 1).toLong()) }
+    val values = remember(habits, logs, start) {
+        (0 until weeks * daysPerWeek).map { offset ->
+            HomeMetrics.completionForDay(habits, logs, start.plusDays(offset.toLong()).toEpochDay())
+        }
+    }
+    EvoSectionCard(
+        title = "12-week heatmap",
+        subtitle = "Each cell is a day; brighter means more of the active habits were done.",
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(64.dp)) {
+            val gap = 2.dp.toPx()
+            val cell = ((size.width - gap * (weeks - 1)) / weeks)
+                .coerceAtMost((size.height - gap * (daysPerWeek - 1)) / daysPerWeek)
+            val gridWidth = cell * weeks + gap * (weeks - 1)
+            val left = ((size.width - gridWidth) / 2f).coerceAtLeast(0f)
+            values.forEachIndexed { index, value ->
+                val week = index / daysPerWeek
+                val day = index % daysPerWeek
+                drawRoundRect(
+                    color = if (value <= 0.001f) tokens.hairline else tokens.accent.copy(alpha = 0.25f + 0.75f * value),
+                    topLeft = Offset(left + week * (cell + gap), day * (cell + gap)),
+                    size = Size(cell, cell),
+                    cornerRadius = CornerRadius(cell * 0.28f, cell * 0.28f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreakCard(current: Int, best: Int) {
+    val tokens = LocalExecutingTokens.current
+    EvoSectionCard(
+        title = "Streaks",
+        subtitle = "A skipped day is neutral: it never breaks a streak.",
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "$current",
+                    fontFamily = LocalNumericFontFamily.current,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = tokens.textPrimary,
+                )
+                Text("current days", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "$best",
+                    fontFamily = LocalNumericFontFamily.current,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = tokens.textPrimary,
+                )
+                Text("best in 365 days", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
+            }
+        }
+    }
+
+
+/** DISCIPLINE-01: days with at least 80% of the active (non-skipped) habits done. */
+@Composable
+private fun DisciplineCard(current: Int, monthDays: Int) {
+    val tokens = LocalExecutingTokens.current
+    EvoSectionCard(
+        title = "Discipline",
+        subtitle = "A discipline day completes at least 80% of the day's active habits.",
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "$current",
+                    fontFamily = LocalNumericFontFamily.current,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = tokens.accentText,
+                )
+                Text("day run", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "$monthDays",
+                    fontFamily = LocalNumericFontFamily.current,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = tokens.textPrimary,
+                )
+                Text("this month", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
+            }
+        }
+    }
+
+
+/** REPORT-01: the report is plain text the user can read before the share sheet opens. */
+@Composable
+private fun ShareReportCard(report: String) {
+    val context = LocalContext.current
+    val tokens = LocalExecutingTokens.current
+    EvoSectionCard(
+        title = "Share week report",
+        subtitle = "A plain-text summary of this week. Nothing is uploaded by the app.",
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                report,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.textSecondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            EvoButton(
+                text = "Share report",
+                onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "EXECUTING week report")
+                        putExtra(Intent.EXTRA_TEXT, report)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(send, "Share week report"))
+                    }.onFailure {
+                        Toast.makeText(context, "No app available to share this report.", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }

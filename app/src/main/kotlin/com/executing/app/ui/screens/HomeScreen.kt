@@ -134,6 +134,7 @@ fun HomeScreen(
     onOpenToday: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenHabits: () -> Unit = onOpenReview,
+    initialDebriefOpen: Boolean = false,
 ) {
     val dao = container.database.dao()
     val scope = rememberCoroutineScope()
@@ -194,6 +195,7 @@ fun HomeScreen(
     }
     var showAddHabit by rememberSaveable { mutableStateOf(false) }
     var editMantra by rememberSaveable { mutableStateOf(false) }
+    var showDebrief by rememberSaveable(initialDebriefOpen) { mutableStateOf(initialDebriefOpen) }
     var cellEditor by remember { mutableStateOf<CellEditorState?>(null) }
     val haptic = LocalHapticFeedback.current
     val tokens = LocalExecutingTokens.current
@@ -422,6 +424,12 @@ fun HomeScreen(
                                 onClick = onOpenToday,
                                 modifier = Modifier.weight(1f),
                             )
+                            QuickAction(
+                                label = "Debrief",
+                                icon = LucideIcons.Moon,
+                                onClick = { showDebrief = true },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -448,6 +456,17 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+        val lastDataDay = maxOf(
+            logs.maxOfOrNull { it.epochDay } ?: 0L,
+            notes.maxOfOrNull { it.epochDay } ?: 0L,
+        )
+        val awayDays = if (lastDataDay == 0L) 0 else (epochDay - lastDataDay).toInt()
+        if (awayDays >= 3) item(key = "home-comeback") {
+            ComebackCard(
+                awayDays = awayDays,
+                onPlan = onOpenToday,
+            )
         }
         val showStartHere = startHerePending && habits.isEmpty()
         if (showStartHere) item(key = "home-start-here") {
@@ -607,6 +626,32 @@ fun HomeScreen(
         )
     }
 
+    if (showDebrief) {
+        DebriefSheet(
+            date = today,
+            existingNoteText = note?.notesText.orEmpty(),
+            existingMood = note?.moodScore,
+            moodScale = settings.moodScale,
+            onDismiss = { showDebrief = false },
+            onSave = { worked, tomorrow, mood ->
+                scope.launch {
+                    val existing = note?.notesText.orEmpty()
+                    val entry = buildString {
+                        if (existing.isNotBlank()) append(existing).append("\n\n")
+                        append("Debrief · ${DateLedger.formatDate(today)}")
+                        if (worked.isNotBlank()) append("\nWorked: ").append(worked)
+                        if (tomorrow.isNotBlank()) append("\nTomorrow: ").append(tomorrow)
+                    }
+                    container.repository.setNoteText(epochDay, entry)
+                    if (mood != null) container.repository.setMood(epochDay, mood)
+                    if (tomorrow.isNotBlank()) {
+                        container.settings.setDailyIntention(epochDay + 1, tomorrow)
+                    }
+                }
+            },
+        )
+    }
+
     if (editMantra) {
         MantraEditorDialog(
             initial = settings.quoteText,
@@ -616,6 +661,32 @@ fun HomeScreen(
                 editMantra = false
             },
         )
+    }
+}
+
+/** COMEBACK-01: a factual welcome back - no guilt, no lost-streak theatre. */
+@Composable
+private fun ComebackCard(awayDays: Int, onPlan: () -> Unit) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(modifier = Modifier.fillMaxWidth().evoGeometry("home-comeback-card")) {
+        Text(
+            "WELCOME BACK",
+            style = MaterialTheme.typography.labelMedium,
+            color = tokens.textMuted,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (awayDays == 1) "One day away." else "$awayDays days away.",
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.textPrimary,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "Nothing is lost. Streaks restart from the next check-in, and skipped days stay neutral.",
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.textSecondary,
+        )
+        TextButton(onClick = onPlan) { Text("Plan today", color = tokens.accentText) }
     }
 }
 
@@ -1151,7 +1222,7 @@ private fun QuickIncrementButton(onClick: () -> Unit) {
 
 /** One tap on an emoji logs the mood: no sheet, no confirm step. */
 @Composable
-private fun MoodEmojiRow(
+internal fun MoodEmojiRow(
     scale: String,
     labelsJson: String,
     selectedScore: Int?,

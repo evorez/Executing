@@ -26,6 +26,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (!morning) putExtra(MainActivity.EXTRA_OPEN_DEBRIEF, true)
         }
         val openPending = PendingIntent.getActivity(
             context,
@@ -37,7 +38,13 @@ class ReminderReceiver : BroadcastReceiver() {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ledger)
             .setContentTitle(if (morning) "Open today's plan" else "Night check-in")
-            .setContentText(if (morning) "Set your Top 3 and time blocks." else "Log mood, sleep, water and close the ledger.")
+            .setContentText(
+                if (morning) {
+                    "Set your Top 3 and time blocks."
+                } else {
+                    "Close the day: one win, tomorrow's focus, and the ledger is complete."
+                },
+            )
             .setContentIntent(openPending)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

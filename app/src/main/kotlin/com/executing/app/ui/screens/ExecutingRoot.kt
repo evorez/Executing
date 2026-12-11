@@ -95,6 +95,7 @@ fun ExecutingRoot(
     initialStatsPeriod: Int = 0,
     initialCalendarOpen: Boolean = false,
     initialCustomizeOpen: Boolean = false,
+    initialDebriefOpen: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
@@ -312,6 +313,7 @@ fun ExecutingRoot(
                                     container = container,
                                     settings = settings,
                                     uiSettings = visual,
+                                    initialDebriefOpen = initialDebriefOpen,
                                     onUpdateUiSettings = { transform ->
                                         scope.launch { container.uiSettings.update(transform) }
                                     },
