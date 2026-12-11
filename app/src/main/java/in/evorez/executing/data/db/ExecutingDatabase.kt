@@ -1,0 +1,152 @@
+package `in`.evorez.executing.data.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+@Database(
+    entities = [
+        GoalEntity::class,
+        MilestoneEntity::class,
+        HabitEntity::class,
+        HabitLogEntity::class,
+        RoutineEntity::class,
+        RoutineHabitCrossRef::class,
+        TaskEntity::class,
+        PlannerBlockEntity::class,
+        JournalEntryEntity::class,
+        PersonalTrackerEntity::class,
+        TrackerLogEntity::class,
+        FocusSessionEntity::class,
+        CustomTemplateEntity::class,
+        ReviewRecordEntity::class
+    ],
+    version = ExecutingDatabase.CURRENT_VERSION,
+    exportSchema = true
+)
+@TypeConverters(ExecutingTypeConverters::class)
+abstract class ExecutingDatabase : RoomDatabase() {
+    abstract fun habitDao(): HabitDao
+    abstract fun habitLogDao(): HabitLogDao
+    abstract fun routineDao(): RoutineDao
+    abstract fun goalDao(): GoalDao
+    abstract fun taskDao(): TaskDao
+    abstract fun plannerBlockDao(): PlannerBlockDao
+    abstract fun journalDao(): JournalDao
+    abstract fun personalTrackerDao(): PersonalTrackerDao
+    abstract fun focusSessionDao(): FocusSessionDao
+    abstract fun customTemplateDao(): CustomTemplateDao
+    abstract fun reviewRecordDao(): ReviewRecordDao
+
+    companion object {
+        const val DATABASE_NAME = "executing.db"
+        const val CURRENT_VERSION = 1
+
+        @Volatile
+        private var INSTANCE: ExecutingDatabase? = null
+
+        fun getInstance(context: Context): ExecutingDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
+            }
+        }
+
+        private fun buildDatabase(context: Context): ExecutingDatabase {
+            return Room.databaseBuilder(
+                context,
+                ExecutingDatabase::class.java,
+                DATABASE_NAME
+            )
+                // Never use fallbackToDestructiveMigration(); add explicit Migration objects in DatabaseMigrations.
+                .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
+                .addCallback(object : Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        super.onCreate(db)
+                        CoroutineScope(Dispatchers.IO).launch {
+                            seedBuiltInTrackers(getInstance(context).personalTrackerDao())
+                        }
+                    }
+
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        CoroutineScope(Dispatchers.IO).launch {
+                            seedBuiltInTrackers(getInstance(context).personalTrackerDao())
+                        }
+                    }
+                })
+                .build()
+        }
+
+        suspend fun seedBuiltInTrackers(dao: PersonalTrackerDao) {
+            val defaults = listOf(
+                PersonalTrackerEntity(
+                    key = "mood",
+                    name = "Mood",
+                    unit = "/ 5",
+                    dailyTarget = 4.0,
+                    minScale = 1.0,
+                    maxScale = 5.0,
+                    step = 1.0,
+                    isBuiltIn = true,
+                    isEnabled = true,
+                    sortOrder = 0
+                ),
+                PersonalTrackerEntity(
+                    key = "sleep",
+                    name = "Sleep Duration",
+                    unit = "hrs",
+                    dailyTarget = 7.5,
+                    minScale = 0.0,
+                    maxScale = 14.0,
+                    step = 0.5,
+                    isBuiltIn = true,
+                    isEnabled = true,
+                    sortOrder = 1
+                ),
+                PersonalTrackerEntity(
+                    key = "water",
+                    name = "Water Intake",
+                    unit = "L",
+                    dailyTarget = 2.5,
+                    minScale = 0.0,
+                    maxScale = 6.0,
+                    step = 0.25,
+                    isBuiltIn = true,
+                    isEnabled = true,
+                    sortOrder = 2
+                ),
+                PersonalTrackerEntity(
+                    key = "energy",
+                    name = "Energy Level",
+                    unit = "/ 5",
+                    dailyTarget = 4.0,
+                    minScale = 1.0,
+                    maxScale = 5.0,
+                    step = 1.0,
+                    isBuiltIn = true,
+                    isEnabled = true,
+                    sortOrder = 3
+                ),
+                PersonalTrackerEntity(
+                    key = "screen_time",
+                    name = "Screen Time",
+                    unit = "hrs",
+                    dailyTarget = 3.0,
+                    minScale = 0.0,
+                    maxScale = 16.0,
+                    step = 0.5,
+                    isBuiltIn = true,
+                    isEnabled = false,
+                    sortOrder = 4
+                )
+            )
+            defaults.forEach { dao.insertTrackerIgnore(it) }
+        }
+    }
+}

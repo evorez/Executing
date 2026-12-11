@@ -1,0 +1,587 @@
+package `in`.evorez.executing.ui
+
+import android.app.Application
+import android.media.RingtoneManager
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import `in`.evorez.executing.ExecutingApplication
+import `in`.evorez.executing.data.backup.BackupManager
+import `in`.evorez.executing.data.backup.BackupPreview
+import `in`.evorez.executing.data.backup.BackupValidationResult
+import `in`.evorez.executing.data.backup.CsvExporter
+import `in`.evorez.executing.data.backup.ExecutionReportData
+import `in`.evorez.executing.data.backup.ReportExporter
+import `in`.evorez.executing.data.db.CustomTemplateEntity
+import `in`.evorez.executing.data.db.FocusSessionEntity
+import `in`.evorez.executing.data.db.GoalEntity
+import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.data.db.MilestoneEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.RoutineEntity
+import `in`.evorez.executing.data.db.RoutineWithHabits
+import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.templates.StarterTemplate
+import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusSessionPhase
+import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.platform.notifications.ReminderScheduler
+import `in`.evorez.executing.widget.WidgetRefresher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+data class UndoHabitState(
+    val habitId: Long,
+    val habitName: String,
+    val dateIso: String,
+    val previousLog: HabitLogEntity?
+)
+
+class ExecutingViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as ExecutingApplication
+    val db = app.database
+    val prefs = app.preferences
+    val repo = app.repository
+
+    val settings: StateFlow<AppSettings> = prefs.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    val activeHabits: StateFlow<List<HabitEntity>> = repo.observeActiveHabits()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val archivedHabits: StateFlow<List<HabitEntity>> = repo.observeArchivedHabits()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val allHabits: StateFlow<List<HabitEntity>> = repo.observeAllHabits()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val allLogs: StateFlow<List<HabitLogEntity>> = repo.observeAllLogs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val routines: StateFlow<List<RoutineWithHabits>> = repo.observeRoutines()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val goals: StateFlow<List<GoalWithMilestones>> = repo.observeActiveGoals()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val allTasks: StateFlow<List<TaskEntity>> = repo.observeAllTasks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val allBlocks: StateFlow<List<PlannerBlockEntity>> = repo.observeAllBlocks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val journalEntries: StateFlow<List<JournalEntryEntity>> = repo.observeAllJournalEntries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val trackers: StateFlow<List<PersonalTrackerEntity>> = repo.observeAllTrackers()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val trackerLogs: StateFlow<List<TrackerLogEntity>> = repo.observeAllTrackerLogs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val focusSessions: StateFlow<List<FocusSessionEntity>> = repo.observeFocusSessions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val customTemplates: StateFlow<List<CustomTemplateEntity>> = repo.observeCustomTemplates()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val reviews: StateFlow<List<ReviewRecordEntity>> = repo.observeAllReviews()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _undoState = MutableStateFlow<UndoHabitState?>(null)
+    val undoState: StateFlow<UndoHabitState?> = _undoState.asStateFlow()
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private fun refreshPlatform() {
+        viewModelScope.launch(Dispatchers.IO) {
+            WidgetRefresher.refreshAll(app)
+            ReminderScheduler.rescheduleAll(app)
+        }
+    }
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch {
+            prefs.update(transform)
+            refreshPlatform()
+        }
+    }
+
+    fun completeOnboarding(
+        appearance: BaseAppearance,
+        accent: AccentPalette,
+        template: StarterTemplate?,
+        firstHabitName: String?
+    ) {
+        viewModelScope.launch {
+            prefs.update {
+                it.copy(
+                    onboardingCompleted = true,
+                    baseAppearance = appearance,
+                    accentPalette = accent
+                )
+            }
+            if (template != null) {
+                repo.importTemplateSelection(
+                    template = template,
+                    selectedHabitNames = template.habits.map { it.name }.toSet(),
+                    selectedBlockTitles = template.timeBlocks.map { it.title }.toSet(),
+                    importRoutine = true
+                )
+            }
+            if (!firstHabitName.isNullOrBlank()) {
+                repo.saveHabit(
+                    HabitEntity(
+                        name = firstHabitName.trim(),
+                        startDateIso = LocalDate.now().toString()
+                    )
+                )
+            }
+            refreshPlatform()
+        }
+    }
+
+    // --- Habits ---
+    fun toggleHabit(habit: HabitEntity, dateIso: String = LocalDate.now().toString()) {
+        viewModelScope.launch {
+            val prev = repo.toggleHabitCompletion(habit, dateIso)
+            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
+            refreshPlatform()
+        }
+    }
+
+    fun logHabitValue(habit: HabitEntity, dateIso: String, value: Double, note: String = "") {
+        viewModelScope.launch {
+            val prev = repo.logHabitValue(habit, dateIso, value, note)
+            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
+            refreshPlatform()
+        }
+    }
+
+    fun setHabitState(habit: HabitEntity, dateIso: String, state: HabitDayState, value: Double = 0.0) {
+        viewModelScope.launch {
+            val prev = repo.setHabitExplicitState(habit.id, dateIso, state, value)
+            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
+            refreshPlatform()
+        }
+    }
+
+    fun undoLastHabitAction() {
+        val undo = _undoState.value ?: return
+        _undoState.value = null
+        viewModelScope.launch {
+            repo.restoreHabitLog(undo.habitId, undo.dateIso, undo.previousLog)
+            refreshPlatform()
+        }
+    }
+
+    fun dismissUndo() {
+        _undoState.value = null
+    }
+
+    fun saveHabit(habit: HabitEntity) {
+        viewModelScope.launch {
+            repo.saveHabit(habit)
+            refreshPlatform()
+            _messages.tryEmit("Habit saved")
+        }
+    }
+
+    fun duplicateHabit(habit: HabitEntity) {
+        viewModelScope.launch {
+            repo.duplicateHabit(habit)
+            refreshPlatform()
+            _messages.tryEmit("Habit duplicated")
+        }
+    }
+
+    fun setHabitArchived(habitId: Long, archived: Boolean) {
+        viewModelScope.launch {
+            repo.setHabitArchived(habitId, archived)
+            refreshPlatform()
+            _messages.tryEmit(if (archived) "Habit archived (history preserved)" else "Habit restored")
+        }
+    }
+
+    fun deleteHabit(habitId: Long) {
+        viewModelScope.launch {
+            repo.deleteHabit(habitId)
+            refreshPlatform()
+            _messages.tryEmit("Habit deleted")
+        }
+    }
+
+    fun reorderHabits(orderedIds: List<Long>) {
+        viewModelScope.launch {
+            repo.reorderHabits(orderedIds)
+            refreshPlatform()
+        }
+    }
+
+    // --- Routines ---
+    fun saveRoutine(routine: RoutineEntity, habitIds: List<Long>) {
+        viewModelScope.launch {
+            repo.saveRoutine(routine, habitIds)
+            _messages.tryEmit("Routine saved")
+        }
+    }
+
+    fun deleteRoutine(routineId: Long) {
+        viewModelScope.launch {
+            repo.deleteRoutine(routineId)
+            _messages.tryEmit("Routine deleted")
+        }
+    }
+
+    // --- Goals ---
+    fun saveGoal(goal: GoalEntity, milestoneTitles: List<String>? = null) {
+        viewModelScope.launch {
+            repo.saveGoal(goal, milestoneTitles)
+            _messages.tryEmit("Goal saved")
+        }
+    }
+
+    fun addMilestone(goalId: Long, title: String) {
+        viewModelScope.launch { repo.addMilestone(goalId, title) }
+    }
+
+    fun toggleMilestone(milestone: MilestoneEntity) {
+        viewModelScope.launch { repo.toggleMilestone(milestone) }
+    }
+
+    fun deleteMilestone(id: Long) {
+        viewModelScope.launch { repo.deleteMilestone(id) }
+    }
+
+    fun deleteGoal(id: Long) {
+        viewModelScope.launch {
+            repo.deleteGoal(id)
+            _messages.tryEmit("Goal deleted")
+        }
+    }
+
+    // --- Tasks & Planner ---
+    fun saveTask(task: TaskEntity) {
+        viewModelScope.launch {
+            repo.saveTask(task)
+            refreshPlatform()
+        }
+    }
+
+    fun toggleTask(task: TaskEntity) {
+        viewModelScope.launch {
+            repo.toggleTask(task)
+            refreshPlatform()
+        }
+    }
+
+    fun deleteTask(taskId: Long) {
+        viewModelScope.launch {
+            repo.deleteTask(taskId)
+            refreshPlatform()
+        }
+    }
+
+    fun rolloverTasks(taskIds: List<Long>, targetDateIso: String) {
+        viewModelScope.launch {
+            repo.rolloverTasks(taskIds, targetDateIso)
+            refreshPlatform()
+            _messages.tryEmit("Moved ${taskIds.size} tasks to $targetDateIso")
+        }
+    }
+
+    fun savePlannerBlock(block: PlannerBlockEntity) {
+        viewModelScope.launch {
+            repo.savePlannerBlock(block)
+            refreshPlatform()
+        }
+    }
+
+    fun deletePlannerBlock(id: Long) {
+        viewModelScope.launch {
+            repo.deletePlannerBlock(id)
+            refreshPlatform()
+        }
+    }
+
+    // --- Journal & Debrief ---
+    suspend fun saveJournalEntryImmediate(entry: JournalEntryEntity): Long {
+        return repo.saveJournalEntry(entry)
+    }
+
+    fun deleteJournalEntry(id: Long) {
+        viewModelScope.launch {
+            repo.deleteJournalEntry(id)
+            _messages.tryEmit("Journal entry deleted")
+        }
+    }
+
+    fun saveDailyDebrief(
+        dateIso: String,
+        wentWell: String,
+        struggled: String,
+        learned: String,
+        improveTomorrow: String,
+        moodLevel: Int?,
+        onSaved: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repo.saveDailyDebrief(dateIso, wentWell, struggled, learned, improveTomorrow, moodLevel)
+            if (moodLevel != null) {
+                val moodTracker = trackers.value.firstOrNull { it.key == "mood" }
+                if (moodTracker != null) {
+                    repo.logTrackerValue(moodTracker.id, dateIso, moodLevel.toDouble())
+                }
+            }
+            _messages.tryEmit("Daily debrief saved to Journal")
+            onSaved()
+        }
+    }
+
+    // --- Trackers ---
+    fun setTrackerEnabled(tracker: PersonalTrackerEntity, enabled: Boolean) {
+        viewModelScope.launch { repo.setTrackerEnabled(tracker, enabled) }
+    }
+
+    fun saveCustomTracker(tracker: PersonalTrackerEntity) {
+        viewModelScope.launch {
+            repo.saveCustomTracker(tracker)
+            _messages.tryEmit("Tracker saved")
+        }
+    }
+
+    fun deleteCustomTracker(id: Long) {
+        viewModelScope.launch { repo.deleteCustomTracker(id) }
+    }
+
+    fun logTrackerValue(trackerId: Long, dateIso: String, value: Double, note: String = "") {
+        viewModelScope.launch {
+            repo.logTrackerValue(trackerId, dateIso, value, note)
+        }
+    }
+
+    fun quickLogWater(deltaLitres: Double = 0.25) {
+        viewModelScope.launch {
+            val water = trackers.value.firstOrNull { it.key == "water" } ?: return@launch
+            val todayIso = LocalDate.now().toString()
+            val cur = trackerLogs.value.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
+            val next = (cur + deltaLitres).coerceAtMost(water.maxScale)
+            repo.logTrackerValue(water.id, todayIso, next)
+            _messages.tryEmit("Water logged: %.2f %s".format(next, water.unit))
+        }
+    }
+
+    // --- Focus Mode ---
+    fun startOrResumeFocus(
+        mode: FocusModeType,
+        phase: FocusSessionPhase,
+        plannedSeconds: Int,
+        linkedHabitId: Long?,
+        linkedTaskId: Long?,
+        linkedGoalId: Long?,
+        label: String
+    ) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            prefs.update {
+                it.copy(
+                    activeFocusRunning = true,
+                    activeFocusMode = mode.name,
+                    activeFocusPhase = phase.name,
+                    activeFocusStartEpochMs = now,
+                    activeFocusPlannedSeconds = plannedSeconds,
+                    activeFocusLinkedHabitId = linkedHabitId ?: -1L,
+                    activeFocusLinkedTaskId = linkedTaskId ?: -1L,
+                    activeFocusLinkedGoalId = linkedGoalId ?: -1L,
+                    activeFocusLabel = label
+                )
+            }
+            FocusForegroundService.start(app)
+        }
+    }
+
+    fun pauseFocus() {
+        viewModelScope.launch {
+            val cur = prefs.getSnapshot()
+            if (!cur.activeFocusRunning) return@launch
+            val totalElapsed = FocusTimerEngine.computeElapsedMillis(
+                isRunning = true,
+                startEpochMs = cur.activeFocusStartEpochMs,
+                accumulatedMs = cur.activeFocusAccumulatedMs
+            )
+            prefs.update {
+                it.copy(
+                    activeFocusRunning = false,
+                    activeFocusStartEpochMs = 0L,
+                    activeFocusAccumulatedMs = totalElapsed
+                )
+            }
+            FocusForegroundService.stop(app)
+        }
+    }
+
+    fun finishFocusSession(completed: Boolean, updateLinkedHabit: Boolean) {
+        viewModelScope.launch {
+            val cur = prefs.getSnapshot()
+            val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+                isRunning = cur.activeFocusRunning,
+                startEpochMs = cur.activeFocusStartEpochMs,
+                accumulatedMs = cur.activeFocusAccumulatedMs
+            )
+            val elapsedSec = (elapsedMs / 1000L).toInt()
+            val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+            val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK)
+            val now = System.currentTimeMillis()
+            val todayIso = LocalDate.now().toString()
+
+            if (elapsedSec >= 10 || completed) {
+                repo.recordFocusSession(
+                    FocusSessionEntity(
+                        dateIso = todayIso,
+                        mode = mode,
+                        phase = phase,
+                        plannedSeconds = cur.activeFocusPlannedSeconds,
+                        elapsedSeconds = elapsedSec,
+                        startedAtMillis = now - elapsedMs,
+                        endedAtMillis = now,
+                        completed = completed,
+                        linkedHabitId = cur.activeFocusLinkedHabitId.takeIf { it > 0 },
+                        linkedTaskId = cur.activeFocusLinkedTaskId.takeIf { it > 0 },
+                        linkedGoalId = cur.activeFocusLinkedGoalId.takeIf { it > 0 },
+                        label = cur.activeFocusLabel
+                    )
+                )
+                if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0 && phase == FocusSessionPhase.WORK) {
+                    val mins = (elapsedSec / 60).coerceAtLeast(1)
+                    repo.addFocusProgressToHabit(cur.activeFocusLinkedHabitId, todayIso, mins)
+                }
+            }
+
+            if (completed && cur.focusSoundEnabled) {
+                runCatching {
+                    val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                    RingtoneManager.getRingtone(app, uri)?.play()
+                }
+            }
+
+            prefs.update {
+                it.copy(
+                    activeFocusRunning = false,
+                    activeFocusStartEpochMs = 0L,
+                    activeFocusAccumulatedMs = 0L
+                )
+            }
+            FocusForegroundService.stop(app)
+            refreshPlatform()
+            _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
+        }
+    }
+
+    fun cancelFocusSession() {
+        viewModelScope.launch {
+            prefs.update {
+                it.copy(
+                    activeFocusRunning = false,
+                    activeFocusStartEpochMs = 0L,
+                    activeFocusAccumulatedMs = 0L
+                )
+            }
+            FocusForegroundService.stop(app)
+        }
+    }
+
+    // --- Templates ---
+    fun importTemplate(
+        template: StarterTemplate,
+        selectedHabitNames: Set<String>,
+        selectedBlockTitles: Set<String>,
+        importRoutine: Boolean
+    ) {
+        viewModelScope.launch {
+            val count = repo.importTemplateSelection(
+                template = template,
+                selectedHabitNames = selectedHabitNames,
+                selectedBlockTitles = selectedBlockTitles,
+                importRoutine = importRoutine
+            )
+            refreshPlatform()
+            _messages.tryEmit("Imported $count items from ${template.name}")
+        }
+    }
+
+    fun saveCustomTemplate(template: CustomTemplateEntity) {
+        viewModelScope.launch {
+            repo.saveCustomTemplate(template)
+            _messages.tryEmit("Custom template saved")
+        }
+    }
+
+    fun deleteCustomTemplate(id: Long) {
+        viewModelScope.launch { repo.deleteCustomTemplate(id) }
+    }
+
+    // --- Weekly Review & Reports ---
+    fun saveWeeklyReview(record: ReviewRecordEntity) {
+        viewModelScope.launch {
+            repo.saveReview(record)
+            _messages.tryEmit("Weekly review saved")
+        }
+    }
+
+    suspend fun exportReportPng(data: ExecutionReportData): Uri = withContext(Dispatchers.IO) {
+        ReportExporter.generatePngReportUri(app, data)
+    }
+
+    suspend fun exportReportPdf(data: ExecutionReportData): Uri = withContext(Dispatchers.IO) {
+        ReportExporter.generatePdfReportUri(app, data)
+    }
+
+    // --- Backup & Restore ---
+    suspend fun buildBackupJson(): String = withContext(Dispatchers.IO) {
+        BackupManager.createBackupJson(db, prefs)
+    }
+
+    suspend fun buildCsvExport(): String = withContext(Dispatchers.IO) {
+        CsvExporter.exportHabitsAndLogsCsv(db)
+    }
+
+    fun validateBackup(rawJson: String): BackupValidationResult = BackupManager.validateAndPreview(rawJson)
+
+    suspend fun restoreBackup(rawJson: String): Result<BackupPreview> = withContext(Dispatchers.IO) {
+        BackupManager.restoreFromJson(rawJson, db, prefs).also {
+            if (it.isSuccess) refreshPlatform()
+        }
+    }
+
+    fun clearAllData() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                BackupManager.clearAllUserData(db, prefs)
+            }
+            refreshPlatform()
+            _messages.tryEmit("All local data cleared")
+        }
+    }
+}

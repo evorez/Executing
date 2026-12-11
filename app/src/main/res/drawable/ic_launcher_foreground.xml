@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist EVOREZ / EXECUTING rising ridge + crimson dot mark -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,66 L46,44 L58,56 L78,34"
+        android:strokeWidth="5"
+        android:strokeColor="#F4F4F6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#F34C55"
+        android:pathData="M78,34m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,74 L80,74"
+        android:strokeWidth="2.5"
+        android:strokeColor="#484852"
+        android:strokeLineCap="round" />
+</vector>

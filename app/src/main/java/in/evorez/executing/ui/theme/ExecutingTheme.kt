@@ -1,0 +1,101 @@
+package `in`.evorez.executing.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import `in`.evorez.executing.data.preferences.AppSettings
+
+val LocalExecutingColors = staticCompositionLocalOf<ExecutingColors> {
+    error("ExecutingColors not provided")
+}
+
+val LocalAppSettings = staticCompositionLocalOf<AppSettings> {
+    AppSettings()
+}
+
+object ExecutingTheme {
+    val colors: ExecutingColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalExecutingColors.current
+
+    val settings: AppSettings
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAppSettings.current
+}
+
+@Composable
+fun ExecutingTheme(
+    settings: AppSettings,
+    content: @Composable () -> Unit
+) {
+    val systemDark = isSystemInDarkTheme()
+    val colors = buildExecutingColors(
+        baseAppearance = settings.baseAppearance,
+        accentPalette = settings.accentPalette,
+        systemIsDark = systemDark,
+        accentIntensity = settings.accentIntensity
+    )
+
+    val materialScheme = if (colors.isDark) {
+        darkColorScheme(
+            primary = colors.accent,
+            onPrimary = colors.onAccent,
+            primaryContainer = colors.accentSoft,
+            onPrimaryContainer = colors.textPrimary,
+            secondary = colors.accent,
+            background = colors.background,
+            onBackground = colors.textPrimary,
+            surface = colors.surface,
+            onSurface = colors.textPrimary,
+            surfaceVariant = colors.surfaceElevated,
+            onSurfaceVariant = colors.textSecondary,
+            outline = colors.border,
+            outlineVariant = colors.borderSubtle,
+            error = colors.danger,
+            onError = colors.onAccent
+        )
+    } else {
+        lightColorScheme(
+            primary = colors.accent,
+            onPrimary = colors.onAccent,
+            primaryContainer = colors.accentSoft,
+            onPrimaryContainer = colors.textPrimary,
+            secondary = colors.accent,
+            background = colors.background,
+            onBackground = colors.textPrimary,
+            surface = colors.surface,
+            onSurface = colors.textPrimary,
+            surfaceVariant = colors.surfaceElevated,
+            onSurfaceVariant = colors.textSecondary,
+            outline = colors.border,
+            outlineVariant = colors.borderSubtle,
+            error = colors.danger,
+            onError = colors.onAccent
+        )
+    }
+
+    val typography = buildExecutingTypography(
+        bodyChoice = settings.fontChoice,
+        headingChoice = settings.headingFontChoice,
+        headingOnlyCustomFont = settings.headingOnlyCustomFont,
+        scaleMultiplier = settings.fontScaleMultiplier
+    )
+
+    CompositionLocalProvider(
+        LocalExecutingColors provides colors,
+        LocalAppSettings provides settings
+    ) {
+        MaterialTheme(
+            colorScheme = materialScheme,
+            typography = typography,
+            content = content
+        )
+    }
+}
