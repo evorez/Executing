@@ -621,6 +621,7 @@ private fun DockTab(
     // Each tab owns its interaction source so `selectable` can stay pressable while drawing
     // nothing: the Material indication (ripple plus its focus/hover state layer) is a flat grey
     // capsule clipped to this tab, i.e. a second selection surface stacked over the pill.
+    val tokens = LocalExecutingTokens.current
     val tabInteraction = remember { MutableInteractionSource() }
     val tint = if (selected) textColor else mutedColor
     val shape = RoundedCornerShape(EvoTokens.ControlRadius)
