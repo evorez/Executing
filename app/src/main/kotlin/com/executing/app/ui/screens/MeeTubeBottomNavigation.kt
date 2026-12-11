@@ -990,13 +990,19 @@ internal fun MeeTubeBottomNavigation(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        // Read in the layer block, not in composition: the bar's pop and settle
-                        // lean must never recompose the navigation.
+                    .drawWithContent {
+                        // Read in the draw, not in composition: the bar's pop and settle lean
+                        // must never recompose the navigation.
                         val current = controller.frame
-                        scaleX = current.barScaleX
-                        scaleY = current.barScaleY
-                        translationX = current.barTranslationX
+                        drawContext.canvas.save()
+                        drawContext.canvas.translate(
+                            size.width / 2f + current.barTranslationX,
+                            size.height / 2f,
+                        )
+                        drawContext.canvas.scale(current.barScaleX, current.barScaleY)
+                        drawContext.canvas.translate(-size.width / 2f, -size.height / 2f)
+                        drawContent()
+                        drawContext.canvas.restore()
                     }
                     .shadow(
                         elevation = 6.dp,
@@ -1039,15 +1045,36 @@ internal fun MeeTubeBottomNavigation(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        // Read in the layer block, not in composition: the bar's pop and settle
-                        // lean must never recompose the navigation.
-                        val current = controller.frame
-                        scaleX = current.barScaleX
-                        scaleY = current.barScaleY
-                        translationX = current.barTranslationX
-                    }
-                    .clip(RoundedCornerShape(MeeTubeNavCornerDp.dp)),
+                    .drawWithCache {
+                        val corner = MeeTubeNavCornerDp.dp.toPx()
+                        val pill = Path().apply {
+                            addRoundRect(
+                                androidx.compose.ui.geometry.RoundRect(
+                                    0f,
+                                    0f,
+                                    size.width,
+                                    size.height,
+                                    corner,
+                                    corner,
+                                ),
+                            )
+                        }
+                        onDrawWithContent {
+                            val current = controller.frame
+                            drawContext.canvas.save()
+                            drawContext.canvas.translate(
+                                size.width / 2f + current.barTranslationX,
+                                size.height / 2f,
+                            )
+                            drawContext.canvas.scale(current.barScaleX, current.barScaleY)
+                            drawContext.canvas.translate(-size.width / 2f, -size.height / 2f)
+                            // Clipped inside the transform, so the icons stay inside the glass
+                            // while the bar pops.
+                            drawContext.canvas.clipPath(pill)
+                            drawContent()
+                            drawContext.canvas.restore()
+                        }
+                    },
             ) {
                 MeeTubePillContent(
                     destinations = destinations,
@@ -1335,10 +1362,15 @@ private fun MeeTubeTab(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .graphicsLayer {
+            .drawWithContent {
+                // The pop is read in the draw, so it animates without recomposing the tab.
                 val scale = pop.value
-                scaleX = scale
-                scaleY = scale
+                drawContext.canvas.save()
+                drawContext.canvas.translate(size.width / 2f, size.height / 2f)
+                drawContext.canvas.scale(scale, scale)
+                drawContext.canvas.translate(-size.width / 2f, -size.height / 2f)
+                drawContent()
+                drawContext.canvas.restore()
             }
             .clip(CircleShape)
             .selectable(
@@ -1497,16 +1529,6 @@ private fun MeeTubeLens(
             Box(
                 Modifier
                     .onGloballyPositioned { lensOrigin = it.localToWindow(Offset.Zero) }
-                    .graphicsLayer {
-                        val current = controller.frame
-                        // Fractional placement: the lens is laid out once at the origin and moved
-                        // here, so a frame never re-measures or re-places the navigation.
-                        translationX = lensPlacementX(current, metrics)
-                        translationY = lensPlacementY(current, metrics)
-                        scaleX = current.lensScaleX
-                        scaleY = current.lensScaleY
-                        alpha = current.alpha
-                    }
                     .drawWithCache {
                         val layer = obtainGraphicsLayer()
                         val effect = if (Build.VERSION.SDK_INT >= 33) {
@@ -1556,6 +1578,17 @@ private fun MeeTubeLens(
                             EvoGeometry.record("evo-nav-lens", drawn)
                             EvoGeometry.record("evo-nav-indicator", drawn)
                             if (current.alpha <= 0.001f) return@onDrawWithContent
+                            // The lens is laid out once, at the bar's origin, and everything that
+                            // moves is applied to the canvas here. A frame therefore invalidates
+                            // drawing only, and the placement stays fractional, which is what
+                            // keeps the motion smooth at 90 and 120Hz.
+                            drawContext.canvas.save()
+                            drawContext.canvas.translate(
+                                lensPlacementX(current, metrics) + size.width / 2f,
+                                lensPlacementY(current, metrics) + size.height / 2f,
+                            )
+                            drawContext.canvas.scale(current.lensScaleX, current.lensScaleY)
+                            drawContext.canvas.translate(-size.width / 2f, -size.height / 2f)
                             val currentBounds = pillBounds.value
                             val currentDark = darkState.value
                             val frost = if (currentDark) {
@@ -1636,6 +1669,7 @@ private fun MeeTubeLens(
                                     blendMode = BlendMode.Plus,
                                 )
                             }
+                            drawContext.canvas.restore()
                             drawContent()
                         }
                     },
