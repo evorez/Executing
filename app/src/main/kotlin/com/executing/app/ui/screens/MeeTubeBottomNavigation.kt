@@ -613,13 +613,14 @@ internal fun MeeTubeBottomNavigation(
                     lensHeight = lensHeight,
                 )
             }
-            val barLayer = remember { mutableStateOf<GraphicsLayer?>(null) }
             val pillBounds = remember { mutableStateOf<Rect?>(null) }
             val backdrop = LocalMeeTubeBackdrop.current
             // The lens is the only selection indicator: it rests on the selected tab and
             // glides there when selection changes from outside the navigation gestures.
             LaunchedEffect(safeSelected, metrics) { controller.rest(metrics, safeSelected) }
 
+            // 1. Outer floating glass container. It paints only the glass, directly: the
+            //    icons never travel through a recorded layer, so no driver can drop them.
             Box(
                 Modifier
                     .fillMaxSize()
@@ -635,17 +636,44 @@ internal fun MeeTubeBottomNavigation(
                     )
                     .onGloballyPositioned { pillBounds.value = Rect(it.positionInRoot(), it.size.toSize()) }
                     .evoGeometry("evo-bottom-nav"),
-            ) { MeeTubePill(
+            ) {
+                MeeTubePillGlass(
                     tokens = tokens,
-                    destinations = destinations,
                     metrics = metrics,
                     backdrop = backdrop,
-                    barLayer = barLayer,
                     pillBounds = pillBounds.value,
+                )
+            }
+
+            // 2. The one animated glass lens, above the container glass and below the icons,
+            //    so it can never obscure the selected tab's icon or label.
+            MeeTubeLens(
+                backdrop = backdrop,
+                pillBounds = pillBounds,
+                controller = controller,
+                metrics = metrics,
+                dark = tokens.isDark,
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+
+            // 3. Icons and labels are the front-most layer of the navigation.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = controller.barScaleX
+                        scaleY = controller.barScaleY
+                        translationX = controller.barTranslationX
+                    }
+                    .clip(RoundedCornerShape(MeeTubeNavCornerDp.dp)),
+            ) {
+                MeeTubePillContent(
+                    destinations = destinations,
                     count = count,
                     safeSelected = safeSelected,
                     hoveredIndex = hoveredIndex,
                     tabWidth = tabWidth,
+                    dark = tokens.isDark,
                     onSelect = { index ->
                         EvoGeometry.flag("evo-nav-state", "tap", true)
                         EvoGeometry.flag("evo-nav-state", "tap$index", true)
@@ -704,35 +732,82 @@ internal fun MeeTubeBottomNavigation(
                     },
                 )
             }
-
-            // Keep the lens in the composition and let its layout/draw blocks observe the
-            // animated frame directly. Conditional composition on an animated value can miss
-            // the first drag frame (and makes the lens state depend on recomposition).
-            MeeTubeLens(
-                backdrop = backdrop,
-                barLayer = barLayer,
-                pillBounds = pillBounds,
-                controller = controller,
-                metrics = metrics,
-                dark = tokens.isDark,
-                modifier = Modifier.align(Alignment.TopStart),
-            )
         }
     }
 }
 
+/**
+ * The floating container glass. It paints only the glass, straight to the canvas: the
+ * icons and labels are a separate layer drawn after the lens, so no recorded layer can
+ * ever swallow them.
+ */
 @Composable
-private fun MeeTubePill(
+private fun MeeTubePillGlass(
     tokens: com.executing.app.ui.theme.ExecutingTokens,
-    destinations: List<EvoDestination>,
     metrics: LensMetrics,
     backdrop: MeeTubeBackdrop?,
-    barLayer: androidx.compose.runtime.MutableState<GraphicsLayer?>,
     pillBounds: Rect?,
+) {
+    val density = LocalDensity.current.density
+    val darkState = rememberUpdatedState(tokens.isDark)
+    val pillBoundsState = rememberUpdatedState(pillBounds)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val cropLayer = obtainGraphicsLayer()
+                val path = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            0f,
+                            0f,
+                            size.width,
+                            size.height,
+                            metrics.barRadius,
+                            metrics.barRadius,
+                        ),
+                    )
+                }
+                val effect = if (Build.VERSION.SDK_INT >= 31) {
+                    pillEffect(size.width, size.height, metrics.barRadius, density)
+                } else null
+                EvoGeometry.flag("evo-shader", "pill", effect != null)
+                val grain = ShaderBrush(
+                    BitmapShader(meeTubeNoiseBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT),
+                )
+                onDrawWithContent {
+                    val native = drawContext.canvas.nativeCanvas
+                    val currentDark = darkState.value
+                    val currentBounds = pillBoundsState.value
+                    val hardware = native.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31 && effect != null
+                    clipPath(path) {
+                        this@onDrawWithContent.drawPillBackdrop(
+                            backdrop = backdrop,
+                            bounds = currentBounds,
+                            effect = if (hardware) effect else null,
+                            crop = cropLayer,
+                            dark = currentDark,
+                            fallback = !hardware,
+                        )
+                        drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
+                    }
+                }
+            },
+    ) {}
+}
+
+/**
+ * The tab icons and labels. This is the front-most navigation layer: it is drawn after
+ * the selection lens, so the lens can never obscure the selected icon or label.
+ */
+@Composable
+private fun MeeTubePillContent(
+    destinations: List<EvoDestination>,
     count: Int,
     safeSelected: Int,
     hoveredIndex: Int?,
     tabWidth: androidx.compose.ui.unit.Dp,
+    dark: Boolean,
     onSelect: (Int) -> Unit,
     onDragStart: (Float) -> Unit,
     onDrag: (Float, Float) -> Unit,
@@ -745,154 +820,80 @@ private fun MeeTubePill(
     EvoGeometry.flag("evo-nav-state", "hoveredNull", hoveredIndex == null)
     EvoGeometry.flag("evo-nav-state", "hovered0", hoveredIndex == 0)
     EvoGeometry.flag("evo-nav-state", "hovered2", hoveredIndex == 2)
-    val dark = tokens.isDark
-    val darkState = rememberUpdatedState(dark)
-    val pillBoundsState = rememberUpdatedState(pillBounds)
     val contentColor = if (dark) Color.White else Color.Black
     Box(
         Modifier
             .fillMaxSize()
-            .drawWithCache {
-                val layer = barLayer.value ?: obtainGraphicsLayer().also { barLayer.value = it }
-                val cropLayer = obtainGraphicsLayer()
-                val path = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, metrics.barRadius, metrics.barRadius)) }
-                val effect = if (Build.VERSION.SDK_INT >= 31) {
-                    pillEffect(size.width, size.height, metrics.barRadius, density)
-                } else null
-                EvoGeometry.flag("evo-shader", "pill", effect != null)
-                val grain = ShaderBrush(
-                    BitmapShader(meeTubeNoiseBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT),
-                )
-                onDrawWithContent {
-                    val native = drawContext.canvas.nativeCanvas
-                    val currentDark = darkState.value
-                    val currentBounds = pillBoundsState.value
-                    if (native.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31 && effect != null) {
-                        val recorded = runCatching {
-                            layer.record(
-                                density = this,
-                                layoutDirection = layoutDirection,
-                                size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                            ) {
-                                clipPath(path) {
-                                    this@onDrawWithContent.drawPillBackdrop(
-                                        backdrop = backdrop,
-                                        bounds = currentBounds,
-                                        effect = effect,
-                                        crop = cropLayer,
-                                        dark = currentDark,
-                                        fallback = false,
-                                    )
-                                    drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
-                                    this@onDrawWithContent.drawContent()
-                                }
-                            }
-                        }
-                        if (recorded.isSuccess) drawLayer(layer) else {
-                            clipPath(path) {
-                                this@onDrawWithContent.drawPillBackdrop(
-                                    backdrop,
-                                    currentBounds,
-                                    null,
-                                    cropLayer,
-                                    currentDark,
-                                    fallback = true,
-                                )
-                                drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
-                                this@onDrawWithContent.drawContent()
-                            }
-                        }
-                    } else {
-                        clipPath(path) {
-                            this@onDrawWithContent.drawPillBackdrop(
-                                backdrop,
-                                currentBounds,
-                                null,
-                                cropLayer,
-                                currentDark,
-                                fallback = true,
-                            )
-                            drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
-                            this@onDrawWithContent.drawContent()
-                        }
-                    }
-                }
-            },
+            .padding(MeeTubeNavPaddingDp.dp),
     ) {
-        Box(
+        Row(
             Modifier
                 .fillMaxSize()
-                .padding(MeeTubeNavPaddingDp.dp),
-        ) {
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .pointerInput(count, tabWidthPx) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset -> onDragStart(offset.x) },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                onDrag(change.position.x, dragAmount)
-                            },
-                            onDragEnd = onDragEnd,
-                            onDragCancel = onDragCancel,
-                        )
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val highlighted = if (hoveredIndex != null) hoveredIndex else safeSelected
-                destinations.forEachIndexed { index, destination ->
-                    val lit = index == highlighted
-                    EvoGeometry.flag("evo-nav-$index", "lit", lit)
-                    val popped = index == hoveredIndex
-                    val pop by animateFloatAsState(
-                        targetValue = if (popped) 1.3f else 1f,
-                        animationSpec = if (popped) {
-                            tween(durationMillis = 240, easing = MeeTubeOvershoot)
-                        } else {
-                            tween(durationMillis = 180, easing = MeeTubeStandard)
+                .pointerInput(count, tabWidthPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset -> onDragStart(offset.x) },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            onDrag(change.position.x, dragAmount)
                         },
-                        label = "nav-tab-pop",
+                        onDragEnd = onDragEnd,
+                        onDragCancel = onDragCancel,
                     )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                scaleX = pop
-                                scaleY = pop
-                            }
-                            .clip(CircleShape)
-                            .selectable(
-                                selected = index == safeSelected,
-                                role = Role.Tab,
-                                onClick = { onSelect(index) },
-                            )
-                            .evoGeometry("evo-nav-$index")
-                            .semantics { contentDescription = destination.label },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            destination.icon,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(24.dp),
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val highlighted = if (hoveredIndex != null) hoveredIndex else safeSelected
+            destinations.forEachIndexed { index, destination ->
+                val lit = index == highlighted
+                EvoGeometry.flag("evo-nav-$index", "lit", lit)
+                val popped = index == hoveredIndex
+                val pop by animateFloatAsState(
+                    targetValue = if (popped) 1.3f else 1f,
+                    animationSpec = if (popped) {
+                        tween(durationMillis = 240, easing = MeeTubeOvershoot)
+                    } else {
+                        tween(durationMillis = 180, easing = MeeTubeStandard)
+                    },
+                    label = "nav-tab-pop",
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = pop
+                            scaleY = pop
+                        }
+                        .clip(CircleShape)
+                        .selectable(
+                            selected = index == safeSelected,
+                            role = Role.Tab,
+                            onClick = { onSelect(index) },
                         )
-                        Text(
-                            destination.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = contentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { result ->
-                                EvoGeometry.flag("evo-nav-$index", "truncated", result.hasVisualOverflow)
-                            },
-                        )
-                    }
+                        .evoGeometry("evo-nav-$index")
+                        .semantics { contentDescription = destination.label },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        destination.icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        destination.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { result ->
+                            EvoGeometry.flag("evo-nav-$index", "truncated", result.hasVisualOverflow)
+                        },
+                    )
                 }
             }
         }
@@ -973,7 +974,6 @@ private fun pillEffect(
 @Composable
 private fun MeeTubeLens(
     backdrop: MeeTubeBackdrop?,
-    barLayer: androidx.compose.runtime.State<GraphicsLayer?>,
     pillBounds: androidx.compose.runtime.State<Rect?>,
     controller: NavLensController,
     metrics: LensMetrics,
@@ -1014,19 +1014,10 @@ private fun MeeTubeLens(
                         ),
                     )
                 }
-                val barPath = Path().apply {
-                    addRoundRect(
-                        androidx.compose.ui.geometry.RoundRect(
-                            0f,
-                            0f,
-                            metrics.pillWidth,
-                            metrics.pillHeight,
-                            metrics.barRadius,
-                            metrics.barRadius,
-                        ),
-                    )
-                }
                 val rimPaint = if (Build.VERSION.SDK_INT >= 33) lensRimPaint(size.width, size.height, density) else null
+                val grain = ShaderBrush(
+                    BitmapShader(meeTubeNoiseBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT),
+                )
                 val fallbackRim = androidx.compose.ui.graphics.Brush.linearGradient(
                     0f to Color(0x66FFFFFF.toInt()),
                     0.35f to Color(0x14FFFFFF.toInt()),
@@ -1037,16 +1028,16 @@ private fun MeeTubeLens(
                     val native = drawContext.canvas.nativeCanvas
                     val current = controller.frame
                     if (current.alpha <= 0.001f) return@onDrawWithContent
-                    val currentBarLayer = barLayer.value
                     val currentBounds = pillBounds.value
                     val currentBarScaleX = controller.barScaleX
                     val currentBarScaleY = controller.barScaleY
-                    val frost = if (darkState.value) {
+                    val currentDark = darkState.value
+                    val frost = if (currentDark) {
                         Color.White.copy(alpha = MeeTubeLensFrost)
                     } else {
                         Color.Black.copy(alpha = MeeTubeLensFrost)
                     }
-                    if (Build.VERSION.SDK_INT >= 33 && native.isHardwareAccelerated && currentBarLayer != null && currentBounds != null) {
+                    if (Build.VERSION.SDK_INT >= 33 && native.isHardwareAccelerated && currentBounds != null) {
                         val recorded = runCatching {
                             layer.renderEffect = effect
                             layer.record(
@@ -1069,9 +1060,10 @@ private fun MeeTubeLens(
                                     drawLayer(backdrop.layer!!)
                                     drawContext.canvas.restore()
                                 }
-                                clipPath(barPath) {
-                                    drawLayer(currentBarLayer)
-                                }
+                                // Match the container glass so the lens reads as one capsule
+                                // rather than a hole cut through the bar.
+                                drawRect(Color(if (currentDark) MeeTubeNavTintDark else MeeTubeNavTintLight))
+                                drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
                                 drawContext.canvas.restore()
                             }
                         }

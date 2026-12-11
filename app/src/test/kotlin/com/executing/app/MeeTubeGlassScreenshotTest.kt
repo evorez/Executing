@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
 import com.executing.app.ui.components.EvoGeometry
+import com.executing.app.ui.components.EvoNodeBounds
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.screens.MeeTubeBottomNavigation
 import com.executing.app.ui.screens.EvoDestination
@@ -237,7 +238,53 @@ class MeeTubeGlassScreenshotTest {
                     " pill$i=${EvoGeometry.flag("evo-nav-state", "pill$i")}\n",
             )
         }
+
+        // Regression: on every tab the selected icon and label must be painted in front of
+        // the lens in the composited frame. An opaque selection capsule hides both.
+        for (index in 0 until 4) {
+            val target = EvoGeometry.require("evo-nav-$index")
+            val x = (target.left + target.right) / 2f
+            val y = (target.top + target.bottom) / 2f
+            runOnUiThread {
+                val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0)
+                activity.dispatchTouchEvent(down)
+                down.recycle()
+            }
+            idle(2)
+            runOnUiThread {
+                val up = MotionEvent.obtain(time, time + 16L, MotionEvent.ACTION_UP, x, y, 0)
+                activity.dispatchTouchEvent(up)
+                up.recycle()
+            }
+            idle(12)
+            val shot = capture(activity, root, "nav-tab$index.png")
+            val visible = brightPixels(shot, EvoGeometry.require("evo-nav-$index"))
+            check(visible > 40) {
+                "selected tab $index icon/label is obscured by the selection lens: " +
+                    "$visible bright pixels"
+            }
         }
+        }
+    }
+
+    private fun brightPixels(bitmap: Bitmap, bounds: EvoNodeBounds): Int {
+        var count = 0
+        val left = bounds.left.toInt().coerceIn(0, bitmap.width - 1)
+        val right = bounds.right.toInt().coerceIn(0, bitmap.width - 1)
+        val top = bounds.top.toInt().coerceIn(0, bitmap.height - 1)
+        val bottom = bounds.bottom.toInt().coerceIn(0, bitmap.height - 1)
+        for (y in top..bottom) {
+            for (x in left..right) {
+                val pixel = bitmap.getPixel(x, y)
+                if (android.graphics.Color.red(pixel) > 200 &&
+                    android.graphics.Color.green(pixel) > 200 &&
+                    android.graphics.Color.blue(pixel) > 200
+                ) {
+                    count++
+                }
+            }
+        }
+        return count
     }
 
     private fun softwareCapture(root: View, name: String) {
