@@ -62,83 +62,22 @@ class EvoLayoutGeometryTest {
             assertDp(56f, top.height, "top bar height")
             assertDp(38f, logo.width, "logo width")
             assertDp(40f, action.width, "top action width")
-            for (index in 0 until 4) {
-                val item = EvoGeometry.require("evo-nav-$index")
-                assertTrue("nav item $index starts inside 360dp", item.left >= -0.5f)
-                assertTrue("nav item $index ends inside 360dp", item.right <= root.width + 0.5f)
-                assertTrue("nav item $index is at least 48dp tall", item.height >= 48f * density - 0.5f)
-                assertFalse(
-                    "nav label $index must not ellipsize at 1.3x",
-                    EvoGeometry.flag("evo-nav-$index", "truncated"),
-                )
-            }
         } finally {
             activity.pause().stop().destroy()
         }
     }
 
-    private fun darkChromeAndPermanentDock() {
+    private fun darkChromeIsOpaque() {
         val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
         try {
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             root.draw(android.graphics.Canvas(bitmap))
             val top = EvoGeometry.require("evo-top-bar")
-            val nav = EvoGeometry.require("evo-bottom-nav")
             val topPixel = bitmap.getPixel(
                 (top.left + 4f * density).roundToInt().coerceIn(0, bitmap.width - 1),
                 (top.top + top.height / 2f).roundToInt().coerceIn(0, bitmap.height - 1),
             )
             assertColorClose(EvoTokens.Background.toArgb(), topPixel, "top bar")
-            // The dock is a Settings-style segmented control: inset from both screen edges
-            // inside a full-width opaque surface, and pinned to the bottom edge.
-            assertTrue(
-                "the dock must be inset like the settings segmented control",
-                nav.left > 0.5f && nav.right < root.width - 0.5f,
-            )
-            val inset = 16f * density
-            assertTrue(
-                "the dock inset must be the shared 16dp page margin: " + nav.left,
-                abs(nav.left - inset) <= 1f && abs((root.width - nav.right) - inset) <= 1f,
-            )
-            assertTrue(
-                "the dock must sit at the bottom edge, above the gesture area",
-                nav.bottom <= root.height + 0.5f,
-            )
-            val indicator = EvoGeometry.require("evo-nav-indicator")
-            assertTrue(
-                "selected tab pill must stay inside the dock",
-                indicator.left >= nav.left && indicator.right <= nav.right &&
-                    indicator.top >= nav.top && indicator.bottom <= nav.bottom,
-            )
-            // The selected tab is the accent pill, sampled at the first tab's centre where only
-            // the pill is drawn (the icon and label sit below that point).
-            val x = (nav.left + nav.width / 8f).roundToInt().coerceIn(0, bitmap.width - 1)
-            // 8dp down from the dock top is inside the pill and above the centred icon.
-            val y = (nav.top + 8f * density).roundToInt().coerceIn(0, bitmap.height - 1)
-            val pixel = bitmap.getPixel(x, y)
-            val accent = androidx.compose.ui.graphics.Color(
-                com.executing.app.core.AccentPresets.DEFAULT,
-            ).toArgb()
-            val grid = buildString {
-                append("dock colours (x every 24px, y every 12px):")
-                for (gy in nav.top.toInt()..nav.bottom.toInt() step 12) {
-                    append('\n')
-                    for (gx in nav.left.toInt()..nav.right.toInt() step 24) {
-                        val c = bitmap.getPixel(
-                            gx.coerceIn(0, bitmap.width - 1),
-                            gy.coerceIn(0, bitmap.height - 1),
-                        )
-                        append(String.format("%08X ", c))
-                    }
-                }
-            }
-            assertTrue(
-                "selected tab must be painted in the accent colour, got " +
-                    Integer.toHexString(pixel) + grid,
-                abs(android.graphics.Color.red(pixel) - android.graphics.Color.red(accent)) <= 6 &&
-                    abs(android.graphics.Color.green(pixel) - android.graphics.Color.green(accent)) <= 6 &&
-                    abs(android.graphics.Color.blue(pixel) - android.graphics.Color.blue(accent)) <= 6,
-            )
         } finally {
             activity.pause().stop().destroy()
         }
@@ -220,32 +159,23 @@ class EvoLayoutGeometryTest {
     @Test
     fun evoLayoutAndChromeContractsHold() {
         tokenGeometryAndNavigationLabelsAreNotTruncated()
-        darkChromeAndPermanentDock()
+        darkChromeIsOpaque()
         homeLayoutContractHoldsInDarkAndLightAtBothFontScales()
         habitsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         plannerLayoutContractHoldsInDarkAndLightAtBothFontScales()
         statsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         calendarAndCustomizeLayoutsHoldAtBothFontScales()
-        settingsAndTabBackReturnHomeWithPermanentDock()
+        settingsBackReturnsHome()
         zeroHabitStartHereCardRetiresAfterDisciplineTemplate()
     }
 
-    /** Back is Home-first, and the dock keeps its geometry on every destination. */
-    private fun settingsAndTabBackReturnHomeWithPermanentDock() {
+    /** Back is Home-first: Settings returns to Home, and Home stays Home. */
+    private fun settingsBackReturnsHome() {
         val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
         try {
             awaitGeometry("evo-header-action")
-            val preservedChrome = setOf(
-                "evo-bottom-nav",
-                "evo-nav-indicator",
-                "evo-nav-0",
-                "evo-nav-1",
-                "evo-nav-2",
-                "evo-nav-3",
-            )
-            val homeNav = EvoGeometry.require("evo-bottom-nav")
             val settings = EvoGeometry.require("evo-header-action")
-            EvoGeometry.reset(preserveIds = preservedChrome)
+            EvoGeometry.reset()
             tap(
                 activity.get(),
                 root,
@@ -253,52 +183,16 @@ class EvoLayoutGeometryTest {
                 (settings.top + settings.bottom) / 2f,
             )
             awaitGeometry("evo-settings-back")
-            assertStableDock(homeNav, "Settings")
 
             activity.get().runOnUiThread {
                 activity.get().onBackPressedDispatcher.onBackPressed()
             }
-            EvoGeometry.reset(preserveIds = preservedChrome)
+            EvoGeometry.reset()
             idle(12)
             awaitGeometry("home-greeting")
-            assertStableDock(homeNav, "Settings Back")
-
-            listOf(1 to "habits-top", 3 to "stats-top").forEach { (tab, marker) ->
-                val destination = EvoGeometry.require("evo-nav-$tab")
-                val x = (destination.left + destination.right) / 2f
-                val y = (destination.top + destination.bottom) / 2f
-                EvoGeometry.reset(preserveIds = preservedChrome)
-                tap(activity.get(), root, x, y)
-                awaitGeometry(marker)
-                activity.get().runOnUiThread {
-                    activity.get().onBackPressedDispatcher.onBackPressed()
-                }
-                EvoGeometry.reset(preserveIds = preservedChrome)
-                idle(12)
-                awaitGeometry("home-greeting")
-                assertStableDock(homeNav, "tab $tab Back")
-            }
         } finally {
             activity.pause().stop().destroy()
         }
-    }
-
-    private fun assertStableDock(
-        expected: EvoNodeBounds,
-        label: String,
-    ) {
-        val actual = EvoGeometry.require("evo-bottom-nav")
-        assertTrue(
-            "$label must keep the same dock geometry",
-            abs(actual.left - expected.left) <= 1f &&
-                abs(actual.top - expected.top) <= 1f &&
-                abs(actual.right - expected.right) <= 1f &&
-                abs(actual.bottom - expected.bottom) <= 1f,
-        )
-        assertTrue(
-            "$label dock must keep its inset page margin",
-            actual.left > 0.5f && actual.right < (currentRoot?.width ?: actual.right.toInt()) - 0.5f,
-        )
     }
 
     private fun calendarAndCustomizeLayoutsHoldAtBothFontScales() {
@@ -352,7 +246,6 @@ class EvoLayoutGeometryTest {
             val body = EvoGeometry.require("evo-content")
             assertTrue("body geometry should have area: $body", body.width > 0f && body.height > 0f)
             val top = EvoGeometry.require("evo-top-bar")
-            val nav = EvoGeometry.require("evo-bottom-nav")
             val content = EvoGeometry.require(contentNode)
             assertDp(56f, top.height, "$label top bar")
             when (label) {
@@ -408,23 +301,13 @@ class EvoLayoutGeometryTest {
                 "$label top bar must remain inside the 360dp window",
                 top.left >= -0.5f && top.right <= root.width + 0.5f,
             )
-            assertTrue(
-                "$label nav must remain inside the window",
-                nav.left >= -0.5f && nav.right <= root.width + 0.5f && nav.bottom <= root.height + 0.5f,
-            )
             scrollToEnd(activity.get(), root, endNode)
             awaitGeometry(endNode)
-            // Scrolling towards the end of a page hides the dock by design; one downward swipe
-            // brings it back, and only then is the end-of-content clearance measured.
-            revealDock(activity.get(), root)
-            idle(24)
-            val dock = EvoGeometry.require("evo-bottom-nav")
             val end = EvoGeometry.require(endNode)
-            val clearance = dock.top - end.bottom
             assertTrue(
-                "$label end content must stop at least 16dp above the dock " +
-                    "(clearance=${clearance / density}dp, end=$end, nav=$nav)",
-                clearance >= 16f * density - 1.5f,
+                "$label end content must stay inside the window " +
+                    "(end=$end, window=${root.width}x${root.height})",
+                end.bottom <= root.height + 0.5f && end.right <= root.width + 0.5f,
             )
         } finally {
             activity.pause().stop().destroy()
@@ -497,34 +380,6 @@ class EvoLayoutGeometryTest {
             up.recycle()
         }
         idle(12)
-    }
-
-    /** A downward swipe: the page scrolls back towards its start and the dock returns. */
-    private fun revealDock(activity: ComponentActivity, root: View) {
-        var time = android.os.SystemClock.uptimeMillis()
-        val x = root.width * 0.55f
-        activity.runOnUiThread {
-            val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, root.height * 0.3f, 0)
-            root.dispatchTouchEvent(down)
-            down.recycle()
-        }
-        idle(3)
-        repeat(8) { step ->
-            time += 16L
-            val y = root.height * (0.3f + 0.3f * (step + 1) / 8f)
-            activity.runOnUiThread {
-                val move = MotionEvent.obtain(time, time, MotionEvent.ACTION_MOVE, x, y, 0)
-                root.dispatchTouchEvent(move)
-                move.recycle()
-            }
-            idle(3)
-        }
-        time += 16L
-        activity.runOnUiThread {
-            val up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, root.height * 0.6f, 0)
-            root.dispatchTouchEvent(up)
-            up.recycle()
-        }
     }
 
     private fun scrollToEnd(activity: ComponentActivity, root: View, endNode: String) {

@@ -17,7 +17,7 @@ EXECUTING 2.0 me wahi local ledger hai ( habits, plan, insights, review ) plus:
 - Plan: time blocks ka drag-drop, focus sessions (15/25/45 min), routine progress card.
 - Debrief sheet (night reminder se khulta hai), comeback card, shareable week report, Glance home-screen widget.
 - Data: app lock screen se hatate hi re-lock, versioned backup/settings decode, koi network nahi.
-- Navigation: Settings-jaisa segmented bottom dock (inset, hairline border, solid accent pill); scroll-up par chhupta hai, scroll-down par wapas aata hai; selection pill draw phase me move hota hai.
+- Navigation: koi bottom navigation bar nahi (user decision 2026-12-12). Home root screen hai, Settings top bar se khulta hai, Back seedha Home par lauta deta hai.
 
 ## 2. Implementation summary (requirement-wise)
 
@@ -25,7 +25,7 @@ EXECUTING 2.0 me wahi local ledger hai ( habits, plan, insights, review ) plus:
 |----|--------|----------|
 | AUDIT-01 | IMPLEMENTED AND VERIFIED | `docs/EXECUTING-2.0-TRACKER.md`, tag `v2.0-baseline` |
 | DESIGN-01 | PARTIALLY VERIFIED | `EvoTokens.kt`, `ExecutingTokens.kt`; contrast/type tests; screen-level token audit baaki |
-| NAV-01 | NOT APPLICABLE | User decision: glass pill hata kar Settings-style segmented dock (`DockNavigation.kt`), scroll-up hide / scroll-down show |
+| NAV-01 | NOT APPLICABLE | User decision: bottom navigation poora hata diya gaya (`DockNavigation.kt` deleted) |
 | PERF-01 | PARTIALLY IMPLEMENTED | Draw-phase motion, drag me frame loop nahi; frame-budget tests nahi |
 | THEME-01 | IMPLEMENTED AND VERIFIED | 3 themes + 5 accents; legacy keys decode hote hain (`EvorezThemeTest.removedThemesDecodeOntoTheRemainingChoices`, `UiSettingsTest`) |
 | FONT-01 | IMPLEMENTED AND VERIFIED | `res/font/` (4 OFL families), Font Studio, `AppearanceTest` (3 styles, legacy keys normalize) |
