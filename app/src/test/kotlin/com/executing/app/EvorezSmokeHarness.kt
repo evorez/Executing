@@ -136,7 +136,10 @@ internal object EvorezSmokeHarness {
             assertTrue(
                 "$label should draw real text/accent content, not only a loading surface " +
                     "(contentFraction=$contentFraction, darkFraction=$darkFraction, " +
-                    "size=${bitmap.width}x${bitmap.height})",
+                    "size=${bitmap.width}x${bitmap.height}, column=" +
+                    (0 until bitmap.height step 40).joinToString(",") { y ->
+                        String.format("%08X", bitmap.getPixel(bitmap.width / 2, y))
+                    } + ")",
                 contentFraction > 0.004f,
             )
         } finally {
