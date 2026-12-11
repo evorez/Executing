@@ -269,10 +269,11 @@ class EvoLayoutGeometryTest {
             }
             idle(2)
             // Pressing anywhere on the bar takes the lens to the finger immediately.
+            val pressedCentre = EvoGeometry.metric("evo-nav-lens-center")
+            val expectedPress = startX - bar.left
             assertTrue(
-                "the lens must jump to the finger on press: " +
-                    "${EvoGeometry.metric("evo-nav-lens-center")} vs ${startX - bar.left}",
-                abs(EvoGeometry.metric("evo-nav-lens-center")!! - (startX - bar.left)) <= 1.5f,
+                "the lens must jump to the finger on press: $pressedCentre vs $expectedPress",
+                pressedCentre != null && abs(pressedCentre - expectedPress) <= 1.5f,
             )
             val pressedWidth = EvoGeometry.metric("evo-nav-lens-width")!!
             assertTrue(
@@ -293,9 +294,11 @@ class EvoLayoutGeometryTest {
                     )
                 }
                 idle(2)
+                val draggedCentre = EvoGeometry.metric("evo-nav-lens-center")
+                val expectedDrag = x - bar.left
                 assertTrue(
-                    "the lens must track the finger with no lag: step $step",
-                    abs(EvoGeometry.metric("evo-nav-lens-center")!! - (x - bar.left)) <= 2f,
+                    "the lens must track the finger with no lag: $draggedCentre vs $expectedDrag",
+                    draggedCentre != null && abs(draggedCentre - expectedDrag) <= 2f,
                 )
                 assertTrue(
                     "Home must stay on screen while the lens is being dragged",
@@ -315,15 +318,16 @@ class EvoLayoutGeometryTest {
                 EvoGeometry.bounds("home-greeting") == null,
             )
             val settled = EvoGeometry.require("evo-nav-1")
+            val settledCentre = EvoGeometry.metric("evo-nav-lens-center")
+            val expectedSettle = settled.left + settled.width / 2f - bar.left
             assertTrue(
-                "the lens must settle on the committed tab: " +
-                    "${EvoGeometry.metric("evo-nav-lens-center')} vs tab1",
-                abs(EvoGeometry.metric("evo-nav-lens-center")!! - (settled.left + settled.width / 2f - bar.left)) <= 1.5f,
+                "the lens must settle on the committed tab: $settledCentre vs $expectedSettle",
+                settledCentre != null && abs(settledCentre - expectedSettle) <= 1.5f,
             )
+            val settledWidth = EvoGeometry.metric("evo-nav-lens-width")
             assertTrue(
-                "the lens must return to resting size after release: " +
-                    "${EvoGeometry.metric("evo-nav-lens-width")}",
-                abs(EvoGeometry.metric("evo-nav-lens-width")!! - restWidth) <= 1f,
+                "the lens must return to resting size after release: $settledWidth vs $restWidth",
+                settledWidth != null && abs(settledWidth - restWidth) <= 1f,
             )
         } finally {
             activity.pause().stop().destroy()
