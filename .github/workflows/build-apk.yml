@@ -82,12 +82,18 @@ jobs:
           # 3. Nothing parsed: surface the build log tail so a dependency or Gradle failure
           #    is readable from the run annotations without downloading the log archive.
           if compile_errors == 0 and failures == 0 and os.path.exists('/tmp/build.log'):
-              tail = [
+              # GitHub caps annotations per step, so keep only the lines that explain a failure.
+              markers = re.compile(
+                  r'(?i)(what went wrong|failed|error|unresolved|could not|exception|cause:|'
+                  r'not found|incompatible|duplicate)'
+              )
+              lines = [
                   line.strip()
                   for line in open('/tmp/build.log', errors='ignore').read().splitlines()
                   if line.strip()
-              ][-80:]
-              for line in tail:
+              ]
+              interesting = [line for line in lines if markers.search(line)]
+              for line in (interesting[-12:] or lines[-12:]):
                   print(f"::error title=Build output::{line}")
 
           print(f"{compile_errors} compile error(s), {failures} failing test(s)")
