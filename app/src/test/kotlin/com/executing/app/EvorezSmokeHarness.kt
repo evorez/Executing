@@ -110,6 +110,11 @@ internal object EvorezSmokeHarness {
                 root.height.coerceAtLeast(1),
                 Bitmap.Config.ARGB_8888,
             )
+            // Compose may need one draw pass to flush the frame it just laid out; the first
+            // pass is discarded so the measured bitmap is the settled one.
+            root.draw(android.graphics.Canvas(bitmap))
+            root.invalidate()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
             root.draw(android.graphics.Canvas(bitmap))
             var darkPixels = 0
             var contentPixels = 0
