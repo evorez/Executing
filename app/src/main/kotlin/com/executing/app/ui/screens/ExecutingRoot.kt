@@ -237,7 +237,7 @@ fun ExecutingRoot(
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         modifier = Modifier.fillMaxSize(),
                         standalone = true,
-                        page = settingsPage,
+                        initialPage = settingsPage,
                         onPageChange = { settingsPage = it },
                     )
                 } else if (calendarOpen) {

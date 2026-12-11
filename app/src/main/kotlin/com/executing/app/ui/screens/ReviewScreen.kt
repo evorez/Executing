@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import com.executing.app.core.DateLedger
 import com.executing.app.core.GoalScope
+import com.executing.app.core.HabitStatus
 import com.executing.app.core.HomeMetrics
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
