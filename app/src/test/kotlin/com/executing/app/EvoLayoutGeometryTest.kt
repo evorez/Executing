@@ -109,9 +109,11 @@ class EvoLayoutGeometryTest {
         val lensWidth = EvoGeometry.metric("evo-nav-lens-width")
         assertTrue("lens center must be published", lensCenter != null)
         assertTrue("lens width must be published", lensWidth != null)
+        // The lens centre is bar-local, the tab bounds are window-local.
+        val tabZeroCentre = (tabs[0].left + tabs[0].right) / 2f - bar.left
         assertTrue(
-            "lens must rest on the selected tab: center=$lensCenter, tab0=${tabs[0]}",
-            abs(lensCenter!! - (tabs[0].left + tabs[0].right) / 2f) <= 1.5f,
+            "lens must rest on the selected tab: center=$lensCenter, tab0=$tabZeroCentre",
+            abs(lensCenter!! - tabZeroCentre) <= 1.5f,
         )
         assertTrue(
             "lens must be about one tab wide: width=$lensWidth, tab=${tabs[0].width}",
