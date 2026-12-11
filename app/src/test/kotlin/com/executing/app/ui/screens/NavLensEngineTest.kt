@@ -59,6 +59,15 @@ class NavLensEngineTest {
         val controller: NavLensController,
         val clock: TestFrameClock,
     ) {
+        /** The engine's own account, so a failure says why rather than only what. */
+        fun state(): String =
+            "phase=" + controller.phase +
+                " loops=" + controller.loopsStarted +
+                " writes=" + controller.frameWrites +
+                " dragFrames=" + controller.dragFrames +
+                " moveWrites=" + controller.moveWrites +
+                " lensX=" + controller.frame.centerX
+
         /** Pumps vsync frames until the engine reports it is idle, and returns how many it took. */
         fun settle(maxFrames: Int = 600): Int {
             var frames = 0
@@ -175,7 +184,11 @@ class NavLensEngineTest {
         controller.release(metrics, centre(1), reducedMotion = false)
 
         val frames = settle()
-        assertEquals("the lens must land exactly on the tab", centre(1), controller.frame.centerX)
+        assertEquals(
+            "the lens must land exactly on the tab (" + state() + " frames=" + frames + ")",
+            centre(1),
+            controller.frame.centerX,
+        )
         assertEquals("the loop must stop once the lens has landed", LensPhase.Idle, controller.phase)
         assertTrue("a settle should take a handful of frames, not $frames", frames in 4..90)
 
@@ -191,7 +204,7 @@ class NavLensEngineTest {
         // Let the glide get part of the way, then take the lens back with a drag.
         repeat(4) { clock.tick() }
         val mid = controller.frame.centerX
-        assertTrue("the glide should be under way", mid > centre(0) + 1f)
+        assertTrue("the glide should be under way (" + state() + " mid=" + mid + ")", mid > centre(0) + 1f)
 
         controller.dragStart(metrics, centre(1), time, reducedMotion = false)
         assertEquals("a new gesture owns the lens at once", centre(1), controller.frame.centerX)
