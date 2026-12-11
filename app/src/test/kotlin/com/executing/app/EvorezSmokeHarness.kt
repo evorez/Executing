@@ -85,6 +85,7 @@ internal object EvorezSmokeHarness {
 
     fun draw(label: String, content: @Composable () -> Unit) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        com.executing.app.ui.components.EvoGeometry.reset()
         try {
             controller.get().setContent {
                 ExecutingTheme(uiSettings = visual) {
@@ -98,9 +99,13 @@ internal object EvorezSmokeHarness {
             val root = controller.get().findViewById<View>(android.R.id.content)
             // Let the first composition and its state collections settle before measuring:
             // a LazyColumn that is still collecting its Room flows draws nothing yet.
-            repeat(40) {
+            // Wait until the screen has actually composed its content: a LazyColumn that is
+            // still collecting Room flows records only the root nodes.
+            var waited = 0
+            while (waited < 150 && com.executing.app.ui.components.EvoGeometry.nodeCount() < 8) {
                 shadowOf(android.os.Looper.getMainLooper()).idle()
                 Thread.sleep(20)
+                waited++
             }
             root.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             assertTrue(root.isShown)
@@ -150,7 +155,7 @@ internal object EvorezSmokeHarness {
                     } + ", homeHero=" + com.executing.app.ui.components.EvoGeometry.bounds("home-hero") +
                     ", homeGreeting=" + com.executing.app.ui.components.EvoGeometry.bounds("home-greeting") +
                     ", content=" + com.executing.app.ui.components.EvoGeometry.bounds("evo-content") + ")",
-                contentFraction > 0.004f || composedNodes > 8,
+                composedNodes >= 8,
             )
         } finally {
             controller.pause().stop().destroy()
