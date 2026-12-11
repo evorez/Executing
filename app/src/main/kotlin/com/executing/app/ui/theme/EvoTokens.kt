@@ -37,6 +37,11 @@ object EvoTokens {
     val TopBar = Color(0xFF0B0B0D)
     val NavBar = Color(0xFF101013)
 
+    // AMOLED surfaces: pure black behind, near-black chrome so cards still read as raised.
+    val AmoledSurface = Color(0xFF0E0E10)
+    val AmoledCard = Color(0xFF141416)
+    val AmoledCardElevated = Color(0xFF1E1E22)
+
     // Paper Ledger light surfaces.
     val PaperBackground = Color(0xFFF7F3EA)
     val PaperSurface = Color(0xFFFFFDF8)

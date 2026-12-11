@@ -1,5 +1,6 @@
 package com.executing.app
 
+import com.executing.app.core.AccentPresets
 import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.BackupCodec
@@ -56,9 +57,9 @@ class BackupRoundTripTest {
                 nightMinute = 15,
                 defaultWeeklyCountersJson = WeeklyMetrics.encode(listOf(WeeklyCounter("videos", "Videos", "4"))),
                 uiSettings = UiSettings(
-                    theme = UiTheme.GRAPHITE,
-                    accentArgb = 0xFF4C8DFF,
-                    fontFamily = AppFontStyle.TECH_MONO,
+                    theme = UiTheme.AMOLED,
+                    accentArgb = AccentPresets.featured[3].second,
+                    fontFamily = AppFontStyle.EDITORIAL,
                     fontScale = 1.1f,
                 ),
             ),

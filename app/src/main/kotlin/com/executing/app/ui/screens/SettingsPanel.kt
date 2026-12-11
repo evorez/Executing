@@ -87,7 +87,6 @@ internal enum class SettingsPage(val title: String) {
     FONT_STUDIO("Font Studio"),
     TEXT("Text size"),
     LAYOUT("Home & Layout"),
-    NAVIGATION("Motion"),
     TRACKER("Tracker defaults"),
     REMINDERS("Local reminders"),
     PRIVACY("Privacy & Security"),
@@ -267,12 +266,6 @@ fun SettingsPanel(
                     color = tokens.textMuted,
                 )
             }
-            SettingsPage.NAVIGATION -> SettingsDetailCard {
-                MotionContent(
-                    ui = ui,
-                    onUpdate = { next -> updateUi { next } },
-                )
-            }
             SettingsPage.TRACKER -> SettingsDetailCard {
                 TrackerDefaultsContent(
                     settings = settings,
@@ -385,14 +378,14 @@ private fun SettingsRoot(
         SettingsNavigationRow(
             icon = LucideIcons.Palette,
             title = "Appearance & Themes",
-            subtitle = "${UiTheme.label(ui.theme)} · Red",
+            subtitle = "${UiTheme.label(ui.theme)} · ${AccentPresets.nameFor(ui.accentArgb) ?: "Crimson"}",
             onClick = { onOpen(SettingsPage.APPEARANCE) },
         )
         SettingsRowDivider()
         SettingsNavigationRow(
             icon = LucideIcons.Type,
             title = "Font Studio",
-            subtitle = "${AppFontStyle.shortLabel(ui.fontFamily)} · 5 bundled families",
+            subtitle = "${AppFontStyle.shortLabel(ui.fontFamily)} · 3 bundled families",
             onClick = { onOpen(SettingsPage.FONT_STUDIO) },
         )
         SettingsRowDivider()
@@ -413,15 +406,8 @@ private fun SettingsRoot(
         SettingsNavigationRow(
             icon = LucideIcons.Monitor,
             title = "Home & Layout",
-            subtitle = "Floating tabs · " + if (settings.spreadMode) "Two-page spread" else "Single page",
+            subtitle = "Dock tabs · " + if (settings.spreadMode) "Two-page spread" else "Single page",
             onClick = { onOpen(SettingsPage.LAYOUT) },
-        )
-        SettingsRowDivider()
-        SettingsNavigationRow(
-            icon = LucideIcons.Sparkles,
-            title = "Motion",
-            subtitle = if (ui.reduceMotion) "Reduced motion" else "Full motion",
-            onClick = { onOpen(SettingsPage.NAVIGATION) },
         )
     }
 
@@ -468,7 +454,7 @@ private fun SettingsRoot(
 }
 
 /**
- * FONT-01: a live specimen for the five bundled families. The preview reads the same
+ * FONT-01: a live specimen for the three bundled families. The preview reads the same
  * CompositionLocals every screen reads, so what it shows is exactly what the app renders.
  */
 @Composable
@@ -519,38 +505,22 @@ private fun FontStudioContent(
     }
     Spacer(Modifier.height(12.dp))
     Text(
-        "All five families ship inside the APK under the SIL Open Font License 1.1. " +
+        "All three families ship inside the APK under the SIL Open Font License 1.1. " +
             "Nothing is downloaded, and the choice is saved on this device.",
         style = MaterialTheme.typography.bodySmall,
         color = tokens.textMuted,
     )
 }
 
-/** THEME-01: the five 2.0 accents plus the classic swatches older installs may still use. */
+/** THEME-01: exactly five accents, offered on every theme. */
 @Composable
 private fun AccentPicker(
     ui: UiSettings,
     onUpdate: (UiSettings) -> Unit,
 ) {
-    val tokens = LocalExecutingTokens.current
     SettingsLabel("Accent")
-    if (ui.theme == UiTheme.EVOREZ_DARK) {
-        Text(
-            "Evorez Dark keeps its signature red. Pick another theme to use an accent.",
-            style = MaterialTheme.typography.bodySmall,
-            color = tokens.textMuted,
-        )
-        Spacer(Modifier.height(8.dp))
-    }
     AccentSwatchRow(
         accents = AccentPresets.featured,
-        selectedArgb = ui.accentArgb,
-        onSelect = { argb -> onUpdate(ui.copy(accentArgb = argb)) },
-    )
-    Spacer(Modifier.height(14.dp))
-    SettingsLabel("Classic accents")
-    AccentSwatchRow(
-        accents = AccentPresets.classic,
         selectedArgb = ui.accentArgb,
         onSelect = { argb -> onUpdate(ui.copy(accentArgb = argb)) },
     )
@@ -667,27 +637,6 @@ private fun HomeLayoutContent(
             )
         }
     }
-}
-
-/** Motion: the app-level reduced-motion switch, on top of the system setting. */
-@Composable
-private fun MotionContent(
-    ui: UiSettings,
-    onUpdate: (UiSettings) -> Unit,
-) {
-    val tokens = LocalExecutingTokens.current
-    SettingsSwitchRow(
-        title = "Reduce motion",
-        subtitle = "Minimise non-essential animation, on top of the system setting.",
-        checked = ui.reduceMotion,
-        onCheckedChange = { enabled -> onUpdate(ui.copy(reduceMotion = enabled)) },
-    )
-    Spacer(Modifier.height(10.dp))
-    Text(
-        "The bottom capsule still moves the highlight between tabs; it simply snaps instead of gliding.",
-        style = MaterialTheme.typography.bodySmall,
-        color = tokens.textMuted,
-    )
 }
 
 @Composable
@@ -1111,7 +1060,7 @@ private fun AboutContent(
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "Type: Space Grotesk, Inter, Patrick Hand, Source Serif 4, IBM Plex Mono and Manrope " +
+            "Type: Space Grotesk, Inter, Patrick Hand and Source Serif 4 " +
                 "(SIL Open Font License 1.1); Lucide icons (ISC).",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted,

@@ -23,9 +23,9 @@ class UiSettingsTest {
     @Test
     fun versionedVisualSettingsRoundTripWithoutTouchingHabitSchema() {
         val original = UiSettings(
-            theme = UiTheme.GRAPHITE,
-            accentArgb = 0xFF4C8DFF,
-            fontFamily = AppFontStyle.TECH_MONO,
+            theme = UiTheme.AMOLED,
+            accentArgb = AccentPresets.featured[2].second,
+            fontFamily = AppFontStyle.NOTEBOOK,
             fontScale = 1.1f,
         )
         val restored = LedgerJson.decodeFromString<UiSettings>(LedgerJson.encodeToString(original))
@@ -60,7 +60,7 @@ class UiSettingsTest {
     fun backupCarriesOptionalVisualSettingsAndOlderBackupsRemainValid() {
         val settings = SettingsSnapshot(
             uiSettings = UiSettings(
-                theme = UiTheme.MIDNIGHT,
+                theme = UiTheme.AMOLED,
                 accentArgb = AccentPresets.all[2].second,
             ),
         )
@@ -77,7 +77,7 @@ class UiSettingsTest {
     fun everyThemeAndAccentKeepsAccessibleTokenContrast() {
         UiTheme.choices.forEach { theme ->
             AccentPresets.all.forEach { (_, accent) ->
-                val dark = theme != UiTheme.LIGHT
+                val dark = theme != UiTheme.PAPER_LEDGER
                 val tokens = resolveExecutingTokens(
                     UiSettings(theme = theme, accentArgb = accent),
                     systemDark = dark,
@@ -124,9 +124,9 @@ class UiSettingsTest {
         // A v1 blob has no glass/haptics/motion/refresh fields; defaults must fill in.
         val legacy = """{"schemaVersion":1,"theme":"LIGHT","accentArgb":4283693354,"fontFamily":"SERIF","fontScale":1.0,"homeWidgetOrder":"score","homeHiddenWidgets":""}"""
         val decoded = com.executing.app.core.LedgerJson.decodeFromString<UiSettings>(legacy)
-        assertEquals(UiTheme.LIGHT, decoded.theme)
+        assertEquals(UiTheme.PAPER_LEDGER, decoded.theme)
         assertEquals("score", decoded.homeWidgetOrder)
-        assertFalse(decoded.reduceMotion)
+        assertFalse(decoded.schemaVersion > UiSettings.SCHEMA_VERSION)
         // The next write stamps the current schema version.
         val stamped = decoded.copy(schemaVersion = UiSettings.SCHEMA_VERSION)
         assertEquals(UiSettings.SCHEMA_VERSION, stamped.schemaVersion)

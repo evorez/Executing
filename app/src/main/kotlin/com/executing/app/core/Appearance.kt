@@ -5,41 +5,35 @@ object AppFontStyle {
     const val MODERN = "MODERN"
     const val NOTEBOOK = "NOTEBOOK"
     const val EDITORIAL = "EDITORIAL"
-    const val TERMINAL = "TERMINAL"
-    const val NEO = "NEO"
 
-    // Legacy keys from older backups; each maps onto one of the five 2.0 styles.
+    // Keys of styles that are no longer offered; each resolves to a shipped style below.
     const val SYSTEM = "SYSTEM"
     const val SERIF = "SERIF"
     const val SCRIPT = "SCRIPT"
+    const val TERMINAL = "TERMINAL"
+    const val NEO = "NEO"
     const val TECH_MONO = "MONO"
 
-    val choices = listOf(MODERN, NOTEBOOK, EDITORIAL, TERMINAL, NEO)
+    val choices = listOf(MODERN, NOTEBOOK, EDITORIAL)
 
-    /** Old backups keep working: every legacy key resolves to a shipped style. */
+    /** Old backups keep working: every removed or legacy key resolves to a shipped style. */
     fun normalize(value: String): String = when (value) {
         NOTEBOOK, SCRIPT -> NOTEBOOK
         EDITORIAL, SERIF -> EDITORIAL
-        TERMINAL, TECH_MONO -> TERMINAL
-        NEO -> NEO
         else -> MODERN
     }
 
     fun label(value: String): String = when (normalize(value)) {
         NOTEBOOK -> "Notebook · Patrick Hand"
-        EDITORIAL -> "Editorial · Source Serif 4"
-        TERMINAL -> "Terminal · IBM Plex Mono"
-        NEO -> "Neo · Manrope"
-        else -> "Modern · Space Grotesk"
+        EDITORIAL -> "Serif · Source Serif 4"
+        else -> "Default · Space Grotesk"
     }
 
     /** Short name for chips and the settings row subtitle. */
     fun shortLabel(value: String): String = when (normalize(value)) {
         NOTEBOOK -> "Notebook"
-        EDITORIAL -> "Editorial"
-        TERMINAL -> "Terminal"
-        NEO -> "Neo"
-        else -> "Modern"
+        EDITORIAL -> "Serif"
+        else -> "Default"
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.executing.app.core.AppFontStyle
+import com.executing.app.core.AccentPresets
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.LedgerJson
 import com.executing.app.core.ThemeMode
@@ -96,10 +97,11 @@ class UiSettingsRepository(
             } else {
                 val legacy = legacySettings.current()
                 UiSettings(
+                    // Every legacy ThemeMode except System was dark or Paper; both survive.
                     theme = when (legacy.themeMode) {
-                        ThemeMode.MIDNIGHT -> UiTheme.MIDNIGHT
                         ThemeMode.SYSTEM -> UiTheme.AUTO
-                        else -> UiTheme.LIGHT
+                        ThemeMode.PAPER -> UiTheme.PAPER_LEDGER
+                        else -> UiTheme.AMOLED
                     },
                     fontFamily = legacy.fontStyle,
                     fontScale = when (legacy.textSize) {
@@ -116,7 +118,7 @@ class UiSettingsRepository(
     private suspend fun syncLegacyAppearance(settings: UiSettings) {
         legacySettings.setThemeMode(
             when (settings.theme) {
-                UiTheme.LIGHT -> ThemeMode.PAPER
+                UiTheme.PAPER_LEDGER -> ThemeMode.PAPER
                 UiTheme.AUTO -> ThemeMode.SYSTEM
                 else -> ThemeMode.MIDNIGHT
             },
@@ -137,6 +139,16 @@ class UiSettingsRepository(
             .getOrDefault(UiSettings())
             .let { decoded ->
                 if (decoded.schemaVersion > UiSettings.SCHEMA_VERSION) UiSettings() else decoded
+            }
+            // Stored values from older builds are decoded onto the choices this build offers:
+            // a removed theme becomes AMOLED and a removed accent snaps to the nearest of the
+            // five. Nothing is written back until the user saves, so the stored bytes survive.
+            .let { decoded ->
+                decoded.copy(
+                    theme = UiTheme.normalize(decoded.theme),
+                    accentArgb = AccentPresets.nearest(decoded.accentArgb),
+                    fontFamily = AppFontStyle.normalize(decoded.fontFamily),
+                )
             }
     }
 }

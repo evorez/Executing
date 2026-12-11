@@ -46,7 +46,8 @@ class UiSettingsRepositoryTest {
 
         val migrated = repository.settings.first()
 
-        assertEquals(UiTheme.MIDNIGHT, migrated.theme)
+        // Midnight was removed; a dark choice survives as AMOLED.
+        assertEquals(UiTheme.AMOLED, migrated.theme)
         assertEquals(AppFontStyle.SERIF, migrated.fontFamily)
         assertEquals(AppTextSize.factor(AppTextSize.LARGE), migrated.fontScale)
         assertEquals(UiSettings.SCHEMA_VERSION, migrated.schemaVersion)
@@ -69,7 +70,7 @@ class UiSettingsRepositoryTest {
     @Test
     fun freshInstallUsesCleanEvorezDefaults() = runBlocking {
         val initial = repository.settings.first()
-        assertEquals(UiTheme.EVOREZ_DARK, initial.theme)
+        assertEquals(UiTheme.AMOLED, initial.theme)
         assertEquals(1f, initial.fontScale)
         assertEquals(AppFontStyle.MODERN, initial.fontFamily)
     }

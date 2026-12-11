@@ -9,14 +9,14 @@ Har status aur claim neeche evidence ke saath hai. Jahan evidence nahi hai, waha
 
 EXECUTING 2.0 me wahi local ledger hai ( habits, plan, insights, review ) plus:
 
-- 4 themes (Evorez Dark, Obsidian AMOLED, Paper Ledger, System) aur 5 spec accents (Crimson default), legacy Midnight/Graphite aur 13 classic accents saved preferences ke liye rakhe gaye.
-- 5 font styles (Modern, Notebook, Editorial, Terminal, Neo) + Font Studio; OFL font files APK me bundled.
+- 3 themes (AMOLED, Paper, System) aur 5 accents (bright red, green, blue, golden, purple). Purane themes/accents ab decode hote hain: hataaya hua dark theme AMOLED ban jaata hai, hataaya hua accent paanch me se sabse paas wale par; kuch bhi rewrite nahi hota jab tak user save na kare.
+- 3 font styles (Default, Notebook, Serif) + Font Studio; OFL font files APK me bundled (Space Grotesk, Inter, Patrick Hand, Source Serif 4).
 - Home dashboard: widgets ko reorder/hide karna, Top 3, Week Focus, Week Rings, Heatmap, Insights, Intention.
 - Habits: SKIPPED state (neutral), Habit Detail (heatmap, streaks), discipline day model (80% rule).
 - Plan: time blocks ka drag-drop, focus sessions (15/25/45 min), routine progress card.
 - Debrief sheet (night reminder se khulta hai), comeback card, shareable week report, Glance home-screen widget.
 - Data: app lock screen se hatate hi re-lock, versioned backup/settings decode, koi network nahi.
-- Navigation: opaque full-width bottom dock (user decision); selection pill draw phase me move hota hai.
+- Navigation: Settings-jaisa segmented bottom dock (inset, hairline border, solid accent pill); scroll-up par chhupta hai, scroll-down par wapas aata hai; selection pill draw phase me move hota hai.
 
 ## 2. Implementation summary (requirement-wise)
 
@@ -24,10 +24,10 @@ EXECUTING 2.0 me wahi local ledger hai ( habits, plan, insights, review ) plus:
 |----|--------|----------|
 | AUDIT-01 | IMPLEMENTED AND VERIFIED | `docs/EXECUTING-2.0-TRACKER.md`, tag `v2.0-baseline` |
 | DESIGN-01 | PARTIALLY VERIFIED | `EvoTokens.kt`, `ExecutingTokens.kt`; contrast/type tests; screen-level token audit baaki |
-| NAV-01 | NOT APPLICABLE | User decision: glass pill hata kar opaque dock (`DockNavigation.kt`) |
+| NAV-01 | NOT APPLICABLE | User decision: glass pill hata kar Settings-style segmented dock (`DockNavigation.kt`), scroll-up hide / scroll-down show |
 | PERF-01 | PARTIALLY IMPLEMENTED | Draw-phase motion, drag me frame loop nahi; frame-budget tests nahi |
-| THEME-01 | IMPLEMENTED AND VERIFIED | `EvorezThemeTest`, `UiSettingsTest` (har theme x accent >= 4.5:1) |
-| FONT-01 | IMPLEMENTED AND VERIFIED | `res/font/` (7 OFL files), Font Studio, family/round-trip tests |
+| THEME-01 | IMPLEMENTED AND VERIFIED | 3 themes + 5 accents; legacy keys decode hote hain (`EvorezThemeTest.removedThemesDecodeOntoTheRemainingChoices`, `UiSettingsTest`) |
+| FONT-01 | IMPLEMENTED AND VERIFIED | `res/font/` (4 OFL families), Font Studio, `AppearanceTest` (3 styles, legacy keys normalize) |
 | HOME-01 | PARTIALLY VERIFIED | `HomeMetricsTest`, `UiSettingsTest`; device par reorder drag baaki |
 | HABIT-01 | PARTIALLY VERIFIED | `HabitStatsTest`, `Phase4LogicTest`; detail screen device par baaki |
 | ROUTINE-01 | PARTIALLY IMPLEMENTED | Template save/apply/delete + `RoutineProgressCard`; routine-building flow nahi |

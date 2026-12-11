@@ -1,6 +1,7 @@
 package com.executing.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -387,8 +390,9 @@ internal class NavController(private val scope: CoroutineScope) {
 }
 
 /**
- * The opaque bottom dock: a full-width bar with a hairline on top. [selected] is the selected
- * tab, or null while a non-tab destination (Settings) is open.
+ * The opaque bottom dock, styled exactly like the Settings segmented control: a full-width
+ * surface with an inset, hairline-bordered container whose selected tab is a solid accent
+ * pill. [selected] is the selected tab, or null while a non-tab destination (Settings) is open.
  */
 @Composable
 internal fun DockNavigation(
@@ -405,23 +409,22 @@ internal fun DockNavigation(
     val count = destinations.size.coerceAtLeast(1)
     val highlight = selected != null
     val safeSelected = (selected ?: 0).coerceIn(0, count - 1)
+    val shape = RoundedCornerShape(EvoTokens.ControlRadius)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(tokens.surface)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(tokens.hairline),
-        )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(EvoTokens.BottomNavHeight)
+                .clip(shape)
+                .background(tokens.surface, shape)
+                .border(1.dp, tokens.hairline, shape)
                 .evoGeometry("evo-bottom-nav")
                 .semantics { contentDescription = "Primary navigation" },
         ) {
@@ -446,8 +449,8 @@ internal fun DockNavigation(
             SelectionPill(
                 controller = controller,
                 metrics = metrics,
-                fillColor = tokens.cardElevated,
-                edgeColor = tokens.hairline,
+                fillColor = tokens.accent,
+                edgeColor = tokens.accent,
             )
 
             // 2. Icons and labels are the front-most layer of the dock.
@@ -459,7 +462,7 @@ internal fun DockNavigation(
                 controller = controller,
                 metrics = metrics,
                 reducedMotion = reducedMotion,
-                textColor = tokens.textPrimary,
+                textColor = tokens.onAccent,
                 mutedColor = tokens.textSecondary,
                 onSelect = onSelect,
             )

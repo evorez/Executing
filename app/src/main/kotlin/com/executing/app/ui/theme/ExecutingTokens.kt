@@ -77,78 +77,48 @@ fun resolveExecutingTokens(
     settings: UiSettings,
     systemDark: Boolean,
 ): ExecutingTokens {
-    val dark = when (settings.theme) {
-        UiTheme.LIGHT -> false
+    // Only AMOLED, Paper and System exist. Anything else stored by an older build was a dark
+    // theme, so it resolves to AMOLED rather than to a theme that no longer renders.
+    val theme = UiTheme.normalize(settings.theme)
+    val dark = when (theme) {
+        UiTheme.PAPER_LEDGER -> false
         UiTheme.AUTO -> systemDark
         else -> true
     }
-    val evorezDark = settings.theme == UiTheme.EVOREZ_DARK || (settings.theme == UiTheme.AUTO && dark)
-    val paper = settings.theme == UiTheme.LIGHT || (settings.theme == UiTheme.AUTO && !dark)
-    val background = when {
-        evorezDark -> EvoTokens.Background
-        paper -> EvoTokens.PaperBackground
-        settings.theme == UiTheme.MIDNIGHT -> Color(0xFF05070A)
-        settings.theme == UiTheme.GRAPHITE -> Color(0xFF111418)
-        settings.theme == UiTheme.AUTO -> EvoTokens.PaperBackground
-        else -> Color(0xFF000000)
-    }
-    val accent = when {
-        // EVOREZ DARK and Paper Ledger are fixed-red identities. A saved
-        // legacy accent must not leak cyan/blue into the redesigned chrome.
-        evorezDark -> EvoTokens.AccentFill
-        paper -> EvoTokens.AccentFill.darkenedForContrast(background)
-        else -> Color(settings.accentArgb).let { base ->
-            if (dark) base else base.darkenedForContrast(background)
-        }
-    }
-    val accentText = when {
-        evorezDark -> EvoTokens.AccentText
-        paper -> EvoTokens.AccentFill.darkenedForContrast(background)
-        // Legacy dark themes keep their saved accent; the text tone is lifted until it clears
-        // 4.5:1 on that theme's background (ACCESS-01).
-        else -> accent.readableOn(background)
-    }
-    val surface = when {
-        evorezDark -> EvoTokens.Surface
-        paper -> EvoTokens.PaperSurface
-        !dark -> Color(0xFFFFFFFF)
-        settings.theme == UiTheme.GRAPHITE -> Color(0xFF191D22)
-        settings.theme == UiTheme.MIDNIGHT -> Color(0xFF0B1016)
-        else -> Color(0xFF07090C)
-    }
-    val textPrimary = if (evorezDark) EvoTokens.TextPrimary else if (paper) EvoTokens.PaperText else if (dark) Color(0xFFF4F7F5) else Color(0xFF121715)
-    val textSecondary = if (evorezDark) EvoTokens.TextSecondary else if (paper) EvoTokens.PaperTextSecondary else if (dark) Color(0xFFB1BAB5) else Color(0xFF4F5B55)
-    val textMuted = if (evorezDark) EvoTokens.TextSecondary else if (paper) EvoTokens.PaperTextSecondary else if (dark) Color(0xFF929C96) else Color(0xFF647069)
-    val success = if (evorezDark) EvoTokens.Success else if (dark) Color(0xFF63E6A7) else Color(0xFF087A4B)
-    val danger = if (evorezDark) EvoTokens.Miss else if (dark) Color(0xFFFF8B8B) else Color(0xFFB42318)
-    val warning = if (dark) Color(0xFFFFC766) else Color(0xFF9A5B00)
-    val info = if (dark) EvoTokens.AccentText else Color(0xFFB42318)
+    val paper = !dark
+    val background = if (paper) EvoTokens.PaperBackground else Color.Black
+    val surface = if (paper) EvoTokens.PaperSurface else EvoTokens.AmoledSurface
+    // The five accents are the identity on every theme; each one is only shifted as far as it
+    // needs to clear 4.5:1 for text on this background (ACCESS-01).
+    val savedAccent = Color(settings.accentArgb)
+    val accent = if (paper) savedAccent.darkenedForContrast(background) else savedAccent
+    val accentText = if (paper) accent else savedAccent.lightenedForContrast(background)
+    val textPrimary = if (paper) EvoTokens.PaperText else Color(0xFFF4F7F5)
+    val textSecondary = if (paper) EvoTokens.PaperTextSecondary else Color(0xFFB1BAB5)
+    val textMuted = if (paper) EvoTokens.PaperTextSecondary else Color(0xFF929C96)
+    val success = if (paper) Color(0xFF087A4B) else Color(0xFF63E6A7)
+    val danger = if (paper) Color(0xFFB42318) else Color(0xFFFF8B8B)
+    val warning = if (paper) Color(0xFF9A5B00) else Color(0xFFFFC766)
     return ExecutingTokens(
         isDark = dark,
-        theme = settings.theme,
+        theme = theme,
         accent = accent,
         accentText = accentText,
-        // ACCESS-01: pick the label colour by measured contrast, not a luminance guess, so
-        // mid-tone accents (Evorez Red on black) still clear 4.5:1.
-        onAccent = if (evorezDark) {
-            Color.White
-        } else {
-            onAccentTextFor(accent)
-        },
+        onAccent = onAccentTextFor(accent),
         background = background,
         surface = surface,
-        card = if (evorezDark) EvoTokens.Card else if (paper) EvoTokens.PaperCard else surface,
-        cardElevated = if (evorezDark) EvoTokens.CardElevated else if (paper) EvoTokens.PaperCardElevated else surface,
-        hairline = if (evorezDark) EvoTokens.Hairline else if (paper) EvoTokens.PaperHairline else if (dark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.09f),
+        card = if (paper) EvoTokens.PaperCard else EvoTokens.AmoledCard,
+        cardElevated = if (paper) EvoTokens.PaperCardElevated else EvoTokens.AmoledCardElevated,
+        hairline = if (paper) EvoTokens.PaperHairline else Color.White.copy(alpha = 0.11f),
         textPrimary = textPrimary,
         textSecondary = textSecondary,
         textMuted = textMuted,
         success = success,
         danger = danger,
         warning = warning,
-        info = info,
+        info = accentText,
         aura = accentText,
-        radii = if (evorezDark) RadiusTokens(small = 12.dp, medium = 16.dp, large = 16.dp) else RadiusTokens(),
+        radii = RadiusTokens(small = 12.dp, medium = 16.dp, large = 16.dp),
         fontScale = com.executing.app.core.AppTextSize.clampScale(settings.fontScale),
     )
 }
@@ -221,8 +191,8 @@ private fun Color.darkenedForContrast(background: Color): Color {
 
 fun ExecutingTokens.toLedgerPalette(): LedgerPalette {
     val dark = isDark
-    val evorez = theme == UiTheme.EVOREZ_DARK || (theme == UiTheme.AUTO && dark)
-    val paper = theme == UiTheme.LIGHT || (theme == UiTheme.AUTO && !dark)
+    val paper = !dark
+    val evorez = dark
     return LedgerPalette(
         background = background,
         surface = surface,

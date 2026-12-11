@@ -6,82 +6,82 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UiSettings(
     val schemaVersion: Int = SCHEMA_VERSION,
-    val theme: String = UiTheme.EVOREZ_DARK,
-    /** Crimson is the 2.0 default accent for new installs; saved values are never rewritten. */
+    /** AMOLED is the dark theme, Paper Ledger the light one, System follows the OS. */
+    val theme: String = UiTheme.AMOLED,
+    /** Crimson is the default accent; saved values are never rewritten unless they were removed. */
     val accentArgb: Long = AccentPresets.DEFAULT,
     val fontFamily: String = AppFontStyle.MODERN,
     val fontScale: Float = 1.0f,
     /** Home layout is visual preference only; order/hide keys never touch habit data. */
     val homeWidgetOrder: String = HomeWidgets.DEFAULT_ORDER.joinToString(","),
     val homeHiddenWidgets: String = "",
-    /** Motion: app-level reduced motion, on top of the system setting. */
-    val reduceMotion: Boolean = false,
 ) {
     companion object {
         const val SCHEMA_VERSION = 2
     }
 }
 
+/** The three themes: AMOLED (dark), Paper Ledger (light) and System. */
 object UiTheme {
-    const val EVOREZ_DARK = "EVOREZ_DARK"
-    /** Obsidian AMOLED: true black surfaces for OLED panels. Legacy key kept for saved prefs. */
-    const val OBSIDIAN = "AMOLED"
     const val AMOLED = "AMOLED"
-    const val MIDNIGHT = "MIDNIGHT"
-    const val GRAPHITE = "GRAPHITE"
-    const val LIGHT = "LIGHT"
-    const val PAPER_LEDGER = LIGHT
+    const val PAPER_LEDGER = "LIGHT"
     const val AUTO = "AUTO"
 
-    /** The four 2.0 themes; saved legacy themes still render and stay selectable. */
-    val choices = listOf(EVOREZ_DARK, OBSIDIAN, PAPER_LEDGER, AUTO)
-    val legacyChoices = listOf(MIDNIGHT, GRAPHITE)
+    /** Older name for the light theme; the stored key is still "LIGHT". */
+    const val LIGHT = PAPER_LEDGER
 
-    fun choicesFor(current: String): List<String> =
-        if (current in choices) choices else choices + current
+    // Keys older installs may still have stored. They are never offered, but they keep decoding.
+    const val EVOREZ_DARK = "EVOREZ_DARK"
+    const val MIDNIGHT = "MIDNIGHT"
+    const val GRAPHITE = "GRAPHITE"
 
-    fun label(value: String): String = when (value) {
-        EVOREZ_DARK -> "Evorez Dark"
-        AMOLED -> "Obsidian AMOLED"
-        MIDNIGHT -> "Midnight"
-        GRAPHITE -> "Graphite"
-        LIGHT -> "Paper Ledger"
-        AUTO -> "System"
-        else -> "AMOLED Black"
+    val choices = listOf(AMOLED, PAPER_LEDGER, AUTO)
+
+    fun choicesFor(current: String): List<String> = choices
+
+    fun label(value: String): String = when (normalize(value)) {
+        AMOLED -> "AMOLED · Dark"
+        PAPER_LEDGER -> "Paper · Light"
+        else -> "System"
+    }
+
+    /**
+     * Themes that are no longer offered (Evorez Dark, Midnight, Graphite) were all dark, so a
+     * saved value resolves to AMOLED instead of failing to render. Nothing stored is rewritten
+     * until the user next saves a setting.
+     */
+    fun normalize(value: String): String = when (value) {
+        PAPER_LEDGER, AUTO -> value
+        else -> AMOLED
     }
 }
 
+/** The five accents: bright red, green, blue, golden and purple. Crimson is the default. */
 object AccentPresets {
-    /** The five 2.0 accents from the product spec. Crimson is the new-install default. */
     val featured = listOf(
-        "Sapphire" to 0xFF659BFF,
-        "Amethyst" to 0xFFB292FF,
         "Crimson" to 0xFFF34C55,
         "Emerald" to 0xFF42D6A0,
-        "Golden" to 0xFFE8C16D,
-    )
-
-    /** Classic accents kept so an existing user's saved colour still has a name and a swatch. */
-    val classic = listOf(
-        "Evorez Red" to 0xFFE5252A,
-        "Emerald Classic" to 0xFF34D399,
-        "Crimson Classic" to 0xFFF04452,
-        "Coral" to 0xFFFF7A66,
-        "Amber" to 0xFFF6B73C,
-        "Lime" to 0xFFA3D635,
-        "Mint" to 0xFF64D9A4,
-        "Cyan" to 0xFF38CDE5,
-        "Ocean" to 0xFF4C8DFF,
-        "Indigo" to 0xFF7C83FF,
-        "Violet" to 0xFFA978FF,
-        "Sakura" to 0xFFF28BB4,
-        "Mono" to 0xFFE7EAEE,
+        "Sapphire" to 0xFF659BFF,
+        "Golden" to 0xFFF5C518,
+        "Amethyst" to 0xFFB292FF,
     )
 
     const val DEFAULT: Long = 0xFFF34C55
 
-    val all = featured + classic
+    val all = featured
 
-    fun nameFor(argb: Long): String? =
-        (featured + classic).firstOrNull { it.second == argb }?.first
+    fun nameFor(argb: Long): String? = featured.firstOrNull { it.second == argb }?.first
+
+    /** A saved accent that is no longer offered snaps to the nearest of the five. */
+    fun nearest(argb: Long): Long = featured.minByOrNull { (_, value) -> distance(value, argb) }!!.second
+
+    private fun distance(first: Long, second: Long): Long {
+        fun channel(value: Long, shift: Int) = (value shr shift) and 0xFF
+        var total = 0L
+        for (shift in intArrayOf(16, 8, 0)) {
+            val delta = channel(first, shift) - channel(second, shift)
+            total += delta * delta
+        }
+        return total
+    }
 }

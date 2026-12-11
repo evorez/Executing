@@ -1,7 +1,9 @@
 package com.executing.app
 
+import com.executing.app.core.AccentPresets
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LedgerTypography
@@ -14,36 +16,48 @@ import org.junit.Test
 
 class EvorezThemeTest {
     @Test
-    fun freshInstallDefaultsToEvorezDarkAndRedAccent() {
+    fun freshInstallDefaultsToAmoledAndCrimsonAccent() {
         val settings = UiSettings()
-        assertEquals(UiTheme.EVOREZ_DARK, settings.theme)
-        assertEquals(com.executing.app.core.AccentPresets.DEFAULT, settings.accentArgb)
+        assertEquals(UiTheme.AMOLED, settings.theme)
+        assertEquals(AccentPresets.DEFAULT, settings.accentArgb)
     }
 
     @Test
-    fun evorezTokensMatchTheRedesignContract() {
+    fun amoledTokensMatchTheBlackGlassContract() {
         val tokens = resolveExecutingTokens(UiSettings(), systemDark = true)
-        assertEquals(EvoTokens.Background, tokens.background)
-        assertEquals(EvoTokens.Surface, tokens.surface)
-        assertEquals(EvoTokens.Card, tokens.card)
-        assertEquals(EvoTokens.CardElevated, tokens.cardElevated)
-        assertEquals(EvoTokens.Hairline, tokens.hairline)
-        assertEquals(EvoTokens.AccentFill, tokens.accent)
-        assertEquals(EvoTokens.AccentText, tokens.accentText)
+        assertEquals(Color.Black, tokens.background)
+        assertEquals(EvoTokens.AmoledSurface, tokens.surface)
+        assertEquals(EvoTokens.AmoledCard, tokens.card)
+        assertEquals(EvoTokens.AmoledCardElevated, tokens.cardElevated)
         assertEquals(1f, tokens.card.alpha)
         assertEquals(1f, tokens.cardElevated.alpha)
         assertEquals(16f, tokens.radii.medium.value)
     }
 
     @Test
-    fun savedAccentCannotOverrideTheEvorezRedIdentity() {
-        val tokens = resolveExecutingTokens(
-            UiSettings(accentArgb = 0xFF38CDE5),
-            systemDark = true,
-        )
-        assertEquals(EvoTokens.AccentFill, tokens.accent)
-        assertEquals(EvoTokens.AccentText, tokens.accentText)
-        assertEquals(EvoTokens.AccentText, tokens.info)
+    fun everyAccentIsHonouredOnEveryThemeAndStaysReadable() {
+        UiTheme.choices.forEach { theme ->
+            val dark = theme != UiTheme.PAPER_LEDGER
+            AccentPresets.all.forEach { (name, accent) ->
+                val tokens = resolveExecutingTokens(
+                    UiSettings(theme = theme, accentArgb = accent),
+                    systemDark = dark,
+                )
+                assertEquals("$theme $name accent text", theme, tokens.theme)
+                assertTrue(
+                    "$theme $name accent text",
+                    contrastRatioForTest(tokens.accentText, tokens.background) >= 4.5f,
+                )
+                assertTrue(
+                    "$theme $name on-accent",
+                    contrastRatioForTest(tokens.onAccent, tokens.accent) >= 4.5f,
+                )
+                assertTrue(
+                    "$theme $name primary text",
+                    contrastRatioForTest(tokens.textPrimary, tokens.background) >= 4.5f,
+                )
+            }
+        }
     }
 
     @Test
@@ -64,10 +78,10 @@ class EvorezThemeTest {
     }
 
     @Test
-    fun systemUsesEvorezAtNightAndPaperLedgerByDay() {
+    fun systemUsesAmoledAtNightAndPaperLedgerByDay() {
         val dark = resolveExecutingTokens(UiSettings(theme = UiTheme.AUTO), systemDark = true)
         val light = resolveExecutingTokens(UiSettings(theme = UiTheme.AUTO), systemDark = false)
-        assertEquals(EvoTokens.Background, dark.background)
+        assertEquals(Color.Black, dark.background)
         assertTrue(dark.isDark)
         assertFalse(light.isDark)
         assertEquals(EvoTokens.PaperBackground, light.background)
@@ -78,41 +92,24 @@ class EvorezThemeTest {
     }
 
     @Test
-    fun legacySavedThemesRemainRenderable() {
-        assertTrue(UiTheme.AMOLED in UiTheme.choices)
-        assertTrue(UiTheme.AMOLED in UiTheme.choicesFor(UiTheme.AMOLED))
-        val tokens = resolveExecutingTokens(UiSettings(theme = UiTheme.AMOLED), systemDark = true)
-        assertTrue(tokens.isDark)
-        assertEquals(UiTheme.AMOLED, tokens.theme)
-    }
-
-    @Test
-    fun accentTextStaysReadableOnLegacyDarkThemes() {
-        val legacyDark = listOf(UiTheme.MIDNIGHT, UiTheme.GRAPHITE, UiTheme.AMOLED)
-        legacyDark.forEach { theme ->
-            com.executing.app.core.AccentPresets.featured.forEach { (_, accent) ->
-                val tokens = resolveExecutingTokens(
-                    UiSettings(theme = theme, accentArgb = accent),
-                    systemDark = true,
-                )
-                assertTrue(
-                    "$theme accent text",
-                    contrastRatioForTest(tokens.accentText, tokens.background) >= 4.5f,
-                )
-                assertTrue(
-                    "$theme on-accent",
-                    contrastRatioForTest(tokens.onAccent, tokens.accent) >= 4.5f,
-                )
-            }
+    fun removedThemesDecodeOntoTheRemainingChoices() {
+        assertEquals(listOf(UiTheme.AMOLED, UiTheme.PAPER_LEDGER, UiTheme.AUTO), UiTheme.choices)
+        listOf(UiTheme.EVOREZ_DARK, UiTheme.MIDNIGHT, UiTheme.GRAPHITE).forEach { legacy ->
+            assertEquals("$legacy must resolve to AMOLED", UiTheme.AMOLED, UiTheme.normalize(legacy))
+            val tokens = resolveExecutingTokens(UiSettings(theme = legacy), systemDark = true)
+            assertTrue(tokens.isDark)
+            assertEquals(UiTheme.AMOLED, tokens.theme)
         }
+        assertEquals(UiTheme.PAPER_LEDGER, UiTheme.normalize(UiTheme.LIGHT))
+        assertEquals(UiTheme.AUTO, UiTheme.normalize(UiTheme.AUTO))
     }
 
     @Test
-    fun fiveFontStylesResolveToDistinctDisplayFamilies() {
+    fun threeFontStylesResolveToThreeDistinctDisplayFamilies() {
         val families = com.executing.app.core.AppFontStyle.choices.map {
             com.executing.app.ui.theme.displayFamily(it)
         }.toSet()
-        assertTrue("expected distinct display families, got ${families.size}", families.size >= 4)
+        assertEquals(3, families.size)
         assertEquals(
             com.executing.app.ui.theme.displayFamily(com.executing.app.core.AppFontStyle.MODERN),
             com.executing.app.ui.theme.displayFamily(com.executing.app.core.AppFontStyle.SYSTEM),
@@ -128,8 +125,8 @@ private fun contrastRatioForTest(
         val c = value.toDouble()
         return if (c <= 0.04045) (c / 12.92).toFloat() else Math.pow((c + 0.055) / 1.055, 2.4).toFloat()
     }
-    fun luminance(color: androidx.compose.ui.graphics.Color): Float =
-        0.2126f * channel(color.red) + 0.7152f * channel(color.green) + 0.0722f * channel(color.blue)
+    fun luminance(color: androidx.compose.ui.graphics.Color): Float = 0.2126f * channel(color.red) +
+        0.7152f * channel(color.green) + 0.0722f * channel(color.blue)
     val first = luminance(foreground)
     val second = luminance(background)
     return (maxOf(first, second) + 0.05f) / (minOf(first, second) + 0.05f)

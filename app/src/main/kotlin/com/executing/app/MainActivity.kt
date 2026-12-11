@@ -175,9 +175,9 @@ class MainActivity : AppCompatActivity() {
             val visualSettings = storedUiSettings ?: current?.let { legacy ->
                 UiSettings(
                     theme = when (legacy.themeMode) {
-                        ThemeMode.MIDNIGHT -> UiTheme.MIDNIGHT
                         ThemeMode.SYSTEM -> UiTheme.AUTO
-                        else -> UiTheme.LIGHT
+                        ThemeMode.PAPER -> UiTheme.PAPER_LEDGER
+                        else -> UiTheme.AMOLED
                     },
                     fontFamily = legacy.fontStyle,
                     fontScale = AppTextSize.factor(legacy.textSize),

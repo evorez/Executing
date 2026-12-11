@@ -24,7 +24,6 @@ import com.executing.app.core.AppTextSize
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
-import com.executing.app.ui.motion.LocalReduceMotion
 
 data class LedgerPalette(
     val background: Color,
@@ -82,7 +81,7 @@ private val SpaceGrotesk = FontFamily(
     Font(R.font.space_grotesk_variable, FontWeight.SemiBold),
     Font(R.font.space_grotesk_variable, FontWeight.Bold),
 )
-// FONT-01: five shipped styles. Every family is bundled under the SIL Open Font License 1.1;
+// FONT-01: three shipped styles. Every family is bundled under the SIL Open Font License 1.1;
 // licences live in assets/licenses and no font is fetched at runtime.
 private val PatrickHand = FontFamily(
     Font(R.font.patrick_hand, FontWeight.Normal),
@@ -93,17 +92,6 @@ private val SourceSerif = FontFamily(
     Font(R.font.source_serif4_variable, FontWeight.SemiBold),
     Font(R.font.source_serif4_variable, FontWeight.Bold),
 )
-private val IBMPlexMono = FontFamily(
-    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
-    Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold),
-    Font(R.font.ibm_plex_mono_bold, FontWeight.Bold),
-)
-private val Manrope = FontFamily(
-    Font(R.font.manrope_variable, FontWeight.Normal),
-    Font(R.font.manrope_variable, FontWeight.Medium),
-    Font(R.font.manrope_variable, FontWeight.SemiBold),
-    Font(R.font.manrope_variable, FontWeight.Bold),
-)
 
 // Modern is the default: Space Grotesk carries headings and numbers, Inter carries body and labels.
 val BodyFont: FontFamily get() = Inter
@@ -113,25 +101,21 @@ internal val DefaultNumericFont: FontFamily = SpaceGrotesk
 /** Numbers follow the selected style's display family so stats stay part of the typography. */
 val LocalNumericFontFamily = staticCompositionLocalOf<FontFamily> { DefaultNumericFont }
 
+/** Default and Notebook both use Inter for running text; only Serif reads differently. */
 internal fun bodyFamily(fontStyle: String): FontFamily = when (AppFontStyle.normalize(fontStyle)) {
-    AppFontStyle.TERMINAL -> IBMPlexMono
-    AppFontStyle.NEO -> Manrope
+    AppFontStyle.EDITORIAL -> SourceSerif
     else -> Inter
 }
 
 internal fun displayFamily(fontStyle: String): FontFamily = when (AppFontStyle.normalize(fontStyle)) {
     AppFontStyle.NOTEBOOK -> PatrickHand
     AppFontStyle.EDITORIAL -> SourceSerif
-    AppFontStyle.TERMINAL -> IBMPlexMono
-    AppFontStyle.NEO -> Manrope
     else -> SpaceGrotesk
 }
 
 /** Handwritten numerals hurt stat legibility, so Notebook keeps Space Grotesk digits. */
 internal fun numericFamily(fontStyle: String): FontFamily = when (AppFontStyle.normalize(fontStyle)) {
     AppFontStyle.EDITORIAL -> SourceSerif
-    AppFontStyle.TERMINAL -> IBMPlexMono
-    AppFontStyle.NEO -> Manrope
     else -> SpaceGrotesk
 }
 
@@ -252,7 +236,6 @@ fun ExecutingTheme(
         LocalAppFontFamily provides body,
         LocalDisplayFontFamily provides display,
         LocalNumericFontFamily provides numeric,
-        LocalReduceMotion provides uiSettings.reduceMotion,
     ) {
         val view = LocalView.current
         if (!view.isInEditMode) {
@@ -278,10 +261,12 @@ fun ExecutingTheme(
     textSize: String = AppTextSize.DEFAULT,
     content: @Composable () -> Unit,
 ) {
+    // Legacy ThemeMode values only ever described dark or light, so they land on AMOLED or
+    // Paper; System is preserved because it is still offered.
     val theme = when (themeMode) {
-        ThemeMode.MIDNIGHT -> UiTheme.MIDNIGHT
         ThemeMode.SYSTEM -> UiTheme.AUTO
-        else -> UiTheme.LIGHT
+        ThemeMode.PAPER -> UiTheme.PAPER_LEDGER
+        else -> UiTheme.AMOLED
     }
     ExecutingTheme(
         uiSettings = UiSettings(

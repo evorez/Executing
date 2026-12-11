@@ -78,8 +78,7 @@ fun BlockTagColor(tag: String): Color {
     val palette = LocalLedgerPalette.current
     val tokens = LocalExecutingTokens.current
     val dark = tokens.isDark
-    val evorez = tokens.theme == com.executing.app.core.UiTheme.EVOREZ_DARK ||
-        (tokens.theme == com.executing.app.core.UiTheme.AUTO && dark)
+    val evorez = dark
     return when (BlockColorTag.from(tag)) {
         BlockColorTag.ROUTINE -> palette.mint
         BlockColorTag.PERSONAL -> if (evorez) {

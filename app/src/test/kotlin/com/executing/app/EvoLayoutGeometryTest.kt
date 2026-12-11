@@ -88,10 +88,17 @@ class EvoLayoutGeometryTest {
                 (top.left + 4f * density).roundToInt().coerceIn(0, bitmap.width - 1),
                 (top.top + top.height / 2f).roundToInt().coerceIn(0, bitmap.height - 1),
             )
-            assertColorClose(EvoTokens.Background.toArgb(), topPixel, "top bar")
+            assertColorClose(android.graphics.Color.BLACK, topPixel, "top bar")
+            // The dock is a Settings-style segmented control: inset from both screen edges
+            // inside a full-width opaque surface, and pinned to the bottom edge.
             assertTrue(
-                "the opaque dock must span both screen edges",
-                nav.left <= 0.5f && nav.right >= root.width - 0.5f,
+                "the dock must be inset like the settings segmented control",
+                nav.left > 0.5f && nav.right < root.width - 0.5f,
+            )
+            val inset = 16f * density
+            assertTrue(
+                "the dock inset must be the shared 16dp page margin: " + nav.left,
+                abs(nav.left - inset) <= 1f && abs((root.width - nav.right) - inset) <= 1f,
             )
             assertTrue(
                 "the dock must sit at the bottom edge, above the gesture area",
@@ -103,17 +110,20 @@ class EvoLayoutGeometryTest {
                 indicator.left >= nav.left && indicator.right <= nav.right &&
                     indicator.top >= nav.top && indicator.bottom <= nav.bottom,
             )
-            // The dock is opaque: the selected tab's pill is the elevated card colour. Sample
-            // above the icon, at the first tab's centre, where nothing else is drawn.
+            // The selected tab is the accent pill, sampled at the first tab's centre where only
+            // the pill is drawn (the icon and label sit below that point).
             val x = (nav.left + nav.width / 8f).roundToInt().coerceIn(0, bitmap.width - 1)
-            val y = (nav.top + 9f * density).roundToInt().coerceIn(0, bitmap.height - 1)
+            // 8dp down from the dock top is inside the pill and above the centred icon.
+            val y = (nav.top + 8f * density).roundToInt().coerceIn(0, bitmap.height - 1)
             val pixel = bitmap.getPixel(x, y)
-            val dock = EvoTokens.Surface.toArgb()
+            val accent = androidx.compose.ui.graphics.Color(
+                com.executing.app.core.AccentPresets.DEFAULT,
+            ).toArgb()
             assertTrue(
-                "selected tab pill should sit above the dock surface: " + Integer.toHexString(pixel),
-                android.graphics.Color.red(pixel) >= android.graphics.Color.red(dock) + 4 &&
-                    android.graphics.Color.green(pixel) >= android.graphics.Color.green(dock) + 4 &&
-                    android.graphics.Color.blue(pixel) >= android.graphics.Color.blue(dock) + 4,
+                "selected tab must be painted in the accent colour, got " + Integer.toHexString(pixel),
+                abs(android.graphics.Color.red(pixel) - android.graphics.Color.red(accent)) <= 6 &&
+                    abs(android.graphics.Color.green(pixel) - android.graphics.Color.green(accent)) <= 6 &&
+                    abs(android.graphics.Color.blue(pixel) - android.graphics.Color.blue(accent)) <= 6,
             )
         } finally {
             activity.pause().stop().destroy()
@@ -272,8 +282,8 @@ class EvoLayoutGeometryTest {
                 abs(actual.bottom - expected.bottom) <= 1f,
         )
         assertTrue(
-            "$label dock must still span the screen",
-            actual.left <= 0.5f && actual.right >= (currentRoot?.width ?: actual.right.toInt()) - 0.5f,
+            "$label dock must keep its inset page margin",
+            actual.left > 0.5f && actual.right < (currentRoot?.width ?: actual.right.toInt()) - 0.5f,
         )
     }
 
@@ -390,8 +400,13 @@ class EvoLayoutGeometryTest {
             )
             scrollToEnd(activity.get(), root, endNode)
             awaitGeometry(endNode)
+            // Scrolling towards the end of a page hides the dock by design; one downward swipe
+            // brings it back, and only then is the end-of-content clearance measured.
+            revealDock(activity.get(), root)
+            idle(24)
+            val dock = EvoGeometry.require("evo-bottom-nav")
             val end = EvoGeometry.require(endNode)
-            val clearance = nav.top - end.bottom
+            val clearance = dock.top - end.bottom
             assertTrue(
                 "$label end content must stop at least 16dp above the dock " +
                     "(clearance=${clearance / density}dp, end=$end, nav=$nav)",
@@ -468,6 +483,34 @@ class EvoLayoutGeometryTest {
             up.recycle()
         }
         idle(12)
+    }
+
+    /** A downward swipe: the page scrolls back towards its start and the dock returns. */
+    private fun revealDock(activity: ComponentActivity, root: View) {
+        var time = android.os.SystemClock.uptimeMillis()
+        val x = root.width * 0.55f
+        activity.runOnUiThread {
+            val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, root.height * 0.3f, 0)
+            root.dispatchTouchEvent(down)
+            down.recycle()
+        }
+        idle(3)
+        repeat(8) { step ->
+            time += 16L
+            val y = root.height * (0.3f + 0.3f * (step + 1) / 8f)
+            activity.runOnUiThread {
+                val move = MotionEvent.obtain(time, time, MotionEvent.ACTION_MOVE, x, y, 0)
+                root.dispatchTouchEvent(move)
+                move.recycle()
+            }
+            idle(3)
+        }
+        time += 16L
+        activity.runOnUiThread {
+            val up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, root.height * 0.6f, 0)
+            root.dispatchTouchEvent(up)
+            up.recycle()
+        }
     }
 
     private fun scrollToEnd(activity: ComponentActivity, root: View, endNode: String) {

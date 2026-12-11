@@ -15,17 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.staticCompositionLocalOf
 
-/** App-level reduced-motion switch (Settings > Motion). */
-val LocalReduceMotion = staticCompositionLocalOf { false }
-
-/** Whether the platform or the user asks the app to minimise non-essential animation. */
+/** Whether the platform asks the app to minimise non-essential animation. */
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
-    val appReduced = LocalReduceMotion.current
-    val systemReduced = remember(context) {
+    return remember(context) {
         runCatching {
             Settings.Global.getFloat(
                 context.contentResolver,
@@ -34,7 +29,6 @@ fun rememberReducedMotion(): Boolean {
             ) == 0f
         }.getOrDefault(false)
     }
-    return appReduced || systemReduced
 }
 
 /** A non-consuming press observer: callers keep their normal clickable semantics. */
