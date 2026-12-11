@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.backup.ExecutionReportData
 import `in`.evorez.executing.data.db.FocusSessionEntity
@@ -38,13 +41,16 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.TaskEntity
-import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -74,12 +80,6 @@ fun WeeklyReviewScreen(
     val startDate = if (isMonthlyMode) today.withDayOfMonth(1) else today.minusDays(6)
     val periodLabel = if (isMonthlyMode) "${today.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${today.year}" else "Last 7 Days ($startDate – $today)"
 
-    val logsInRange = remember(logs, startDate, today) {
-        logs.filter {
-            val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
-            d != null && !d.isBefore(startDate) && !d.isAfter(today)
-        }
-    }
     val logsByHabit = remember(logs) { logs.groupBy { it.habitId } }
 
     var scheduledTotal = 0
@@ -136,7 +136,6 @@ fun WeeklyReviewScreen(
     var reflectionText by remember(existing) { mutableStateOf(existing?.reflectionText.orEmpty()) }
     var nextPrioritiesText by remember(existing) { mutableStateOf(existing?.nextPrioritiesText.orEmpty()) }
 
-    // Privacy-first report toggles: private reflection excluded by default
     var includeHabits by remember { mutableStateOf(true) }
     var includeFocus by remember { mutableStateOf(true) }
     var includePriorities by remember { mutableStateOf(true) }
@@ -152,7 +151,7 @@ fun WeeklyReviewScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,28 +162,49 @@ fun WeeklyReviewScreen(
 
             item {
                 ExecutingCard(elevated = true) {
-                    Text("Execution Summary", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Completion Rate: $ratePct% ($completedTotal / $scheduledTotal scheduled)", color = colors.textPrimary)
-                    Text("Missed Habits: $missedTotal", color = colors.textSecondary)
-                    Text("Deep Focus Time: $focusMins min", color = colors.textSecondary)
-                    Text("Top Priorities Done: $priDone / ${rangeTasks.size}", color = colors.textSecondary)
-                    Text("Active Goals: ${goals.size}", color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("Strongest Area: $strongest", color = colors.success, style = MaterialTheme.typography.bodySmall)
-                    Text("Needs Attention: $growth", color = colors.warning, style = MaterialTheme.typography.bodySmall)
+                    Text("EXECUTION SUMMARY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        ExecutingProgressRing(
+                            progress = ratePct / 100f,
+                            centerLabel = "$ratePct%",
+                            centerSubLabel = "Rate",
+                            size = 96.dp
+                        )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ReviewStat("DONE", "$completedTotal/$scheduledTotal")
+                            Box(modifier = Modifier.width(ExecutingBorders.hairline).height(26.dp).background(colors.borderSubtle))
+                            ReviewStat("FOCUS", "${focusMins}m")
+                            Box(modifier = Modifier.width(ExecutingBorders.hairline).height(26.dp).background(colors.borderSubtle))
+                            ReviewStat("TOP 3", "$priDone/${rangeTasks.size}")
+                        }
+                    }
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    Text("Strongest: $strongest", color = colors.success, style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text("Needs attention: $growth · Missed: $missedTotal · Goals: ${goals.size}", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text("Reflection & Next Priorities", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("REFLECTION & NEXT PRIORITIES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = reflectionText,
                         onValueChange = { reflectionText = it },
                         label = { Text("Period Reflection") },
                         minLines = 3,
+                        shape = RoundedCornerShape(ExecutingRadii.sm),
+                        colors = executingTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -193,9 +213,11 @@ fun WeeklyReviewScreen(
                         onValueChange = { nextPrioritiesText = it },
                         label = { Text("Next Period Priorities") },
                         minLines = 2,
+                        shape = RoundedCornerShape(ExecutingRadii.sm),
+                        colors = executingTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = {
                             onSaveReview(
@@ -210,9 +232,9 @@ fun WeeklyReviewScreen(
                                 )
                             )
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                     ) {
                         Text("Save Review")
                     }
@@ -221,18 +243,39 @@ fun WeeklyReviewScreen(
 
             item {
                 ExecutingCard {
-                    Text("Export & Share Report Preview", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("EXPORT & SHARE REPORT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Generated 100% locally. Private reflection notes are excluded by default.",
+                        text = "Generated locally. Private reflection notes stay excluded unless toggled on.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Live Report Card Preview
+                    ExecutingCard(recessed = true, customPadding = PaddingValues(12.dp)) {
+                        Text("EVOREZ LABS · EXECUTING REPORT", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                        Text(periodLabel, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val previewItems = buildList {
+                            if (includeHabits) add("Habits $ratePct%")
+                            if (includeFocus) add("Focus ${focusMins}m")
+                            if (includePriorities) add("Priorities $priDone/${rangeTasks.size}")
+                            if (includeReflection && reflectionText.isNotBlank()) add("Reflection included")
+                        }
+                        Text(
+                            text = if (previewItems.isEmpty()) "Select at least one section below." else previewItems.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(8.dp))
                     ToggleRow("Include Habit Stats", includeHabits) { includeHabits = it }
                     ToggleRow("Include Focus Time", includeFocus) { includeFocus = it }
                     ToggleRow("Include Top Priorities", includePriorities) { includePriorities = it }
                     ToggleRow("Include Reflection Notes", includeReflection) { includeReflection = it }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = {
@@ -262,7 +305,7 @@ fun WeeklyReviewScreen(
                                     context.startActivity(Intent.createChooser(share, "Share EXECUTING PNG Report"))
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
                             Text("Share PNG", color = colors.textPrimary)
@@ -295,9 +338,9 @@ fun WeeklyReviewScreen(
                                     context.startActivity(Intent.createChooser(share, "Share EXECUTING PDF Report"))
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                         ) {
                             Text("Share PDF")
                         }
@@ -305,6 +348,15 @@ fun WeeklyReviewScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReviewStat(label: String, value: String) {
+    val colors = ExecutingTheme.colors
+    Column {
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
     }
 }
 

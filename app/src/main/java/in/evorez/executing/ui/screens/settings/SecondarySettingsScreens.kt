@@ -40,6 +40,7 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.platform.notifications.NotificationChannels
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
@@ -74,7 +75,7 @@ fun NotificationsSettingsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
@@ -88,6 +89,7 @@ fun NotificationsSettingsScreen(
                         }
                     }
                     if (permissionDeniedNote) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Notification permission was denied. Enable it in Android App Settings to receive reminders.",
                             style = MaterialTheme.typography.bodySmall,
@@ -99,21 +101,28 @@ fun NotificationsSettingsScreen(
 
             item {
                 ExecutingCard {
+                    Text("REMINDER CHANNELS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(6.dp))
                     SettingsSwitchRow("Habit Reminders", settings.habitRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(habitRemindersEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow("Planner Block Reminders", settings.plannerRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(plannerRemindersEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow("Focus Completion Alerts", settings.focusCompletionAlertEnabled) { v ->
                         onUpdateSettings { it.copy(focusCompletionAlertEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow("Morning Planning (${fmtTime(settings.morningPlanningTimeMinutes)})", settings.morningPlanningReminderEnabled) { v ->
                         onUpdateSettings { it.copy(morningPlanningReminderEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow("Daily Debrief (${fmtTime(settings.dailyDebriefTimeMinutes)})", settings.dailyDebriefReminderEnabled) { v ->
                         onUpdateSettings { it.copy(dailyDebriefReminderEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow("Weekly Review (${fmtTime(settings.weeklyReviewTimeMinutes)})", settings.weeklyReviewReminderEnabled) { v ->
                         onUpdateSettings { it.copy(weeklyReviewReminderEnabled = v) }
                     }
@@ -126,23 +135,29 @@ fun NotificationsSettingsScreen(
                         onUpdateSettings { it.copy(quietHoursEnabled = v) }
                     }
                     if (settings.quietHoursEnabled) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            OutlinedButton(onClick = {
-                                onUpdateSettings { it.copy(quietHoursStartMinutes = (it.quietHoursStartMinutes + 30) % 1440) }
-                            }) {
+                            OutlinedButton(
+                                onClick = {
+                                    onUpdateSettings { it.copy(quietHoursStartMinutes = (it.quietHoursStartMinutes + 30) % 1440) }
+                                },
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
                                 Text("Start: ${fmtTime(settings.quietHoursStartMinutes)}", color = colors.textPrimary)
                             }
-                            OutlinedButton(onClick = {
-                                onUpdateSettings { it.copy(quietHoursEndMinutes = (it.quietHoursEndMinutes + 30) % 1440) }
-                            }) {
+                            OutlinedButton(
+                                onClick = {
+                                    onUpdateSettings { it.copy(quietHoursEndMinutes = (it.quietHoursEndMinutes + 30) % 1440) }
+                                },
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
                                 Text("End: ${fmtTime(settings.quietHoursEndMinutes)}", color = colors.textPrimary)
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Reminders use battery-friendly Android scheduling (no invasive exact-alarm privileges) and reschedule automatically after reboot or timezone changes.",
+                        text = "Reminders use battery-friendly Android scheduling and reschedule automatically after reboot or timezone changes.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textTertiary
                     )
@@ -240,13 +255,17 @@ fun BackupRestoreScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text("Local Storage Summary", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("LOCAL STORAGE INVENTORY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("$habitCount habits · $logCount habit logs · $journalCount journal entries", color = colors.textSecondary)
+                    Text(
+                        text = "$habitCount habits · $logCount habit logs · $journalCount journal entries",
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textPrimary
+                    )
                 }
             }
 
@@ -260,18 +279,18 @@ fun BackupRestoreScreen(
 
             item {
                 ExecutingCard {
-                    Text("Export", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("EXPORT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
                         onClick = { backupSaver.launch("executing_backup_${System.currentTimeMillis()}.json") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                     ) { Text("Create Full JSON Backup") }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { csvSaver.launch("executing_records_${System.currentTimeMillis()}.csv") },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) { Text("Export Habit & Focus CSV", color = colors.textPrimary) }
                 }
@@ -279,17 +298,17 @@ fun BackupRestoreScreen(
 
             item {
                 ExecutingCard {
-                    Text("Restore from Backup", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("RESTORE FROM BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Backups are validated with SHA-256 integrity checks and previewed before replacing local records. Existing data stays safe if validation fails.",
+                        text = "Backups are verified with SHA-256 checksums and previewed before replacing local records.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = { backupOpener.launch(arrayOf("application/json", "*/*")) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) { Text("Select Backup File", color = colors.textPrimary) }
                 }
@@ -297,11 +316,11 @@ fun BackupRestoreScreen(
 
             item {
                 ExecutingCard {
-                    Text("Danger Zone", style = MaterialTheme.typography.titleMedium, color = colors.danger)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("DANGER ZONE", style = MaterialTheme.typography.labelSmall, color = colors.danger)
+                    Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = { showClearConfirm = true },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) { Text("Delete All Local Data", color = colors.danger) }
                 }
@@ -367,11 +386,11 @@ fun PrivacySecurityScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text("Privacy Guarantees", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("PRIVACY GUARANTEES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "• No INTERNET permission requested.\n• No accounts, ads, telemetry, or analytics SDKs.\n• Journal entries never appear in notifications.\n• Cloud auto-backup is disabled so your data stays strictly on-device.",
@@ -387,14 +406,15 @@ fun PrivacySecurityScreen(
                         onUpdateSettings { it.copy(appLockEnabled = v) }
                     }
                     Text(
-                        text = "Uses Android BiometricPrompt / device PIN to protect UI access. Note: App Lock protects screen access and is not equivalent to SQLite file-level encryption.",
+                        text = "Uses Android BiometricPrompt / device PIN to protect UI access. App Lock protects screen access and is not equivalent to SQLite file-level encryption.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textTertiary
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
                     SettingsSwitchRow("Hide Details on Home Widgets", settings.hideSensitiveWidgets) { v ->
                         onUpdateSettings { it.copy(hideSensitiveWidgets = v) }
                     }
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
                     SettingsSwitchRow("Hide Reminder Details on Lockscreen", settings.hideNotificationContent) { v ->
                         onUpdateSettings { it.copy(hideNotificationContent = v) }
                     }
@@ -418,28 +438,29 @@ fun AboutScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
+                    Text("EVOREZ LABS · EVOLVING & RISING", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text("EXECUTING", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
-                    Text("Less intention. More execution.", style = MaterialTheme.typography.titleSmall, color = colors.accent)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = colors.textSecondary)
-                    Text("Parent Brand: EVOREZ LABS · Evolving & Rising", color = colors.textSecondary)
+                    Text("Less intention. More execution.", style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
                     Spacer(modifier = Modifier.height(10.dp))
+                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://evorez.in")))
                         },
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Visit https://evorez.in", color = colors.accent) }
+                    ) { Text("Visit https://evorez.in", color = colors.textPrimary) }
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text("Changelog · v1.0.0", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("CHANGELOG · V1.0.0", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "• Native Jetpack Compose architecture with offline Room persistence\n" +
@@ -460,7 +481,7 @@ fun AboutScreen(
                             Text("Open-Source Licenses", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                             Text("Bundled fonts (SIL OFL 1.1) & AndroidX libraries", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
-                        Text("View →", color = colors.accent)
+                        Text("View →", color = colors.textPrimary, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

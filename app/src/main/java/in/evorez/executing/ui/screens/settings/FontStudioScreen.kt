@@ -14,8 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -28,9 +32,12 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.FontChoice
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingFonts
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
@@ -48,11 +55,11 @@ fun FontStudioScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Font Studio",
-            subtitle = "Offline bundled typography",
+            subtitle = "Offline bundled typefaces",
             onBack = onBack,
             actions = {
                 TextButton(onClick = onResetFonts) {
-                    Text("Reset", color = colors.accent)
+                    Text("Reset", color = colors.textSecondary)
                 }
             }
         )
@@ -60,31 +67,31 @@ fun FontStudioScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
-                ExecutingCard(elevated = true, accentBorder = true) {
-                    Text("LIVE TYPOGRAPHY PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+            item(key = "specimen") {
+                ExecutingCard(elevated = true) {
+                    Text("TYPE SPECIMEN", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("Less intention. More execution.", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Consistency compounds quietly. Today's targets: 20 pages, 60 min deep focus, 2.5 L water.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
                     Text(
                         text = "0123456789 · 84% · 14d streak",
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                        color = colors.textPrimary
+                        color = colors.accent
                     )
                 }
             }
 
-            item {
+            item(key = "families") {
                 ExecutingCard {
-                    Text("Font Family", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("TYPEFACE FAMILY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FontChoice.entries.forEach { choice ->
@@ -93,9 +100,13 @@ fun FontStudioScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) colors.accentSoft else colors.surfaceElevated)
-                                    .border(1.dp, if (selected) colors.accentBorder else colors.borderSubtle, RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                    .background(if (selected) colors.surfaceMuted else colors.surfaceRecessed)
+                                    .border(
+                                        width = if (selected) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                        color = if (selected) colors.textPrimary else colors.borderSubtle,
+                                        shape = RoundedCornerShape(ExecutingRadii.sm)
+                                    )
                                     .clickable { onUpdateSettings { it.copy(fontChoice = choice) } }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -114,7 +125,7 @@ fun FontStudioScreen(
                                     )
                                 }
                                 if (selected) {
-                                    Text("Active", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                                    Icon(Icons.Rounded.Check, contentDescription = "Active", tint = colors.accent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -122,20 +133,24 @@ fun FontStudioScreen(
                 }
             }
 
-            item {
+            item(key = "scale_pairing") {
                 ExecutingCard {
-                    Text("Text Size (${(settings.fontScaleMultiplier * 100).roundToInt()}%)", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Text Scale", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text("${(settings.fontScaleMultiplier * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
+                    }
                     Slider(
                         value = settings.fontScaleMultiplier,
                         onValueChange = { v -> onUpdateSettings { it.copy(fontScaleMultiplier = v) } },
                         valueRange = 0.85f..1.25f
                     )
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
                     SettingsSwitchRow("Heading-Only Custom Font", settings.headingOnlyCustomFont) { v ->
                         onUpdateSettings { it.copy(headingOnlyCustomFont = v) }
                     }
                     if (settings.headingOnlyCustomFont) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text("Heading Style", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text("HEADING TYPEFACE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(6.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             FontChoice.entries.forEach { c ->

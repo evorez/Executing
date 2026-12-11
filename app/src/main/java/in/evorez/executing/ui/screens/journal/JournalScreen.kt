@@ -1,19 +1,22 @@
 package `in`.evorez.executing.ui.screens.journal
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -22,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,21 +37,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingFonts
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JournalScreen(
     entries: List<JournalEntryEntity>,
@@ -89,7 +96,7 @@ fun JournalScreen(
             onBack = onBack,
             actions = {
                 TextButton(onClick = onOpenDebrief) {
-                    Text("Debrief", color = colors.accent)
+                    Text("Debrief", color = colors.textPrimary)
                 }
                 IconButton(
                     onClick = {
@@ -98,7 +105,8 @@ fun JournalScreen(
                             content = "",
                             style = JournalStyle.FREE_WRITING
                         )
-                    }
+                    },
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = "New Journal Entry", tint = colors.accent)
                 }
@@ -110,6 +118,8 @@ fun JournalScreen(
             onValueChange = { searchQuery = it },
             placeholder = { Text("Search entries or tags...") },
             singleLine = true,
+            shape = RoundedCornerShape(ExecutingRadii.sm),
+            colors = executingTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -117,8 +127,8 @@ fun JournalScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
                 item {
@@ -138,24 +148,25 @@ fun JournalScreen(
                 }
             } else {
                 items(filtered, key = { it.id }) { entry ->
-                    ExecutingCard(onClick = { editingEntry = entry }) {
+                    ExecutingCard(onClick = { editingEntry = entry }, elevated = true) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${entry.dateIso} · ${entry.style.displayName}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.accent
+                                text = "${entry.dateIso} · ${entry.style.displayName}".uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textTertiary
                             )
-                            IconButton(onClick = { onDeleteEntry(entry.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete entry", tint = colors.textTertiary)
+                            IconButton(onClick = { onDeleteEntry(entry.id) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete entry", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
                             }
                         }
                         if (entry.title.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                         }
                         Text(
                             text = entry.content,
@@ -169,8 +180,12 @@ fun JournalScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         if (entry.tagsCsv.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text("#${entry.tagsCsv.replace(",", "  #")}", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "#${entry.tagsCsv.replace(",", "  #")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent
+                            )
                         }
                     }
                 }
@@ -179,7 +194,6 @@ fun JournalScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JournalEditorView(
     initial: JournalEntryEntity,
@@ -194,7 +208,7 @@ private fun JournalEditorView(
     var style by remember { mutableStateOf(initial.style) }
     var tags by remember { mutableStateOf(initial.tagsCsv) }
     var moodLevel by remember { mutableStateOf(initial.moodLevel) }
-    var saveStatus by remember { mutableStateOf("Saved") }
+    var saveStatus by remember { mutableStateOf("Saved locally") }
 
     // Reliable debounced autosave (never silently discards user input)
     LaunchedEffect(title, content, style, tags, moodLevel) {
@@ -227,48 +241,82 @@ private fun JournalEditorView(
         MaterialTheme.typography.bodyLarge
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+    val seamlessFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Color.Transparent,
+        unfocusedBorderColor = Color.Transparent,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        cursorColor = colors.accent,
+        focusedPlaceholderColor = colors.textTertiary,
+        unfocusedPlaceholderColor = colors.textTertiary
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .navigationBarsPadding()
+    ) {
         ExecutingTopBar(
             title = "Notebook",
             subtitle = "${initial.dateIso} · $saveStatus",
             onBack = onClose
         )
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            JournalStyle.entries.forEach { st ->
+                ExecutingPillChip(st.displayName, style == st, { style = st })
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                JournalStyle.entries.forEach { st ->
-                    ExecutingPillChip(st.displayName, style == st, { style = st })
-                }
+            ExecutingCard(recessed = true, customPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                Text(
+                    text = style.defaultPrompt,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
             }
 
-            Text(
-                text = "Prompt: ${style.defaultPrompt}",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.accent
-            )
-
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                placeholder = { Text("Title (optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = content,
-                onValueChange = { content = it },
-                placeholder = { Text("Begin writing...") },
-                textStyle = editorTextStyle,
+            ExecutingCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-            )
+                    .weight(1f),
+                elevated = true,
+                customPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    placeholder = { Text("Untitled page", style = MaterialTheme.typography.titleLarge) },
+                    textStyle = MaterialTheme.typography.titleLarge,
+                    singleLine = true,
+                    colors = seamlessFieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                OutlinedTextField(
+                    value = content,
+                    onValueChange = { content = it },
+                    placeholder = { Text("Begin writing...", style = editorTextStyle) },
+                    textStyle = editorTextStyle,
+                    colors = seamlessFieldColors,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -280,6 +328,8 @@ private fun JournalEditorView(
                     onValueChange = { tags = it },
                     placeholder = { Text("Tags (comma separated)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    colors = executingTextFieldColors(),
                     modifier = Modifier.weight(1f)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -292,7 +342,6 @@ private fun JournalEditorView(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

@@ -1,8 +1,10 @@
 package `in`.evorez.executing.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -40,9 +44,12 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.GraphicsQuality
 import `in`.evorez.executing.domain.model.NavStyle
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
@@ -66,25 +73,58 @@ fun SettingsScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Settings",
-            subtitle = "Personalization & workspace control",
+            subtitle = "EVOREZ OS preferences",
             onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
+            // Identity & Live Profile Snapshot
+            item(key = "profile_snapshot") {
+                ExecutingCard(elevated = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("ACTIVE CONFIGURATION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "${settings.fontChoice.label} · ${settings.navStyle.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent)
+                                .border(ExecutingBorders.standard, colors.textPrimary.copy(alpha = 0.25f), CircleShape)
+                        )
+                    }
+                }
+            }
+
+            item(key = "studio_group") {
                 SectionHeader("Appearance & Typography")
-                ExecutingCard {
+                ExecutingCard(customPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
                     SettingsNavRow(
                         icon = Icons.Outlined.Palette,
                         title = "Appearance Studio",
                         subtitle = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
                         onClick = onOpenAppearance
                     )
-                    SettingsDivider()
+                    ExecutingHairlineDivider(indentStart = 46.dp)
                     SettingsNavRow(
                         icon = Icons.Outlined.FontDownload,
                         title = "Font Studio",
@@ -94,10 +134,10 @@ fun SettingsScreen(
                 }
             }
 
-            item {
-                SectionHeader("Navigation & Effects")
+            item(key = "nav_effects_group") {
+                SectionHeader("Navigation & Motion")
                 ExecutingCard {
-                    Text("Navigation Style", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Text("Navigation Bar Style", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                     Spacer(modifier = Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NavStyle.entries.forEach { st ->
@@ -108,19 +148,20 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text("Glass Intensity (${(settings.glassIntensity * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    SliderRowHeader("Glass Opacity", "${(settings.glassIntensity * 100).roundToInt()}%")
                     Slider(
                         value = settings.glassIntensity,
                         onValueChange = { v -> onUpdateSettings { it.copy(glassIntensity = v) } },
                         valueRange = 0.2f..1.0f
                     )
-                    Text("Animation Intensity (${(settings.animationIntensity * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    SliderRowHeader("Motion Crispness", "${(settings.animationIntensity * 100).roundToInt()}%")
                     Slider(
                         value = settings.animationIntensity,
                         onValueChange = { v -> onUpdateSettings { it.copy(animationIntensity = v) } },
                         valueRange = 0.4f..1.3f
                     )
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
                     SettingsSwitchRow("Show Tab Labels", settings.showNavLabels) { v ->
                         onUpdateSettings { it.copy(showNavLabels = v) }
                     }
@@ -133,14 +174,14 @@ fun SettingsScreen(
                 }
             }
 
-            item {
-                SectionHeader("Productivity & Focus")
+            item(key = "productivity_group") {
+                SectionHeader("Execution & Focus")
                 ExecutingCard {
                     SettingsSwitchRow("Discipline Mode", settings.disciplineModeEnabled) { v ->
                         onUpdateSettings { it.copy(disciplineModeEnabled = v) }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("Pomodoro Work: ${settings.defaultPomodoroWorkMin} min", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    SliderRowHeader("Pomodoro Focus Block", "${settings.defaultPomodoroWorkMin} min")
                     Slider(
                         value = settings.defaultPomodoroWorkMin.toFloat(),
                         onValueChange = { v -> onUpdateSettings { it.copy(defaultPomodoroWorkMin = v.roundToInt()) } },
@@ -150,18 +191,18 @@ fun SettingsScreen(
                     SettingsSwitchRow("Focus Completion Sound", settings.focusSoundEnabled) { v ->
                         onUpdateSettings { it.copy(focusSoundEnabled = v) }
                     }
-                    SettingsDivider()
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
                     SettingsNavRow(
-                        icon = Icons.Outlined.Palette,
+                        icon = Icons.Outlined.ViewModule,
                         title = "Starter & Custom Templates",
-                        subtitle = "Import or export workspace templates",
+                        subtitle = "Import or export workspace blueprints",
                         onClick = onOpenTemplates
                     )
                 }
             }
 
-            item {
-                SectionHeader("Performance")
+            item(key = "performance_group") {
+                SectionHeader("Display & Rendering")
                 ExecutingCard {
                     Text("Graphics Quality", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -174,37 +215,37 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     SettingsSwitchRow("Prefer High Refresh Rate (90/120Hz)", settings.highRefreshRatePreferred) { v ->
                         onUpdateSettings { it.copy(highRefreshRatePreferred = v) }
                     }
                 }
             }
 
-            item {
+            item(key = "system_group") {
                 SectionHeader("System, Privacy & Data")
-                ExecutingCard {
+                ExecutingCard(customPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
                     SettingsNavRow(
                         icon = Icons.Outlined.Notifications,
                         title = "Notifications & Reminders",
                         subtitle = if (settings.notificationsEnabled) "Active" else "Off",
                         onClick = onOpenNotifications
                     )
-                    SettingsDivider()
+                    ExecutingHairlineDivider(indentStart = 46.dp)
                     SettingsNavRow(
                         icon = Icons.Outlined.Lock,
                         title = "Privacy & Security",
-                        subtitle = if (settings.appLockEnabled) "App Lock enabled" else "Offline-only · No telemetry",
+                        subtitle = if (settings.appLockEnabled) "App Lock enabled" else "Offline-only · Zero telemetry",
                         onClick = onOpenPrivacySecurity
                     )
-                    SettingsDivider()
+                    ExecutingHairlineDivider(indentStart = 46.dp)
                     SettingsNavRow(
                         icon = Icons.Outlined.Backup,
                         title = "Backup, Restore & Export",
-                        subtitle = "Validated JSON backup & CSV export",
+                        subtitle = "SHA-256 verified JSON & CSV export",
                         onClick = onOpenBackupRestore
                     )
-                    SettingsDivider()
+                    ExecutingHairlineDivider(indentStart = 46.dp)
                     SettingsNavRow(
                         icon = Icons.Outlined.Info,
                         title = "About EXECUTING",
@@ -214,6 +255,23 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SliderRowHeader(title: String, value: String) {
+    val colors = ExecutingTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = colors.textPrimary
+        )
     }
 }
 
@@ -228,16 +286,24 @@ private fun SettingsNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(ExecutingRadii.sm))
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surfaceElevated),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textTertiary)
     }
@@ -250,18 +316,11 @@ fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = ExecutingTheme.colors.textPrimary, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
-}
-
-@Composable
-private fun SettingsDivider() {
-    Spacer(modifier = Modifier.height(2.dp))
-    androidx.compose.material3.HorizontalDivider(color = ExecutingTheme.colors.borderSubtle)
-    Spacer(modifier = Modifier.height(2.dp))
 }

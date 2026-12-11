@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,10 +85,13 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -125,10 +131,11 @@ fun HomeScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val isCompact = settings.cardDensity == CardDensity.COMPACT
     val today = remember { LocalDate.now() }
     val todayIso = remember { today.toString() }
     val dateHeader = remember {
-        today.format(DateTimeFormatter.ofPattern("EEEE, MMM d"))
+        today.format(DateTimeFormatter.ofPattern("EEEE · MMM d"))
     }
 
     val logsByHabitToday = remember(allLogs, todayIso) {
@@ -187,8 +194,8 @@ fun HomeScreen(
         val hour = LocalTime.now().hour
         when {
             hour < 12 -> "Execute the day."
-            hour < 17 -> "Progress over perfection."
-            else -> "A fresh page. Finish strong."
+            hour < 17 -> "Stay deliberate."
+            else -> "Close the loop."
         }
     }
 
@@ -203,34 +210,37 @@ fun HomeScreen(
             actions = {
                 IconButton(
                     onClick = { onToggleDisciplineMode(!settings.disciplineModeEnabled) },
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Shield,
                         contentDescription = if (settings.disciplineModeEnabled) "Exit Discipline Mode" else "Enter Discipline Mode",
-                        tint = if (settings.disciplineModeEnabled) colors.accent else colors.textSecondary
+                        tint = if (settings.disciplineModeEnabled) colors.accent else colors.textSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 if (!settings.disciplineModeEnabled) {
                     IconButton(
                         onClick = { showCustomizeSheet = true },
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Tune,
                             contentDescription = "Customize Home",
-                            tint = colors.textSecondary
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
                 IconButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
                         contentDescription = "Settings",
-                        tint = colors.textSecondary
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -241,13 +251,12 @@ fun HomeScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 4.dp,
+                top = 2.dp,
                 bottom = ExecutingSpacing.navClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isCompact) 12.dp else 16.dp)
         ) {
             if (settings.disciplineModeEnabled) {
-                // Section 20: Distraction-free Discipline Mode
                 item(key = "discipline_banner") {
                     ExecutingCard(elevated = true, accentBorder = true) {
                         Row(
@@ -257,25 +266,27 @@ fun HomeScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Essential Execution View",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.textPrimary
+                                    text = "ESSENTIAL EXECUTION",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "$completedTodayCount of ${scheduledToday.size} habits · ${todayTop3.count { it.isCompleted }}/${todayTop3.size} priorities",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.textPrimary
                                 )
                             }
                             Button(
                                 onClick = onOpenFocus,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.accent,
-                                    contentColor = colors.onAccent
+                                    containerColor = colors.textPrimary,
+                                    contentColor = colors.background
                                 ),
-                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                             ) {
-                                Text("Focus")
+                                Text("Focus", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -302,6 +313,7 @@ fun HomeScreen(
                     TodayHabitsCard(
                         habits = scheduledToday,
                         logsToday = logsByHabitToday,
+                        isCompact = isCompact,
                         onToggle = onToggleHabit,
                         onOpenNumeric = onOpenHabitNumericLog,
                         onOpenDetail = onOpenHabitDetail,
@@ -310,13 +322,13 @@ fun HomeScreen(
                     )
                 }
             } else {
-                // Full Home Execution Dashboard
+                // Atmospheric Horizon & Editorial Greeting
                 if (settings.backgroundIllustrationEnabled) {
                     item(key = "hero_art") {
-                        Column {
-                            MountainSunriseArt(height = 72.dp)
+                        Column(modifier = Modifier.padding(top = 2.dp)) {
+                            MountainSunriseArt(height = if (isCompact) 64.dp else 82.dp)
                             if (settings.showGreetings) {
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = greeting,
                                     style = MaterialTheme.typography.headlineMedium,
@@ -330,7 +342,8 @@ fun HomeScreen(
                         Text(
                             text = greeting,
                             style = MaterialTheme.typography.headlineMedium,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                     }
                 }
@@ -344,15 +357,20 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "COMEBACK MODE",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = "COMEBACK PROTOCOL",
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.accent
                                 )
                                 IconButton(
                                     onClick = { comebackDismissed = true },
                                     modifier = Modifier.size(28.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Dismiss",
+                                        tint = colors.textTertiary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
                             Text(
@@ -366,14 +384,17 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = {
                                         comebackDismissed = true
                                         onToggleDisciplineMode(true)
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.textPrimary,
+                                        contentColor = colors.background
+                                    ),
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
                                     Text("Focus on Top 2")
@@ -397,28 +418,54 @@ fun HomeScreen(
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(18.dp)
                                     ) {
                                         ExecutingProgressRing(
                                             progress = dailyFraction,
                                             centerLabel = "${(dailyFraction * 100).roundToInt()}%",
-                                            centerSubLabel = "Today"
+                                            centerSubLabel = "Today",
+                                            size = if (isCompact) 90.dp else 104.dp
                                         )
                                         Column(
                                             modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            Text(
-                                                text = if (scheduledToday.isEmpty()) "No habits scheduled today"
-                                                else if (remainingCount == 0) "All today's habits complete"
-                                                else "$remainingCount remaining today",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = colors.textPrimary
-                                            )
-                                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                                MetricPill("Streak", "${topStreak}d")
-                                                MetricPill("Month", monthlyConsistency?.let { "$it%" } ?: "—")
-                                                MetricPill("Done", "$completedTodayCount/${scheduledToday.size}")
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = "TODAY'S TELEMETRY",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = colors.textTertiary
+                                                )
+                                                Text(
+                                                    text = when {
+                                                        scheduledToday.isEmpty() -> "No habits scheduled"
+                                                        remainingCount == 0 -> "All targets complete"
+                                                        else -> "$remainingCount remaining today"
+                                                    },
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = colors.textPrimary
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                MetricPill("STREAK", "${topStreak}d")
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(ExecutingBorders.hairline)
+                                                        .height(26.dp)
+                                                        .background(colors.borderSubtle)
+                                                )
+                                                MetricPill("MONTH", monthlyConsistency?.let { "$it%" } ?: "—")
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(ExecutingBorders.hairline)
+                                                        .height(26.dp)
+                                                        .background(colors.borderSubtle)
+                                                )
+                                                MetricPill("DONE", "$completedTodayCount/${scheduledToday.size}")
                                             }
                                         }
                                     }
@@ -428,11 +475,11 @@ fun HomeScreen(
                             HomeSectionKey.QUICK_ACTIONS -> item(key = section.name) {
                                 Column {
                                     SectionHeader("Quick Actions")
-                                    FlowRow(
+                                    LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        contentPadding = PaddingValues(vertical = 2.dp)
                                     ) {
-                                        settings.enabledQuickActions.forEach { qa ->
+                                        items(settings.enabledQuickActions, key = { it.name }) { qa ->
                                             val icon = when (qa) {
                                                 QuickActionKey.ADD_HABIT -> Icons.Outlined.Add
                                                 QuickActionKey.COMPLETE_HABIT -> Icons.Outlined.CheckCircle
@@ -460,11 +507,13 @@ fun HomeScreen(
                                                 }
                                             )
                                         }
-                                        QuickActionPill(
-                                            label = "Debrief",
-                                            icon = Icons.Outlined.NightsStay,
-                                            onClick = onOpenDebrief
-                                        )
+                                        item(key = "qa_debrief") {
+                                            QuickActionPill(
+                                                label = "Debrief",
+                                                icon = Icons.Outlined.NightsStay,
+                                                onClick = onOpenDebrief
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -490,6 +539,7 @@ fun HomeScreen(
                                 TodayHabitsCard(
                                     habits = scheduledToday,
                                     logsToday = logsByHabitToday,
+                                    isCompact = isCompact,
                                     onToggle = onToggleHabit,
                                     onOpenNumeric = onOpenHabitNumericLog,
                                     onOpenDetail = onOpenHabitDetail,
@@ -502,17 +552,20 @@ fun HomeScreen(
                                 Column {
                                     SectionHeader("Active Goals", actionLabel = "View All", onAction = onOpenGoals)
                                     if (goals.isEmpty()) {
-                                        ExecutingCard {
+                                        ExecutingCard(recessed = true) {
                                             Text(
-                                                text = "No active goals yet. Link daily habits to a measurable target in Goals.",
+                                                text = "No active goals yet. Link daily habits to a measurable outcome inside Goals.",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = colors.textSecondary
                                             )
                                         }
                                     } else {
                                         ExecutingCard {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                goals.take(3).forEach { gwm ->
+                                            Column {
+                                                goals.take(3).forEachIndexed { idx, gwm ->
+                                                    if (idx > 0) {
+                                                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                                    }
                                                     val linkedTasks = allTasks.filter { it.linkedGoalId == gwm.goal.id }
                                                     val linkedHabits = activeHabits.filter { it.linkedGoalId == gwm.goal.id }
                                                     val pct = AnalyticsCalculator.computeGoalProgress(
@@ -530,7 +583,8 @@ fun HomeScreen(
                                                     ) {
                                                         Row(
                                                             modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement = Arrangement.SpaceBetween
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically
                                                         ) {
                                                             Text(
                                                                 text = gwm.goal.title,
@@ -540,19 +594,20 @@ fun HomeScreen(
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier.weight(1f)
                                                             )
+                                                            Spacer(modifier = Modifier.width(8.dp))
                                                             Text(
                                                                 text = pct?.let { "${(it * 100).roundToInt()}%" } ?: "Active",
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                color = colors.accent
+                                                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                                color = colors.textSecondary
                                                             )
                                                         }
                                                         if (pct != null) {
-                                                            Spacer(modifier = Modifier.height(6.dp))
+                                                            Spacer(modifier = Modifier.height(7.dp))
                                                             LinearProgressIndicator(
                                                                 progress = { pct },
                                                                 modifier = Modifier
                                                                     .fillMaxWidth()
-                                                                    .height(5.dp)
+                                                                    .height(4.dp)
                                                                     .clip(RoundedCornerShape(99.dp)),
                                                                 color = colors.accent,
                                                                 trackColor = colors.surfaceMuted
@@ -567,7 +622,7 @@ fun HomeScreen(
                             }
 
                             HomeSectionKey.DAILY_SUMMARY_STATS -> item(key = section.name) {
-                                ExecutingCard(onClick = onOpenStats) {
+                                ExecutingCard(onClick = onOpenStats, recessed = true) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -575,20 +630,21 @@ fun HomeScreen(
                                     ) {
                                         Column {
                                             Text(
-                                                text = "Monthly Consistency",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = colors.textSecondary
+                                                text = "MONTHLY CONSISTENCY",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textTertiary
                                             )
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = monthlyConsistency?.let { "$it%" } ?: "Not enough data yet",
-                                                style = MaterialTheme.typography.titleLarge,
+                                                text = monthlyConsistency?.let { "$it% adherence" } ?: "Not enough data yet",
+                                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                                 color = colors.textPrimary
                                             )
                                         }
                                         Text(
                                             text = "Insights →",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = colors.accent
+                                            color = colors.textPrimary
                                         )
                                     }
                                 }
@@ -603,7 +659,8 @@ fun HomeScreen(
     if (showCustomizeSheet) {
         ModalBottomSheet(
             onDismissRequest = { showCustomizeSheet = false },
-            containerColor = colors.surfaceElevated
+            containerColor = colors.surfaceElevated,
+            shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
         ) {
             Column(
                 modifier = Modifier
@@ -630,7 +687,7 @@ fun HomeScreen(
                             }
                         }
                     ) {
-                        Text("Restore Defaults", color = colors.accent)
+                        Text("Reset", color = colors.textSecondary)
                     }
                 }
 
@@ -639,7 +696,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Contextual Greeting", color = colors.textPrimary)
+                    Text("Contextual Greeting", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = settings.showGreetings,
                         onCheckedChange = { checked -> onUpdateSettings { it.copy(showGreetings = checked) } }
@@ -651,7 +708,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Horizon Illustration", color = colors.textPrimary)
+                    Text("Horizon Illustration", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = settings.backgroundIllustrationEnabled,
                         onCheckedChange = { checked -> onUpdateSettings { it.copy(backgroundIllustrationEnabled = checked) } }
@@ -668,7 +725,8 @@ fun HomeScreen(
                     }
                 }
 
-                Text("Sections (Order & Visibility)", style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
+                ExecutingHairlineDivider()
+                Text("SECTIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 settings.homeSectionOrder.forEachIndexed { idx, key ->
                     val hidden = key in settings.hiddenHomeSections
                     Row(
@@ -718,7 +776,7 @@ fun HomeScreen(
                             Icon(
                                 imageVector = if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 contentDescription = if (hidden) "Show section" else "Hide section",
-                                tint = if (hidden) colors.textTertiary else colors.accent
+                                tint = if (hidden) colors.textTertiary else colors.textPrimary
                             )
                         }
                     }
@@ -735,10 +793,13 @@ private fun MetricPill(label: String, value: String) {
     Column {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.SemiBold
+            ),
             color = colors.textPrimary
         )
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
     }
 }
 
@@ -753,13 +814,13 @@ private fun QuickActionPill(
         modifier = Modifier
             .clip(RoundedCornerShape(ExecutingRadii.pill))
             .background(colors.surface)
-            .border(1.dp, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
+            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 13.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(15.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
     }
 }
@@ -772,15 +833,22 @@ private fun NextUpCard(
     onToggleHabit: (HabitEntity) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    ExecutingCard {
+    ExecutingCard(elevated = true) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(colors.accent)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("NEXT EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                Spacer(modifier = Modifier.height(4.dp))
+                Text("NEXT EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Spacer(modifier = Modifier.height(3.dp))
                 when {
                     nextBlock != null -> {
                         val sh = nextBlock.startMinutes / 60
@@ -788,11 +856,13 @@ private fun NextUpCard(
                         Text(
                             text = nextBlock.title,
                             style = MaterialTheme.typography.titleMedium,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "%02d:%02d · %s".format(sh, sm, nextBlock.category),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = colors.textSecondary
                         )
                     }
@@ -800,12 +870,16 @@ private fun NextUpCard(
                         Text(
                             text = nextHabit.name,
                             style = MaterialTheme.typography.titleMedium,
-                            color = colors.textPrimary
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (nextHabit.description.isNotBlank()) nextHabit.description else nextHabit.category,
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     else -> {
@@ -815,7 +889,7 @@ private fun NextUpCard(
                             color = colors.textPrimary
                         )
                         Text(
-                            text = "Start a focus block or capture a reflection.",
+                            text = "Start a focus block or write a reflection.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -824,18 +898,22 @@ private fun NextUpCard(
             }
             Spacer(modifier = Modifier.width(12.dp))
             if (nextBlock == null && nextHabit != null && nextHabit.type == HabitType.BOOLEAN) {
-                OutlinedButton(
+                Button(
                     onClick = { onToggleHabit(nextHabit) },
-                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text("Done", color = colors.accent)
+                    Text("Done", style = MaterialTheme.typography.labelLarge)
                 }
             } else {
-                OutlinedButton(
+                Button(
                     onClick = onOpenFocus,
-                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text("Focus", color = colors.accent)
+                    Text("Focus", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -850,7 +928,7 @@ private fun TopPrioritiesHomeCard(
 ) {
     val colors = ExecutingTheme.colors
     Column {
-        SectionHeader("Top 3 Priorities", actionLabel = "Add", onAction = onAddTask)
+        SectionHeader("Top 3 Priorities", actionLabel = "+ Add", onAction = onAddTask)
         ExecutingCard {
             if (priorities.isEmpty()) {
                 Text(
@@ -859,8 +937,11 @@ private fun TopPrioritiesHomeCard(
                     color = colors.textSecondary
                 )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    priorities.forEach { task ->
+                Column {
+                    priorities.forEachIndexed { idx, task ->
+                        if (idx > 0) {
+                            ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 7.dp))
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -869,6 +950,12 @@ private fun TopPrioritiesHomeCard(
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text(
+                                text = "0${idx + 1}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = colors.textTertiary,
+                                modifier = Modifier.width(24.dp)
+                            )
                             Icon(
                                 imageVector = if (task.isCompleted) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                                 contentDescription = if (task.isCompleted) "Completed" else "Pending",
@@ -897,6 +984,7 @@ private fun TopPrioritiesHomeCard(
 private fun TodayHabitsCard(
     habits: List<HabitEntity>,
     logsToday: Map<Long, HabitLogEntity>,
+    isCompact: Boolean,
     onToggle: (HabitEntity) -> Unit,
     onOpenNumeric: (HabitEntity) -> Unit,
     onOpenDetail: (Long) -> Unit,
@@ -904,39 +992,59 @@ private fun TodayHabitsCard(
     onOpenTemplates: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reduced = ExecutingTheme.settings.reducedMotion
+
     Column {
         SectionHeader("Today's Habits", actionLabel = "+ New", onAction = onAddHabit)
         if (habits.isEmpty()) {
             ExecutingEmptyState(
                 icon = Icons.Outlined.CheckCircle,
                 title = "No habits scheduled today",
-                message = "Create your first habit or load a starter discipline template.",
+                message = "Create your first habit or load a starter discipline blueprint.",
                 actionLabel = "Browse Templates",
                 onAction = onOpenTemplates
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                habits.forEach { habit ->
-                    val log = logsToday[habit.id]
-                    val state = HabitScheduleEngine.resolveDayState(habit, LocalDate.now(), log)
-                    val isDone = state == HabitDayState.COMPLETED
-                    val fraction = HabitScheduleEngine.progressFraction(habit, log)
+            ExecutingCard(
+                customPadding = PaddingValues(
+                    horizontal = if (isCompact) 12.dp else 16.dp,
+                    vertical = if (isCompact) 8.dp else 10.dp
+                )
+            ) {
+                Column {
+                    habits.forEachIndexed { idx, habit ->
+                        if (idx > 0) {
+                            ExecutingHairlineDivider(indentStart = 48.dp)
+                        }
+                        val log = logsToday[habit.id]
+                        val state = HabitScheduleEngine.resolveDayState(habit, LocalDate.now(), log)
+                        val isDone = state == HabitDayState.COMPLETED
+                        val fraction = HabitScheduleEngine.progressFraction(habit, log)
 
-                    ExecutingCard(onClick = { onOpenDetail(habit.id) }) {
+                        val ringBg by animateColorAsState(
+                            targetValue = if (isDone) colors.successSoft else colors.surfaceElevated,
+                            animationSpec = ExecutingMotion.crispTween(reduced, 180),
+                            label = "habitBg"
+                        )
+                        val ringBorder by animateColorAsState(
+                            targetValue = if (isDone) colors.success else colors.border,
+                            animationSpec = ExecutingMotion.crispTween(reduced, 180),
+                            label = "habitBorder"
+                        )
+
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenDetail(habit.id) }
+                                .padding(vertical = if (isCompact) 8.dp else 11.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(if (isDone) colors.successSoft else colors.surfaceElevated)
-                                    .border(
-                                        1.dp,
-                                        if (isDone) colors.success else colors.border,
-                                        CircleShape
-                                    )
+                                    .background(ringBg)
+                                    .border(1.dp, ringBorder, CircleShape)
                                     .clickable {
                                         if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                             onOpenNumeric(habit)
@@ -951,29 +1059,29 @@ private fun TodayHabitsCard(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = "Completed",
                                         tint = colors.success,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(17.dp)
                                     )
-                                } else {
+                                } else if (habit.type == HabitType.AVOIDANCE) {
                                     Text(
-                                        text = if (habit.type == HabitType.AVOIDANCE) "⊘" else "",
+                                        text = "⊘",
                                         color = colors.textTertiary,
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = habit.name,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = if (isDone) colors.textSecondary else colors.textPrimary,
+                                    color = if (isDone) colors.textTertiary else colors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 val sub = when (habit.type) {
                                     HabitType.NUMERICAL, HabitType.DURATION -> {
                                         val cur = log?.recordedValue ?: 0.0
-                                        "${cur.toInt()} / ${habit.targetValue.toInt()} ${habit.unit}"
+                                        "${cur.toInt()} / ${habit.targetValue.toInt()} ${habit.unit} · ${habit.category}"
                                     }
                                     HabitType.AVOIDANCE -> "Avoidance · ${habit.category}"
                                     HabitType.BOOLEAN -> habit.category
@@ -981,7 +1089,9 @@ private fun TodayHabitsCard(
                                 Text(
                                     text = sub,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
+                                    color = colors.textTertiary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 AnimatedVisibility(visible = fraction > 0f && !isDone) {
                                     LinearProgressIndicator(
@@ -989,7 +1099,7 @@ private fun TodayHabitsCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(top = 6.dp)
-                                            .height(4.dp)
+                                            .height(3.5.dp)
                                             .clip(RoundedCornerShape(99.dp)),
                                         color = colors.accent,
                                         trackColor = colors.surfaceMuted

@@ -1,11 +1,10 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,18 +27,23 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,8 +56,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.domain.model.CardDensity
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun ExecutingCard(
@@ -61,14 +69,37 @@ fun ExecutingCard(
     onClick: (() -> Unit)? = null,
     elevated: Boolean = false,
     accentBorder: Boolean = false,
+    recessed: Boolean = false,
     customPadding: PaddingValues? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = ExecutingTheme.colors
     val density = ExecutingTheme.settings.cardDensity
-    val defaultPad = if (density == CardDensity.COMPACT) 12.dp else 16.dp
+    val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
     val pad = customPadding ?: PaddingValues(defaultPad)
     val shape = RoundedCornerShape(ExecutingRadii.md)
+
+    val containerColor = when {
+        elevated -> colors.surfaceElevated
+        recessed -> colors.surfaceRecessed
+        else -> colors.surface
+    }
+    val borderBrush = if (accentBorder) {
+        Brush.verticalGradient(
+            listOf(colors.accentBorder, colors.accentBorder.copy(alpha = 0.45f))
+        )
+    } else if (elevated) {
+        Brush.verticalGradient(
+            listOf(
+                colors.glassHighlight.copy(alpha = if (colors.isDark) 0.22f else 0.7f),
+                colors.borderSubtle
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(colors.borderSubtle, colors.borderSubtle)
+        )
+    }
 
     Surface(
         modifier = modifier
@@ -77,10 +108,10 @@ fun ExecutingCard(
                 if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
             ),
         shape = shape,
-        color = if (elevated) colors.surfaceElevated else colors.surface,
+        color = containerColor,
         border = BorderStroke(
-            width = 1.dp,
-            color = if (accentBorder) colors.accentBorder else colors.borderSubtle
+            width = if (accentBorder) ExecutingBorders.standard else ExecutingBorders.hairline,
+            brush = borderBrush
         )
     ) {
         Column(
@@ -88,6 +119,18 @@ fun ExecutingCard(
             content = content
         )
     }
+}
+
+@Composable
+fun ExecutingHairlineDivider(
+    modifier: Modifier = Modifier,
+    indentStart: Dp = 0.dp
+) {
+    HorizontalDivider(
+        modifier = modifier.padding(start = indentStart),
+        thickness = ExecutingBorders.hairline,
+        color = ExecutingTheme.colors.borderSubtle
+    )
 }
 
 @Composable
@@ -102,22 +145,22 @@ fun ExecutingTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(colors.surface)
-                    .border(1.dp, colors.borderSubtle, CircleShape)
+                    .background(colors.surfaceElevated.copy(alpha = 0.72f))
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Navigate back",
-                    tint = colors.textPrimary
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -125,12 +168,13 @@ fun ExecutingTopBar(
         Column(modifier = Modifier.weight(1f)) {
             if (!subtitle.isNullOrBlank()) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textSecondary,
+                    text = subtitle.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(1.dp))
             }
             Text(
                 text = title,
@@ -142,7 +186,7 @@ fun ExecutingTopBar(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             content = actions
         )
     }
@@ -153,15 +197,15 @@ fun ExecutingProgressRing(
     progress: Float,
     centerLabel: String,
     centerSubLabel: String? = null,
-    size: Dp = 92.dp,
-    strokeWidth: Dp = 8.dp,
+    size: Dp = 100.dp,
+    strokeWidth: Dp = 7.dp,
     trackColor: Color = ExecutingTheme.colors.surfaceMuted,
     progressColor: Color = ExecutingTheme.colors.accent
 ) {
     val reduced = ExecutingTheme.settings.reducedMotion
     val animated by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(if (reduced) 0 else 450),
+        animationSpec = ExecutingMotion.crispTween(reduced, 520),
         label = "ringProgress"
     )
     val colors = ExecutingTheme.colors
@@ -176,19 +220,63 @@ fun ExecutingProgressRing(
     ) {
         Canvas(modifier = Modifier.size(size)) {
             val strokePx = strokeWidth.toPx()
+            val inset = strokePx / 2f + 4.dp.toPx()
+            val arcSize = androidx.compose.ui.geometry.Size(
+                this.size.width - inset * 2f,
+                this.size.height - inset * 2f
+            )
+            val arcTopLeft = Offset(inset, inset)
+
+            // Subtle precision ticks around outer edge
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
+            val outerR = this.size.minDimension / 2f
+            val innerR = outerR - 2.2.dp.toPx()
+            for (i in 0 until 24) {
+                val angle = Math.toRadians((i * 15.0) - 90.0)
+                val cosA = cos(angle).toFloat()
+                val sinA = sin(angle).toFloat()
+                val tickAlpha = if (i % 6 == 0) 0.42f else 0.18f
+                drawLine(
+                    color = colors.textTertiary.copy(alpha = tickAlpha),
+                    start = Offset(center.x + innerR * cosA, center.y + innerR * sinA),
+                    end = Offset(center.x + outerR * cosA, center.y + outerR * sinA),
+                    strokeWidth = if (i % 6 == 0) 1.2.dp.toPx() else 0.8.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
             drawArc(
                 color = trackColor,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
-            if (animated > 0f) {
+
+            if (animated > 0.005f) {
+                // Soft glow under active arc
                 drawArc(
-                    color = progressColor,
+                    color = progressColor.copy(alpha = 0.18f),
                     startAngle = -90f,
                     sweepAngle = 360f * animated,
                     useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx * 1.9f, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        0.0f to progressColor.copy(alpha = 0.82f),
+                        0.75f to progressColor,
+                        1.0f to progressColor
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
             }
@@ -196,7 +284,7 @@ fun ExecutingProgressRing(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = centerLabel,
-                style = MaterialTheme.typography.titleMedium.copy(
+                style = MaterialTheme.typography.titleLarge.copy(
                     fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold
                 ),
@@ -204,9 +292,9 @@ fun ExecutingProgressRing(
             )
             if (!centerSubLabel.isNullOrBlank()) {
                 Text(
-                    text = centerSubLabel,
+                    text = centerSubLabel.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary
+                    color = colors.textTertiary
                 )
             }
         }
@@ -223,28 +311,28 @@ fun ExecutingEmptyState(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
-    ExecutingCard(modifier = modifier) {
+    ExecutingCard(modifier = modifier, recessed = true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 18.dp, horizontal = 8.dp),
+                .padding(vertical = 22.dp, horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
-                    .background(colors.accentSoft),
+                    .background(colors.surfaceElevated),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(24.dp)
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
@@ -254,7 +342,7 @@ fun ExecutingEmptyState(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
@@ -263,12 +351,13 @@ fun ExecutingEmptyState(
                 Button(
                     onClick = onAction,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent,
-                        contentColor = colors.onAccent
+                        containerColor = colors.textPrimary,
+                        contentColor = colors.background
                     ),
-                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                 ) {
-                    Text(text = actionLabel)
+                    Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -286,24 +375,24 @@ fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.textSecondary
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textTertiary
         )
         if (actionLabel != null && onAction != null) {
             Text(
                 text = actionLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.accent,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textPrimary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(ExecutingRadii.pill))
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
     }
@@ -321,6 +410,7 @@ fun ExecutingConfirmDialog(
     val colors = ExecutingTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(ExecutingRadii.lg),
         containerColor = colors.surfaceElevated,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
@@ -329,9 +419,10 @@ fun ExecutingConfirmDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
+                shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDestructive) colors.danger else colors.accent,
-                    contentColor = colors.onAccent
+                    containerColor = if (isDestructive) colors.danger else colors.textPrimary,
+                    contentColor = if (isDestructive) colors.onAccent else colors.background
                 )
             ) {
                 Text(confirmLabel)
@@ -353,19 +444,33 @@ fun ExecutingPillChip(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    val reduced = ExecutingTheme.settings.reducedMotion
+    val bg by animateColorAsState(
+        targetValue = if (selected) colors.textPrimary else colors.surface,
+        animationSpec = ExecutingMotion.crispTween(reduced, 150),
+        label = "chipBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) colors.background else colors.textSecondary,
+        animationSpec = ExecutingMotion.crispTween(reduced, 150),
+        label = "chipFg"
+    )
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(ExecutingRadii.pill))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(ExecutingRadii.pill),
-        color = if (selected) colors.accentSoft else colors.surface,
-        border = BorderStroke(1.dp, if (selected) colors.accentBorder else colors.borderSubtle)
+        color = bg,
+        border = BorderStroke(
+            width = ExecutingBorders.hairline,
+            color = if (selected) colors.textPrimary else colors.borderSubtle
+        )
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) colors.accent else colors.textSecondary,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            color = fg,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -382,9 +487,25 @@ fun ExecutingSecondaryButton(
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
-        border = BorderStroke(1.dp, colors.border),
+        border = BorderStroke(ExecutingBorders.hairline, colors.border),
         shape = RoundedCornerShape(ExecutingRadii.pill)
     ) {
-        Text(text = label, color = colors.textPrimary)
+        Text(text = label, color = colors.textPrimary, style = MaterialTheme.typography.labelLarge)
     }
+}
+
+@Composable
+fun executingTextFieldColors(): TextFieldColors {
+    val colors = ExecutingTheme.colors
+    return OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colors.textPrimary,
+        unfocusedBorderColor = colors.border,
+        focusedLabelColor = colors.textPrimary,
+        unfocusedLabelColor = colors.textSecondary,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        cursorColor = colors.accent,
+        focusedPlaceholderColor = colors.textTertiary,
+        unfocusedPlaceholderColor = colors.textTertiary
+    )
 }

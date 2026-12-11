@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -72,9 +73,12 @@ import `in`.evorez.executing.data.templates.BuiltInTemplates
 import `in`.evorez.executing.domain.engine.OverlapDetector
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -132,41 +136,46 @@ fun PlannerScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Planner",
-            subtitle = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d")),
+            subtitle = selectedDate.format(DateTimeFormatter.ofPattern("EEEE · MMM d")),
             actions = {
-                IconButton(onClick = onOpenGoals, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Flag, contentDescription = "Goals", tint = colors.textPrimary)
+                IconButton(onClick = onOpenGoals, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.Flag, contentDescription = "Goals", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = onOpenCalendar, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.CalendarMonth, contentDescription = "Full Calendar", tint = colors.textPrimary)
+                IconButton(onClick = onOpenCalendar, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = "Full Calendar", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = { showCreateBlock = true }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Time Block", tint = colors.accent)
+                IconButton(onClick = { showCreateBlock = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Add Time Block", tint = colors.accent, modifier = Modifier.size(22.dp))
                 }
             }
         )
 
-        // Week Strip + Today shortcut
+        // Architectural Week Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             weekDays.forEach { d ->
                 val iso = d.toString()
                 val isSelected = d == selectedDate
+                val isToday = d == today
                 val hasActivity = allBlocks.any { it.dateIso == iso } || allTasks.any { it.dateIso == iso }
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) colors.accentSoft else colors.surface)
+                        .clip(RoundedCornerShape(ExecutingRadii.sm))
+                        .background(if (isSelected) colors.textPrimary else colors.surface)
                         .border(
-                            1.dp,
-                            if (isSelected) colors.accentBorder else colors.borderSubtle,
-                            RoundedCornerShape(12.dp)
+                            width = ExecutingBorders.hairline,
+                            color = when {
+                                isSelected -> colors.textPrimary
+                                isToday -> colors.accentBorder
+                                else -> colors.borderSubtle
+                            },
+                            shape = RoundedCornerShape(ExecutingRadii.sm)
                         )
                         .clickable { selectedDate = d }
                         .padding(vertical = 8.dp),
@@ -175,22 +184,33 @@ fun PlannerScreen(
                     Text(
                         text = d.dayOfWeek.name.take(1),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) colors.accent else colors.textTertiary
+                        color = if (isSelected) colors.background.copy(alpha = 0.72f) else colors.textTertiary
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = d.dayOfMonth.toString(),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontFeatureSettings = "tnum",
-                            fontWeight = if (d == today) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (isSelected) colors.accent else colors.textPrimary
+                        color = when {
+                            isSelected -> colors.background
+                            isToday -> colors.accent
+                            else -> colors.textPrimary
+                        }
                     )
+                    Spacer(modifier = Modifier.height(3.dp))
                     Box(
                         modifier = Modifier
-                            .padding(top = 2.dp)
                             .size(4.dp)
                             .clip(CircleShape)
-                            .background(if (hasActivity) colors.accent else colors.surface)
+                            .background(
+                                when {
+                                    hasActivity && isSelected -> colors.accent
+                                    hasActivity -> colors.accent
+                                    else -> androidx.compose.ui.graphics.Color.Transparent
+                                }
+                            )
                     )
                 }
             }
@@ -199,7 +219,7 @@ fun PlannerScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (pastUnfinished.isNotEmpty() && selectedDate == today) {
                 item(key = "rollover_prompt") {
@@ -226,13 +246,13 @@ fun PlannerScreen(
                 Column {
                     SectionHeader(
                         title = "Top 3 Priorities",
-                        actionLabel = if (topThree.size < 3) "+ Add Priority" else null,
+                        actionLabel = if (topThree.size < 3) "+ Priority" else null,
                         onAction = {
                             taskIsTop3Default = true
                             showTaskDialog = true
                         }
                     )
-                    ExecutingCard {
+                    ExecutingCard(elevated = true) {
                         if (topThree.isEmpty()) {
                             Text(
                                 text = "Lock in your top three priorities for ${if (selectedDate == today) "today" else selectedIso}.",
@@ -240,9 +260,13 @@ fun PlannerScreen(
                                 color = colors.textSecondary
                             )
                         } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                topThree.forEach { task ->
+                            Column {
+                                topThree.forEachIndexed { idx, task ->
+                                    if (idx > 0) {
+                                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 7.dp))
+                                    }
                                     TaskRowItem(
+                                        indexLabel = "0${idx + 1}",
                                         task = task,
                                         onToggle = { onToggleTask(task) },
                                         onDelete = { onDeleteTask(task.id) }
@@ -259,7 +283,7 @@ fun PlannerScreen(
                 Column {
                     SectionHeader(
                         title = "Tasks",
-                        actionLabel = "+ Add Task",
+                        actionLabel = "+ Task",
                         onAction = {
                             taskIsTop3Default = false
                             showTaskDialog = true
@@ -273,9 +297,13 @@ fun PlannerScreen(
                                 color = colors.textSecondary
                             )
                         } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                generalTasks.forEach { task ->
+                            Column {
+                                generalTasks.forEachIndexed { idx, task ->
+                                    if (idx > 0) {
+                                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 7.dp))
+                                    }
                                     TaskRowItem(
+                                        indexLabel = null,
                                         task = task,
                                         onToggle = { onToggleTask(task) },
                                         onDelete = { onDeleteTask(task.id) }
@@ -289,19 +317,11 @@ fun PlannerScreen(
 
             // Timeline Time Blocks
             item(key = "timeline_header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionHeader(
-                        title = "Time Blocks (Drag vertically to shift)",
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { showPlannerTemplates = true }) {
-                        Text("Templates", color = colors.accent)
-                    }
-                }
+                SectionHeader(
+                    title = "Time Blocks (Drag vertically)",
+                    actionLabel = "Templates",
+                    onAction = { showPlannerTemplates = true }
+                )
             }
 
             if (overlaps.isNotEmpty()) {
@@ -310,7 +330,7 @@ fun PlannerScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colors.warning)
                             Text(
-                                text = "Overlap detected: ${overlaps.first().firstTitle} & ${overlaps.first().secondTitle} (${overlaps.first().overlapMinutes} min)",
+                                text = "Overlap: ${overlaps.first().firstTitle} & ${overlaps.first().secondTitle} (${overlaps.first().overlapMinutes} min)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.warning
                             )
@@ -361,11 +381,19 @@ fun PlannerScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.width(68.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(colors.accent)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.width(56.dp)) {
                                 Text(
                                     text = formatMin(block.startMinutes),
                                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                    color = colors.accent
+                                    color = colors.textPrimary
                                 )
                                 Text(
                                     text = formatMin(block.endMinutes),
@@ -386,11 +414,17 @@ fun PlannerScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = { editingBlock = block }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit block", tint = colors.textSecondary)
+                            Icon(
+                                imageVector = Icons.Outlined.DragIndicator,
+                                contentDescription = null,
+                                tint = colors.textTertiary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            IconButton(onClick = { editingBlock = block }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Outlined.Edit, contentDescription = "Edit block", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { onDeleteBlock(block.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete block", tint = colors.danger)
+                            IconButton(onClick = { onDeleteBlock(block.id) }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete block", tint = colors.danger, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -435,6 +469,7 @@ fun PlannerScreen(
         }
         AlertDialog(
             onDismissRequest = { showRolloverDialog = false },
+            shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
             title = { Text("Rollover Unfinished Tasks", color = colors.textPrimary) },
             text = {
@@ -468,7 +503,8 @@ fun PlannerScreen(
                         showRolloverDialog = false
                     },
                     enabled = checkedIds.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                 ) {
                     Text("Move Selected")
                 }
@@ -480,12 +516,16 @@ fun PlannerScreen(
     }
 
     if (showPlannerTemplates) {
-        ModalBottomSheet(onDismissRequest = { showPlannerTemplates = false }, containerColor = colors.surfaceElevated) {
+        ModalBottomSheet(
+            onDismissRequest = { showPlannerTemplates = false },
+            containerColor = colors.surfaceElevated,
+            shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Load Planner Blocks", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                Text("Load Planner Blocks", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                 BuiltInTemplates.ALL.filter { it.timeBlocks.isNotEmpty() }.forEach { tpl ->
                     ExecutingCard(
                         onClick = {
@@ -519,6 +559,7 @@ fun PlannerScreen(
 
 @Composable
 private fun TaskRowItem(
+    indexLabel: String?,
     task: TaskEntity,
     onToggle: () -> Unit,
     onDelete: () -> Unit
@@ -532,6 +573,14 @@ private fun TaskRowItem(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (indexLabel != null) {
+            Text(
+                text = indexLabel,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = colors.textTertiary,
+                modifier = Modifier.width(24.dp)
+            )
+        }
         Icon(
             imageVector = if (task.isCompleted) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
             contentDescription = if (task.isCompleted) "Completed" else "Pending",
@@ -572,6 +621,7 @@ private fun CreateTaskDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(ExecutingRadii.lg),
         containerColor = colors.surfaceElevated,
         title = { Text(if (isTop3) "Add Top Priority" else "Add Task", color = colors.textPrimary) },
         text = {
@@ -581,6 +631,8 @@ private fun CreateTaskDialog(
                     onValueChange = { title = it },
                     label = { Text("Task title") },
                     singleLine = true,
+                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -610,7 +662,8 @@ private fun CreateTaskDialog(
                     }
                 },
                 enabled = title.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) { Text("Save") }
         },
         dismissButton = {
@@ -635,7 +688,11 @@ private fun TimeBlockEditorSheet(
     var durationMin by remember { mutableIntStateOf(initial?.let { it.endMinutes - it.startMinutes } ?: 60) }
     var reminderEnabled by remember { mutableStateOf(initial?.reminderEnabled ?: false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -643,13 +700,37 @@ private fun TimeBlockEditorSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(if (initial == null) "New Time Block" else "Edit Time Block", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(if (initial == null) "New Time Block" else "Edit Time Block", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Title") },
+                singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it },
+                label = { Text("Category") },
+                singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { startMin = (startMin - 30).coerceAtLeast(0) }) { Text("-30m") }
-                Text("Start: ${formatMin(startMin)}", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall)
-                OutlinedButton(onClick = { startMin = (startMin + 30).coerceAtMost(23 * 60) }) { Text("+30m") }
+                OutlinedButton(onClick = { startMin = (startMin - 30).coerceAtLeast(0) }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
+                    Text("-30m", color = colors.textPrimary)
+                }
+                Text(
+                    text = "Start: ${formatMin(startMin)}",
+                    color = colors.textPrimary,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+                )
+                OutlinedButton(onClick = { startMin = (startMin + 30).coerceAtMost(23 * 60) }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
+                    Text("+30m", color = colors.textPrimary)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf(30, 45, 60, 90, 120).forEach { dur ->
@@ -660,7 +741,14 @@ private fun TimeBlockEditorSheet(
                 Text("Block Reminder (10 min before)", color = colors.textPrimary)
                 Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
             }
-            OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("Notes") },
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
             Button(
                 onClick = {
                     if (title.isBlank()) return@Button
@@ -684,7 +772,7 @@ private fun TimeBlockEditorSheet(
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
                 Text("Save Time Block")
             }

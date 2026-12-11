@@ -1,7 +1,6 @@
 package `in`.evorez.executing.ui.screens.habits
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
@@ -58,7 +58,9 @@ import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -89,7 +91,7 @@ fun RoutinesScreen(
             subtitle = "Sequential habit stacks",
             onBack = onBack,
             actions = {
-                IconButton(onClick = { showCreate = true }) {
+                IconButton(onClick = { showCreate = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Outlined.Add, contentDescription = "Create Routine", tint = colors.accent)
                 }
             }
@@ -98,14 +100,14 @@ fun RoutinesScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (routines.isEmpty()) {
                 item {
                     ExecutingEmptyState(
                         icon = Icons.Outlined.Repeat,
                         title = "No routines created yet",
-                        message = "Group existing habits into Morning, Deep Work, or Evening routines without creating duplicate records.",
+                        message = "Group existing habits into Morning, Deep Work, or Evening stacks without creating duplicate records.",
                         actionLabel = "Create Routine",
                         onAction = { showCreate = true }
                     )
@@ -122,7 +124,11 @@ fun RoutinesScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(rwh.routine.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                                Text("$done / $total habits today", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                Text(
+                                    text = "$done of $total steps complete today",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = colors.textSecondary
+                                )
                             }
                             Row {
                                 IconButton(onClick = { runningRoutine = rwh }, enabled = rwh.habits.isNotEmpty()) {
@@ -136,16 +142,19 @@ fun RoutinesScreen(
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         LinearProgressIndicator(
                             progress = { pct },
-                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
                             color = colors.accent,
                             trackColor = colors.surfaceMuted
                         )
                         if (rwh.habits.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            rwh.habits.forEach { h ->
+                            Spacer(modifier = Modifier.height(10.dp))
+                            rwh.habits.forEachIndexed { idx, h ->
+                                if (idx > 0) {
+                                    ExecutingHairlineDivider(indentStart = 28.dp, modifier = Modifier.padding(vertical = 4.dp))
+                                }
                                 val completed = logsTodayByHabit[h.id]?.state == HabitDayState.COMPLETED
                                 Row(
                                     modifier = Modifier
@@ -154,6 +163,12 @@ fun RoutinesScreen(
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Text(
+                                        text = "0${idx + 1}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.textTertiary,
+                                        modifier = Modifier.width(24.dp)
+                                    )
                                     Icon(
                                         Icons.Rounded.Check,
                                         contentDescription = null,
@@ -163,7 +178,9 @@ fun RoutinesScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         h.name,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None
+                                        ),
                                         color = if (completed) colors.textTertiary else colors.textPrimary
                                     )
                                 }
@@ -219,7 +236,11 @@ private fun RoutineEditorSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -227,14 +248,31 @@ private fun RoutineEditorSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(if (initial == null) "New Routine" else "Edit Routine", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Routine Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(if (initial == null) "New Routine" else "Edit Routine", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Routine Name") },
+                singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text("Description") },
+                singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Sequential Step Runner", color = colors.textPrimary)
+                Text("Sequential Step Runner", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = sequential, onCheckedChange = { sequential = it })
             }
-            Text("Select Habits (linked, never duplicated)", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            ExecutingHairlineDivider()
+            Text("SELECT HABITS (LINKED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             allHabits.forEach { h ->
                 val checked = h.id in selectedIds
                 Row(
@@ -262,7 +300,7 @@ private fun RoutineEditorSheet(
                 enabled = name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
                 Text("Save Routine")
             }
@@ -284,15 +322,24 @@ private fun SequentialRoutineRunnerSheet(
     val habits = routine.habits
     val current = habits.getOrNull(stepIndex)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(routine.routine.name, style = MaterialTheme.typography.labelLarge, color = colors.accent)
+            Text(routine.routine.name.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.accent)
             if (current == null) {
                 Text("Routine complete!", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
-                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
+                ) { Text("Done") }
             } else {
                 val isDone = logsToday[current.id]?.state == HabitDayState.COMPLETED
                 Text("Step ${stepIndex + 1} of ${habits.size}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
@@ -306,14 +353,15 @@ private fun SequentialRoutineRunnerSheet(
                             if (!isDone) onToggleHabit(current)
                             if (stepIndex < habits.lastIndex) stepIndex++ else onDismiss()
                         },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
                         Text(if (isDone) "Next" else "Complete & Next")
                     }
                     OutlinedButton(
                         onClick = { if (stepIndex < habits.lastIndex) stepIndex++ else onDismiss() },
+                        modifier = Modifier.height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
                         Text("Skip Step", color = colors.textSecondary)

@@ -59,8 +59,10 @@ import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.model.GoalHorizon
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -85,7 +87,7 @@ fun GoalsScreen(
             subtitle = "Connect ambitions to daily execution",
             onBack = onBack,
             actions = {
-                IconButton(onClick = { showCreate = true }) {
+                IconButton(onClick = { showCreate = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Outlined.Add, contentDescription = "Create Goal", tint = colors.accent)
                 }
             }
@@ -94,7 +96,7 @@ fun GoalsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (goals.isEmpty()) {
                 item {
@@ -113,10 +115,18 @@ fun GoalsScreen(
                     val pct = AnalyticsCalculator.computeGoalProgress(gwm, linkedTasks, linkedHabits, logs)
                     ExecutingCard(onClick = { onOpenGoalDetail(gwm.goal.id) }, elevated = true) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(gwm.goal.title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = gwm.goal.horizon.name.replace('_', ' '),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(gwm.goal.title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                            }
                             Text(
                                 text = pct?.let { "${(it * 100).roundToInt()}%" } ?: "Active",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.accent
                             )
                         }
@@ -124,15 +134,15 @@ fun GoalsScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(gwm.goal.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         if (pct != null) {
                             LinearProgressIndicator(
                                 progress = { pct },
-                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
+                                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
                                 color = colors.accent,
                                 trackColor = colors.surfaceMuted
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
                         Text(
                             text = "${gwm.milestones.size} milestones · ${linkedHabits.size} linked habits · ${linkedTasks.size} tasks",
@@ -202,35 +212,37 @@ fun GoalDetailScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Progress", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                        Text("PROGRESS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Text(
-                            text = progress?.let { "${(it * 100).roundToInt()}%" } ?: "No measurable target yet",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = progress?.let { "${(it * 100).roundToInt()}%" } ?: "Active",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                             color = colors.accent
                         )
                     }
                     if (progress != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         LinearProgressIndicator(
                             progress = { progress },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
                             color = colors.accent,
                             trackColor = colors.surfaceMuted
                         )
                     }
                     if (goal.targetValue != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("${goal.currentValue.toInt()} / ${goal.targetValue.toInt()} ${goal.unit}", color = colors.textSecondary)
-                            OutlinedButton(onClick = { showProgressDialog = true }) { Text("Update") }
+                            OutlinedButton(onClick = { showProgressDialog = true }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
+                                Text("Update", color = colors.textPrimary)
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = {
                             onSaveGoal(
@@ -240,9 +252,12 @@ fun GoalDetailScreen(
                                 )
                             )
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (goal.isCompleted) colors.surfaceMuted else colors.textPrimary,
+                            contentColor = if (goal.isCompleted) colors.textPrimary else colors.background
+                        ),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
                     ) {
                         Text(if (goal.isCompleted) "Reopen Goal" else "Mark Goal Complete")
                     }
@@ -251,9 +266,10 @@ fun GoalDetailScreen(
 
             item {
                 ExecutingCard {
-                    Text("Milestones", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("MILESTONES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(8.dp))
-                    goalWithMilestones.milestones.forEach { m ->
+                    goalWithMilestones.milestones.forEachIndexed { idx, m ->
+                        if (idx > 0) ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -281,13 +297,15 @@ fun GoalDetailScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = newMilestoneTitle,
                             onValueChange = { newMilestoneTitle = it },
                             placeholder = { Text("Add milestone") },
                             singleLine = true,
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
                             modifier = Modifier.weight(1f)
                         )
                         Button(
@@ -297,21 +315,23 @@ fun GoalDetailScreen(
                                     newMilestoneTitle = ""
                                 }
                             },
-                            enabled = newMilestoneTitle.isNotBlank()
+                            enabled = newMilestoneTitle.isNotBlank(),
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                         ) { Text("Add") }
                     }
                 }
             }
 
             item {
-                ExecutingCard {
-                    Text("Linked Daily Habits (${linkedHabits.size})", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                ExecutingCard(recessed = true) {
+                    Text("LINKED DAILY HABITS (${linkedHabits.size})", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     if (linkedHabits.isEmpty()) {
                         Text("Link habits to this goal inside the Habit Editor.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         linkedHabits.forEach { h ->
-                            Text("· ${h.name}", style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                            Text("· ${h.name}", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                         }
                     }
                 }
@@ -323,6 +343,7 @@ fun GoalDetailScreen(
         var valStr by remember { mutableStateOf(goal.currentValue.toInt().toString()) }
         AlertDialog(
             onDismissRequest = { showProgressDialog = false },
+            shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
             title = { Text("Update Goal Progress", color = colors.textPrimary) },
             text = {
@@ -331,17 +352,23 @@ fun GoalDetailScreen(
                     onValueChange = { valStr = it },
                     label = { Text("Current (${goal.unit})") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    colors = executingTextFieldColors()
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    onSaveGoal(goal.copy(currentValue = valStr.toDoubleOrNull() ?: goal.currentValue))
-                    showProgressDialog = false
-                }) { Text("Save") }
+                Button(
+                    onClick = {
+                        onSaveGoal(goal.copy(currentValue = valStr.toDoubleOrNull() ?: goal.currentValue))
+                        showProgressDialog = false
+                    },
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
+                ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showProgressDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showProgressDialog = false }) { Text("Cancel", color = colors.textSecondary) }
             }
         )
     }
@@ -361,14 +388,18 @@ private fun GoalEditorSheet(
     var unit by remember { mutableStateOf("") }
     var milestoneLines by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("New Goal", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Goal Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Why this matters") }, modifier = Modifier.fillMaxWidth())
+            Text("New Goal", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Goal Title") }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors(), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Why this matters") }, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors(), modifier = Modifier.fillMaxWidth())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GoalHorizon.entries.forEach { h ->
                     ExecutingPillChip(
@@ -385,6 +416,8 @@ private fun GoalEditorSheet(
                     label = { Text("Numeric Target (opt.)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    colors = executingTextFieldColors(),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
@@ -392,6 +425,8 @@ private fun GoalEditorSheet(
                     onValueChange = { unit = it },
                     label = { Text("Unit") },
                     singleLine = true,
+                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    colors = executingTextFieldColors(),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -400,6 +435,8 @@ private fun GoalEditorSheet(
                 onValueChange = { milestoneLines = it },
                 label = { Text("Milestones (one per line)") },
                 minLines = 2,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
@@ -418,7 +455,7 @@ private fun GoalEditorSheet(
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
                 Text("Create Goal")
             }

@@ -16,11 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -37,8 +41,11 @@ import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -57,11 +64,11 @@ fun AppearanceStudioScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Appearance Studio",
-            subtitle = "Independent base theme & accent",
+            subtitle = "Surface palette & signature accent",
             onBack = onBack,
             actions = {
                 TextButton(onClick = onResetAppearance) {
-                    Text("Reset", color = colors.accent)
+                    Text("Reset", color = colors.textSecondary)
                 }
             }
         )
@@ -69,59 +76,104 @@ fun AppearanceStudioScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Live Interactive Preview
-            item {
-                ExecutingCard(elevated = true, accentBorder = true) {
-                    Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("Execute the day.", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                    Text("Every surface, progress indicator, and glass lens adapts instantaneously.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { 0.72f },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)),
-                        color = colors.accent,
-                        trackColor = colors.surfaceMuted
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {},
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                            shape = RoundedCornerShape(ExecutingRadii.pill)
-                        ) { Text("Primary") }
-                        ExecutingPillChip("Completed", true, {})
+            // Live Mini Studio Preview
+            item(key = "live_preview") {
+                ExecutingCard(elevated = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        ExecutingProgressRing(
+                            progress = 0.78f,
+                            centerLabel = "78%",
+                            centerSubLabel = "Live",
+                            size = 86.dp
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Text("Execute the day.", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                            LinearProgressIndicator(
+                                progress = { 0.72f },
+                                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
+                                color = colors.accent,
+                                trackColor = colors.surfaceMuted
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {},
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                ) { Text("Action", style = MaterialTheme.typography.labelMedium) }
+                                ExecutingPillChip("Selected", true, {})
+                            }
+                        }
                     }
                 }
             }
 
-            // Base Appearances
-            item {
+            // Base Appearances with visual mini swatches
+            item(key = "base_appearances") {
                 ExecutingCard {
-                    Text("Base Appearance", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("BASE APPEARANCE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BaseAppearance.entries.forEach { base ->
                             val selected = settings.baseAppearance == base
+                            val (previewBg, previewSurface, previewText) = when (base) {
+                                BaseAppearance.OBSIDIAN_AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161B), Color(0xFFF4F5F7))
+                                BaseAppearance.EVOREZ_DARK -> Triple(Color(0xFF0E1014), Color(0xFF1E222B), Color(0xFFF3F5F8))
+                                BaseAppearance.PAPER_LEDGER -> Triple(Color(0xFFF4EFE4), Color(0xFFFFFFFF), Color(0xFF1D1B17))
+                                BaseAppearance.PORCELAIN_WHITE -> Triple(Color(0xFFF5F6F8), Color(0xFFFFFFFF), Color(0xFF11141B))
+                                BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, colors.textPrimary)
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) colors.accentSoft else colors.surfaceElevated)
-                                    .border(1.dp, if (selected) colors.accentBorder else colors.borderSubtle, RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                    .background(if (selected) colors.surfaceMuted else colors.surfaceRecessed)
+                                    .border(
+                                        width = if (selected) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                        color = if (selected) colors.textPrimary else colors.borderSubtle,
+                                        shape = RoundedCornerShape(ExecutingRadii.sm)
+                                    )
                                     .clickable { onUpdateSettings { it.copy(baseAppearance = base) } }
                                     .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(previewBg)
+                                        .border(ExecutingBorders.hairline, colors.border, RoundedCornerShape(9.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(previewSurface),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(previewText)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(base.label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                     Text(base.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                 }
                                 if (selected) {
-                                    Text("Active", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                                    Icon(Icons.Rounded.Check, contentDescription = "Active", tint = colors.accent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -130,9 +182,9 @@ fun AppearanceStudioScreen(
             }
 
             // Five Signature Accents
-            item {
+            item(key = "signature_accents") {
                 ExecutingCard {
-                    Text("Signature Accent", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text("SIGNATURE ACCENT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -147,26 +199,34 @@ fun AppearanceStudioScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(42.dp)
                                         .clip(CircleShape)
                                         .background(swatch)
                                         .border(
-                                            width = if (selected) 3.dp else 1.dp,
+                                            width = if (selected) 2.5.dp else ExecutingBorders.hairline,
                                             color = if (selected) colors.textPrimary else colors.border,
                                             shape = CircleShape
-                                        )
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(5.dp))
                                 Text(
                                     text = palette.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) colors.accent else colors.textSecondary
+                                    color = if (selected) colors.textPrimary else colors.textTertiary
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text("Accent Intensity (${(settings.accentIntensity * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 14.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Accent Saturation", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("${(settings.accentIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                    }
                     Slider(
                         value = settings.accentIntensity,
                         onValueChange = { v -> onUpdateSettings { it.copy(accentIntensity = v) } },
@@ -176,21 +236,21 @@ fun AppearanceStudioScreen(
             }
 
             // Surface & Visual Toggles
-            item {
+            item(key = "surface_options") {
                 ExecutingCard {
-                    Text("Layout & Visual Options", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("LAYOUT & ATMOSPHERE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CardDensity.entries.forEach { d ->
                             ExecutingPillChip(
-                                label = "${d.label} Cards",
+                                label = "${d.label} Density",
                                 selected = settings.cardDensity == d,
                                 onClick = { onUpdateSettings { it.copy(cardDensity = d) } }
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SettingsSwitchRow("Glass Effects", settings.glassEffectsEnabled) { v ->
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    SettingsSwitchRow("Liquid Glass Effects", settings.glassEffectsEnabled) { v ->
                         onUpdateSettings { it.copy(glassEffectsEnabled = v) }
                     }
                     SettingsSwitchRow("Background Horizon Illustration", settings.backgroundIllustrationEnabled) { v ->

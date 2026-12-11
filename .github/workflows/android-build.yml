@@ -36,11 +36,11 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Run Unit Tests & Build Debug APK
+      - name: Run Unit Tests, Lint & Build Debug APK
         id: gradle_build
         run: |
           set -o pipefail
-          gradle testDebugUnitTest assembleDebug --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          gradle testDebugUnitTest lintDebug assembleDebug --no-daemon --console=plain 2>&1 | tee gradle_build.log
 
       - name: Report Failure Details to Commit Comment
         if: failure()

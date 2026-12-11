@@ -120,80 +120,101 @@ fun buildExecutingTypography(
     fun spScaled(base: Float) = (base * s).sp
 
     return Typography(
+        displayLarge = TextStyle(
+            fontFamily = headFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = spScaled(46f),
+            lineHeight = spScaled(50f),
+            letterSpacing = (-1.1).sp,
+            fontFeatureSettings = "tnum"
+        ),
+        displayMedium = TextStyle(
+            fontFamily = headFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = spScaled(38f),
+            lineHeight = spScaled(42f),
+            letterSpacing = (-0.9).sp,
+            fontFeatureSettings = "tnum"
+        ),
         displaySmall = TextStyle(
             fontFamily = headFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(30f),
-            lineHeight = spScaled(36f),
-            letterSpacing = (-0.5).sp
+            fontSize = spScaled(32f),
+            lineHeight = spScaled(38f),
+            letterSpacing = (-0.7).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = headFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(24f),
-            lineHeight = spScaled(30f),
-            letterSpacing = (-0.3).sp
+            fontSize = spScaled(25f),
+            lineHeight = spScaled(31f),
+            letterSpacing = (-0.45).sp
         ),
         headlineSmall = TextStyle(
             fontFamily = headFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(20f),
-            lineHeight = spScaled(26f)
+            fontSize = spScaled(21f),
+            lineHeight = spScaled(27f),
+            letterSpacing = (-0.25).sp
         ),
         titleLarge = TextStyle(
             fontFamily = headFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(18f),
-            lineHeight = spScaled(24f)
+            fontSize = spScaled(18.5f),
+            lineHeight = spScaled(24f),
+            letterSpacing = (-0.2).sp
         ),
         titleMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(16f),
-            lineHeight = spScaled(22f)
+            lineHeight = spScaled(22f),
+            letterSpacing = (-0.1).sp
         ),
         titleSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = spScaled(14f),
+            fontSize = spScaled(14.5f),
             lineHeight = spScaled(20f)
         ),
         bodyLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = spScaled(if (isMonoBody) 14.5f else 15.5f),
-            lineHeight = spScaled(22f)
+            lineHeight = spScaled(23f)
         ),
         bodyMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = spScaled(if (isMonoBody) 13f else 14f),
-            lineHeight = spScaled(20f)
+            lineHeight = spScaled(20.5f)
         ),
         bodySmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = spScaled(12f),
-            lineHeight = spScaled(16f)
+            fontSize = spScaled(12.2f),
+            lineHeight = spScaled(17f)
         ),
         labelLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(13f),
-            lineHeight = spScaled(18f)
+            lineHeight = spScaled(18f),
+            letterSpacing = 0.1.sp
         ),
         labelMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = spScaled(11.5f),
-            lineHeight = spScaled(15f)
+            lineHeight = spScaled(15f),
+            letterSpacing = 0.25.sp
         ),
         labelSmall = TextStyle(
             fontFamily = bodyFamily,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(10.5f),
             lineHeight = spScaled(14f),
-            letterSpacing = 0.3.sp
+            letterSpacing = 0.75.sp
         )
     )
 }

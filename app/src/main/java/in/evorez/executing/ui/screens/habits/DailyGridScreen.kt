@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,8 +51,11 @@ import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
@@ -61,9 +65,9 @@ import java.time.format.DateTimeFormatter
 private enum class GridMode { WEEKLY, MONTHLY }
 
 /**
- * Signature spreadsheet-inspired Daily Grid with sticky habit-name column,
- * sticky date headers, synchronized horizontal scroll, density support,
- * accessible state symbols, and inline boolean/numeric editing.
+ * Refined Daily Consistency Matrix with sticky habit column,
+ * synchronized date header ribbon, clear today emphasis,
+ * and smooth high-legibility state cells.
  */
 @Composable
 fun DailyGridScreen(
@@ -101,8 +105,8 @@ fun DailyGridScreen(
 
     val sharedHScroll = rememberScrollState()
     val nameColWidth = if (density == CardDensity.COMPACT) 128.dp else 148.dp
-    val cellSize = if (density == CardDensity.COMPACT) 38.dp else 44.dp
-    val rowHeight = if (density == CardDensity.COMPACT) 46.dp else 54.dp
+    val cellSize = if (density == CardDensity.COMPACT) 36.dp else 42.dp
+    val rowHeight = if (density == CardDensity.COMPACT) 48.dp else 56.dp
 
     val periodTitle = remember(mode, anchorDate, dates) {
         if (mode == GridMode.MONTHLY) {
@@ -125,9 +129,9 @@ fun DailyGridScreen(
             onBack = onBack,
             actions = {
                 TextButton(onClick = { anchorDate = today }) {
-                    Icon(Icons.Outlined.Today, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.Today, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Today", color = colors.accent)
+                    Text("Today", color = colors.textPrimary)
                 }
             }
         )
@@ -157,6 +161,21 @@ fun DailyGridScreen(
             }
         }
 
+        // Compact symbolic legend
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LegendItem("✓ Done", colors.success)
+            LegendItem("◐ Part", colors.accent)
+            LegendItem("– Skip", colors.skipped)
+            LegendItem("✕ Miss", colors.danger)
+            LegendItem("○ Due", colors.textSecondary)
+        }
+
         if (habits.isEmpty()) {
             Box(modifier = Modifier.padding(16.dp)) {
                 ExecutingEmptyState(
@@ -171,14 +190,13 @@ fun DailyGridScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.surface)
-                    .border(1.dp, colors.borderSubtle)
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Habit",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.textSecondary,
+                    text = "HABIT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary,
                     modifier = Modifier
                         .width(nameColWidth)
                         .padding(start = 16.dp, end = 8.dp)
@@ -192,8 +210,14 @@ fun DailyGridScreen(
                         Column(
                             modifier = Modifier
                                 .width(cellSize)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isToday) colors.accentSoft else colors.surface),
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isToday) colors.accentSoft else colors.surface)
+                                .border(
+                                    width = if (isToday) ExecutingBorders.hairline else 0.dp,
+                                    color = if (isToday) colors.accentBorder else colors.surface,
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -211,86 +235,88 @@ fun DailyGridScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
                 }
             }
+            ExecutingHairlineDivider()
 
-            // Sticky Habit Name Column + Horizontally Scrollable Cells
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = ExecutingSpacing.navClearance)
+                contentPadding = PaddingValues(bottom = ExecutingSpacing.navClearance)
             ) {
                 items(habits, key = { it.id }) { habit ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(rowHeight)
-                            .border(0.5.dp, colors.borderSubtle),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = habit.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .width(nameColWidth)
-                                .clickable { onOpenHabitDetail(habit.id) }
-                                .padding(start = 16.dp, end = 8.dp)
-                        )
+                    Column {
                         Row(
-                            modifier = Modifier.horizontalScroll(sharedHScroll),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(rowHeight),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            dates.forEach { d ->
-                                val dIso = d.toString()
-                                val log = logsIndex[habit.id to dIso]
-                                val state = HabitScheduleEngine.resolveDayState(habit, d, log, today)
-                                val isFuture = d.isAfter(today)
+                            Text(
+                                text = habit.name,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .width(nameColWidth)
+                                    .clickable { onOpenHabitDetail(habit.id) }
+                                    .padding(start = 16.dp, end = 8.dp)
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(sharedHScroll),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                dates.forEach { d ->
+                                    val dIso = d.toString()
+                                    val log = logsIndex[habit.id to dIso]
+                                    val state = HabitScheduleEngine.resolveDayState(habit, d, log, today)
+                                    val isFuture = d.isAfter(today)
 
-                                val (bg, fg, symbol) = when (state) {
-                                    HabitDayState.COMPLETED -> Triple(colors.successSoft, colors.success, "✓")
-                                    HabitDayState.PARTIALLY_COMPLETED -> Triple(colors.accentSoft, colors.accent, "◐")
-                                    HabitDayState.INTENTIONALLY_SKIPPED -> Triple(colors.surfaceMuted, colors.skipped, "–")
-                                    HabitDayState.MISSED -> Triple(colors.dangerSoft, colors.danger, "✕")
-                                    HabitDayState.NOT_SCHEDULED -> Triple(colors.background, colors.textTertiary, "·")
-                                    HabitDayState.PENDING -> Triple(colors.surfaceElevated, colors.textSecondary, "○")
-                                }
+                                    val (bg, fg, symbol) = when (state) {
+                                        HabitDayState.COMPLETED -> Triple(colors.successSoft, colors.success, "✓")
+                                        HabitDayState.PARTIALLY_COMPLETED -> Triple(colors.accentSoft, colors.accent, "◐")
+                                        HabitDayState.INTENTIONALLY_SKIPPED -> Triple(colors.surfaceMuted, colors.skipped, "–")
+                                        HabitDayState.MISSED -> Triple(colors.dangerSoft, colors.danger, "✕")
+                                        HabitDayState.NOT_SCHEDULED -> Triple(colors.surfaceRecessed, colors.textTertiary, "·")
+                                        HabitDayState.PENDING -> Triple(colors.surfaceElevated, colors.textSecondary, "○")
+                                    }
 
-                                Box(
-                                    modifier = Modifier
-                                        .size(cellSize)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(bg)
-                                        .border(
-                                            width = if (d == today) 1.2.dp else 0.75.dp,
-                                            color = if (d == today) colors.accentBorder else colors.borderSubtle,
-                                            shape = RoundedCornerShape(10.dp)
-                                        )
-                                        .semantics {
-                                            contentDescription = "${habit.name} on $dIso: ${state.name}"
-                                        }
-                                        .clickable(enabled = !isFuture) {
-                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                numericTarget = habit to d
-                                            } else {
-                                                onToggleHabitOnDate(habit, dIso)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(cellSize)
+                                            .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                            .background(bg)
+                                            .border(
+                                                width = if (d == today) 1.dp else ExecutingBorders.hairline,
+                                                color = if (d == today) colors.accentBorder else colors.borderSubtle,
+                                                shape = RoundedCornerShape(ExecutingRadii.sm)
+                                            )
+                                            .semantics {
+                                                contentDescription = "${habit.name} on $dIso: ${state.name}"
                                             }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = symbol,
-                                        color = fg,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        textAlign = TextAlign.Center
-                                    )
+                                            .clickable(enabled = !isFuture) {
+                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                    numericTarget = habit to d
+                                                } else {
+                                                    onToggleHabitOnDate(habit, dIso)
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = symbol,
+                                            color = fg,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
                                 }
+                                Spacer(modifier = Modifier.width(14.dp))
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
                         }
+                        ExecutingHairlineDivider(indentStart = 16.dp)
                     }
                 }
             }
@@ -310,4 +336,13 @@ fun DailyGridScreen(
             }
         )
     }
+}
+
+@Composable
+private fun LegendItem(label: String, color: androidx.compose.ui.graphics.Color) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = color
+    )
 }

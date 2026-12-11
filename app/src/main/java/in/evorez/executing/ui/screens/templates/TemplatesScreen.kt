@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -48,7 +49,10 @@ import `in`.evorez.executing.data.templates.BuiltInTemplates
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.templates.TemplateHabitItem
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -82,7 +86,7 @@ fun TemplatesScreen(
             subtitle = "Offline discipline blueprints",
             onBack = onBack,
             actions = {
-                IconButton(onClick = { showCreateCustom = true }) {
+                IconButton(onClick = { showCreateCustom = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Outlined.Add, contentDescription = "Save current habits as template", tint = colors.accent)
                 }
             }
@@ -91,11 +95,11 @@ fun TemplatesScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (parsedCustom.isNotEmpty()) {
                 item {
-                    Text("Your Custom Templates", style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
+                    SectionHeader("Your Custom Templates")
                 }
                 items(parsedCustom, key = { it.first.id }) { (entity, tpl) ->
                     ExecutingCard(onClick = { previewTemplate = tpl }, elevated = true) {
@@ -113,23 +117,23 @@ fun TemplatesScreen(
             }
 
             item {
-                Text("Starter Templates", style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
+                SectionHeader("Starter Blueprints")
             }
             items(BuiltInTemplates.ALL, key = { it.id }) { tpl ->
-                ExecutingCard(onClick = { previewTemplate = tpl }) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(tpl.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                        Text(tpl.category, style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                ExecutingCard(onClick = { previewTemplate = tpl }, elevated = true) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(tpl.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(
+                            text = "${tpl.habits.size} habits" +
+                                if (tpl.timeBlocks.isNotEmpty()) " · ${tpl.timeBlocks.size} blocks" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent
+                        )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
+                    Text(tpl.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "${tpl.habits.size} habits" +
-                            if (tpl.timeBlocks.isNotEmpty()) " · ${tpl.timeBlocks.size} planner blocks" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textTertiary
-                    )
                 }
             }
         }
@@ -152,13 +156,14 @@ fun TemplatesScreen(
         var desc by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateCustom = false },
+            shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
             title = { Text("Save Workspace as Template", color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Saves your ${activeHabits.size} active habits as a reusable offline template.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true)
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") })
+                    Text("Saves your ${activeHabits.size} active habits as a reusable offline blueprint.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
                 }
             },
             confirmButton = {
@@ -196,11 +201,12 @@ fun TemplatesScreen(
                         }
                     },
                     enabled = name.isNotBlank() && activeHabits.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                 ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateCustom = false }) { Text("Cancel") }
+                TextButton(onClick = { showCreateCustom = false }) { Text("Cancel", color = colors.textSecondary) }
             }
         )
     }
@@ -223,7 +229,11 @@ private fun TemplatePreviewSheet(
     }
     var importRoutine by remember(template) { mutableStateOf(template.createRoutineName != null) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -231,10 +241,11 @@ private fun TemplatePreviewSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(template.name, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+            Text(template.name, style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
             Text(template.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
 
-            Text("Habits (duplicates skipped automatically)", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+            ExecutingHairlineDivider()
+            Text("HABITS (DUPLICATES SKIPPED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             template.habits.forEach { item ->
                 val checked = item.name in selectedHabits
                 val alreadyExists = item.name.trim().lowercase() in existingHabitNames
@@ -258,7 +269,8 @@ private fun TemplatePreviewSheet(
             }
 
             if (template.timeBlocks.isNotEmpty()) {
-                Text("Planner Time Blocks", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                ExecutingHairlineDivider()
+                Text("PLANNER TIME BLOCKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 template.timeBlocks.forEach { b ->
                     val checked = b.title in selectedBlocks
                     Row(
@@ -274,6 +286,7 @@ private fun TemplatePreviewSheet(
             }
 
             if (template.createRoutineName != null) {
+                ExecutingHairlineDivider()
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Create \"${template.createRoutineName}\" Routine", color = colors.textPrimary)
                     Switch(checked = importRoutine, onCheckedChange = { importRoutine = it })
@@ -285,7 +298,7 @@ private fun TemplatePreviewSheet(
                 enabled = selectedHabits.isNotEmpty() || selectedBlocks.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
                 Text("Import Selected")
             }

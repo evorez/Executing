@@ -1,8 +1,10 @@
 package `in`.evorez.executing.ui.screens.habits
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +35,12 @@ import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,8 +80,11 @@ import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -106,15 +113,31 @@ fun HabitsScreen(
     onOpenTemplates: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reduced = ExecutingTheme.settings.reducedMotion
     val today = remember { LocalDate.now() }
     val todayIso = remember { today.toString() }
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
 
     var showArchived by remember { mutableStateOf(false) }
+    var searchVisible by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var showCreateSheet by remember { mutableStateOf(false) }
     var numericDialogHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var deleteConfirmHabit by remember { mutableStateOf<HabitEntity?>(null) }
+
+    val baseList = if (showArchived) archivedHabits else activeHabits
+    val categories = remember(baseList) {
+        baseList.map { it.category }.filter { it.isNotBlank() }.distinct()
+    }
+    val displayed = remember(baseList, searchQuery, selectedCategory) {
+        val q = searchQuery.trim().lowercase()
+        baseList.filter { h ->
+            (selectedCategory == null || h.category == selectedCategory) &&
+                (q.isEmpty() || h.name.lowercase().contains(q) || h.category.lowercase().contains(q))
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -123,37 +146,83 @@ fun HabitsScreen(
     ) {
         ExecutingTopBar(
             title = "Habits",
-            subtitle = "${activeHabits.size} active",
+            subtitle = "${activeHabits.size} active systems",
             actions = {
-                IconButton(onClick = onOpenDailyGrid, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.GridOn, contentDescription = "Daily Grid", tint = colors.textPrimary)
+                IconButton(onClick = { searchVisible = !searchVisible }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.Search, contentDescription = "Search habits", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = onOpenRoutines, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Repeat, contentDescription = "Routines", tint = colors.textPrimary)
+                IconButton(onClick = onOpenDailyGrid, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.GridOn, contentDescription = "Daily Grid", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = { showCreateSheet = true }, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Habit", tint = colors.accent)
+                IconButton(onClick = onOpenRoutines, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.Repeat, contentDescription = "Routines", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = { showCreateSheet = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Add Habit", tint = colors.accent, modifier = Modifier.size(22.dp))
                 }
             }
         )
 
+        if (searchVisible) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Filter by name or category...") },
+                singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = colors.textTertiary)
+                        }
+                    }
+                },
+                colors = executingTextFieldColors(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            ExecutingPillChip(label = "Active (${activeHabits.size})", selected = !showArchived, onClick = { showArchived = false })
-            ExecutingPillChip(label = "Archived (${archivedHabits.size})", selected = showArchived, onClick = { showArchived = true })
-            Spacer(modifier = Modifier.weight(1f))
+            ExecutingPillChip(
+                label = "Active (${activeHabits.size})",
+                selected = !showArchived,
+                onClick = {
+                    showArchived = false
+                    selectedCategory = null
+                }
+            )
+            ExecutingPillChip(
+                label = "Archived (${archivedHabits.size})",
+                selected = showArchived,
+                onClick = {
+                    showArchived = true
+                    selectedCategory = null
+                }
+            )
+            if (categories.size > 1) {
+                categories.forEach { cat ->
+                    ExecutingPillChip(
+                        label = cat,
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = if (selectedCategory == cat) null else cat }
+                    )
+                }
+            }
             ExecutingPillChip(label = "Templates", selected = false, onClick = onOpenTemplates)
         }
 
-        val displayed = if (showArchived) archivedHabits else activeHabits
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (displayed.isEmpty()) {
@@ -162,7 +231,7 @@ fun HabitsScreen(
                         icon = Icons.Outlined.Layers,
                         title = if (showArchived) "No archived habits" else "Build your execution system",
                         message = if (showArchived) "Archived habits preserve their complete historical records here."
-                        else "Start by creating a single daily habit or importing a starter discipline template.",
+                        else "Start by creating a single daily habit or importing a starter discipline blueprint.",
                         actionLabel = if (showArchived) null else "Create Habit",
                         onAction = if (showArchived) null else { { showCreateSheet = true } }
                     )
@@ -176,6 +245,21 @@ fun HabitsScreen(
                     val isDone = state == HabitDayState.COMPLETED
                     val fraction = HabitScheduleEngine.progressFraction(habit, todayLog)
 
+                    val ringBg by animateColorAsState(
+                        targetValue = when (state) {
+                            HabitDayState.COMPLETED -> colors.successSoft
+                            HabitDayState.INTENTIONALLY_SKIPPED -> colors.surfaceMuted
+                            else -> colors.surfaceElevated
+                        },
+                        animationSpec = ExecutingMotion.crispTween(reduced, 180),
+                        label = "habitRingBg"
+                    )
+                    val ringBorder by animateColorAsState(
+                        targetValue = if (isDone) colors.success else colors.border,
+                        animationSpec = ExecutingMotion.crispTween(reduced, 180),
+                        label = "habitRingBorder"
+                    )
+
                     var menuExpanded by remember { mutableStateOf(false) }
 
                     ExecutingCard(onClick = { onOpenHabitDetail(habit.id) }) {
@@ -186,20 +270,10 @@ fun HabitsScreen(
                             if (!showArchived) {
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            when (state) {
-                                                HabitDayState.COMPLETED -> colors.successSoft
-                                                HabitDayState.INTENTIONALLY_SKIPPED -> colors.surfaceMuted
-                                                else -> colors.surfaceElevated
-                                            }
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (isDone) colors.success else colors.border,
-                                            CircleShape
-                                        )
+                                        .background(ringBg)
+                                        .border(1.dp, ringBorder, CircleShape)
                                         .clickable {
                                             if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                                 numericDialogHabit = habit
@@ -213,7 +287,9 @@ fun HabitsScreen(
                                         HabitDayState.COMPLETED -> Icon(Icons.Rounded.Check, contentDescription = "Done", tint = colors.success, modifier = Modifier.size(18.dp))
                                         HabitDayState.INTENTIONALLY_SKIPPED -> Text("–", color = colors.skipped)
                                         HabitDayState.NOT_SCHEDULED -> Text("·", color = colors.textTertiary)
-                                        else -> Text(if (habit.type == HabitType.AVOIDANCE) "⊘" else "", color = colors.textTertiary)
+                                        else -> if (habit.type == HabitType.AVOIDANCE) {
+                                            Text("⊘", color = colors.textTertiary, style = MaterialTheme.typography.labelMedium)
+                                        }
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -223,32 +299,33 @@ fun HabitsScreen(
                                 Text(
                                     text = habit.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = colors.textPrimary,
+                                    color = if (isDone) colors.textSecondary else colors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                Spacer(modifier = Modifier.height(2.dp))
                                 val detailText = buildString {
                                     append(habit.category)
                                     if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                         val cur = todayLog?.recordedValue ?: 0.0
                                         append(" · ${cur.toInt()}/${habit.targetValue.toInt()} ${habit.unit}")
                                     }
-                                    append(" · ${stats.currentStreak}d streak · ${stats.completionRatePercent}%")
+                                    append(" · ${stats.currentStreak}d · ${stats.completionRatePercent}%")
                                 }
                                 Text(
                                     text = detailText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = colors.textTertiary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (fraction > 0f && !isDone) {
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(7.dp))
                                     LinearProgressIndicator(
                                         progress = { fraction },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(4.dp)
+                                            .height(3.5.dp)
                                             .clip(RoundedCornerShape(99.dp)),
                                         color = colors.accent,
                                         trackColor = colors.surfaceMuted
@@ -258,7 +335,7 @@ fun HabitsScreen(
 
                             Box {
                                 IconButton(onClick = { menuExpanded = true }) {
-                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Habit options", tint = colors.textSecondary)
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Habit options", tint = colors.textTertiary)
                                 }
                                 DropdownMenu(
                                     expanded = menuExpanded,
@@ -287,7 +364,7 @@ fun HabitsScreen(
                                                 onDuplicateHabit(habit)
                                             }
                                         )
-                                        if (index > 0) {
+                                        if (selectedCategory == null && searchQuery.isBlank() && index > 0) {
                                             DropdownMenuItem(
                                                 text = { Text("Move Up") },
                                                 leadingIcon = { Icon(Icons.Rounded.ArrowUpward, contentDescription = null) },
@@ -300,7 +377,7 @@ fun HabitsScreen(
                                                 }
                                             )
                                         }
-                                        if (index < activeHabits.lastIndex) {
+                                        if (selectedCategory == null && searchQuery.isBlank() && index < activeHabits.lastIndex) {
                                             DropdownMenuItem(
                                                 text = { Text("Move Down") },
                                                 leadingIcon = { Icon(Icons.Rounded.ArrowDownward, contentDescription = null) },
@@ -400,8 +477,9 @@ fun NumericHabitLogDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(ExecutingRadii.lg),
         containerColor = colors.surfaceElevated,
-        title = { Text(habit.name, color = colors.textPrimary) },
+        title = { Text(habit.name, color = colors.textPrimary, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -415,20 +493,28 @@ fun NumericHabitLogDialog(
                     label = { Text("Progress (${habit.unit})") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val step = if (habit.type == HabitType.DURATION) 15 else 1
-                    OutlinedButton(onClick = {
-                        val cur = valueText.toDoubleOrNull() ?: 0.0
-                        valueText = (cur + step).toInt().toString()
-                    }) {
-                        Text("+$step ${habit.unit}")
+                    OutlinedButton(
+                        onClick = {
+                            val cur = valueText.toDoubleOrNull() ?: 0.0
+                            valueText = (cur + step).toInt().toString()
+                        },
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) {
+                        Text("+$step ${habit.unit}", color = colors.textPrimary)
                     }
-                    OutlinedButton(onClick = {
-                        valueText = habit.targetValue.toInt().toString()
-                    }) {
-                        Text("Complete (${habit.targetValue.toInt()})")
+                    OutlinedButton(
+                        onClick = {
+                            valueText = habit.targetValue.toInt().toString()
+                        },
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) {
+                        Text("Complete (${habit.targetValue.toInt()})", color = colors.accent)
                     }
                 }
             }
@@ -436,7 +522,8 @@ fun NumericHabitLogDialog(
         confirmButton = {
             Button(
                 onClick = { onSave(valueText.toDoubleOrNull() ?: 0.0) },
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
                 Text("Save")
             }
@@ -474,7 +561,8 @@ fun HabitEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfaceElevated
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
     ) {
         Column(
             modifier = Modifier
@@ -485,7 +573,7 @@ fun HabitEditorSheet(
         ) {
             Text(
                 text = if (initial == null) "New Habit" else "Edit Habit",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 color = colors.textPrimary
             )
 
@@ -495,6 +583,8 @@ fun HabitEditorSheet(
                 label = { Text("Habit Name") },
                 placeholder = { Text("e.g., Read 20 pages") },
                 singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -503,6 +593,8 @@ fun HabitEditorSheet(
                 onValueChange = { description = it },
                 label = { Text("Description (optional)") },
                 singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -511,10 +603,13 @@ fun HabitEditorSheet(
                 onValueChange = { category = it },
                 label = { Text("Category") },
                 singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text("Habit Type", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            ExecutingHairlineDivider()
+            Text("HABIT TYPE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 HabitType.entries.forEach { t ->
                     ExecutingPillChip(
@@ -537,6 +632,8 @@ fun HabitEditorSheet(
                         label = { Text("Target") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
+                        shape = RoundedCornerShape(ExecutingRadii.sm),
+                        colors = executingTextFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -544,12 +641,15 @@ fun HabitEditorSheet(
                         onValueChange = { unit = it },
                         label = { Text("Unit (pages, min, L)") },
                         singleLine = true,
+                        shape = RoundedCornerShape(ExecutingRadii.sm),
+                        colors = executingTextFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            Text("Schedule", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            ExecutingHairlineDivider()
+            Text("SCHEDULE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     ScheduleType.DAILY to "Daily",
@@ -582,11 +682,13 @@ fun HabitEditorSheet(
                     label = { Text("Repeat every N days") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            Text("Rest Days (optional)", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+            Text("REST DAYS (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DayOfWeek.entries.forEach { d ->
                     val isRest = HabitScheduleEngine.isDayInMask(restMask, d)
@@ -598,6 +700,7 @@ fun HabitEditorSheet(
                 }
             }
 
+            ExecutingHairlineDivider()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -613,17 +716,17 @@ fun HabitEditorSheet(
             }
             if (reminderEnabled) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { reminderHour = (reminderHour + 1) % 24 }) {
-                        Text("Hour: %02d".format(reminderHour))
+                    OutlinedButton(onClick = { reminderHour = (reminderHour + 1) % 24 }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
+                        Text("Hour: %02d".format(reminderHour), color = colors.textPrimary)
                     }
-                    OutlinedButton(onClick = { reminderMin = (reminderMin + 15) % 60 }) {
-                        Text("Min: %02d".format(reminderMin))
+                    OutlinedButton(onClick = { reminderMin = (reminderMin + 15) % 60 }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
+                        Text("Min: %02d".format(reminderMin), color = colors.textPrimary)
                     }
                 }
             }
 
             if (goals.isNotEmpty()) {
-                Text("Link to Goal (optional)", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text("LINK GOAL (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExecutingPillChip(label = "None", selected = linkedGoalId == null, onClick = { linkedGoalId = null })
                     goals.forEach { g ->
@@ -640,6 +743,8 @@ fun HabitEditorSheet(
                 value = notes,
                 onValueChange = { notes = it },
                 label = { Text("Notes / cues") },
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -671,11 +776,11 @@ fun HabitEditorSheet(
                     )
                 },
                 enabled = name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
-                Text("Save Habit")
+                Text("Save Habit", style = MaterialTheme.typography.titleSmall)
             }
             Spacer(modifier = Modifier.height(20.dp))
         }

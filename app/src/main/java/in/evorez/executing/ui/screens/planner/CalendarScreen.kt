@@ -44,7 +44,10 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
@@ -66,7 +69,7 @@ fun CalendarScreen(
     val selectedIso = selectedDate.toString()
 
     val firstOfMonth = currentMonth.atDay(1)
-    val leadingBlanks = (firstOfMonth.dayOfWeek.value - 1) // Monday-first
+    val leadingBlanks = (firstOfMonth.dayOfWeek.value - 1)
     val totalDays = currentMonth.lengthOfMonth()
 
     val selectedBlocks = remember(blocks, selectedIso) { blocks.filter { it.dateIso == selectedIso }.sortedBy { it.startMinutes } }
@@ -84,7 +87,7 @@ fun CalendarScreen(
                     currentMonth = YearMonth.from(today)
                     selectedDate = today
                 }) {
-                    Text("Today", color = colors.accent)
+                    Text("Today", color = colors.textPrimary)
                 }
             }
         )
@@ -103,7 +106,6 @@ fun CalendarScreen(
             }
         }
 
-        // Weekday headers
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach { w ->
                 Text(
@@ -119,33 +121,34 @@ fun CalendarScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                ExecutingCard {
+                ExecutingCard(elevated = true) {
                     val cells = leadingBlanks + totalDays
                     val rows = (cells + 6) / 7
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         for (r in 0 until rows) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 for (c in 0 until 7) {
                                     val dayNum = r * 7 + c - leadingBlanks + 1
                                     if (dayNum in 1..totalDays) {
                                         val d = currentMonth.atDay(dayNum)
                                         val iso = d.toString()
                                         val isSelected = d == selectedDate
+                                        val isToday = d == today
                                         val hasDot = blocks.any { it.dateIso == iso } || tasks.any { it.dateIso == iso } ||
                                             logs.any { it.dateIso == iso && it.state == HabitDayState.COMPLETED }
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .aspectRatio(1f)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(if (isSelected) colors.accentSoft else colors.surface)
+                                                .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                                .background(if (isSelected) colors.textPrimary else colors.surface)
                                                 .border(
-                                                    width = if (d == today || isSelected) 1.dp else 0.dp,
-                                                    color = if (isSelected) colors.accentBorder else if (d == today) colors.border else colors.surface,
-                                                    shape = RoundedCornerShape(10.dp)
+                                                    width = if (isToday && !isSelected) ExecutingBorders.standard else 0.dp,
+                                                    color = if (isToday && !isSelected) colors.accentBorder else colors.surface,
+                                                    shape = RoundedCornerShape(ExecutingRadii.sm)
                                                 )
                                                 .clickable { selectedDate = d },
                                             contentAlignment = Alignment.Center
@@ -155,11 +158,16 @@ fun CalendarScreen(
                                                     text = dayNum.toString(),
                                                     style = MaterialTheme.typography.bodySmall.copy(
                                                         fontFeatureSettings = "tnum",
-                                                        fontWeight = if (isSelected || d == today) FontWeight.Bold else FontWeight.Normal
+                                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal
                                                     ),
-                                                    color = if (isSelected) colors.accent else colors.textPrimary
+                                                    color = when {
+                                                        isSelected -> colors.background
+                                                        isToday -> colors.accent
+                                                        else -> colors.textPrimary
+                                                    }
                                                 )
                                                 if (hasDot) {
+                                                    Spacer(modifier = Modifier.height(2.dp))
                                                     Box(modifier = Modifier.size(4.dp).clip(CircleShape).background(colors.accent))
                                                 }
                                             }
@@ -177,12 +185,13 @@ fun CalendarScreen(
             item {
                 ExecutingCard {
                     Text(
-                        text = selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d, yyyy")),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.textPrimary
+                        text = selectedDate.format(DateTimeFormatter.ofPattern("EEEE · MMM d, yyyy")).uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Scheduled Habits (${scheduledHabits.size})", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text("Scheduled Habits (${scheduledHabits.size})", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Spacer(modifier = Modifier.height(4.dp))
                     if (scheduledHabits.isEmpty()) {
                         Text("None scheduled.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
@@ -191,8 +200,9 @@ fun CalendarScreen(
                             Text("· ${h.name} — ${st.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Time Blocks (${selectedBlocks.size})", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    Text("Time Blocks (${selectedBlocks.size})", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Spacer(modifier = Modifier.height(4.dp))
                     if (selectedBlocks.isEmpty()) {
                         Text("No time blocks.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
@@ -200,8 +210,9 @@ fun CalendarScreen(
                             Text("· %02d:%02d %s".format(b.startMinutes / 60, b.startMinutes % 60, b.title), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Tasks (${selectedTasks.size})", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    Text("Tasks (${selectedTasks.size})", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Spacer(modifier = Modifier.height(4.dp))
                     if (selectedTasks.isEmpty()) {
                         Text("No tasks.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {

@@ -33,6 +33,8 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -65,22 +67,22 @@ fun DailyDebriefScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Daily Debrief",
-            subtitle = "2-minute evening reflection · $todayIso",
+            subtitle = "Evening close · $todayIso",
             onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text("Today's Actual Progress", style = MaterialTheme.typography.titleSmall, color = colors.accent)
+                    Text("TODAY'S ACTUAL EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "$completed of ${scheduled.size} scheduled habits completed today.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "$completed of ${scheduled.size} scheduled habits completed",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         color = colors.textPrimary
                     )
                 }
@@ -93,32 +95,41 @@ fun DailyDebriefScreen(
                             value = wentWell,
                             onValueChange = { wentWell = it },
                             label = { Text("What went well today?") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = struggled,
                             onValueChange = { struggled = it },
-                            label = { Text("What did I struggle with?") },
+                            label = { Text("What created friction?") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = learned,
                             onValueChange = { learned = it },
-                            label = { Text("What did I learn?") },
+                            label = { Text("What did you learn?") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = improveTomorrow,
                             onValueChange = { improveTomorrow = it },
-                            label = { Text("What will I improve tomorrow?") },
+                            label = { Text("One adjustment for tomorrow") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("Evening Mood (optional)", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text("EVENING MOOD (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             (1..5).forEach { m ->
                                 ExecutingPillChip("$m / 5", mood == m, { mood = if (mood == m) null else m })
                             }
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Button(
                             onClick = {
                                 onSaveDebrief(todayIso, wentWell, struggled, learned, improveTomorrow, mood, onBack)
@@ -126,7 +137,7 @@ fun DailyDebriefScreen(
                             enabled = wentWell.isNotBlank() || struggled.isNotBlank() || learned.isNotBlank() || improveTomorrow.isNotBlank(),
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                         ) {
                             Text("Save Debrief to Journal")
                         }
@@ -136,11 +147,11 @@ fun DailyDebriefScreen(
 
             if (pastDebriefs.isNotEmpty()) {
                 item {
-                    Text("Past Debriefs", style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
+                    SectionHeader("Past Debriefs")
                 }
                 items(pastDebriefs.take(10), key = { it.id }) { d ->
-                    ExecutingCard {
-                        Text(d.dateIso, style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                    ExecutingCard(recessed = true) {
+                        Text(d.dateIso, style = MaterialTheme.typography.labelSmall, color = colors.accent)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(d.content, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }

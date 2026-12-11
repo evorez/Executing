@@ -46,6 +46,7 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.ExecutingViewModel
+import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.screens.habits.DailyGridScreen
 import `in`.evorez.executing.ui.screens.habits.HabitDetailScreen
@@ -543,16 +544,16 @@ fun ExecutingAppShell(
             exit = fadeOut() + slideOutVertically { it / 2 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (showBottomBar) 96.dp else 24.dp, start = 20.dp, end = 20.dp)
+                .padding(bottom = if (showBottomBar) 100.dp else 24.dp, start = 20.dp, end = 20.dp)
         ) {
             undoState?.let { u ->
                 Surface(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     color = colors.surfaceElevated,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
+                    border = androidx.compose.foundation.BorderStroke(0.75.dp, colors.border)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -573,7 +574,7 @@ fun ExecutingAppShell(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (showBottomBar) 92.dp else 16.dp)
+                .padding(bottom = if (showBottomBar) 96.dp else 16.dp)
         )
 
         // Persistent Floating Liquid Glass Bottom Navigation Bar mounted independently of screen transitions
@@ -603,6 +604,7 @@ fun ExecutingAppShell(
         var top3 by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { showQuickTaskDialog = false },
+            shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
             title = { Text("Quick Task", color = colors.textPrimary) },
             text = {
@@ -612,6 +614,8 @@ fun ExecutingAppShell(
                         onValueChange = { taskTitle = it },
                         label = { Text("Task title") },
                         singleLine = true,
+                        shape = RoundedCornerShape(ExecutingRadii.sm),
+                        colors = executingTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
@@ -639,11 +643,12 @@ fun ExecutingAppShell(
                         }
                     },
                     enabled = taskTitle.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                 ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showQuickTaskDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showQuickTaskDialog = false }) { Text("Cancel", color = colors.textSecondary) }
             }
         )
     }

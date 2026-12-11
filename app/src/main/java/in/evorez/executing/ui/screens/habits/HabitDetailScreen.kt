@@ -2,7 +2,6 @@ package `in`.evorez.executing.ui.screens.habits
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
@@ -37,10 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
@@ -51,8 +49,11 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -110,17 +111,20 @@ fun HabitDetailScreen(
             subtitle = "${habit.category} · ${habit.scheduleType.name.lowercase().replace('_', ' ')}",
             onBack = onBack,
             actions = {
-                IconButton(onClick = { showEdit = true }) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit habit", tint = colors.textPrimary)
+                IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit habit", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = {
-                    onArchive(habit.id, !habit.isArchived)
-                    onBack()
-                }) {
-                    Icon(Icons.Outlined.Archive, contentDescription = "Archive habit", tint = colors.textSecondary)
+                IconButton(
+                    onClick = {
+                        onArchive(habit.id, !habit.isArchived)
+                        onBack()
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(Icons.Outlined.Archive, contentDescription = "Archive habit", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = { showDeleteDialog = true }) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete habit", tint = colors.danger)
+                IconButton(onClick = { showDeleteDialog = true }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete habit", tint = colors.danger, modifier = Modifier.size(20.dp))
                 }
             }
         )
@@ -128,39 +132,44 @@ fun HabitDetailScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
+            item(key = "hero_stats") {
                 ExecutingCard(elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         ExecutingProgressRing(
                             progress = stats.completionRatePercent / 100f,
                             centerLabel = "${stats.completionRatePercent}%",
-                            centerSubLabel = "Rate"
+                            centerSubLabel = "Rate",
+                            size = 100.dp
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Current Streak: ${stats.currentStreak} days",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.textPrimary
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            DetailMetric("CURRENT", "${stats.currentStreak}d")
+                            Box(
+                                modifier = Modifier
+                                    .width(ExecutingBorders.hairline)
+                                    .height(28.dp)
+                                    .background(colors.borderSubtle)
                             )
-                            Text(
-                                text = "Longest Streak: ${stats.longestStreak} days",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
+                            DetailMetric("BEST", "${stats.longestStreak}d")
+                            Box(
+                                modifier = Modifier
+                                    .width(ExecutingBorders.hairline)
+                                    .height(28.dp)
+                                    .background(colors.borderSubtle)
                             )
-                            Text(
-                                text = "Completed ${stats.totalCompleted} of ${stats.totalScheduled} scheduled days",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
+                            DetailMetric("DONE", "${stats.totalCompleted}/${stats.totalScheduled}")
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = {
@@ -170,14 +179,18 @@ fun HabitDetailScreen(
                                     onToggleDate(habit, todayIso)
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (todayState == HabitDayState.COMPLETED) colors.success else colors.textPrimary,
+                                contentColor = if (todayState == HabitDayState.COMPLETED) colors.onAccent else colors.background
+                            )
                         ) {
                             Text(if (todayState == HabitDayState.COMPLETED) "Completed Today" else "Log Today")
                         }
                         OutlinedButton(
                             onClick = { onSetExplicitState(habit, todayIso, HabitDayState.INTENTIONALLY_SKIPPED) },
+                            modifier = Modifier.height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
                             Text("Skip Rest", color = colors.textSecondary)
@@ -186,19 +199,22 @@ fun HabitDetailScreen(
                 }
             }
 
-            item {
+            item(key = "heatmap") {
                 ExecutingCard {
-                    Text("12-Week Calendar Heatmap", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("12-WEEK MATRIX", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text("84 days", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(92.dp)
+                            .height(94.dp)
                     ) {
                         val cols = 12
                         val rows = 7
                         val gap = 4.dp.toPx()
-                        val cellW = ((size.width - gap * (cols - 1)) / cols).coerceAtMost(22.dp.toPx())
+                        val cellW = ((size.width - gap * (cols - 1)) / cols).coerceAtMost(24.dp.toPx())
                         val cellH = ((size.height - gap * (rows - 1)) / rows).coerceAtMost(cellW)
                         last84Days.forEachIndexed { idx, d ->
                             val col = idx / rows
@@ -210,7 +226,7 @@ fun HabitDetailScreen(
                                 HabitDayState.PARTIALLY_COMPLETED -> colors.accent.copy(alpha = 0.5f)
                                 HabitDayState.MISSED -> colors.danger.copy(alpha = 0.25f)
                                 HabitDayState.INTENTIONALLY_SKIPPED -> colors.skipped.copy(alpha = 0.35f)
-                                HabitDayState.NOT_SCHEDULED -> colors.surfaceMuted.copy(alpha = 0.45f)
+                                HabitDayState.NOT_SCHEDULED -> colors.surfaceRecessed
                                 HabitDayState.PENDING -> colors.surfaceElevated
                             }
                             drawRoundRect(
@@ -225,12 +241,12 @@ fun HabitDetailScreen(
             }
 
             if (habit.notes.isNotBlank() || habit.description.isNotBlank()) {
-                item {
-                    ExecutingCard {
-                        Text("Notes & Cue", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                item(key = "notes_cue") {
+                    ExecutingCard(recessed = true) {
+                        Text("NOTES & CUE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(6.dp))
                         if (habit.description.isNotBlank()) {
-                            Text(habit.description, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                            Text(habit.description, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                         }
                         if (habit.notes.isNotBlank()) {
                             Spacer(modifier = Modifier.height(4.dp))
@@ -240,46 +256,56 @@ fun HabitDetailScreen(
                 }
             }
 
-            item {
-                Text(
-                    text = "Recent History (Tap to correct)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.textSecondary
-                )
+            item(key = "recent_header") {
+                SectionHeader("Recent History (Tap row to toggle)")
             }
 
-            items(recent14Days, key = { it.toString() }) { d ->
-                val iso = d.toString()
-                val log = logsByDate[iso]
-                val st = HabitScheduleEngine.resolveDayState(habit, d, log, today)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.surface)
-                        .border(1.dp, colors.borderSubtle, RoundedCornerShape(12.dp))
-                        .clickable { onToggleDate(habit, iso) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            item(key = "recent_list") {
+                ExecutingCard {
                     Column {
-                        Text(iso, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                            val v = log?.recordedValue ?: 0.0
-                            Text("${v.toInt()} / ${habit.targetValue.toInt()} ${habit.unit}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        recent14Days.forEachIndexed { idx, d ->
+                            if (idx > 0) {
+                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            }
+                            val iso = d.toString()
+                            val log = logsByDate[iso]
+                            val st = HabitScheduleEngine.resolveDayState(habit, d, log, today)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleDate(habit, iso) }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = iso,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.textPrimary
+                                    )
+                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                        val v = log?.recordedValue ?: 0.0
+                                        Text(
+                                            text = "${v.toInt()} / ${habit.targetValue.toInt()} ${habit.unit}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textTertiary
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = st.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = when (st) {
+                                        HabitDayState.COMPLETED -> colors.success
+                                        HabitDayState.MISSED -> colors.danger
+                                        HabitDayState.PARTIALLY_COMPLETED -> colors.accent
+                                        else -> colors.textSecondary
+                                    }
+                                )
+                            }
                         }
                     }
-                    Text(
-                        text = st.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = when (st) {
-                            HabitDayState.COMPLETED -> colors.success
-                            HabitDayState.MISSED -> colors.danger
-                            HabitDayState.PARTIALLY_COMPLETED -> colors.accent
-                            else -> colors.textSecondary
-                        }
-                    )
                 }
             }
         }
@@ -322,5 +348,21 @@ fun HabitDetailScreen(
             },
             onDismiss = { showDeleteDialog = false }
         )
+    }
+}
+
+@Composable
+private fun DetailMetric(label: String, value: String) {
+    val colors = ExecutingTheme.colors
+    Column {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = colors.textPrimary
+        )
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
     }
 }

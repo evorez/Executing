@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Pause
@@ -40,6 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -53,12 +55,16 @@ import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -140,20 +146,26 @@ fun FocusScreen(
         ((elapsedMs / 1000f) / effectivePlanned).coerceIn(0f, 1f)
     }
 
+    val activeTargetLabel = remember(linkedHabitId, linkedTaskId, habits, tasks) {
+        habits.firstOrNull { it.id == linkedHabitId }?.name
+            ?: tasks.firstOrNull { it.id == linkedTaskId }?.title
+            ?: "Deep Execution"
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
-            title = "Focus Mode",
-            subtitle = "Distraction-free deep execution",
+            title = "Focus Studio",
+            subtitle = if (settings.activeFocusRunning) "Session in progress" else "Distraction-free environment",
             onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!hasActiveSession) {
-                item {
+                item(key = "mode_selector") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FocusModeType.entries.forEach { mode ->
                             ExecutingPillChip(
@@ -166,16 +178,16 @@ fun FocusScreen(
                 }
 
                 if (selectedMode == FocusModeType.POMODORO) {
-                    item {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "pomodoro_phases") {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExecutingPillChip("Work (${settings.defaultPomodoroWorkMin}m)", selectedPhase == FocusSessionPhase.WORK, { selectedPhase = FocusSessionPhase.WORK })
                             ExecutingPillChip("Short Break (${settings.defaultShortBreakMin}m)", selectedPhase == FocusSessionPhase.SHORT_BREAK, { selectedPhase = FocusSessionPhase.SHORT_BREAK })
                             ExecutingPillChip("Long Break (${settings.defaultLongBreakMin}m)", selectedPhase == FocusSessionPhase.LONG_BREAK, { selectedPhase = FocusSessionPhase.LONG_BREAK })
                         }
                     }
                 } else if (selectedMode == FocusModeType.COUNTDOWN) {
-                    item {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "countdown_durations") {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(15, 25, 45, 60, 90).forEach { mins ->
                                 ExecutingPillChip("${mins}m", customMinutes == mins, { customMinutes = mins })
                             }
@@ -184,54 +196,112 @@ fun FocusScreen(
                 }
             }
 
-            item {
+            item(key = "precision_dial") {
                 ExecutingCard(elevated = true) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(modifier = Modifier.size(210.dp), contentAlignment = Alignment.Center) {
-                            Canvas(modifier = Modifier.size(210.dp)) {
-                                val stroke = 10.dp.toPx()
+                        Text(
+                            text = activeTargetLabel.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (settings.activeFocusRunning) colors.accent else colors.textTertiary
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Box(modifier = Modifier.size(246.dp), contentAlignment = Alignment.Center) {
+                            Canvas(modifier = Modifier.size(246.dp)) {
+                                val stroke = 8.dp.toPx()
+                                val inset = stroke / 2f + 10.dp.toPx()
+                                val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                                val topLeft = Offset(inset, inset)
+
+                                // 60 precision radial dial ticks
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                val outerR = size.minDimension / 2f
+                                for (i in 0 until 60) {
+                                    val isMajor = i % 5 == 0
+                                    val innerR = outerR - if (isMajor) 5.dp.toPx() else 2.5.dp.toPx()
+                                    val rad = Math.toRadians((i * 6.0) - 90.0)
+                                    val cosA = cos(rad).toFloat()
+                                    val sinA = sin(rad).toFloat()
+                                    drawLine(
+                                        color = colors.textTertiary.copy(alpha = if (isMajor) 0.45f else 0.16f),
+                                        start = Offset(c.x + innerR * cosA, c.y + innerR * sinA),
+                                        end = Offset(c.x + outerR * cosA, c.y + outerR * sinA),
+                                        strokeWidth = if (isMajor) 1.3.dp.toPx() else 0.75.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+
                                 drawArc(
                                     color = colors.surfaceMuted,
                                     startAngle = -90f,
                                     sweepAngle = 360f,
                                     useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
                                     style = Stroke(stroke, cap = StrokeCap.Round)
                                 )
-                                drawArc(
-                                    color = colors.accent,
-                                    startAngle = -90f,
-                                    sweepAngle = 360f * ringProgress,
-                                    useCenter = false,
-                                    style = Stroke(stroke, cap = StrokeCap.Round)
-                                )
+                                if (ringProgress > 0.002f) {
+                                    drawArc(
+                                        color = colors.accent.copy(alpha = 0.16f),
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * ringProgress,
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = Stroke(stroke * 2f, cap = StrokeCap.Round)
+                                    )
+                                    drawArc(
+                                        brush = Brush.sweepGradient(
+                                            0f to colors.accent.copy(alpha = 0.85f),
+                                            1f to colors.accent
+                                        ),
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * ringProgress,
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = Stroke(stroke, cap = StrokeCap.Round)
+                                    )
+                                }
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     text = FocusTimerEngine.formatMmSs(displaySeconds),
-                                    style = MaterialTheme.typography.displaySmall.copy(
+                                    style = MaterialTheme.typography.displayLarge.copy(
                                         fontFeatureSettings = "tnum",
                                         fontWeight = FontWeight.Bold
                                     ),
                                     color = colors.textPrimary
                                 )
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = if (settings.activeFocusRunning) "Active" else if (hasActiveSession) "Paused" else selectedPhase.name.lowercase().replace('_', ' '),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.textSecondary
+                                    text = when {
+                                        settings.activeFocusRunning -> "ACTIVE"
+                                        hasActiveSession -> "PAUSED"
+                                        else -> selectedPhase.name.replace('_', ' ')
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (settings.activeFocusRunning) colors.accent else colors.textTertiary
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(20.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (settings.activeFocusRunning) {
                                 Button(
                                     onClick = onPause,
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.textPrimary,
+                                        contentColor = colors.background
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                                 ) {
                                     Icon(Icons.Outlined.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -240,9 +310,6 @@ fun FocusScreen(
                             } else {
                                 Button(
                                     onClick = {
-                                        val label = habits.firstOrNull { it.id == linkedHabitId }?.name
-                                            ?: tasks.firstOrNull { it.id == linkedTaskId }?.title
-                                            ?: "Deep Focus"
                                         onStartOrResume(
                                             selectedMode,
                                             selectedPhase,
@@ -250,15 +317,19 @@ fun FocusScreen(
                                             linkedHabitId,
                                             linkedTaskId,
                                             linkedGoalId,
-                                            label
+                                            activeTargetLabel
                                         )
                                     },
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.textPrimary,
+                                        contentColor = colors.background
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp)
                                 ) {
                                     Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (hasActiveSession) "Resume" else "Start")
+                                    Text(if (hasActiveSession) "Resume" else "Start Focus")
                                 }
                             }
 
@@ -269,7 +340,7 @@ fun FocusScreen(
                                 ) {
                                     Icon(Icons.Outlined.Stop, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Finish & Save", color = colors.textPrimary)
+                                    Text("Finish", color = colors.textPrimary)
                                 }
                                 OutlinedButton(
                                     onClick = onCancel,
@@ -284,38 +355,47 @@ fun FocusScreen(
             }
 
             if (!hasActiveSession) {
-                item {
+                item(key = "session_linking") {
                     ExecutingCard {
-                        Text("Link Session (optional)", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("SESSION BINDING", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Spacer(modifier = Modifier.height(10.dp))
                         if (habits.isNotEmpty()) {
-                            Text("Habit", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("Link Habit", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            Spacer(modifier = Modifier.height(6.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ExecutingPillChip("None", linkedHabitId == null, { linkedHabitId = null })
                                 habits.take(6).forEach { h ->
                                     ExecutingPillChip(h.name, linkedHabitId == h.id, { linkedHabitId = h.id })
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                         }
                         if (goals.isNotEmpty()) {
-                            Text("Goal", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("Link Goal", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            Spacer(modifier = Modifier.height(6.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ExecutingPillChip("None", linkedGoalId == null, { linkedGoalId = null })
                                 goals.take(4).forEach { g ->
                                     ExecutingPillChip(g.goal.title, linkedGoalId == g.goal.id, { linkedGoalId = g.goal.id })
                                 }
                             }
+                            Spacer(modifier = Modifier.height(10.dp))
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text("Update linked habit on finish", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                             Switch(checked = updateLinkedHabitOnComplete, onCheckedChange = { updateLinkedHabitOnComplete = it })
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Completion sound", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Completion tone", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                             Switch(
                                 checked = settings.focusSoundEnabled,
                                 onCheckedChange = { v -> onUpdateSettings { it.copy(focusSoundEnabled = v) } }
@@ -325,28 +405,52 @@ fun FocusScreen(
                 }
             }
 
-            item {
-                Text("Recent Focus History", style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
+            item(key = "history_header") {
+                SectionHeader("Recent Sessions")
             }
             if (sessions.isEmpty()) {
-                item {
-                    ExecutingCard {
-                        Text("Completed focus sessions will appear here.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                item(key = "history_empty") {
+                    ExecutingCard(recessed = true) {
+                        Text(
+                            text = "Completed deep work sessions will be logged here automatically.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
                     }
                 }
             } else {
-                items(sessions.take(10), key = { it.id }) { s ->
+                item(key = "history_list") {
                     ExecutingCard {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column {
-                                Text(s.label.ifBlank { s.mode.name }, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text("${s.dateIso} · ${s.phase.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        Column {
+                            val recent = sessions.take(10)
+                            recent.forEachIndexed { idx, s ->
+                                if (idx > 0) {
+                                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = s.label.ifBlank { s.mode.name },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = "${s.dateIso} · ${s.phase.name.lowercase().replace('_', ' ')}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textTertiary
+                                        )
+                                    }
+                                    Text(
+                                        text = "${(s.elapsedSeconds / 60).coerceAtLeast(1)} min",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.textPrimary
+                                    )
+                                }
                             }
-                            Text(
-                                text = "${(s.elapsedSeconds / 60).coerceAtLeast(1)} min",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                color = colors.accent
-                            )
                         }
                     }
                 }
