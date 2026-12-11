@@ -61,6 +61,9 @@ object EvoTokens {
     val BottomNavHeight = 64.dp
     val FloatingNavReserve = 88.dp
     val HeroHeight = 180.dp
+
+    /** The hero shrinks to this height as the Today list scrolls. */
+    val HeroCompactHeight = 88.dp
     val HomeHabitRowHeight = 56.dp
     val HabitRowHeight = 52.dp
     val ProgressRingDiameter = 96.dp

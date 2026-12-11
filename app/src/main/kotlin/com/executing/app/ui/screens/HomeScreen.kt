@@ -2,11 +2,19 @@
 
 package com.executing.app.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,22 +25,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -44,11 +55,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -60,11 +74,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.HabitCellMode
 import com.executing.app.core.HabitStats
 import com.executing.app.core.HabitStatus
+import com.executing.app.core.HabitValueMath
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
 import com.executing.app.core.PresetQuotes
@@ -90,6 +106,7 @@ import com.executing.app.ui.components.readyState
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
+import com.executing.app.ui.motion.rememberReducedMotion
 import com.executing.app.ui.theme.NumericFont
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -97,6 +114,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
@@ -166,12 +184,26 @@ fun HomeScreen(
             delay(30_000L)
         }
     }
-    var showMood by rememberSaveable { mutableStateOf(false) }
     var showAddHabit by rememberSaveable { mutableStateOf(false) }
     var editMantra by rememberSaveable { mutableStateOf(false) }
     var cellEditor by remember { mutableStateOf<CellEditorState?>(null) }
     val haptic = LocalHapticFeedback.current
     val tokens = LocalExecutingTokens.current
+    val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    // The hero is full height while the list rests and folds to a compact strip as soon as the
+    // list scrolls. Derived from the list itself, so it follows the finger with no animation of
+    // its own and never fights the scroll.
+    val heroCollapse by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) {
+                1f
+            } else {
+                val range = with(density) { EvoTokens.Space16.toPx() * 8f }
+                (listState.firstVisibleItemScrollOffset / range).coerceIn(0f, 1f)
+            }
+        }
+    }
     // U2: the zero-habit Start Here card is a first-emission affordance, not a
     // permanent empty-state replacement. It retires only when the ledger emits
     // a habit; cancelling the Add Habit dialog therefore keeps the card.
@@ -180,29 +212,43 @@ fun HomeScreen(
         if (habits.isNotEmpty()) startHerePending = false
     }
 
-    fun onHabitTap(habit: HabitEntity) {
-        if (habit.cellMode == HabitCellMode.TIME_OR_VALUE && habit.valueFirst) {
+    fun currentLog(habit: HabitEntity) =
+        logs.firstOrNull { it.habitId == habit.id && it.epochDay == epochDay }
+
+    /** The big check target: done on the first tap, undone on the next. */
+    fun onHabitCheck(habit: HabitEntity) {
+        val current = currentLog(habit)
+        scope.launch {
+            if (current?.status == HabitStatus.DONE) {
+                container.repository.setHabitLog(habit, epochDay, null, current.shortValue)
+            } else {
+                container.repository.setHabitLog(habit, epochDay, HabitStatus.DONE, current?.shortValue ?: "")
+            }
+        }
+    }
+
+    /** Value habits keep their count in the cell, so "+1" writes the next number there. */
+    fun onHabitIncrement(habit: HabitEntity) {
+        val current = currentLog(habit)
+        val next = HabitValueMath.increment(current?.shortValue, 1)
+        scope.launch { container.repository.setHabitLog(habit, epochDay, HabitStatus.DONE, next) }
+    }
+
+    /** Long press still reaches the exact keypad for a value habit, and "missed" for the rest. */
+    fun onHabitLongPress(habit: HabitEntity) {
+        if (habit.cellMode == HabitCellMode.TIME_OR_VALUE) {
             cellEditor = CellEditorState(
                 habit = habit,
                 epochDay = epochDay,
-                current = logs.firstOrNull { it.habitId == habit.id && it.epochDay == epochDay },
+                current = currentLog(habit),
             )
         } else {
             scope.launch { container.repository.cycleHabitLog(habit, epochDay) }
         }
     }
 
-    fun onHabitLongPress(habit: HabitEntity) {
-        if (habit.cellMode == HabitCellMode.TIME_OR_VALUE) {
-            cellEditor = CellEditorState(
-                habit = habit,
-                epochDay = epochDay,
-                current = logs.firstOrNull { it.habitId == habit.id && it.epochDay == epochDay },
-            )
-        }
-    }
-
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = EvoTokens.ScreenPadding,
@@ -276,7 +322,7 @@ fun HomeScreen(
             }
         }
         item(key = "home-hero") {
-            EvorezMountainHero()
+            EvorezMountainHero(collapse = heroCollapse)
         }
         item(key = "home-today-progress") {
             EvoCard {
@@ -376,27 +422,32 @@ fun HomeScreen(
                         Button(onClick = { showAddHabit = true }) { Text("Add habit") }
                     }
                 } else {
-                    Column(Modifier.fillMaxWidth()) {
-                        activeToday.forEachIndexed { index, habit ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(EvoTokens.Space8),
+                        verticalArrangement = Arrangement.spacedBy(EvoTokens.Space8),
+                    ) {
+                        activeToday.forEach { habit ->
                             val log = logs.firstOrNull { it.habitId == habit.id && it.epochDay == epochDay }
-                            TodayHabitRow(
+                            val valueHabit = habit.cellMode == HabitCellMode.TIME_OR_VALUE
+                            TodayHabitCard(
                                 habit = habit,
                                 log = log,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onHabitTap(habit)
+                                onCheck = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onHabitCheck(habit)
                                 },
-                                onLongClick = { onHabitLongPress(habit) },
+                                onLongPress = { onHabitLongPress(habit) },
+                                onIncrement = if (valueHabit) {
+                                    {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onHabitIncrement(habit)
+                                    }
+                                } else {
+                                    null
+                                },
                             )
-                            if (index != activeToday.lastIndex) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(1.dp)
-                                        .padding(horizontal = EvoTokens.Space16)
-                                        .background(tokens.hairline),
-                                )
-                            }
                         }
                     }
                 }
@@ -414,9 +465,9 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                     )
                     QuickAction(
-                        label = "Log mood",
-                        icon = LucideIcons.Smile,
-                        onClick = { showMood = true },
+                        label = "Insights",
+                        icon = LucideIcons.ChartNoAxesColumnIncreasing,
+                        onClick = onOpenReview,
                         modifier = Modifier.weight(1f),
                     )
                     QuickAction(
@@ -428,29 +479,16 @@ fun HomeScreen(
                 }
             }
         }
-        item(key = "home-mood-prompt") {
-            EvoCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button) { showMood = true },
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = note?.moodScore?.let { score ->
-                            "${MoodScale.emoji(settings.moodScale, score)}  "
-                        }.orEmpty() + "How are you feeling?",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = tokens.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = if (note?.moodScore == null) "Log mood" else "Update",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tokens.accentText,
-                    )
-                }
-            }
+        item(key = "home-mood") {
+            MoodEmojiRow(
+                scale = settings.moodScale,
+                labelsJson = settings.moodLabelsJson,
+                selectedScore = note?.moodScore,
+                onSelect = { score ->
+                    scope.launch { container.repository.setMood(epochDay, score) }
+                },
+                onClear = { scope.launch { container.repository.setMood(epochDay, null) } },
+            )
         }
         item(key = "home-mantra") {
             EditableMantraCard(
@@ -461,23 +499,6 @@ fun HomeScreen(
         item(key = "home-bottom-space") {
             Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("home-end"))
         }
-    }
-
-    if (showMood) {
-        MoodCheckInSheet(
-            scale = settings.moodScale,
-            labelsJson = settings.moodLabelsJson,
-            selectedScore = note?.moodScore,
-            onDismiss = { showMood = false },
-            onSelect = { score ->
-                scope.launch { container.repository.setMood(epochDay, score) }
-                showMood = false
-            },
-            onClear = {
-                scope.launch { container.repository.setMood(epochDay, null) }
-                showMood = false
-            },
-        )
     }
 
     if (showAddHabit) {
@@ -522,100 +543,279 @@ fun HomeScreen(
     }
 }
 
+/**
+ * One habit on the Today screen. The card itself is a 64dp row, the check target is 48dp, and the
+ * whole card answers a horizontal swipe as well, so the loop is one gesture either way.
+ */
 @Composable
-private fun TodayHabitRow(
+private fun TodayHabitCard(
     habit: HabitEntity,
     log: HabitLogEntity?,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onCheck: () -> Unit,
+    onLongPress: () -> Unit,
+    onIncrement: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = LocalExecutingTokens.current
-    val statusText = log?.shortValue?.takeIf { it.isNotBlank() } ?: when (log?.status) {
-        HabitStatus.DONE -> "✓"
-        HabitStatus.MISSED -> "✗"
-        else -> ""
-    }
-    val statusColor = when (log?.status) {
-        HabitStatus.DONE -> tokens.success
-        HabitStatus.MISSED -> tokens.danger
-        else -> tokens.textMuted
-    }
+    val reducedMotion = rememberReducedMotion()
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val valueHabit = onIncrement != null
+    val done = log?.status == HabitStatus.DONE
+    val missed = log?.status == HabitStatus.MISSED
+    val progress = if (valueHabit) HabitValueMath.progressText(log?.shortValue, habit.targetHint) else null
+    val fill by animateFloatAsState(
+        targetValue = if (done) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "habit-check-fill",
+    )
+    val cardColor by animateColorAsState(
+        targetValue = when {
+            done -> tokens.success.copy(alpha = 0.10f)
+            missed -> tokens.danger.copy(alpha = 0.08f)
+            else -> tokens.cardElevated
+        },
+        animationSpec = if (reducedMotion) snap() else tween(220),
+        label = "habit-card-color",
+    )
+    val swipeThreshold = with(density) { 56.dp.toPx() }
+    val swipeX = remember(habit.id) { androidx.compose.animation.core.Animatable(0f) }
+    val shape = RoundedCornerShape(16.dp)
     val description = buildString {
         append(habit.title)
         append(", ")
         append(
-            when (log?.status) {
-                HabitStatus.DONE -> "done"
-                HabitStatus.MISSED -> "missed"
+            when {
+                done && valueHabit -> "done, " + (progress ?: "logged")
+                done -> "done"
+                missed -> "missed"
+                valueHabit -> progress ?: "not logged"
                 else -> "not logged"
             },
         )
-        if (statusText.isNotBlank() && statusText != "✓" && statusText != "✗") {
-            append(", ")
-            append(statusText)
-        }
     }
+
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .heightIn(min = EvoTokens.HomeHabitRowHeight)
+            .offset { IntOffset(swipeX.value.roundToInt(), 0) }
+            .clip(shape)
+            .background(cardColor)
+            .border(1.dp, if (done) tokens.success.copy(alpha = 0.55f) else tokens.hairline, shape)
+            .pointerInput(habit.id) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (swipeX.value >= swipeThreshold) onCheck()
+                        scope.launch { swipeX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                    },
+                    onDragCancel = { scope.launch { swipeX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) } },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val next = (swipeX.value + dragAmount).coerceIn(0f, swipeThreshold)
+                    scope.launch { swipeX.snapTo(next) }
+                }
+            }
+            .heightIn(min = 64.dp)
             .combinedClickable(
                 role = Role.Button,
-                onClick = onClick,
-                onLongClick = onLongClick,
+                onClick = onCheck,
+                onLongClick = onLongPress,
             )
             .semantics { contentDescription = description }
-            .padding(horizontal = EvoTokens.Space16, vertical = EvoTokens.Space8),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(habit.icon, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.size(EvoTokens.CardGap))
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                habit.icon,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (done) tokens.textSecondary else tokens.textPrimary,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 habit.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = tokens.textPrimary,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (done) tokens.textSecondary else tokens.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (habit.targetHint.isNotBlank()) {
+            val subtitle = when {
+                valueHabit && progress != null -> progress
+                valueHabit -> habit.targetHint.ifBlank { "Tap +1 to log" }
+                done -> "Completed"
+                missed -> "Missed"
+                habit.targetHint.isNotBlank() -> habit.targetHint
+                else -> ""
+            }
+            if (subtitle.isNotBlank()) {
                 Text(
-                    habit.targetHint,
+                    subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = tokens.textSecondary,
+                    fontFamily = if (valueHabit) NumericFont else null,
+                    color = if (done || missed) tokens.textMuted else tokens.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        Spacer(Modifier.size(8.dp))
-        Box(
-            Modifier
-                .size(34.dp)
-                .background(
-                    if (log == null) tokens.cardElevated else statusColor.copy(alpha = 0.13f),
-                    RoundedCornerShape(EvoTokens.ControlRadius),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (statusText.isEmpty()) {
-                Box(
-                    Modifier
-                        .size(EvoTokens.Space8)
-                        .background(tokens.hairline, RoundedCornerShape(999.dp)),
+        Spacer(Modifier.width(8.dp))
+        if (onIncrement != null) {
+            QuickIncrementButton(onClick = onIncrement)
+            Spacer(Modifier.width(8.dp))
+        }
+        HabitCheckButton(
+            done = done,
+            fill = fill,
+            onClick = onCheck,
+            label = if (done) "Mark ${habit.title} as not done" else "Mark ${habit.title} as done",
+        )
+    }
+}
+
+/** The 48dp completion target: fills with a circular sweep as the habit is completed. */
+@Composable
+private fun HabitCheckButton(
+    done: Boolean,
+    fill: Float,
+    onClick: () -> Unit,
+    label: String,
+) {
+    val tokens = LocalExecutingTokens.current
+    val iconTint by animateColorAsState(
+        targetValue = if (done) tokens.success else tokens.textMuted,
+        animationSpec = tween(220),
+        label = "habit-check-tint",
+    )
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(tokens.success.copy(alpha = 0.14f * fill))
+            .border(1.dp, if (done) tokens.success else tokens.hairline, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            if (fill > 0.01f) {
+                drawArc(
+                    color = tokens.success.copy(alpha = 0.22f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * fill,
+                    useCenter = true,
                 )
-            } else {
-                Text(
-                    statusText,
-                    fontFamily = NumericFont,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = statusColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 3.dp),
-                )
+            }
+        }
+        Icon(
+            LucideIcons.Check,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/** The "+1" of a value habit: a 48dp target, so it is as reachable as the check button. */
+@Composable
+private fun QuickIncrementButton(onClick: () -> Unit) {
+    val tokens = LocalExecutingTokens.current
+    Box(
+        Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(tokens.surface)
+            .border(1.dp, tokens.hairline, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Add one" }
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "+1",
+            fontFamily = NumericFont,
+            style = MaterialTheme.typography.titleSmall,
+            color = tokens.accentText,
+            maxLines = 1,
+        )
+    }
+}
+
+/** One tap on an emoji logs the mood: no sheet, no confirm step. */
+@Composable
+private fun MoodEmojiRow(
+    scale: String,
+    labelsJson: String,
+    selectedScore: Int?,
+    onSelect: (Int) -> Unit,
+    onClear: () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    val haptic = LocalHapticFeedback.current
+    val labels = remember(labelsJson) { MoodLabels.decode(labelsJson) }
+    val levels = remember(scale, labels) { MoodScale.levels(scale, labels) }
+    EvoCard {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Mood today",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = tokens.textPrimary,
+                    )
+                    Text(
+                        if (selectedScore == null) {
+                            "Tap one to log today's mood."
+                        } else {
+                            "Logged for today."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textSecondary,
+                    )
+                }
+                if (selectedScore != null) {
+                    TextButton(
+                        onClick = onClear,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Clear", color = tokens.textSecondary) }
+                }
+            }
+            Spacer(Modifier.height(EvoTokens.Space8))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space8),
+            ) {
+                levels.forEach { level ->
+                    val selected = selectedScore == level.score
+                    val emojiShape = RoundedCornerShape(14.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(emojiShape)
+                            .background(if (selected) tokens.accent.copy(alpha = 0.20f) else tokens.cardElevated)
+                            .border(1.dp, if (selected) tokens.accent else tokens.hairline, emojiShape)
+                            .clickable(role = Role.Button) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(level.score)
+                            }
+                            .semantics { contentDescription = "Mood ${level.score}: ${level.label}" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(level.emoji, style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
             }
         }
     }
@@ -655,14 +855,25 @@ private fun QuickAction(
     }
 }
 
-/** Original deterministic vector landscape: no bitmap or network asset. */
+/**
+ * Original deterministic vector landscape: no bitmap or network asset.
+ *
+ * [collapse] is 0 at rest and 1 once the Today list has scrolled: the hero folds from
+ * [EvoTokens.HeroHeight] to [EvoTokens.HeroCompactHeight], which hands the day's habits the space
+ * back instead of pinning a banner above them.
+ */
 @Composable
-fun EvorezMountainHero(modifier: Modifier = Modifier) {
+fun EvorezMountainHero(
+    modifier: Modifier = Modifier,
+    collapse: Float = 0f,
+) {
     val tokens = LocalExecutingTokens.current
+    val folded = collapse.coerceIn(0f, 1f)
+    val height = EvoTokens.HeroHeight + (EvoTokens.HeroCompactHeight - EvoTokens.HeroHeight) * folded
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(EvoTokens.HeroHeight)
+            .height(height)
             .clip(RoundedCornerShape(EvoTokens.HeroRadius))
             .evoGeometry("home-hero")
             .background(tokens.card)
@@ -740,90 +951,12 @@ fun EvorezMountainHero(modifier: Modifier = Modifier) {
             "EXECUTE THE DAY",
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(16.dp),
+                .padding(16.dp)
+                .graphicsLayer { alpha = (1f - folded * 1.5f).coerceIn(0f, 1f) },
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = tokens.textPrimary,
         )
-    }
-}
-
-@Composable
-private fun MoodCheckInSheet(
-    scale: String,
-    labelsJson: String,
-    selectedScore: Int?,
-    onDismiss: () -> Unit,
-    onSelect: (Int) -> Unit,
-    onClear: () -> Unit,
-) {
-    val tokens = LocalExecutingTokens.current
-    val labels = remember(labelsJson) { MoodLabels.decode(labelsJson) }
-    val levels = remember(scale, labels) { MoodScale.levels(scale, labels) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = tokens.card,
-    ) {
-        EvoCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 18.dp),
-            contentPadding = 16.dp,
-        ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                "How are you feeling?",
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.textPrimary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Saved to today's journal entry.",
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textSecondary,
-            )
-            Spacer(Modifier.height(12.dp))
-            levels.forEach { level ->
-                val selected = selectedScore == level.score
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .padding(vertical = 3.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) tokens.accent.copy(alpha = 0.18f) else tokens.cardElevated)
-                        .clickable(role = Role.Button) { onSelect(level.score) }
-                        .padding(horizontal = EvoTokens.Space16),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(level.emoji, style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.size(12.dp))
-                    Text(
-                        level.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (selected) tokens.accentText else tokens.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (selected) {
-                        Icon(
-                            LucideIcons.Check,
-                            contentDescription = "Selected",
-                            tint = tokens.accentText,
-                        )
-                    }
-                }
-            }
-            if (selectedScore != null) {
-                TextButton(
-                    onClick = onClear,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Clear today's mood", color = tokens.textSecondary) }
-            }
-        }
-        }
     }
 }
 

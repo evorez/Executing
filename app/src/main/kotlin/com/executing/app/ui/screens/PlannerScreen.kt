@@ -67,20 +67,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.BlockColorTag
 import com.executing.app.core.DateLedger
 import com.executing.app.core.HomeMetrics
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
-import com.executing.app.core.PresetQuotes
 import com.executing.app.core.TaskSlot
 import com.executing.app.core.TimeLedger
 import com.executing.app.data.AppContainer
@@ -310,13 +305,9 @@ fun TodayScreen(
                     )
 
                     PlannerSection.JOURNAL -> JournalContent(
-                        settings = settings,
                         note = note,
                         onNotesChange = { text ->
                             scope.launch { container.repository.setNoteText(epochDay, text) }
-                        },
-                        onSaveMantra = { quote ->
-                            scope.launch { container.settings.setQuoteText(quote) }
                         },
                     )
                 }
@@ -1293,13 +1284,10 @@ private fun SwipeableTaskRow(
 
 @Composable
 private fun JournalContent(
-    settings: Settings,
     note: DailyNoteEntity?,
     onNotesChange: (String) -> Unit,
-    onSaveMantra: (String) -> Unit,
 ) {
     val tokens = LocalExecutingTokens.current
-    var editMantra by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
@@ -1329,127 +1317,8 @@ private fun JournalContent(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        JournalMantraCard(
-            quote = settings.quoteText,
-            onEdit = { editMantra = true },
-        )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(EvoTokens.ScrollEndClearance))
     }
-    if (editMantra) {
-        MantraEditorDialog(
-            initial = settings.quoteText,
-            onDismiss = { editMantra = false },
-            onSave = {
-                onSaveMantra(it)
-                editMantra = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun JournalMantraCard(
-    quote: String,
-    onEdit: () -> Unit,
-) {
-    val tokens = LocalExecutingTokens.current
-    EvoCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(EvoTokens.CardRadius))
-            .clickable(role = Role.Button, onClick = onEdit),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(
-                "LIFE SIMULATION / MANTRA",
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.textSecondary,
-            )
-            Spacer(Modifier.height(EvoTokens.Space8))
-            Text(
-                text = lifeSimulationText(quote),
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.textPrimary,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Tap to edit your personal rules / mantra",
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textSecondary,
-            )
-        }
-    }
-}
-
-@Composable
-private fun lifeSimulationText(quote: String) = buildAnnotatedString {
-    val tokens = LocalExecutingTokens.current
-    val phrase = "future you"
-    val index = quote.lowercase(Locale.ENGLISH).indexOf(phrase)
-    if (index >= 0) {
-        val end = (index + phrase.length).let { base ->
-            if (quote.getOrNull(base) == '.') base + 1 else base
-        }
-        append(quote.substring(0, index))
-        withStyle(SpanStyle(color = tokens.accentText, fontWeight = FontWeight.Bold)) {
-            append(quote.substring(index, end))
-        }
-        append(quote.substring(end))
-    } else {
-        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(quote) }
-        if (quote.isNotBlank()) append("\n")
-        append("Become your ")
-        withStyle(SpanStyle(color = tokens.accentText, fontWeight = FontWeight.Bold)) {
-            append("future you.")
-        }
-    }
-}
-
-@Composable
-private fun MantraEditorDialog(
-    initial: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var quote by rememberSaveable(initial) { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(EvoTokens.CardRadius),
-        title = { Text("Edit life simulation") },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = quote,
-                    onValueChange = { quote = it },
-                    label = { Text("Personal mantra") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(EvoTokens.Space8))
-                Text("Notebook presets", style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(6.dp))
-                PresetQuotes.ALL.forEach { preset ->
-                    TextButton(
-                        onClick = { quote = preset },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            preset,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Start,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(quote) }) { Text("Save mantra") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 @Composable

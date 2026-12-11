@@ -73,7 +73,6 @@ import com.executing.app.ui.components.EvoMonthNavigator
 import com.executing.app.ui.components.EvoSectionCard
 import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.components.EvoWeekNavigator
-import com.executing.app.ui.components.MantraCard
 import com.executing.app.ui.components.ProgressRing
 import com.executing.app.ui.components.StatTile
 import com.executing.app.ui.components.collectAsLoadState
@@ -453,8 +452,6 @@ fun ReviewScreen(
             }
             }
             if (statsPage == -1 || statsPage == 5) {
-            Spacer(Modifier.height(12.dp))
-            MantraCard(container)
             Spacer(Modifier.height(EvoTokens.Space8))
             }
             if (!embedded) {
