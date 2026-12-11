@@ -181,7 +181,7 @@ fun DailyGridScreen(
                 ExecutingEmptyState(
                     icon = Icons.Outlined.GridOn,
                     title = "Grid is ready",
-                    message = "Add habits in the Habits tab to track daily, weekly, and monthly consistency here."
+                    message = "Add tasks in the Tasks tab to track daily, weekly, and monthly consistency here."
                 )
             }
         } else {
@@ -194,7 +194,7 @@ fun DailyGridScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "HABIT",
+                    text = "TASK",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textTertiary,
                     modifier = Modifier

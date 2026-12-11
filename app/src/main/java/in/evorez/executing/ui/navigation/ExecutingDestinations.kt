@@ -18,9 +18,9 @@ enum class PrimaryTab(
     val unselectedIcon: ImageVector
 ) {
     HOME("tab_home", "Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    HABITS("tab_habits", "Habits", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
-    PLANNER("tab_planner", "Planner", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth),
-    STATS("tab_stats", "Stats", Icons.Rounded.Analytics, Icons.Outlined.Analytics)
+    HABITS("tab_habits", "Tasks", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
+    PLANNER("tab_planner", "Plan", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth),
+    STATS("tab_stats", "Insights", Icons.Rounded.Analytics, Icons.Outlined.Analytics)
 }
 
 object Routes {

@@ -1,7 +1,9 @@
 package `in`.evorez.executing.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -88,6 +90,13 @@ fun ExecutingTheme(
         scaleMultiplier = settings.fontScaleMultiplier
     )
 
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(ExecutingRadii.md),
+        small = RoundedCornerShape(ExecutingRadii.md),
+        medium = RoundedCornerShape(ExecutingRadii.lg),
+        large = RoundedCornerShape(ExecutingRadii.xl)
+    )
+
     CompositionLocalProvider(
         LocalExecutingColors provides colors,
         LocalAppSettings provides settings
@@ -95,6 +104,7 @@ fun ExecutingTheme(
         MaterialTheme(
             colorScheme = materialScheme,
             typography = typography,
+            shapes = shapes,
             content = content
         )
     }

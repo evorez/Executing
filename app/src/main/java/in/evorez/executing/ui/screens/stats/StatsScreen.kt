@@ -2,9 +2,9 @@ package `in`.evorez.executing.ui.screens.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,15 +18,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -50,8 +52,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
@@ -65,20 +70,22 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
-import `in`.evorez.executing.domain.engine.HeatmapDayCell
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
+import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
-import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
-import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.screens.home.taskBadgeEmoji
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 @Composable
@@ -103,72 +110,246 @@ fun StatsScreen(
 ) {
     val colors = ExecutingTheme.colors
     val today = remember { LocalDate.now() }
-    val todayIso = remember { today.toString() }
 
-    val todayScore = remember(allHabits, allLogs, allTasks, journalEntries, trackerLogs, settings.scoreWeights, today) {
-        ExecutionScoreCalculator.calculateForDate(
-            date = today,
-            habits = allHabits,
-            logsForDate = allLogs.filter { it.dateIso == todayIso },
-            tasksForDate = allTasks.filter { it.dateIso == todayIso },
-            journalEntriesForDate = journalEntries.filter { it.dateIso == todayIso },
-            trackerLogsForDate = trackerLogs.filter { it.dateIso == todayIso },
-            weights = settings.scoreWeights,
-            today = today
-        )
-    }
-
-    val dailyRate = remember(allHabits, allLogs, today) {
-        AnalyticsCalculator.completionRateForRange(allHabits, allLogs, today, today, today)
-    }
-    val weeklyRate = remember(allHabits, allLogs, today) {
-        AnalyticsCalculator.completionRateForRange(allHabits, allLogs, today.minusDays(6), today, today)
-    }
-    val monthlyRate = remember(allHabits, allLogs, today) {
-        AnalyticsCalculator.completionRateForRange(allHabits, allLogs, today.withDayOfMonth(1), today, today)
-    }
-    val weeklyComp = remember(allHabits, allLogs, focusSessions, today) {
-        AnalyticsCalculator.compareWeekly(allHabits, allLogs, focusSessions, today)
-    }
-    val annualHeatmap = remember(allHabits, allLogs, today) {
-        AnalyticsCalculator.buildAnnualHeatmap(allHabits, allLogs, today, daysBack = 363)
-    }
-    val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
-
-    var inspectedCell by remember { mutableStateOf<HeatmapDayCell?>(null) }
+    // 0 = Week, 1 = Month, 2 = Year (matching Images 6 & 7)
+    var periodTab by remember { mutableIntStateOf(0) }
+    var periodOffset by remember { mutableIntStateOf(0) }
     var showWeightDialog by remember { mutableStateOf(false) }
 
-    val totalFocusMinutes = remember(focusSessions) { focusSessions.sumOf { it.elapsedSeconds } / 60 }
-    val completedPriorities = remember(allTasks) { allTasks.count { it.isTopThree && it.isCompleted } }
-    val totalPriorities = remember(allTasks) { allTasks.count { it.isTopThree } }
+    val (rangeStart, rangeEnd, rangeLabel) = remember(periodTab, periodOffset, today) {
+        when (periodTab) {
+            0 -> {
+                val mon = today.plusWeeks(periodOffset.toLong()).with(DayOfWeek.MONDAY)
+                val sun = mon.plusDays(6)
+                val fmtStart = DateTimeFormatter.ofPattern("d MMM")
+                val fmtEnd = DateTimeFormatter.ofPattern("d MMM, yyyy")
+                Triple(mon, sun, "${mon.format(fmtStart)} – ${sun.format(fmtEnd)}")
+            }
+            1 -> {
+                val base = today.plusMonths(periodOffset.toLong())
+                val start = base.withDayOfMonth(1)
+                val end = base.withDayOfMonth(base.lengthOfMonth())
+                Triple(start, end, base.format(DateTimeFormatter.ofPattern("MMMM yyyy")))
+            }
+            else -> {
+                val base = today.plusYears(periodOffset.toLong())
+                val start = base.withDayOfYear(1)
+                val end = base.withDayOfYear(base.lengthOfYear())
+                Triple(start, end, "${base.year}")
+            }
+        }
+    }
+
+    val effectiveEnd = if (rangeEnd.isAfter(today)) today else rangeEnd
+
+    // Compute daily scores across range
+    val periodScores = remember(rangeStart, effectiveEnd, allHabits, allLogs, allTasks, journalEntries, trackerLogs, settings.scoreWeights, today) {
+        if (rangeStart.isAfter(today)) emptyList()
+        else {
+            val out = mutableListOf<Int>()
+            var cursor = rangeStart
+            while (!cursor.isAfter(effectiveEnd)) {
+                val dIso = cursor.toString()
+                val res = ExecutionScoreCalculator.calculateForDate(
+                    date = cursor,
+                    habits = allHabits,
+                    logsForDate = allLogs.filter { it.dateIso == dIso },
+                    tasksForDate = allTasks.filter { it.dateIso == dIso },
+                    journalEntriesForDate = journalEntries.filter { it.dateIso == dIso },
+                    trackerLogsForDate = trackerLogs.filter { it.dateIso == dIso },
+                    weights = settings.scoreWeights,
+                    today = today
+                )
+                if (res.totalScore != null) out += res.totalScore
+                cursor = cursor.plusDays(1)
+            }
+            out
+        }
+    }
+
+    val avgScore = if (periodScores.isEmpty()) null else periodScores.average().roundToInt()
+
+    // Breakdown metrics for the range
+    val taskRate = remember(allHabits, allLogs, rangeStart, effectiveEnd, today) {
+        if (rangeStart.isAfter(today)) 0
+        else AnalyticsCalculator.completionRateForRange(allHabits, allLogs, rangeStart, effectiveEnd, today) ?: 0
+    }
+    val rangeTopTasks = remember(allTasks, rangeStart, effectiveEnd) {
+        allTasks.filter {
+            val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
+            d != null && !d.isBefore(rangeStart) && !d.isAfter(effectiveEnd) && it.isTopThree
+        }
+    }
+    val topTasksDone = rangeTopTasks.count { it.isCompleted }
+    val top3Pct = if (rangeTopTasks.isEmpty()) 0 else (topTasksDone * 100) / rangeTopTasks.size
+
+    val moodTracker = remember(trackers) { trackers.firstOrNull { it.key == "mood" } }
+    val sleepTracker = remember(trackers) { trackers.firstOrNull { it.key == "sleep" } }
+    val waterTracker = remember(trackers) { trackers.firstOrNull { it.key == "water" } }
+
+    val rangeTrackerLogs = remember(trackerLogs, rangeStart, effectiveEnd) {
+        trackerLogs.filter {
+            val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
+            d != null && !d.isBefore(rangeStart) && !d.isAfter(effectiveEnd)
+        }
+    }
+    val moodLogs = moodTracker?.let { m -> rangeTrackerLogs.filter { it.trackerId == m.id } }.orEmpty()
+    val sleepLogs = sleepTracker?.let { s -> rangeTrackerLogs.filter { it.trackerId == s.id } }.orEmpty()
+    val waterLogs = waterTracker?.let { w -> rangeTrackerLogs.filter { it.trackerId == w.id } }.orEmpty()
+
+    val daysInPeriod = (java.time.temporal.ChronoUnit.DAYS.between(rangeStart, effectiveEnd.coerceAtLeast(rangeStart)) + 1).toInt().coerceAtLeast(1)
+    val loggedDays = rangeTrackerLogs.map { it.dateIso }.distinct().size
+    val logsPct = ((loggedDays * 100) / daysInPeriod).coerceIn(0, 100)
+
+    val normW = settings.scoreWeights.normalized()
+    val taskPts = (taskRate * normW.habitWeight) / 100
+    val top3Pts = (top3Pct * normW.priorityWeight) / 100
+    val logsPts = (logsPct * normW.reflectionWeight) / 100
+    val periodTotalPts = taskPts + top3Pts + logsPts
+
+    val avgMood = moodLogs.takeIf { it.isNotEmpty() }?.map { it.value }?.average()
+    val avgSleep = sleepLogs.takeIf { it.isNotEmpty() }?.map { it.value }?.average()
+    val waterGoalDays = waterTracker?.let { wt ->
+        val tgt = wt.dailyTarget ?: 2.0
+        waterLogs.count { it.value >= tgt }
+    } ?: 0
+
+    val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
+    val topStreak = remember(activeHabits, logsByHabit, today) {
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak } ?: 0
+    }
+    val bestStreak365 = remember(activeHabits, logsByHabit, today) {
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak } ?: 0
+    }
+
+    val heatmap12Weeks = remember(allHabits, allLogs, today) {
+        AnalyticsCalculator.buildAnnualHeatmap(allHabits, allLogs, today, daysBack = 83)
+    }
+
+    // Eight-week trend
+    val eightWeekTrend = remember(allHabits, allLogs, today) {
+        (7 downTo 0).map { w ->
+            val wEnd = today.minusWeeks(w.toLong())
+            val wStart = wEnd.minusDays(6)
+            AnalyticsCalculator.completionRateForRange(allHabits, allLogs, wStart, wEnd, today) ?: 0
+        }
+    }
+
+    // Discipline days (days >= 80% completion)
+    val disciplineDaysThisMonth = remember(activeHabits, allLogs, today) {
+        if (activeHabits.isEmpty()) 0
+        else {
+            var c = today.withDayOfMonth(1)
+            var count = 0
+            while (!c.isAfter(today)) {
+                val r = AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, c, c, today) ?: 0
+                if (r >= 80) count++
+                c = c.plusDays(1)
+            }
+            count
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Insights",
-            subtitle = "Execution telemetry & trends",
+            subtitle = "Execution ledger & analytics",
             actions = {
-                IconButton(onClick = onOpenWeeklyReview, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Assessment, contentDescription = "Weekly Review & Reports", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                IconButton(onClick = onOpenWeeklyReview, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Outlined.Assessment, contentDescription = "Reports", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                 }
             }
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Sleek Studio Dock (Single unified surface instead of 4 separate boxes)
-            item(key = "hub_links") {
-                ExecutingCard(customPadding = PaddingValues(vertical = 10.dp, horizontal = 8.dp)) {
+            // Segmented Week | Month | Year Pill (matching Image 1)
+            item(key = "period_tabs") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(ExecutingRadii.pill))
+                        .background(colors.surface)
+                        .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("Week", "Month", "Year").forEachIndexed { idx, label ->
+                        val selected = periodTab == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                .background(if (selected) colors.accent else colors.surface)
+                                .clickable {
+                                    periodTab = idx
+                                    periodOffset = 0
+                                }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) colors.onAccent else colors.textSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Date Navigator Bar (<  7 Dec – 13 Dec, 2026  >  Today)
+            item(key = "date_nav") {
+                ExecutingCard(customPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        IconButton(onClick = { periodOffset-- }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous", tint = colors.textPrimary)
+                        }
+                        Text(
+                            text = rangeLabel,
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            color = colors.textPrimary
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { if (periodOffset < 0) periodOffset++ }, modifier = Modifier.size(34.dp)) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Next",
+                                    tint = if (periodOffset < 0) colors.textPrimary else colors.textTertiary
+                                )
+                            }
+                            Text(
+                                text = "Today",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                    .clickable { periodOffset = 0 }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Quick Studio Links Dock
+            item(key = "quick_dock") {
+                ExecutingCard(customPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        HubTile("Review", Icons.Outlined.Assessment, onOpenWeeklyReview, Modifier.weight(1f))
-                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(28.dp).background(colors.borderSubtle))
-                        HubTile("Focus", Icons.Outlined.Bolt, onOpenFocus, Modifier.weight(1f))
-                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(28.dp).background(colors.borderSubtle))
-                        HubTile("Journal", Icons.Outlined.EditNote, onOpenJournal, Modifier.weight(1f))
-                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(28.dp).background(colors.borderSubtle))
-                        HubTile("Trackers", Icons.Outlined.WaterDrop, onOpenTrackers, Modifier.weight(1f))
+                        DockTile("Reports", Icons.Outlined.Assessment, onOpenWeeklyReview, Modifier.weight(1f))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
+                        DockTile("Focus", Icons.Outlined.Bolt, onOpenFocus, Modifier.weight(1f))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
+                        DockTile("Journal", Icons.Outlined.EditNote, onOpenJournal, Modifier.weight(1f))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
+                        DockTile("Trackers", Icons.Outlined.WaterDrop, onOpenTrackers, Modifier.weight(1f))
                     }
                 }
             }
@@ -178,249 +359,295 @@ fun StatsScreen(
                 ExecutingCard(elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text("EXECUTION SCORE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        IconButton(onClick = { showWeightDialog = true }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Outlined.Tune, contentDescription = "Customize weights", tint = colors.textSecondary, modifier = Modifier.size(17.dp))
+                        ExecutingProgressRing(
+                            progress = (avgScore ?: 0) / 100f,
+                            centerLabel = avgScore?.let { "$it" } ?: "—",
+                            centerSubLabel = if (avgScore == null) "No data" else "/ 100",
+                            size = 96.dp
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Execution Score", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = "Customize weights",
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(16.dp).clickable { showWeightDialog = true }
+                                )
+                            }
+                            Text(
+                                text = if (avgScore == null) {
+                                    "Complete a task or log today and your score for this period starts here."
+                                } else {
+                                    "Computed from real check-ins, priorities, and lifestyle logs."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (todayScore.totalScore == null) {
+                }
+            }
+
+            // Score Breakdown Card
+            item(key = "score_breakdown") {
+                ExecutingCard {
+                    StatsSectionTitle("Score breakdown")
+                    Text(
+                        text = "Tasks ${normW.habitWeight}% · Top 3 ${normW.priorityWeight}% · Mood, sleep & water ${normW.reflectionWeight}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    BreakdownRow("Tasks · ${normW.habitWeight}%", taskRate, taskPts)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    BreakdownRow("Top 3 · ${normW.priorityWeight}%", top3Pct, top3Pts)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    BreakdownRow("Logs · ${normW.reflectionWeight}%", logsPct, logsPts)
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
-                            text = "Unavailable today — complete a habit, priority, or reflection log to compute today's score.",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = when (periodTab) {
+                                0 -> "Week total"
+                                1 -> "Month total"
+                                else -> "Year total"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
                             color = colors.textSecondary
                         )
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(18.dp)
-                        ) {
-                            ExecutingProgressRing(
-                                progress = todayScore.totalScore / 100f,
-                                centerLabel = "${todayScore.totalScore}",
-                                centerSubLabel = "/ 100",
-                                size = 104.dp
+                        Text(
+                            text = "$periodTotalPts",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                            color = colors.accent
+                        )
+                    }
+                }
+            }
+
+            // 12-week heatmap
+            item(key = "heatmap_12w") {
+                ExecutingCard {
+                    StatsSectionTitle("12-week heatmap")
+                    Text("Each cell is a day; brighter means more active tasks done.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val cols = (heatmap12Weeks.size + 6) / 7
+                    Canvas(modifier = Modifier.fillMaxWidth().height(84.dp)) {
+                        val cell = 9.dp.toPx()
+                        val gap = 3.dp.toPx()
+                        val totalW = cols * (cell + gap) - gap
+                        val startX = ((size.width - totalW) / 2f).coerceAtLeast(0f)
+                        heatmap12Weeks.forEachIndexed { idx, c ->
+                            val col = idx / 7
+                            val row = idx % 7
+                            val fill = when {
+                                c.scheduledCount == 0 || c.intensity <= 0f -> colors.surfaceMuted
+                                c.intensity < 0.4f -> colors.accent.copy(alpha = 0.35f)
+                                c.intensity < 0.75f -> colors.accent.copy(alpha = 0.68f)
+                                else -> colors.accent
+                            }
+                            drawRoundRect(
+                                color = fill,
+                                topLeft = Offset(startX + col * (cell + gap), row * (cell + gap)),
+                                size = Size(cell, cell),
+                                cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
                             )
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = when {
-                                        todayScore.totalScore >= 80 -> "High Execution"
-                                        todayScore.totalScore >= 50 -> "Steady Progress"
-                                        else -> "Building Momentum"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.textPrimary
+                        }
+                    }
+                }
+            }
+
+            // Eight-week execution trend
+            item(key = "eight_week_trend") {
+                ExecutingCard {
+                    StatsSectionTitle("Eight-week execution trend")
+                    Text("Weekly completion trajectory across the last eight weeks.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (eightWeekTrend.all { it == 0 }) {
+                        Text("Log your first day to see your trend.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                    } else {
+                        Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
+                            val gap = 8.dp.toPx()
+                            val barW = (size.width - gap * 7) / 8f
+                            eightWeekTrend.forEachIndexed { idx, pct ->
+                                val frac = (pct / 100f).coerceIn(0.08f, 1f)
+                                val h = size.height * frac
+                                drawRoundRect(
+                                    color = if (pct == 0) colors.surfaceMuted else colors.accent,
+                                    topLeft = Offset(idx * (barW + gap), size.height - h),
+                                    size = Size(barW, h),
+                                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
                                 )
-                                Text(todayScore.explanation, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
                         }
                     }
                 }
             }
 
-            if (activeHabits.isEmpty() && allLogs.isEmpty() && focusSessions.isEmpty()) {
-                item(key = "stats_empty") {
-                    ExecutingEmptyState(
-                        icon = Icons.Outlined.Analytics,
-                        title = "Insights appear after recording progress",
-                        message = "Complete habits, finish focus blocks, or log daily trackers to unlock consistency charts and streaks."
-                    )
+            // Period Scorecard (5 Tiles matching Image 6)
+            item(key = "scorecard") {
+                ExecutingCard {
+                    StatsSectionTitle("Period scorecard")
+                    Text("Computed from real check-ins, tasks, and logs.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ScoreTile("$taskRate%", "task execution", Modifier.weight(1f))
+                        ScoreTile("$topStreak d", "top streak", Modifier.weight(1f))
+                        ScoreTile(avgSleep?.let { "%.1fh".format(it) } ?: "—", "avg sleep", Modifier.weight(1f))
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ScoreTile(avgMood?.let { "%.1f/5".format(it) } ?: "—", "avg mood", Modifier.weight(1f))
+                        ScoreTile("$topTasksDone/${rangeTopTasks.size}", "top 3 tasks", Modifier.weight(1f))
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            // Discipline & Streaks
+            item(key = "discipline_streaks") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExecutingCard(modifier = Modifier.weight(1f)) {
+                        StatsSectionTitle("Discipline")
+                        Text("80%+ day rate", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("$disciplineDaysThisMonth", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.accent)
+                                Text("this month", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            }
+                            Column {
+                                Text("${focusSessions.sumOf { it.elapsedSeconds } / 60}m", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                                Text("focus", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            }
+                        }
+                    }
+                    ExecutingCard(modifier = Modifier.weight(1f)) {
+                        StatsSectionTitle("Streaks")
+                        Text("Skips stay neutral", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("$topStreak", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                                Text("current", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            }
+                            Column {
+                                Text("$bestStreak365", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                                Text("best", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Task Consistency List (Image 7 style)
+            if (activeHabits.isNotEmpty()) {
+                item(key = "task_consistency") {
+                    ExecutingCard {
+                        StatsSectionTitle("Task consistency")
+                        Text("Archived tasks preserve the history they earned.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        activeHabits.forEachIndexed { idx, task ->
+                            if (idx > 0) Spacer(modifier = Modifier.height(10.dp))
+                            val rate = remember(task, allLogs, rangeStart, effectiveEnd, today) {
+                                AnalyticsCalculator.completionRateForRange(listOf(task), allLogs, rangeStart, effectiveEnd, today) ?: 0
+                            }
+                            Column(
+                                modifier = Modifier.fillMaxWidth().clickable { onOpenHabitDetail(task.id) }
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                                        Text(taskBadgeEmoji(task.iconKey, task.category), style = MaterialTheme.typography.bodyMedium)
+                                        Text(task.name, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text("$rate%", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.accent)
+                                }
+                                Spacer(modifier = Modifier.height(5.dp))
+                                LinearProgressIndicator(
+                                    progress = { rate / 100f },
+                                    modifier = Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(99.dp)),
+                                    color = colors.accent,
+                                    trackColor = colors.surfaceMuted
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Mood, Sleep, Water Summary & Quick Log CTA (Image 7)
+            item(key = "lifestyle_summary") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScoreTile(avgMood?.let { "%.1f/5".format(it) } ?: "—", "avg mood", Modifier.weight(1f))
+                    ScoreTile(avgSleep?.let { "%.1fh".format(it) } ?: "—", "avg sleep", Modifier.weight(1f))
+                    ScoreTile("${waterGoalDays}d", "water goal", Modifier.weight(1f))
+                }
+            }
+
+            if (moodLogs.isEmpty() && sleepLogs.isEmpty() && waterLogs.isEmpty()) {
+                item(key = "empty_trackers_cta") {
+                    ExecutingCard(recessed = true) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Outlined.ShowChart, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("No lifestyle check-ins in this range", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text("Log mood, sleep, or water to see trend curves.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = onOpenTrackers,
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                            ) { Text("Log today") }
+                        }
+                    }
                 }
             } else {
-                item(key = "consistency_summary") {
-                    ExecutingCard {
-                        Text("CONSISTENCY & VOLUME", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            StatBlock("DAILY", dailyRate?.let { "$it%" } ?: "—")
-                            Box(modifier = Modifier.width(ExecutingBorders.hairline).height(28.dp).background(colors.borderSubtle))
-                            StatBlock("7-DAY", weeklyRate?.let { "$it%" } ?: "—")
-                            Box(modifier = Modifier.width(ExecutingBorders.hairline).height(28.dp).background(colors.borderSubtle))
-                            StatBlock("MONTH", monthlyRate?.let { "$it%" } ?: "—")
-                            Box(modifier = Modifier.width(ExecutingBorders.hairline).height(28.dp).background(colors.borderSubtle))
-                            StatBlock("FOCUS", "${totalFocusMinutes}m")
-                        }
-                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
-                        val deltaSign = if (weeklyComp.deltaPercent >= 0) "+" else ""
-                        Text(
-                            text = "Week-over-week: $deltaSign${weeklyComp.deltaPercent}% vs prior 7d · Top 3: $completedPriorities/$totalPriorities · Routines: ${routines.size} · Goals: ${goals.size}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = colors.textSecondary
-                        )
-                    }
-                }
-
-                // Annual Activity Heatmap
-                item(key = "annual_heatmap") {
-                    ExecutingCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("ANNUAL ACTIVITY MATRIX", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Less", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                listOf(0f, 0.3f, 0.65f, 1f).forEach { lvl ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(if (lvl == 0f) colors.surfaceMuted else colors.accent.copy(alpha = lvl))
-                                    )
+                // Mood & Sleep Line/Bar Trends
+                item(key = "mood_sleep_trends") {
+                    ExecutingCard(onClick = onOpenTrackers) {
+                        StatsSectionTitle("Mood & Sleep trends")
+                        val days = remember(today) { (13 downTo 0).map { today.minusDays(it.toLong()) } }
+                        if (moodTracker != null) {
+                            val mMap = moodLogs.associateBy { it.dateIso }
+                            Text("Mood (1–5) · Avg ${avgMood?.let { "%.1f".format(it) } ?: "—"}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Canvas(modifier = Modifier.fillMaxWidth().height(36.dp)) {
+                                val stepX = size.width / 13f
+                                val pts = days.mapIndexedNotNull { idx, d ->
+                                    mMap[d.toString()]?.value?.let { v ->
+                                        Offset(idx * stepX, size.height * (1f - ((v - 1.0) / 4.0).toFloat().coerceIn(0f, 1f)))
+                                    }
                                 }
-                                Text("More", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                if (pts.size >= 2) {
+                                    val path = Path().apply {
+                                        moveTo(pts.first().x, pts.first().y)
+                                        pts.drop(1).forEach { lineTo(it.x, it.y) }
+                                    }
+                                    drawPath(path, color = colors.accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                                }
+                                pts.forEach { drawCircle(colors.accent, radius = 3.5.dp.toPx(), center = it) }
                             }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        val cols = (annualHeatmap.size + 6) / 7
-                        val cellDp = 12.dp
-                        val gapDp = 3.dp
-                        val scrollState = rememberScrollState(initial = Int.MAX_VALUE)
-
-                        Box(modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState)) {
-                            Canvas(
-                                modifier = Modifier
-                                    .width((cellDp + gapDp) * cols)
-                                    .height((cellDp + gapDp) * 7)
-                                    .pointerInput(annualHeatmap) {
-                                        detectTapGestures { offset ->
-                                            val step = (cellDp + gapDp).toPx()
-                                            val col = (offset.x / step).toInt()
-                                            val row = (offset.y / step).toInt()
-                                            val idx = col * 7 + row
-                                            inspectedCell = annualHeatmap.getOrNull(idx)
-                                        }
-                                    }
-                            ) {
-                                val cellPx = cellDp.toPx()
-                                val gapPx = gapDp.toPx()
-                                annualHeatmap.forEachIndexed { idx, cell ->
-                                    val c = idx / 7
-                                    val r = idx % 7
-                                    val fill = when {
-                                        cell.scheduledCount == 0 -> colors.surfaceRecessed
-                                        cell.intensity <= 0f -> colors.surfaceMuted
-                                        cell.intensity < 0.4f -> colors.accent.copy(alpha = 0.30f)
-                                        cell.intensity < 0.75f -> colors.accent.copy(alpha = 0.62f)
-                                        else -> colors.accent
-                                    }
+                        if (sleepTracker != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            val sMap = sleepLogs.associateBy { it.dateIso }
+                            Text("Sleep · Avg ${avgSleep?.let { "%.1fh".format(it) } ?: "—"}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
+                                val gap = 4.dp.toPx()
+                                val bw = (size.width - gap * 13) / 14f
+                                days.forEachIndexed { idx, d ->
+                                    val v = sMap[d.toString()]?.value
+                                    val frac = if (v == null) 0.1f else (v / 12.0).toFloat().coerceIn(0.14f, 1f)
+                                    val h = size.height * frac
                                     drawRoundRect(
-                                        color = fill,
-                                        topLeft = Offset(c * (cellPx + gapPx), r * (cellPx + gapPx)),
-                                        size = Size(cellPx, cellPx),
+                                        color = if (v == null) colors.surfaceMuted else colors.accent,
+                                        topLeft = Offset(idx * (bw + gap), size.height - h),
+                                        size = Size(bw, h),
                                         cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
                                     )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = inspectedCell?.let {
-                                "${it.date}: ${it.completedCount} of ${it.scheduledCount} scheduled habits completed"
-                            } ?: "Tap any cell to inspect a day.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary
-                        )
-                    }
-                }
-
-                // Lifestyle Tracker Trends
-                val enabledTrackers = trackers.filter { it.isEnabled }
-                if (enabledTrackers.isNotEmpty() && trackerLogs.isNotEmpty()) {
-                    item(key = "tracker_trends") {
-                        ExecutingCard {
-                            Text("14-DAY LIFESTYLE TRENDS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Spacer(modifier = Modifier.height(12.dp))
-                            enabledTrackers.take(3).forEachIndexed { tIdx, tracker ->
-                                if (tIdx > 0) ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-                                val logsMap = trackerLogs.filter { it.trackerId == tracker.id }.associateBy { it.dateIso }
-                                val days = (13 downTo 0).map { today.minusDays(it.toLong()) }
-                                val avg = days.mapNotNull { logsMap[it.toString()]?.value }.takeIf { it.isNotEmpty() }?.average()
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(tracker.name, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                                    Text(
-                                        avg?.let { "Avg %.1f %s".format(it, tracker.unit) } ?: "No logs",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.textSecondary
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Canvas(modifier = Modifier.fillMaxWidth().height(28.dp)) {
-                                    val gap = 4.dp.toPx()
-                                    val bw = (size.width - gap * 13) / 14f
-                                    val range = (tracker.maxScale - tracker.minScale).coerceAtLeast(1.0)
-                                    drawLine(
-                                        color = colors.borderSubtle,
-                                        start = Offset(0f, size.height),
-                                        end = Offset(size.width, size.height),
-                                        strokeWidth = 0.75.dp.toPx()
-                                    )
-                                    days.forEachIndexed { idx, d ->
-                                        val v = logsMap[d.toString()]?.value
-                                        val frac = if (v == null) 0.1f else ((v - tracker.minScale) / range).toFloat().coerceIn(0.15f, 1f)
-                                        val h = size.height * frac
-                                        drawRoundRect(
-                                            color = if (v == null) colors.surfaceMuted else colors.accent,
-                                            topLeft = Offset(idx * (bw + gap), size.height - h),
-                                            size = Size(bw, h),
-                                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Per-Habit Breakdown
-                if (activeHabits.isNotEmpty()) {
-                    item(key = "habit_stats_header") {
-                        SectionHeader("Habit Breakdown")
-                    }
-                    item(key = "habit_stats_group") {
-                        ExecutingCard {
-                            Column {
-                                activeHabits.forEachIndexed { idx, habit ->
-                                    if (idx > 0) ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-                                    val stats = StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today)
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { onOpenHabitDetail(habit.id) }
-                                    ) {
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text(habit.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                            Text(
-                                                "${stats.completionRatePercent}%",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.accent
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        LinearProgressIndicator(
-                                            progress = { stats.completionRatePercent / 100f },
-                                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
-                                            color = colors.accent,
-                                            trackColor = colors.surfaceMuted
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = "Streak ${stats.currentStreak}d · Best ${stats.longestStreak}d · ${stats.totalCompleted}/${stats.totalScheduled} completed",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                            color = colors.textTertiary
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -441,12 +668,12 @@ fun StatsScreen(
             title = { Text("Execution Score Weights", color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Weights are normalized automatically to 100%.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Text("Habits: $hW", color = colors.textPrimary)
+                    Text("Weights normalize automatically to 100%.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Tasks: $hW", color = colors.textPrimary)
                     Slider(value = hW.toFloat(), onValueChange = { hW = it.roundToInt() }, valueRange = 0f..100f)
-                    Text("Top Priorities: $pW", color = colors.textPrimary)
+                    Text("Top 3 Priorities: $pW", color = colors.textPrimary)
                     Slider(value = pW.toFloat(), onValueChange = { pW = it.roundToInt() }, valueRange = 0f..100f)
-                    Text("Reflection / Trackers: $rW", color = colors.textPrimary)
+                    Text("Logs / Reflection: $rW", color = colors.textPrimary)
                     Slider(value = rW.toFloat(), onValueChange = { rW = it.roundToInt() }, valueRange = 0f..100f)
                 }
             },
@@ -457,18 +684,58 @@ fun StatsScreen(
                         showWeightDialog = false
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) { Text("Apply") }
             },
-            dismissButton = {
-                TextButton(onClick = { showWeightDialog = false }) { Text("Cancel", color = colors.textSecondary) }
-            }
+            dismissButton = { TextButton(onClick = { showWeightDialog = false }) { Text("Cancel", color = colors.textSecondary) } }
         )
     }
 }
 
 @Composable
-private fun HubTile(
+private fun StatsSectionTitle(title: String) {
+    val colors = ExecutingTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.width(2.5.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(colors.accent))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+    }
+    Spacer(modifier = Modifier.height(4.dp))
+}
+
+@Composable
+private fun BreakdownRow(label: String, percent: Int, points: Int) {
+    val colors = ExecutingTheme.colors
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+        Text("$percent% → $points pts", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
+    }
+    Spacer(modifier = Modifier.height(5.dp))
+    LinearProgressIndicator(
+        progress = { percent / 100f },
+        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
+        color = colors.accent,
+        trackColor = colors.surfaceMuted
+    )
+}
+
+@Composable
+private fun ScoreTile(value: String, label: String, modifier: Modifier = Modifier) {
+    val colors = ExecutingTheme.colors
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(ExecutingRadii.sm))
+            .background(colors.surfaceRecessed)
+            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.sm))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1)
+    }
+}
+
+@Composable
+private fun DockTile(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
@@ -483,23 +750,7 @@ private fun HubTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(19.dp))
+        Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-    }
-}
-
-@Composable
-private fun StatBlock(label: String, value: String) {
-    val colors = ExecutingTheme.colors
-    Column {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFeatureSettings = "tnum",
-                fontWeight = FontWeight.SemiBold
-            ),
-            color = colors.textPrimary
-        )
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
     }
 }

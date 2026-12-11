@@ -360,7 +360,7 @@ fun FocusScreen(
                         Text("SESSION BINDING", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(10.dp))
                         if (habits.isNotEmpty()) {
-                            Text("Link Habit", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            Text("Link Task", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                             Spacer(modifier = Modifier.height(6.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ExecutingPillChip("None", linkedHabitId == null, { linkedHabitId = null })
@@ -387,7 +387,7 @@ fun FocusScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Update linked habit on finish", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                            Text("Update linked task on finish", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                             Switch(checked = updateLinkedHabitOnComplete, onCheckedChange = { updateLinkedHabitOnComplete = it })
                         }
                         Row(

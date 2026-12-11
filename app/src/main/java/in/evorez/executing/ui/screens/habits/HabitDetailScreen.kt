@@ -75,9 +75,9 @@ fun HabitDetailScreen(
     val colors = ExecutingTheme.colors
     if (habit == null) {
         Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-            ExecutingTopBar(title = "Habit Details", onBack = onBack)
+            ExecutingTopBar(title = "Task Details", onBack = onBack)
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Habit not found.", color = colors.textSecondary)
+                Text("Task not found.", color = colors.textSecondary)
             }
         }
         return
@@ -112,7 +112,7 @@ fun HabitDetailScreen(
             onBack = onBack,
             actions = {
                 IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit habit", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
                 IconButton(
                     onClick = {
@@ -121,10 +121,10 @@ fun HabitDetailScreen(
                     },
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.Archive, contentDescription = "Archive habit", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Archive, contentDescription = "Archive task", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { showDeleteDialog = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete habit", tint = colors.danger, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = colors.danger, modifier = Modifier.size(20.dp))
                 }
             }
         )
@@ -337,7 +337,7 @@ fun HabitDetailScreen(
 
     if (showDeleteDialog) {
         ExecutingConfirmDialog(
-            title = "Delete Habit?",
+            title = "Delete Task?",
             message = "Permanently delete \"${habit.name}\" and all recorded logs?",
             confirmLabel = "Delete",
             isDestructive = true,

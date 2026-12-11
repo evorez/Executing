@@ -6,9 +6,15 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,12 +22,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,9 +40,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.BuildConfig
+import `in`.evorez.executing.R
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.preferences.AppSettings
@@ -42,6 +57,8 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingFonts
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -103,7 +120,7 @@ fun NotificationsSettingsScreen(
                 ExecutingCard {
                     Text("REMINDER CHANNELS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
-                    SettingsSwitchRow("Habit Reminders", settings.habitRemindersEnabled) { v ->
+                    SettingsSwitchRow("Task Reminders", settings.habitRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(habitRemindersEnabled = v) }
                     }
                     ExecutingHairlineDivider()
@@ -262,7 +279,7 @@ fun BackupRestoreScreen(
                     Text("LOCAL STORAGE INVENTORY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "$habitCount habits · $logCount habit logs · $journalCount journal entries",
+                        text = "$habitCount tasks · $logCount logs · $journalCount journal entries",
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                         color = colors.textPrimary
                     )
@@ -285,14 +302,14 @@ fun BackupRestoreScreen(
                         onClick = { backupSaver.launch("executing_backup_${System.currentTimeMillis()}.json") },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                     ) { Text("Create Full JSON Backup") }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { csvSaver.launch("executing_records_${System.currentTimeMillis()}.csv") },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Export Habit & Focus CSV", color = colors.textPrimary) }
+                    ) { Text("Export Task & Focus CSV", color = colors.textPrimary) }
                 }
             }
 
@@ -333,8 +350,8 @@ fun BackupRestoreScreen(
         ExecutingConfirmDialog(
             title = "Restore Validated Backup?",
             message = "Schema v${p.schemaVersion}\n" +
-                "Habits: ${p.habitCount} · Logs: ${p.habitLogCount}\n" +
-                "Goals: ${p.goalCount} · Tasks: ${p.taskCount}\n" +
+                "Tasks: ${p.habitCount} · Logs: ${p.habitLogCount}\n" +
+                "Goals: ${p.goalCount} · Priorities: ${p.taskCount}\n" +
                 "Planner Blocks: ${p.blockCount} · Journal: ${p.journalCount}\n" +
                 "Focus Sessions: ${p.focusSessionCount}\n\n" +
                 "This replaces your current local database atomically.",
@@ -360,7 +377,7 @@ fun BackupRestoreScreen(
     if (showClearConfirm) {
         ExecutingConfirmDialog(
             title = "Delete All Data?",
-            message = "This permanently removes all habits, logs, goals, planner blocks, journal entries, and focus history from this device.",
+            message = "This permanently removes all tasks, logs, goals, planner blocks, journal entries, and focus history from this device.",
             confirmLabel = "Delete Everything",
             isDestructive = true,
             onConfirm = {
@@ -406,7 +423,7 @@ fun PrivacySecurityScreen(
                         onUpdateSettings { it.copy(appLockEnabled = v) }
                     }
                     Text(
-                        text = "Uses Android BiometricPrompt / device PIN to protect UI access. App Lock protects screen access and is not equivalent to SQLite file-level encryption.",
+                        text = "Uses Android BiometricPrompt / device PIN to protect UI access.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textTertiary
                     )
@@ -424,6 +441,7 @@ fun PrivacySecurityScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
@@ -433,55 +451,68 @@ fun AboutScreen(
     val context = LocalContext.current
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "About", subtitle = "EVOREZ LABS", onBack = onBack)
+        ExecutingTopBar(title = "About", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                ExecutingCard(elevated = true) {
-                    Text("EVOREZ LABS · EVOLVING & RISING", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("EXECUTING", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
-                    Text("Less intention. More execution.", style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://evorez.in")))
-                        },
-                        shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Visit https://evorez.in", color = colors.textPrimary) }
-                }
-            }
+                ExecutingCard(elevated = true, customPadding = PaddingValues(24.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.evorez_profile),
+                            contentDescription = "EVOREZ profile",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(92.dp)
+                                .clip(CircleShape)
+                                .border(ExecutingBorders.focused, colors.accentBorder, CircleShape)
+                        )
 
-            item {
-                ExecutingCard {
-                    Text("CHANGELOG · V1.0.0", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "• Native Jetpack Compose architecture with offline Room persistence\n" +
-                            "• Floating Liquid Glass navigation with finger tracking & spring physics\n" +
-                            "• Appearance Studio (5 themes, 5 accents) & Font Studio (5 bundled fonts)\n" +
-                            "• Habits, Daily Grid, Routines, Goals, Planner, Focus Mode, Journal & Debrief\n" +
-                            "• Insights, Annual Heatmap, Execution Score, Weekly Reports & Glance Widgets",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                }
-            }
+                        Text(
+                            text = "EVOREZ",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = ExecutingFonts.EditorialSerif,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.6.sp
+                            ),
+                            color = colors.textPrimary
+                        )
 
-            item {
-                ExecutingCard(onClick = onOpenLicenses) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("Open-Source Licenses", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Bundled fonts (SIL OFL 1.1) & AndroidX libraries", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AboutLinkPill("GitHub · @evorez") {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/evorez")))
+                            }
+                            AboutLinkPill("Telegram · @evorez") {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/evorez")))
+                            }
+                            AboutLinkPill("Website · evorez.in") {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://evorez.in")))
+                            }
                         }
-                        Text("View →", color = colors.textPrimary, style = MaterialTheme.typography.labelLarge)
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = colors.surfaceRecessed,
+                            border = androidx.compose.foundation.BorderStroke(ExecutingBorders.hairline, colors.borderSubtle)
+                        ) {
+                            Text(
+                                text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -490,43 +521,37 @@ fun AboutScreen(
 }
 
 @Composable
+private fun AboutLinkPill(label: String, onClick: () -> Unit) {
+    val colors = ExecutingTheme.colors
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(ExecutingRadii.pill))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(ExecutingRadii.pill),
+        color = colors.accentSoft,
+        border = androidx.compose.foundation.BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.accent,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+        )
+    }
+}
+
+@Composable
 fun LicensesScreen(onBack: () -> Unit) {
     val colors = ExecutingTheme.colors
-    val context = LocalContext.current
-    val fontLicenses = remember {
-        listOf(
-            "Inter" to "licenses/fonts/INTER_OFL.txt",
-            "Patrick Hand" to "licenses/fonts/PATRICK_HAND_OFL.txt",
-            "Source Serif 4" to "licenses/fonts/SOURCE_SERIF_4_OFL.txt",
-            "IBM Plex Mono" to "licenses/fonts/IBM_PLEX_MONO_OFL.txt",
-            "Manrope" to "licenses/fonts/MANROPE_OFL.txt"
-        ).map { (name, path) ->
-            val txt = runCatching { context.assets.open(path).bufferedReader().use { it.readText() } }
-                .getOrDefault("SIL Open Font License 1.1")
-            name to txt.lines().take(6).joinToString("\n")
-        }
-    }
-
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "Open-Source Licenses", subtitle = "Fonts & Frameworks", onBack = onBack)
+        ExecutingTopBar(title = "Licenses", onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(16.dp)
         ) {
             item {
                 ExecutingCard {
-                    Text("AndroidX, Jetpack Compose, Room, DataStore, WorkManager, Glance, Kotlinx", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                    Text("Licensed under Apache License 2.0.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                }
-            }
-            fontLicenses.forEach { (name, summary) ->
-                item {
-                    ExecutingCard {
-                        Text("$name Font (SIL OFL 1.1)", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    }
+                    Text("Version ${BuildConfig.VERSION_NAME}", color = colors.textPrimary)
                 }
             }
         }

@@ -315,7 +315,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val notifId = (type.hashCode() * 31) + entityId.toInt()
                 val builder = NotificationCompat.Builder(context, channelId)
-                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setSmallIcon(R.drawable.ic_stat_executing)
                     .setContentTitle(displayTitle)
                     .setContentText(displayBody)
                     .setContentIntent(openPi)

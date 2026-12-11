@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -135,12 +134,21 @@ fun ExecutingAppShell(
     val selectedTab = PrimaryTab.entries.firstOrNull { it.route == currentRoute } ?: PrimaryTab.HOME
 
     fun navigateToPrimaryTab(tab: PrimaryTab) {
-        navController.navigate(tab.route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+        if (tab == PrimaryTab.HOME) {
+            val popped = navController.popBackStack(PrimaryTab.HOME.route, inclusive = false)
+            if (!popped) {
+                navController.navigate(PrimaryTab.HOME.route) {
+                    launchSingleTop = true
+                }
             }
-            launchSingleTop = true
-            restoreState = true
+        } else {
+            navController.navigate(tab.route) {
+                popUpTo(PrimaryTab.HOME.route) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
         }
     }
 
@@ -194,24 +202,30 @@ fun ExecutingAppShell(
                     allTasks = allTasks,
                     allBlocks = allBlocks,
                     trackers = trackers,
+                    trackerLogs = trackerLogs,
+                    reviews = reviews,
                     onToggleHabit = { viewModel.toggleHabit(it) },
+                    onLogHabitDelta = { h, delta ->
+                        val todayIso = LocalDate.now().toString()
+                        val cur = allLogs.firstOrNull { it.habitId == h.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
+                        viewModel.logHabitValue(h, todayIso, cur + delta)
+                    },
                     onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                     onOpenHabitCreator = { showQuickHabitSheet = true },
                     onOpenHabitNumericLog = { quickNumericHabit = it },
                     onToggleTask = { viewModel.toggleTask(it) },
                     onOpenQuickTaskCreator = { showQuickTaskDialog = true },
-                    onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                    onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                    onOpenPlanner = { navigateToPrimaryTab(PrimaryTab.PLANNER) },
+                    onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
                     onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                    onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                    onQuickWater = { viewModel.quickLogWater() },
                     onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
                     onOpenGoals = { navController.navigate(Routes.GOALS) },
-                    onOpenGoalDetail = { id -> navController.navigate(Routes.goalDetail(id)) },
-                    onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onToggleDisciplineMode = { enabled ->
-                        viewModel.updateSettings { it.copy(disciplineModeEnabled = enabled) }
+                    onLogMood = { level ->
+                        val moodTracker = trackers.firstOrNull { it.key == "mood" }
+                        if (moodTracker != null) {
+                            viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
+                        }
                     },
                     onUpdateSettings = { viewModel.updateSettings(it) }
                 )
@@ -224,6 +238,7 @@ fun ExecutingAppShell(
                     allLogs = allLogs,
                     goals = goals,
                     onToggleHabit = { viewModel.toggleHabit(it) },
+                    onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
                     onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
                     onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
                     onSaveHabit = { viewModel.saveHabit(it) },
@@ -244,14 +259,31 @@ fun ExecutingAppShell(
                     allBlocks = allBlocks,
                     activeHabits = activeHabits,
                     goals = goals,
+                    customTemplates = customTemplates,
                     onSaveTask = { viewModel.saveTask(it) },
                     onToggleTask = { viewModel.toggleTask(it) },
                     onDeleteTask = { viewModel.deleteTask(it) },
                     onRolloverTasks = { ids, target -> viewModel.rolloverTasks(ids, target) },
                     onSaveBlock = { viewModel.savePlannerBlock(it) },
                     onDeleteBlock = { viewModel.deletePlannerBlock(it) },
+                    onApplyTemplateDay = { tpl, dateIso ->
+                        tpl.timeBlocks.forEach { b ->
+                            viewModel.savePlannerBlock(
+                                `in`.evorez.executing.data.db.PlannerBlockEntity(
+                                    title = b.title,
+                                    category = b.category,
+                                    dateIso = dateIso,
+                                    startMinutes = b.startMinutes,
+                                    endMinutes = b.endMinutes
+                                )
+                            )
+                        }
+                    },
+                    onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
+                    onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
                     onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
-                    onOpenGoals = { navController.navigate(Routes.GOALS) }
+                    onOpenGoals = { navController.navigate(Routes.GOALS) },
+                    onOpenJournal = { navController.navigate(Routes.JOURNAL) }
                 )
             }
 

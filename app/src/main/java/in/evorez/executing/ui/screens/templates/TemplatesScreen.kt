@@ -87,7 +87,7 @@ fun TemplatesScreen(
             onBack = onBack,
             actions = {
                 IconButton(onClick = { showCreateCustom = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Save current habits as template", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = "Save current tasks as template", tint = colors.accent)
                 }
             }
         )
@@ -124,7 +124,7 @@ fun TemplatesScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(tpl.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Text(
-                            text = "${tpl.habits.size} habits" +
+                            text = "${tpl.habits.size} tasks" +
                                 if (tpl.timeBlocks.isNotEmpty()) " · ${tpl.timeBlocks.size} blocks" else "",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.accent
@@ -161,7 +161,7 @@ fun TemplatesScreen(
             title = { Text("Save Workspace as Template", color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Saves your ${activeHabits.size} active habits as a reusable offline blueprint.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Saves your ${activeHabits.size} active tasks as a reusable offline blueprint.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
                 }
@@ -245,7 +245,7 @@ private fun TemplatePreviewSheet(
             Text(template.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
 
             ExecutingHairlineDivider()
-            Text("HABITS (DUPLICATES SKIPPED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text("TASKS (DUPLICATES SKIPPED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             template.habits.forEach { item ->
                 val checked = item.name in selectedHabits
                 val alreadyExists = item.name.trim().lowercase() in existingHabitNames

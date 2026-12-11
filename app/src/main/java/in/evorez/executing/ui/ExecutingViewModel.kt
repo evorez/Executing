@@ -205,7 +205,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repo.saveHabit(habit)
             refreshPlatform()
-            _messages.tryEmit("Habit saved")
+            _messages.tryEmit("Task saved")
         }
     }
 
@@ -213,7 +213,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repo.duplicateHabit(habit)
             refreshPlatform()
-            _messages.tryEmit("Habit duplicated")
+            _messages.tryEmit("Task duplicated")
         }
     }
 
@@ -221,7 +221,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repo.setHabitArchived(habitId, archived)
             refreshPlatform()
-            _messages.tryEmit(if (archived) "Habit archived (history preserved)" else "Habit restored")
+            _messages.tryEmit(if (archived) "Task archived (history preserved)" else "Task restored")
         }
     }
 
@@ -229,7 +229,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repo.deleteHabit(habitId)
             refreshPlatform()
-            _messages.tryEmit("Habit deleted")
+            _messages.tryEmit("Task deleted")
         }
     }
 

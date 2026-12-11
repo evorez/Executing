@@ -104,8 +104,10 @@ fun TrackersScreen(
 
             items(trackers, key = { it.id }) { tracker ->
                 val tLogs = logsByTracker[tracker.id].orEmpty()
-                val todayValue = tLogs.firstOrNull { it.dateIso == todayIso }?.value ?: tracker.minScale
+                val todayEntry = tLogs.firstOrNull { it.dateIso == todayIso }
+                val todayValue = todayEntry?.value ?: tracker.minScale
                 val logByDate = remember(tLogs) { tLogs.associateBy { it.dateIso } }
+                val isMood = tracker.key == "mood"
 
                 ExecutingCard(elevated = tracker.isEnabled) {
                     Row(
@@ -116,7 +118,8 @@ fun TrackersScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(tracker.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                             Text(
-                                text = tracker.dailyTarget?.let { "Target $it ${tracker.unit}" } ?: tracker.unit,
+                                text = if (isMood) "Tap an emoji to log today's mood"
+                                else tracker.dailyTarget?.let { "Target $it ${tracker.unit}" } ?: tracker.unit,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textTertiary
                             )
@@ -134,46 +137,77 @@ fun TrackersScreen(
 
                     if (tracker.isEnabled) {
                         ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "%.2f".format(todayValue).trimEnd('0').trimEnd('.'),
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = tracker.unit,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.textSecondary,
-                                    modifier = Modifier.padding(bottom = 3.dp)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StepCircleButton("–") {
-                                    onLogValue(tracker.id, todayIso, (todayValue - tracker.step).coerceAtLeast(tracker.minScale))
+                        if (isMood) {
+                            // 5 Tactile Mood Emoji Cards instead of slider
+                            val moods = listOf(5 to "😄", 4 to "🙂", 3 to "😐", 2 to "🙁", 1 to "😞")
+                            val loggedInt = todayEntry?.value?.toInt()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                moods.forEach { (level, emoji) ->
+                                    val selected = loggedInt == level
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (selected) colors.accentSoft else colors.surfaceRecessed)
+                                            .border(
+                                                width = if (selected) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                                color = if (selected) colors.accent else colors.borderSubtle,
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            .clickable { onLogValue(tracker.id, todayIso, level.toDouble()) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(emoji, style = MaterialTheme.typography.titleLarge)
+                                    }
                                 }
-                                StepCircleButton("+") {
-                                    onLogValue(tracker.id, todayIso, (todayValue + tracker.step).coerceAtMost(tracker.maxScale))
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "%.2f".format(todayValue).trimEnd('0').trimEnd('.'),
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = tracker.unit,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.padding(bottom = 3.dp)
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    StepCircleButton("–") {
+                                        onLogValue(tracker.id, todayIso, (todayValue - tracker.step).coerceAtLeast(tracker.minScale))
+                                    }
+                                    StepCircleButton("+") {
+                                        onLogValue(tracker.id, todayIso, (todayValue + tracker.step).coerceAtMost(tracker.maxScale))
+                                    }
                                 }
                             }
-                        }
 
-                        Slider(
-                            value = todayValue.toFloat().coerceIn(tracker.minScale.toFloat(), tracker.maxScale.toFloat()),
-                            onValueChange = { raw ->
-                                val stepped = (Math.round(raw / tracker.step) * tracker.step)
-                                    .coerceIn(tracker.minScale, tracker.maxScale)
-                                onLogValue(tracker.id, todayIso, stepped)
-                            },
-                            valueRange = tracker.minScale.toFloat()..tracker.maxScale.toFloat()
-                        )
+                            Slider(
+                                value = todayValue.toFloat().coerceIn(tracker.minScale.toFloat(), tracker.maxScale.toFloat()),
+                                onValueChange = { raw ->
+                                    val stepped = (Math.round(raw / tracker.step) * tracker.step)
+                                        .coerceIn(tracker.minScale, tracker.maxScale)
+                                    onLogValue(tracker.id, todayIso, stepped)
+                                },
+                                valueRange = tracker.minScale.toFloat()..tracker.maxScale.toFloat()
+                            )
+                        }
 
                         // 7-day trend bars
                         val days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
@@ -241,7 +275,7 @@ fun TrackersScreen(
                     },
                     enabled = name.isNotBlank(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) { Text("Create") }
             },
             dismissButton = {

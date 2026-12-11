@@ -103,7 +103,7 @@ fun GoalsScreen(
                     ExecutingEmptyState(
                         icon = Icons.Outlined.Flag,
                         title = "Define a meaningful goal",
-                        message = "Create short-term, monthly, or long-term goals with milestones and linked daily habits.",
+                        message = "Create short-term, monthly, or long-term goals with milestones and linked daily tasks.",
                         actionLabel = "Create Goal",
                         onAction = { showCreate = true }
                     )
@@ -145,7 +145,7 @@ fun GoalsScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                         }
                         Text(
-                            text = "${gwm.milestones.size} milestones · ${linkedHabits.size} linked habits · ${linkedTasks.size} tasks",
+                            text = "${gwm.milestones.size} milestones · ${linkedHabits.size} linked tasks · ${linkedTasks.size} priorities",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
@@ -325,10 +325,10 @@ fun GoalDetailScreen(
 
             item {
                 ExecutingCard(recessed = true) {
-                    Text("LINKED DAILY HABITS (${linkedHabits.size})", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text("LINKED DAILY TASKS (${linkedHabits.size})", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     if (linkedHabits.isEmpty()) {
-                        Text("Link habits to this goal inside the Habit Editor.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("Link tasks to this goal inside the Task Editor.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         linkedHabits.forEach { h ->
                             Text("· ${h.name}", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)

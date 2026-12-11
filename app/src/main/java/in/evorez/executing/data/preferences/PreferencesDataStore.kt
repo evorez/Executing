@@ -53,7 +53,7 @@ data class AppSettings(
     // Appearance Studio
     val baseAppearance: BaseAppearance = BaseAppearance.OBSIDIAN_AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
-    val cardDensity: CardDensity = CardDensity.COMFORTABLE,
+    val cardDensity: CardDensity = CardDensity.COMPACT,
     val glassEffectsEnabled: Boolean = true,
     val backgroundIllustrationEnabled: Boolean = true,
     val accentIntensity: Float = 1.0f,
@@ -64,16 +64,19 @@ data class AppSettings(
     val headingOnlyCustomFont: Boolean = false,
     val notebookJournalTypography: Boolean = true,
     // Navigation & Effects
-    val navStyle: NavStyle = NavStyle.LIQUID_GLASS,
+    val navStyle: NavStyle = NavStyle.MINIMAL_FLOATING,
     val glassIntensity: Float = 0.85f,
     val animationIntensity: Float = 1.0f,
-    val graphicsQuality: GraphicsQuality = GraphicsQuality.AUTO,
+    val graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
     val showNavLabels: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val reducedMotion: Boolean = false,
     val highRefreshRatePreferred: Boolean = true,
     // Home Dashboard customization
     val showGreetings: Boolean = true,
+    val userMantra: String = "Wake up. Do the work. Be better than yesterday. Build the life you want. Repeat.\nBecome your future you.",
+    val todayIntention: String = "",
+    val todayIntentionDateIso: String = "",
     val homeSectionOrder: List<HomeSectionKey> = HomeSectionKey.entries,
     val hiddenHomeSections: Set<HomeSectionKey> = emptySet(),
     val enabledQuickActions: List<QuickActionKey> = listOf(
@@ -150,6 +153,9 @@ class PreferencesRepository(private val context: Context) {
         val HIGH_REFRESH_PREFERRED = booleanPreferencesKey("high_refresh_preferred")
 
         val SHOW_GREETINGS = booleanPreferencesKey("show_greetings")
+        val USER_MANTRA = stringPreferencesKey("user_mantra")
+        val TODAY_INTENTION = stringPreferencesKey("today_intention")
+        val TODAY_INTENTION_DATE = stringPreferencesKey("today_intention_date")
         val HOME_ORDER = stringPreferencesKey("home_section_order")
         val HOME_HIDDEN = stringPreferencesKey("home_hidden_sections")
         val QUICK_ACTIONS = stringPreferencesKey("quick_actions")
@@ -216,8 +222,8 @@ class PreferencesRepository(private val context: Context) {
                 ?: BaseAppearance.OBSIDIAN_AMOLED,
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
-            cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMFORTABLE) }
-                ?: CardDensity.COMFORTABLE,
+            cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMPACT) }
+                ?: CardDensity.COMPACT,
             glassEffectsEnabled = p[Keys.GLASS_EFFECTS] ?: true,
             backgroundIllustrationEnabled = p[Keys.BG_ILLUSTRATION] ?: true,
             accentIntensity = p[Keys.ACCENT_INTENSITY] ?: 1.0f,
@@ -230,18 +236,21 @@ class PreferencesRepository(private val context: Context) {
             headingOnlyCustomFont = p[Keys.HEADING_ONLY_CUSTOM] ?: false,
             notebookJournalTypography = p[Keys.NOTEBOOK_JOURNAL_TYPO] ?: true,
 
-            navStyle = p[Keys.NAV_STYLE]?.let { safeEnum(it, NavStyle.LIQUID_GLASS) }
-                ?: NavStyle.LIQUID_GLASS,
+            navStyle = p[Keys.NAV_STYLE]?.let { safeEnum(it, NavStyle.MINIMAL_FLOATING) }
+                ?: NavStyle.MINIMAL_FLOATING,
             glassIntensity = p[Keys.GLASS_INTENSITY] ?: 0.85f,
             animationIntensity = p[Keys.ANIM_INTENSITY] ?: 1.0f,
-            graphicsQuality = p[Keys.GRAPHICS_QUALITY]?.let { safeEnum(it, GraphicsQuality.AUTO) }
-                ?: GraphicsQuality.AUTO,
+            graphicsQuality = p[Keys.GRAPHICS_QUALITY]?.let { safeEnum(it, GraphicsQuality.HIGH) }
+                ?: GraphicsQuality.HIGH,
             showNavLabels = p[Keys.SHOW_NAV_LABELS] ?: true,
             hapticsEnabled = p[Keys.HAPTICS] ?: true,
             reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
             highRefreshRatePreferred = p[Keys.HIGH_REFRESH_PREFERRED] ?: true,
 
             showGreetings = p[Keys.SHOW_GREETINGS] ?: true,
+            userMantra = p[Keys.USER_MANTRA] ?: AppSettings().userMantra,
+            todayIntention = p[Keys.TODAY_INTENTION] ?: "",
+            todayIntentionDateIso = p[Keys.TODAY_INTENTION_DATE] ?: "",
             homeSectionOrder = order,
             hiddenHomeSections = hidden,
             enabledQuickActions = quick,
@@ -319,7 +328,7 @@ class PreferencesRepository(private val context: Context) {
         it.copy(
             baseAppearance = BaseAppearance.OBSIDIAN_AMOLED,
             accentPalette = AccentPalette.CRIMSON,
-            cardDensity = CardDensity.COMFORTABLE,
+            cardDensity = CardDensity.COMPACT,
             glassEffectsEnabled = true,
             backgroundIllustrationEnabled = true,
             accentIntensity = 1.0f
@@ -343,7 +352,7 @@ class PreferencesRepository(private val context: Context) {
             hiddenHomeSections = emptySet(),
             enabledQuickActions = AppSettings().enabledQuickActions,
             backgroundIllustrationEnabled = true,
-            cardDensity = CardDensity.COMFORTABLE
+            cardDensity = CardDensity.COMPACT
         )
     }
 
@@ -372,6 +381,9 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.HIGH_REFRESH_PREFERRED] = s.highRefreshRatePreferred
 
         p[Keys.SHOW_GREETINGS] = s.showGreetings
+        p[Keys.USER_MANTRA] = s.userMantra
+        p[Keys.TODAY_INTENTION] = s.todayIntention
+        p[Keys.TODAY_INTENTION_DATE] = s.todayIntentionDateIso
         p[Keys.HOME_ORDER] = s.homeSectionOrder.joinToString(",") { it.name }
         p[Keys.HOME_HIDDEN] = s.hiddenHomeSections.joinToString(",") { it.name }
         p[Keys.QUICK_ACTIONS] = s.enabledQuickActions.joinToString(",") { it.name }

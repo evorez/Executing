@@ -75,20 +75,20 @@ enum class BaseAppearance(val label: String, val subtitle: String) {
 
 @Serializable
 enum class AccentPalette(val label: String, val hexPreview: String) {
-    CRIMSON("Crimson", "#F34C55"),
-    SAPPHIRE("Sapphire", "#659BFF"),
-    AMETHYST("Amethyst", "#B292FF"),
-    EMERALD("Emerald", "#42D6A0"),
-    GOLDEN("Golden", "#E8C16D")
+    CRIMSON("Red", "#FF2E3B"),
+    SAPPHIRE("Blue", "#2E7BFF"),
+    AMETHYST("Purple", "#9456FF"),
+    EMERALD("Green", "#18D46B"),
+    GOLDEN("Yellow", "#FFCA28")
 }
 
 @Serializable
 enum class FontChoice(val label: String, val tagline: String) {
-    DEFAULT("Default · Inter", "Clean modern technical sans-serif"),
-    NOTEBOOK("Notebook · Patrick Hand", "Warm handwritten notebook character"),
-    EDITORIAL("Editorial · Source Serif 4", "Refined literary serif"),
-    TERMINAL("Terminal · IBM Plex Mono", "Crisp monospace engineering grid"),
-    NEO("Neo · Manrope", "Contemporary geometric minimalism")
+    DEFAULT("Default", "Inter"),
+    NOTEBOOK("Notebook", "Handwritten"),
+    EDITORIAL("Serif", "Editorial"),
+    TERMINAL("Mono", "Monospace"),
+    NEO("Neo", "Geometric")
 }
 
 @Serializable

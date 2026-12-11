@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,12 +20,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,10 +36,8 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.BaseAppearance
-import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
-import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.theme.ExecutingBorders
@@ -51,7 +46,6 @@ import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppearanceStudioScreen(
     settings: AppSettings,
@@ -64,11 +58,11 @@ fun AppearanceStudioScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Appearance Studio",
-            subtitle = "Surface palette & signature accent",
+            subtitle = "Surface & accent palette",
             onBack = onBack,
             actions = {
                 TextButton(onClick = onResetAppearance) {
-                    Text("Reset", color = colors.textSecondary)
+                    Text("Reset", color = colors.accent)
                 }
             }
         )
@@ -78,7 +72,7 @@ fun AppearanceStudioScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Live Mini Studio Preview
+            // Live Mini Studio Preview (Action & Selected pills unified identically)
             item(key = "live_preview") {
                 ExecutingCard(elevated = true) {
                     Row(
@@ -92,7 +86,7 @@ fun AppearanceStudioScreen(
                             centerSubLabel = "Live",
                             size = 86.dp
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             Text("Execute the day.", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                             LinearProgressIndicator(
@@ -102,13 +96,9 @@ fun AppearanceStudioScreen(
                                 trackColor = colors.surfaceMuted
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {},
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                                ) { Text("Action", style = MaterialTheme.typography.labelMedium) }
-                                ExecutingPillChip("Selected", true, {})
+                                // Both Action and Selected pills share identical unified pill styling
+                                UnifiedPreviewPill("Action", colors.accent, colors.onAccent)
+                                UnifiedPreviewPill("Selected", colors.accent, colors.onAccent)
                             }
                         }
                     }
@@ -123,12 +113,12 @@ fun AppearanceStudioScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BaseAppearance.entries.forEach { base ->
                             val selected = settings.baseAppearance == base
-                            val (previewBg, previewSurface, previewText) = when (base) {
-                                BaseAppearance.OBSIDIAN_AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161B), Color(0xFFF4F5F7))
-                                BaseAppearance.EVOREZ_DARK -> Triple(Color(0xFF0E1014), Color(0xFF1E222B), Color(0xFFF3F5F8))
-                                BaseAppearance.PAPER_LEDGER -> Triple(Color(0xFFF4EFE4), Color(0xFFFFFFFF), Color(0xFF1D1B17))
-                                BaseAppearance.PORCELAIN_WHITE -> Triple(Color(0xFFF5F6F8), Color(0xFFFFFFFF), Color(0xFF11141B))
-                                BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, colors.textPrimary)
+                            val (previewBg, previewSurface, previewDot) = when (base) {
+                                BaseAppearance.OBSIDIAN_AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161C), colors.accent)
+                                BaseAppearance.EVOREZ_DARK -> Triple(Color(0xFF0E1015), Color(0xFF1E232D), colors.accent)
+                                BaseAppearance.PAPER_LEDGER -> Triple(Color(0xFFF4EFE4), Color(0xFFFFFFFF), colors.accent)
+                                BaseAppearance.PORCELAIN_WHITE -> Triple(Color(0xFFF5F6F8), Color(0xFFFFFFFF), colors.accent)
+                                BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, colors.accent)
                             }
                             Row(
                                 modifier = Modifier
@@ -137,7 +127,7 @@ fun AppearanceStudioScreen(
                                     .background(if (selected) colors.surfaceMuted else colors.surfaceRecessed)
                                     .border(
                                         width = if (selected) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                        color = if (selected) colors.textPrimary else colors.borderSubtle,
+                                        color = if (selected) colors.accent else colors.borderSubtle,
                                         shape = RoundedCornerShape(ExecutingRadii.sm)
                                     )
                                     .clickable { onUpdateSettings { it.copy(baseAppearance = base) } }
@@ -161,9 +151,9 @@ fun AppearanceStudioScreen(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(6.dp)
+                                                .size(7.dp)
                                                 .clip(CircleShape)
-                                                .background(previewText)
+                                                .background(previewDot)
                                         )
                                     }
                                 }
@@ -181,7 +171,7 @@ fun AppearanceStudioScreen(
                 }
             }
 
-            // Five Signature Accents
+            // Five Signature Vivid Accents
             item(key = "signature_accents") {
                 ExecutingCard {
                     Text("SIGNATURE ACCENT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
@@ -193,24 +183,37 @@ fun AppearanceStudioScreen(
                         AccentPalette.entries.forEach { palette ->
                             val selected = settings.accentPalette == palette
                             val swatch = Color(android.graphics.Color.parseColor(palette.hexPreview))
+                            val checkTint = if (palette == AccentPalette.GOLDEN) Color(0xFF1F1600) else Color.White
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.clickable { onUpdateSettings { it.copy(accentPalette = palette) } }
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onUpdateSettings { it.copy(accentPalette = palette) } }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(42.dp)
+                                        .size(44.dp)
                                         .clip(CircleShape)
-                                        .background(swatch)
-                                        .border(
-                                            width = if (selected) 2.5.dp else ExecutingBorders.hairline,
-                                            color = if (selected) colors.textPrimary else colors.border,
-                                            shape = CircleShape
-                                        ),
+                                        .background(swatch.copy(alpha = if (selected) 0.22f else 0f))
+                                        .padding(3.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (selected) {
-                                        Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape)
+                                            .background(swatch)
+                                            .border(
+                                                width = if (selected) 2.dp else 0.75.dp,
+                                                color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (selected) {
+                                            Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = checkTint, modifier = Modifier.size(17.dp))
+                                        }
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(5.dp))
@@ -224,7 +227,7 @@ fun AppearanceStudioScreen(
                     }
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 14.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Accent Saturation", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("Accent Vibrancy", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         Text("${(settings.accentIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
                     }
                     Slider(
@@ -234,30 +237,21 @@ fun AppearanceStudioScreen(
                     )
                 }
             }
-
-            // Surface & Visual Toggles
-            item(key = "surface_options") {
-                ExecutingCard {
-                    Text("LAYOUT & ATMOSPHERE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CardDensity.entries.forEach { d ->
-                            ExecutingPillChip(
-                                label = "${d.label} Density",
-                                selected = settings.cardDensity == d,
-                                onClick = { onUpdateSettings { it.copy(cardDensity = d) } }
-                            )
-                        }
-                    }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-                    SettingsSwitchRow("Liquid Glass Effects", settings.glassEffectsEnabled) { v ->
-                        onUpdateSettings { it.copy(glassEffectsEnabled = v) }
-                    }
-                    SettingsSwitchRow("Background Horizon Illustration", settings.backgroundIllustrationEnabled) { v ->
-                        onUpdateSettings { it.copy(backgroundIllustrationEnabled = v) }
-                    }
-                }
-            }
         }
+    }
+}
+
+@Composable
+private fun UnifiedPreviewPill(label: String, bg: Color, fg: Color) {
+    Surface(
+        shape = RoundedCornerShape(ExecutingRadii.pill),
+        color = bg
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+        )
     }
 }

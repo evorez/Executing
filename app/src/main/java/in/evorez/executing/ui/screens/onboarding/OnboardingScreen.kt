@@ -121,7 +121,7 @@ fun OnboardingScreen(
                 color = colors.textSecondary
             )
             Text(
-                text = "An offline-first discipline operating system for daily habits, structured time blocks, deep focus, and quiet reflection.",
+                text = "An offline-first discipline operating system for daily tasks, structured time blocks, deep focus, and quiet reflection.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textTertiary
             )
@@ -294,7 +294,7 @@ fun OnboardingScreen(
 
         ExecutingCard {
             Text(
-                text = "03 · OPTIONAL FIRST HABIT",
+                text = "03 · OPTIONAL FIRST TASK",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textTertiary
             )

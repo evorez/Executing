@@ -81,7 +81,7 @@ fun DailyDebriefScreen(
                     Text("TODAY'S ACTUAL EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "$completed of ${scheduled.size} scheduled habits completed",
+                        text = "$completed of ${scheduled.size} scheduled tasks completed",
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         color = colors.textPrimary
                     )

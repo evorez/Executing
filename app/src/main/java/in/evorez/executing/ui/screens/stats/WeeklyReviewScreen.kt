@@ -258,7 +258,7 @@ fun WeeklyReviewScreen(
                         Text(periodLabel, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                         Spacer(modifier = Modifier.height(4.dp))
                         val previewItems = buildList {
-                            if (includeHabits) add("Habits $ratePct%")
+                            if (includeHabits) add("Tasks $ratePct%")
                             if (includeFocus) add("Focus ${focusMins}m")
                             if (includePriorities) add("Priorities $priDone/${rangeTasks.size}")
                             if (includeReflection && reflectionText.isNotBlank()) add("Reflection included")
@@ -271,7 +271,7 @@ fun WeeklyReviewScreen(
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
-                    ToggleRow("Include Habit Stats", includeHabits) { includeHabits = it }
+                    ToggleRow("Include Task Stats", includeHabits) { includeHabits = it }
                     ToggleRow("Include Focus Time", includeFocus) { includeFocus = it }
                     ToggleRow("Include Top Priorities", includePriorities) { includePriorities = it }
                     ToggleRow("Include Reflection Notes", includeReflection) { includeReflection = it }

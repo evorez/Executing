@@ -88,7 +88,7 @@ fun RoutinesScreen(
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Routines",
-            subtitle = "Sequential habit stacks",
+            subtitle = "Sequential task stacks",
             onBack = onBack,
             actions = {
                 IconButton(onClick = { showCreate = true }, modifier = Modifier.size(40.dp)) {
@@ -107,7 +107,7 @@ fun RoutinesScreen(
                     ExecutingEmptyState(
                         icon = Icons.Outlined.Repeat,
                         title = "No routines created yet",
-                        message = "Group existing habits into Morning, Deep Work, or Evening stacks without creating duplicate records.",
+                        message = "Group existing tasks into Morning, Deep Work, or Evening stacks without creating duplicate records.",
                         actionLabel = "Create Routine",
                         onAction = { showCreate = true }
                     )
@@ -272,7 +272,7 @@ private fun RoutineEditorSheet(
                 Switch(checked = sequential, onCheckedChange = { sequential = it })
             }
             ExecutingHairlineDivider()
-            Text("SELECT HABITS (LINKED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text("SELECT TASKS (LINKED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             allHabits.forEach { h ->
                 val checked = h.id in selectedIds
                 Row(

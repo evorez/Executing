@@ -43,7 +43,7 @@ class NavigationAndThemeUiTest {
         PrimaryTab.entries.forEach { tab ->
             composeRule.onNodeWithText(tab.label).assertIsDisplayed()
         }
-        composeRule.onNodeWithContentDescription("Habits tab").performClick()
-        composeRule.onNodeWithContentDescription("Planner tab").performTouchInput { swipeRight() }
+        composeRule.onNodeWithContentDescription("${PrimaryTab.HABITS.label} tab").performClick()
+        composeRule.onNodeWithContentDescription("${PrimaryTab.PLANNER.label} tab").performTouchInput { swipeRight() }
     }
 }
