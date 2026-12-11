@@ -61,4 +61,4 @@ Statuses: `IMPLEMENTED AND VERIFIED` · `PARTIALLY VERIFIED` · `DEVICE TEST REQ
 |------|--------|---------|
 | 2026-12-09 | `e9f666e` | Baseline checkpoint + tracker created (tag `v2.0-baseline`) |
 | 2026-12-09 | `4996e88` → `2bba823` | Phases 1–4 implemented and fixed against CI; green run 48834616526 on `2bba823` |
-| 2026-12-11 | see git log | Navigation: dock-style capsule restored by user decision; floating glass pill, its settings and tests removed |
+| 2026-12-11 | `dd62541` | Navigation: dock-style capsule restored by user decision; floating glass pill, its settings and tests removed. CI run 48841995882 green |
