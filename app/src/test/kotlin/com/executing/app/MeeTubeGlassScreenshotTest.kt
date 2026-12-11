@@ -51,6 +51,18 @@ import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/**
+ * Robolectric only draws when something asks it to, so the geometry the lens records during its
+ * draw is only current after a draw. Any measurement of the lens has to draw first.
+ */
+private fun drawOnce(root: View) {
+    runOnUiThread {
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(android.graphics.Canvas(bitmap))
+        bitmap.recycle()
+    }
+}
+
 /** What the engine says it did, so a failure explains itself instead of pointing at pixels. */
 private fun navState(): String =
     "dragStart=" + EvoGeometry.flag("evo-nav-state", "dragStart") +
@@ -201,6 +213,7 @@ class MeeTubeGlassScreenshotTest {
         }
         runOnUiThread { tick.value++ }
         idle(12)
+        drawOnce(root)
         var lens = EvoGeometry.bounds("evo-nav-lens")
         var lensAttempts = 0
         while (lens == null && lensAttempts < 12) {
@@ -366,6 +379,7 @@ class MeeTubeGlassScreenshotTest {
                 }
             }
             fun lensCentre(): Float {
+                drawOnce(root)
                 val lens = checkNotNull(EvoGeometry.bounds("evo-nav-lens")) { "lens has no bounds" }
                 return (lens.left + lens.right) / 2f
             }

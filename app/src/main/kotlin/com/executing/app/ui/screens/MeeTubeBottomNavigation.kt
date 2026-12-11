@@ -1353,7 +1353,6 @@ private fun MeeTubeTab(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    EvoGeometry.flag("evo-nav-$index", "lit", index == (controller.hovered ?: selectedIndex))
     val pop = controller.popState(index)
     // Each tab owns its interaction source so `selectable` can stay pressable while drawing
     // nothing: the Material indication (ripple plus its focus/hover state layer) is a flat grey
@@ -1364,7 +1363,10 @@ private fun MeeTubeTab(
         modifier = modifier
             .fillMaxHeight()
             .drawWithContent {
-                // The pop is read in the draw, so it animates without recomposing the tab.
+                // Both the pop and the hover are read here, in the draw: a drag across the bar
+                // then invalidates drawing only, and never recomposes the row - which is what
+                // keeps the gesture handler's node alive while the finger is moving.
+                EvoGeometry.flag("evo-nav-$index", "lit", index == (controller.hovered ?: selectedIndex))
                 val scale = pop.value
                 drawContext.canvas.save()
                 drawContext.canvas.translate(size.width / 2f, size.height / 2f)
