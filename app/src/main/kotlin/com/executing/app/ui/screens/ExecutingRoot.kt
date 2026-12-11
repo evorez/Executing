@@ -111,8 +111,8 @@ fun ExecutingRoot(
         )
     }
     val tokens = LocalExecutingTokens.current
-    // The glass capsule is permanent chrome: it keeps its place when Settings/Calendar
-    // opens, and its composition survives Back to Home.
+    // The dock is permanent chrome: it keeps its place when Settings/Calendar opens, and
+    // its composition survives Back to Home.
     val showBottomNav = !keyboardVisible
     com.executing.app.ui.components.EvoGeometry.flag("root-state", "tab$tab", true)
 
@@ -140,27 +140,6 @@ fun ExecutingRoot(
     Box(modifier = modifier.fillMaxSize().background(tokens.background)) {
         // The activity/root already supplies the full window constraints. Keep
         // the caller's modifier without forcing an extra fill pass here.
-        GlassBackdropHost(
-            modifier = Modifier.fillMaxSize(),
-            floating = {
-                if (showBottomNav) {
-                    EvoBottomNavigation(
-                        destinations = destinations,
-                        // While Settings is open no tab is selected: Settings is reached from the
-                        // top bar gear, never from a tab.
-                        selected = if (customizeOpen) null else tab,
-                        onSelect = { destination ->
-                            customizeOpen = false
-                            calendarOpen = false
-                            settingsPage = SettingsPage.ROOT.ordinal
-                            tab = destination
-                            com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
-                        },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-            },
-        ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = tokens.background,
@@ -188,14 +167,22 @@ fun ExecutingRoot(
                 }
             },
             bottomBar = {
-                // Reserve the glass capsule's footprint without painting a bar background,
-                // so the pill stays visible and stable while navigating to and from Settings.
+                // The opaque dock is the Scaffold's bottom bar, so page content ends exactly at
+                // its hairline. It stays in place while navigating to and from Settings; only
+                // the keyboard takes it away.
                 if (showBottomNav) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .height(EvoTokens.FloatingNavReserve),
+                    DockNavigation(
+                        destinations = destinations,
+                        // While Settings is open no tab is selected: Settings is reached from the
+                        // top bar gear, never from a tab.
+                        selected = if (customizeOpen) null else tab,
+                        onSelect = { destination ->
+                            customizeOpen = false
+                            calendarOpen = false
+                            settingsPage = SettingsPage.ROOT.ordinal
+                            tab = destination
+                            com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
+                        },
                     )
                 } else {
                     Box(Modifier.fillMaxWidth().navigationBarsPadding())
@@ -344,7 +331,6 @@ fun ExecutingRoot(
                 }
             }
         }
-        }
     }
 }
 
@@ -482,22 +468,6 @@ private fun StatsDestination(
             Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
         }
     }
-}
-
-/** The floating glass navigation; see [GlassNavigation]. */
-@Composable
-private fun EvoBottomNavigation(
-    destinations: List<EvoDestination>,
-    selected: Int?,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    GlassNavigation(
-        destinations = destinations,
-        selected = selected,
-        onSelect = onSelect,
-        modifier = modifier,
-    )
 }
 
 /** Convert a horizontal touch position to a fractional tab position (tab centres). */

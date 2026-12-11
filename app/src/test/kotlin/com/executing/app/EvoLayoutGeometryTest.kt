@@ -77,7 +77,7 @@ class EvoLayoutGeometryTest {
         }
     }
 
-    private fun darkChromeAndPermanentlyFloatingNavigation() {
+    private fun darkChromeAndPermanentDock() {
         val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
         try {
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
@@ -90,32 +90,30 @@ class EvoLayoutGeometryTest {
             )
             assertColorClose(EvoTokens.Background.toArgb(), topPixel, "top bar")
             assertTrue(
-                "floating nav must be inset from both screen edges",
-                nav.left >= 16f * density - 1f && nav.right <= root.width - 16f * density + 1f,
+                "the opaque dock must span both screen edges",
+                nav.left <= 0.5f && nav.right >= root.width - 0.5f,
             )
             assertTrue(
-                "floating nav must remain above the gesture area and inside the window",
+                "the dock must sit at the bottom edge, above the gesture area",
                 nav.bottom <= root.height + 0.5f,
             )
             val indicator = EvoGeometry.require("evo-nav-indicator")
             assertTrue(
-                "selected tab highlight must stay inside the capsule",
+                "selected tab pill must stay inside the dock",
                 indicator.left >= nav.left && indicator.right <= nav.right &&
                     indicator.top >= nav.top && indicator.bottom <= nav.bottom,
             )
-            // The selection capsule is a translucent lift over the glass: sample just inside
-            // its left edge, where no icon or label is drawn, and compare with the background.
-            // (The glass itself needs hardware rendering; software capture shows the capsule.)
-            val x = (indicator.left + 11f * density).roundToInt().coerceIn(0, bitmap.width - 1)
-            val y = ((indicator.top + indicator.bottom) / 2f).roundToInt().coerceIn(0, bitmap.height - 1)
+            // The dock is opaque: the selected tab's pill is the elevated card colour. Sample
+            // above the icon, at the first tab's centre, where nothing else is drawn.
+            val x = (nav.left + nav.width / 8f).roundToInt().coerceIn(0, bitmap.width - 1)
+            val y = (nav.top + 9f * density).roundToInt().coerceIn(0, bitmap.height - 1)
             val pixel = bitmap.getPixel(x, y)
-            val ground = EvoTokens.Background.toArgb()
+            val dock = EvoTokens.Surface.toArgb()
             assertTrue(
-                "selected tab capsule should lift the glass above the background: " +
-                    Integer.toHexString(pixel),
-                android.graphics.Color.red(pixel) >= android.graphics.Color.red(ground) + 6 &&
-                    android.graphics.Color.green(pixel) >= android.graphics.Color.green(ground) + 6 &&
-                    android.graphics.Color.blue(pixel) >= android.graphics.Color.blue(ground) + 6,
+                "selected tab pill should sit above the dock surface: " + Integer.toHexString(pixel),
+                android.graphics.Color.red(pixel) >= android.graphics.Color.red(dock) + 4 &&
+                    android.graphics.Color.green(pixel) >= android.graphics.Color.green(dock) + 4 &&
+                    android.graphics.Color.blue(pixel) >= android.graphics.Color.blue(dock) + 4,
             )
         } finally {
             activity.pause().stop().destroy()
@@ -198,18 +196,18 @@ class EvoLayoutGeometryTest {
     @Test
     fun evoLayoutAndChromeContractsHold() {
         tokenGeometryAndNavigationLabelsAreNotTruncated()
-        darkChromeAndPermanentlyFloatingNavigation()
+        darkChromeAndPermanentDock()
         homeLayoutContractHoldsInDarkAndLightAtBothFontScales()
         habitsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         plannerLayoutContractHoldsInDarkAndLightAtBothFontScales()
         statsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         calendarAndCustomizeLayoutsHoldAtBothFontScales()
-        settingsAndTabBackReturnHomeWithPermanentFloatingNav()
+        settingsAndTabBackReturnHomeWithPermanentDock()
         zeroHabitStartHereCardRetiresAfterDisciplineTemplate()
     }
 
-    /** Back is Home-first, and the inset capsule keeps its geometry on every destination. */
-    private fun settingsAndTabBackReturnHomeWithPermanentFloatingNav() {
+    /** Back is Home-first, and the dock keeps its geometry on every destination. */
+    private fun settingsAndTabBackReturnHomeWithPermanentDock() {
         val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
         try {
             awaitGeometry("evo-header-action")
@@ -231,7 +229,7 @@ class EvoLayoutGeometryTest {
                 (settings.top + settings.bottom) / 2f,
             )
             awaitGeometry("evo-settings-back")
-            assertStableFloatingNav(homeNav, "Settings")
+            assertStableDock(homeNav, "Settings")
 
             activity.get().runOnUiThread {
                 activity.get().onBackPressedDispatcher.onBackPressed()
@@ -239,7 +237,7 @@ class EvoLayoutGeometryTest {
             EvoGeometry.reset(preserveIds = preservedChrome)
             idle(12)
             awaitGeometry("home-greeting")
-            assertStableFloatingNav(homeNav, "Settings Back")
+            assertStableDock(homeNav, "Settings Back")
 
             listOf(1 to "habits-top", 3 to "stats-top").forEach { (tab, marker) ->
                 val destination = EvoGeometry.require("evo-nav-$tab")
@@ -254,29 +252,28 @@ class EvoLayoutGeometryTest {
                 EvoGeometry.reset(preserveIds = preservedChrome)
                 idle(12)
                 awaitGeometry("home-greeting")
-                assertStableFloatingNav(homeNav, "tab $tab Back")
+                assertStableDock(homeNav, "tab $tab Back")
             }
         } finally {
             activity.pause().stop().destroy()
         }
     }
 
-    private fun assertStableFloatingNav(
+    private fun assertStableDock(
         expected: EvoNodeBounds,
         label: String,
     ) {
         val actual = EvoGeometry.require("evo-bottom-nav")
         assertTrue(
-            "$label must keep the same capsule geometry",
+            "$label must keep the same dock geometry",
             abs(actual.left - expected.left) <= 1f &&
                 abs(actual.top - expected.top) <= 1f &&
                 abs(actual.right - expected.right) <= 1f &&
                 abs(actual.bottom - expected.bottom) <= 1f,
         )
         assertTrue(
-            "$label navigation must stay inset from the screen edges",
-            actual.left >= 16f * density - 1f &&
-                actual.right <= (currentRoot?.width ?: actual.right.toInt()) - 16f * density + 1f,
+            "$label dock must still span the screen",
+            actual.left <= 0.5f && actual.right >= (currentRoot?.width ?: actual.right.toInt()) - 0.5f,
         )
     }
 
@@ -396,7 +393,7 @@ class EvoLayoutGeometryTest {
             val end = EvoGeometry.require(endNode)
             val clearance = nav.top - end.bottom
             assertTrue(
-                "$label end content must stop at least 16dp above the floating nav " +
+                "$label end content must stop at least 16dp above the dock " +
                     "(clearance=${clearance / density}dp, end=$end, nav=$nav)",
                 clearance >= 16f * density - 1.5f,
             )

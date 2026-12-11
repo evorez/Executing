@@ -59,7 +59,6 @@ object EvoTokens {
     val SegmentedHeight = 44.dp
     val TopBarHeight = 56.dp
     val BottomNavHeight = 64.dp
-    val FloatingNavReserve = 88.dp
     val HeroHeight = 180.dp
 
     /** The hero shrinks to this height as the Today list scrolls. */
