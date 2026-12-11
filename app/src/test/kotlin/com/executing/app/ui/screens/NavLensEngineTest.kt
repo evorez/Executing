@@ -9,7 +9,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.CancellableContinuation
-import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 
 /**
@@ -277,9 +276,9 @@ class NavLensEngineTest {
 private class TestFrameClock : androidx.compose.runtime.MonotonicFrameClock {
     private var nanos = 0L
 
-    override val key: CoroutineContext.Key<*> get() = Key
-
-    companion object Key : CoroutineContext.Key<TestFrameClock>
+    // The element must be registered under the interface's key: Compose looks the clock up with
+    // MonotonicFrameClock.Key, so a key of its own would make the clock invisible to withFrameNanos.
+    override val key: CoroutineContext.Key<*> get() = MonotonicFrameClock.Key
 
     private val waiters = ArrayDeque<CancellableContinuation<Long>>()
 

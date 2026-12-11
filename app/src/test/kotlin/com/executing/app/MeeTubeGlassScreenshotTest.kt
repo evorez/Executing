@@ -59,7 +59,9 @@ private fun navState(): String =
         " end=" + EvoGeometry.flag("evo-nav-state", "dragEnd") +
         " cancel=" + EvoGeometry.flag("evo-nav-state", "dragCancel") +
         " lens=" + EvoGeometry.flag("evo-nav-state", "lens") +
-        " grown=" + EvoGeometry.flag("evo-nav-state", "lensGrown")
+        " grown=" + EvoGeometry.flag("evo-nav-state", "lensGrown") +
+        " loopRan=" + EvoGeometry.flag("evo-nav-state", "dragLoopRan") +
+        " reduced=" + EvoGeometry.flag("evo-nav-state", "reducedMotion")
 
 
 

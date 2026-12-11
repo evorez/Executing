@@ -732,6 +732,7 @@ internal class NavLensController(
             lensX = pointerX
             lensVelocity = 0f
             dragFrames++
+            if (dragFrames == 1) EvoGeometry.flag("evo-nav-state", "dragLoopRan", true)
         } else {
             lensVelocity += springAcceleration(
                 lensX,
