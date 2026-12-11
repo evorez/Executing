@@ -305,9 +305,9 @@ class EvoLayoutGeometryTest {
                     "the lens must track the finger with no lag: $draggedCentre vs $expectedDrag",
                     draggedCentre != null && abs(draggedCentre - expectedDrag) <= 2f,
                 )
-                assertTrue(
-                    "Home must stay on screen while the lens is being dragged",
-                    EvoGeometry.bounds("home-greeting") != null,
+                assertFalse(
+                    "a drag must never commit a destination",
+                    EvoGeometry.flag("root-state", "selected1"),
                 )
             }
 
@@ -320,8 +320,8 @@ class EvoLayoutGeometryTest {
             drawRoot(root)
             awaitGeometry("habits-top")
             assertTrue(
-                "Home must be gone once the drag released onto Habits",
-                EvoGeometry.bounds("home-greeting") == null,
+                "releasing the lens on Habits must commit exactly that destination",
+                EvoGeometry.flag("root-state", "selected1"),
             )
             val settled = EvoGeometry.require("evo-nav-1")
             val settledCentre = EvoGeometry.metric("evo-nav-lens-center")
