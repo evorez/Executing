@@ -42,9 +42,18 @@ jobs:
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
       - name: Unit tests and debug APK
+        id: build
+        continue-on-error: true
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
+      - name: Surface build failure
+        if: steps.build.outcome == 'failure'
+        run: |
+          grep -nE "^e: |error: |FAILED|Caused by: |expected:|Assertion" /tmp/build.log | head -80 | while read -r line; do
+            echo "::error::$line"
+          done
+          exit 1
       - name: Publish signed debug APK release asset
         env:
           GH_TOKEN: ${{ github.token }}

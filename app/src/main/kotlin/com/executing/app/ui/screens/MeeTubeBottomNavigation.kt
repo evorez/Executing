@@ -388,6 +388,30 @@ internal class NavLensController(
         lensRecords++
     }
 
+    /** Records how the settle actually ran, so a device can be profiled without a debugger. */
+    private fun publishFrameStats(intervals: FloatArray, count: Int) {
+        if (count == 0) return
+        val sorted = intervals.copyOf(count).sortedArray()
+        fun percentile(fraction: Float): Float = sorted[((sorted.size - 1) * fraction).toInt()]
+        val p50 = percentile(0.5f)
+        val p95 = percentile(0.95f)
+        val worst = sorted.last()
+        EvoGeometry.metric("nav-release-frames", count.toFloat())
+        EvoGeometry.metric("nav-release-p50-ms", p50)
+        EvoGeometry.metric("nav-release-p95-ms", p95)
+        EvoGeometry.metric("nav-release-max-ms", worst)
+        // A plain JVM unit test has no android.util.Log; only a real device or Robolectric logs.
+        if (Build.VERSION.SDK_INT > 0) {
+            runCatching {
+                android.util.Log.i(
+                    "ExecNav",
+                    "release settle frames=$count p50=" + "%.1f".format(p50) +
+                        "ms p95=" + "%.1f".format(p95) + "ms max=" + "%.1f".format(worst) + "ms",
+                )
+            }
+        }
+    }
+
     private fun publishMetrics() {
         EvoGeometry.metric("nav-frame-writes", frameWrites.toFloat())
         EvoGeometry.metric("nav-drag-frames", dragFrames.toFloat())
@@ -656,14 +680,25 @@ internal class NavLensController(
         loopsStarted++
         lensJob = scope.launch {
             var last = withFrameNanos { it }
+            // Vsync intervals are the honest frame-timing signal available to an animation loop:
+            // a dropped frame shows up as a gap. The buffer is allocated once per gesture, never
+            // per frame, and is only summarised when the motion comes to rest.
+            val intervals = FloatArray(600)
+            var samples = 0
             while (true) {
                 val now = withFrameNanos { it }
+                val intervalMs = (now - last) / 1_000_000f
                 val dt = ((now - last) / 1_000_000_000f).coerceIn(1f / 240f, 1f / 30f)
                 last = now
+                if (samples < intervals.size) {
+                    intervals[samples] = intervalMs
+                    samples++
+                }
                 val metrics = metricsRef ?: break
                 step(metrics, dt)
                 writeFrame(metrics)
                 if (settled(metrics)) {
+                    publishFrameStats(intervals, samples)
                     if (phase == LensPhase.Settling || phase == LensPhase.Pressed) {
                         updatePhase(LensPhase.Idle)
                         lensX = lensTarget
@@ -1167,51 +1202,63 @@ private fun MeeTubePillContent(
                 // the tab semantics see it, so a drag that ends on a tab cannot also fire that
                 // tab's click. Exactly one commit happens, on the release.
                 awaitEachGesture {
-                    val down = awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial,
-                    )
-                    val downX = down.position.x
-                    val downY = down.position.y
-                    val slop = viewConfiguration.touchSlop
+                    // A system cancel (shade pulled, window focus lost) does not deliver a pointer
+                    // event at all: Compose cancels this coroutine instead. The gesture must still
+                    // unwind, or the lens would stay grown under a finger that is already gone.
+                    var finished = false
                     var dragging = false
-                    var pointerId = down.id
-                    pressHandler.value(downX)
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == pointerId }
-                            ?: event.changes.firstOrNull()
-                            ?: break
-                        if (change.isConsumed) {
-                            // Someone else took the pointer: unwind without committing anything.
-                            if (dragging) dragCancelHandler.value() else gestureEndHandler.value()
-                            break
-                        }
-                        if (!change.pressed) {
-                            change.consume()
-                            if (dragging) {
-                                // The release is claimed too, so no tab click fires underneath a
-                                // drag that happens to end on it.
-                                dragEndHandler.value(change.position.x)
-                            } else {
-                                // A tap. Navigation still commits here, once, on the release:
-                                // there is no second click path that could commit it again.
-                                tapHandler.value(change.position.x)
-                                gestureEndHandler.value()
+                    try {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        val downX = down.position.x
+                        val downY = down.position.y
+                        val slop = viewConfiguration.touchSlop
+                        val pointerId = down.id
+                        pressHandler.value(downX)
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == pointerId }
+                                ?: event.changes.firstOrNull()
+                                ?: break
+                            if (change.isConsumed) {
+                                // Someone else took the pointer: unwind without committing anything.
+                                finished = true
+                                if (dragging) dragCancelHandler.value() else gestureEndHandler.value()
+                                break
                             }
-                            break
-                        }
-                        if (!dragging) {
-                            val dx = change.position.x - downX
-                            val dy = change.position.y - downY
-                            if (abs(dx) >= slop && abs(dx) >= abs(dy)) {
-                                dragging = true
+                            if (!change.pressed) {
                                 change.consume()
-                                dragStartHandler.value(change.position.x, change.uptimeMillis)
+                                finished = true
+                                if (dragging) {
+                                    // The release is claimed too, so no tab click fires underneath a
+                                    // drag that happens to end on it.
+                                    dragEndHandler.value(change.position.x)
+                                } else {
+                                    // A tap. Navigation still commits here, once, on the release:
+                                    // there is no second click path that could commit it again.
+                                    tapHandler.value(change.position.x)
+                                    gestureEndHandler.value()
+                                }
+                                break
                             }
-                        } else {
-                            change.consume()
-                            dragHandler.value(change.position.x, change.uptimeMillis)
+                            if (!dragging) {
+                                val dx = change.position.x - downX
+                                val dy = change.position.y - downY
+                                if (abs(dx) >= slop && abs(dx) >= abs(dy)) {
+                                    dragging = true
+                                    change.consume()
+                                    dragStartHandler.value(change.position.x, change.uptimeMillis)
+                                }
+                            } else {
+                                change.consume()
+                                dragHandler.value(change.position.x, change.uptimeMillis)
+                            }
+                        }
+                    } finally {
+                        if (!finished) {
+                            if (dragging) dragCancelHandler.value() else gestureEndHandler.value()
                         }
                     }
                 }
