@@ -1467,25 +1467,23 @@ private fun MeeTubeLens(
     Layout(
         modifier = modifier,
         content = {
+            // The node's own window position is stable: the lens is laid out once at the origin
+            // of the bar and moved only by its graphicsLayer. Reading it here, outside the layer,
+            // is what makes the drawn geometry below exact.
+            var lensOrigin = Offset.Zero
             Box(
                 Modifier
+                    .onGloballyPositioned { lensOrigin = it.positionInWindow() }
                     .graphicsLayer {
                         val current = controller.frame
                         // Fractional placement: the lens is laid out once at the origin and moved
                         // here, so a frame never re-measures or re-places the navigation.
-                        translationX = metrics.pillWidth / 2f +
-                            (current.centerX - metrics.pillWidth / 2f) * current.barScaleX -
-                            metrics.lensWidth / 2f +
-                            current.barTranslationX
-                        translationY = metrics.pillHeight / 2f +
-                            (current.centerY - metrics.pillHeight / 2f) * current.barScaleY -
-                            metrics.lensHeight / 2f
+                        translationX = lensPlacementX(current, metrics)
+                        translationY = lensPlacementY(current, metrics)
                         scaleX = current.lensScaleX
                         scaleY = current.lensScaleY
                         alpha = current.alpha
                     }
-                    .evoGeometry("evo-nav-lens", clipBounds = false)
-                    .evoGeometry("evo-nav-indicator", clipBounds = false)
                     .drawWithCache {
                         val layer = obtainGraphicsLayer()
                         val effect = if (Build.VERSION.SDK_INT >= 33) {
@@ -1519,6 +1517,21 @@ private fun MeeTubeLens(
                         onDrawWithContent {
                             val native = drawContext.canvas.nativeCanvas
                             val current = controller.frame
+                            // The geometry the harness reads is the geometry that is actually
+                            // drawn, so it is recorded here rather than from a layout callback,
+                            // which cannot see a transform that changes every frame.
+                            val drawnWidth = size.width * current.lensScaleX
+                            val drawnHeight = size.height * current.lensScaleY
+                            val drawnCentreX = lensOrigin.x + lensPlacementX(current, metrics) + size.width / 2f
+                            val drawnCentreY = lensOrigin.y + lensPlacementY(current, metrics) + size.height / 2f
+                            val drawn = Rect(
+                                drawnCentreX - drawnWidth / 2f,
+                                drawnCentreY - drawnHeight / 2f,
+                                drawnCentreX + drawnWidth / 2f,
+                                drawnCentreY + drawnHeight / 2f,
+                            )
+                            EvoGeometry.record("evo-nav-lens", drawn)
+                            EvoGeometry.record("evo-nav-indicator", drawn)
                             if (current.alpha <= 0.001f) return@onDrawWithContent
                             val currentBounds = pillBounds.value
                             val currentDark = darkState.value
@@ -1619,6 +1632,16 @@ private fun MeeTubeLens(
         }
     }
 }
+
+/** Where the lens sits inside the bar, in bar pixels. Fractional, and only ever applied as a
+ * layer transform, so a moving lens never invalidates layout. */
+private fun lensPlacementX(frame: NavFrame, metrics: LensMetrics): Float =
+    metrics.pillWidth / 2f + (frame.centerX - metrics.pillWidth / 2f) * frame.barScaleX -
+        metrics.lensWidth / 2f + frame.barTranslationX
+
+private fun lensPlacementY(frame: NavFrame, metrics: LensMetrics): Float =
+    metrics.pillHeight / 2f + (frame.centerY - metrics.pillHeight / 2f) * frame.barScaleY -
+        metrics.lensHeight / 2f
 
 /** The inputs of a refraction sample, so an unchanged sample is never re-recorded. */
 private class LensSampleKey {

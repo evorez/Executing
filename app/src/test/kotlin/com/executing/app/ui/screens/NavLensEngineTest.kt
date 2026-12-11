@@ -2,14 +2,14 @@ package com.executing.app.ui.screens
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellableContinuation
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
 
@@ -52,7 +52,7 @@ class NavLensEngineTest {
         try {
             Engine(controller, clock).block()
         } finally {
-            scope.cancelAndJoin()
+            scope.cancel()
         }
     }
 
@@ -84,7 +84,7 @@ class NavLensEngineTest {
             time += 8L
             val x = start + (centre(3) - start) * step / moves
             controller.dragTo(metrics, x, time)
-            assertEquals(x, controller.frame.centerX, "move $step: the lens must be exactly on the finger")
+            assertEquals("move $step: the lens must be exactly on the finger", x, controller.frame.centerX)
         }
         assertEquals(LensPhase.Dragging, controller.phase)
     }
@@ -102,9 +102,9 @@ class NavLensEngineTest {
         }
 
         assertEquals(
+            "every pointer move must reuse the one running frame loop",
             loopsAtDragStart,
             controller.loopsStarted,
-            "every pointer move must reuse the one running frame loop",
         )
         // And the drag itself must not have written frames it did not need.
         assertEquals(60, controller.moveWrites)
@@ -123,11 +123,11 @@ class NavLensEngineTest {
         }
 
         // Still dragging: the tab under the finger has not been committed.
-        assertEquals(0, controller.committedIndex, "a drag must never switch screens")
+        assertEquals("a drag must never switch screens", 0, controller.committedIndex)
 
         val committed = controller.release(metrics, centre(2), reducedMotion = false)
         assertEquals(2, committed)
-        assertEquals(2, controller.committedIndex, "the release must commit the tab under the finger")
+        assertEquals("the release must commit the tab under the finger", 2, controller.committedIndex)
         assertEquals(LensPhase.Settling, controller.phase)
     }
 
@@ -141,7 +141,7 @@ class NavLensEngineTest {
         // Holding between two tabs: nothing may drift, and nothing may keep animating.
         val held = controller.frame.centerX
         repeat(30) { clock.tick() }
-        assertEquals(held, controller.frame.centerX, "a held finger must hold the lens still")
+        assertEquals("a held finger must hold the lens still", held, controller.frame.centerX)
         assertEquals(LensPhase.Dragging, controller.phase)
     }
 
@@ -159,7 +159,7 @@ class NavLensEngineTest {
             time += 8L
             controller.dragTo(metrics, forward - 6f * (step + 1), time)
         }
-        assertTrue(controller.frame.centerX < forward, "the lens must come back with the finger")
+        assertTrue("the lens must come back with the finger", controller.frame.centerX < forward)
         // The commit is where the finger ended up, not where it turned around.
         assertEquals(0, controller.release(metrics, controller.frame.centerX, reducedMotion = false))
     }
@@ -176,13 +176,13 @@ class NavLensEngineTest {
         controller.release(metrics, centre(1), reducedMotion = false)
 
         val frames = settle()
-        assertEquals(centre(1), controller.frame.centerX, "the lens must land exactly on the tab")
-        assertEquals(LensPhase.Idle, controller.phase, "the loop must stop once the lens has landed")
-        assertTrue(frames in 4..90, "a settle should take a handful of frames, not $frames")
+        assertEquals("the lens must land exactly on the tab", centre(1), controller.frame.centerX)
+        assertEquals("the loop must stop once the lens has landed", LensPhase.Idle, controller.phase)
+        assertTrue("a settle should take a handful of frames, not $frames", frames in 4..90)
 
         val writes = controller.frameWrites
         repeat(10) { clock.tick() }
-        assertEquals(writes, controller.frameWrites, "an idle bar must not write frames")
+        assertEquals("an idle bar must not write frames", writes, controller.frameWrites)
     }
 
     @Test
@@ -192,10 +192,10 @@ class NavLensEngineTest {
         // Let the glide get part of the way, then take the lens back with a drag.
         repeat(4) { clock.tick() }
         val mid = controller.frame.centerX
-        assertTrue(mid > centre(0) + 1f, "the glide should be under way")
+        assertTrue("the glide should be under way", mid > centre(0) + 1f)
 
         controller.dragStart(metrics, centre(1), time, reducedMotion = false)
-        assertEquals(centre(1), controller.frame.centerX, "a new gesture owns the lens at once")
+        assertEquals("a new gesture owns the lens at once", centre(1), controller.frame.centerX)
         assertEquals(LensPhase.Dragging, controller.phase)
 
         controller.dragTo(metrics, centre(2), time + 8L)
@@ -216,7 +216,7 @@ class NavLensEngineTest {
             controller.dragTo(metrics, centre(1) + 4f * (step + 1), time)
         }
         val committed = controller.release(metrics, centre(1) + 16f, reducedMotion = false)
-        assertEquals(2, committed, "a flick must carry the commit to the next tab")
+        assertEquals("a flick must carry the commit to the next tab", 2, committed)
     }
 
     @Test
@@ -228,7 +228,7 @@ class NavLensEngineTest {
             controller.dragTo(metrics, centre(1) + 0.5f * (step + 1), time)
         }
         val committed = controller.release(metrics, controller.frame.centerX, reducedMotion = false)
-        assertEquals(1, committed, "a slow release must not skip a tab")
+        assertEquals("a slow release must not skip a tab", 1, committed)
     }
 
     @Test
@@ -239,7 +239,7 @@ class NavLensEngineTest {
         assertEquals(centre(2), controller.frame.centerX)
         assertEquals(2, controller.release(metrics, centre(2), reducedMotion = true))
         // No loop may be left running for a motion the user asked to remove.
-        assertTrue(controller.loopsStarted == 0, "reduced motion must not start a frame loop")
+        assertTrue("reduced motion must not start a frame loop", controller.loopsStarted == 0)
         assertEquals(LensPhase.Idle, controller.phase)
     }
 
@@ -253,9 +253,9 @@ class NavLensEngineTest {
         controller.rest(metrics, 3, reducedMotion = false)
 
         assertEquals(
+            "an external selection change must not move a lens under a finger",
             centre(1) + 20f,
             controller.frame.centerX,
-            "an external selection change must not move a lens under a finger",
         )
         assertEquals(LensPhase.Dragging, controller.phase)
     }
