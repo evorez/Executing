@@ -493,12 +493,19 @@ internal class NavLensController(
     fun release(metrics: LensMetrics, releaseX: Float, reducedMotion: Boolean): Int {
         metricsRef = metrics
         motionReduced = reducedMotion
-        // Velocity-aware commit: a flick carries the commit one tab past the release point, a
-        // slow release commits exactly where the finger is. The projection is clamped to one
-        // tab either side so a violent flick can never skip several tabs at once.
+        // Velocity-aware commit. A flick may carry the commit one tab further, but only once the
+        // finger has already passed the current tab's centre line in that direction: a release
+        // that is squarely on a tab always commits that tab, however fast it arrived.
         val releaseIndex = indexFor(metrics, releaseX)
         val projected = releaseX + dragVelocity * RELEASE_PROJECTION_MS
-        val target = indexFor(metrics, projected).coerceIn(releaseIndex - 1, releaseIndex + 1)
+        val direction = (indexFor(metrics, projected) - releaseIndex).coerceIn(-1, 1)
+        val pastCentre = direction > 0 && releaseX > centreOf(metrics, releaseIndex) ||
+            direction < 0 && releaseX < centreOf(metrics, releaseIndex)
+        val target = if (pastCentre) {
+            (releaseIndex + direction).coerceIn(0, metrics.tabCount - 1)
+        } else {
+            releaseIndex
+        }
         committedIndex = target
         if (phase != LensPhase.Dragging && phase != LensPhase.Pressed) return target
         updatePhase(LensPhase.Settling)
