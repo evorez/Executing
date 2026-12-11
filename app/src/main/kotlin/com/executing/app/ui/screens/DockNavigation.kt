@@ -34,12 +34,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -76,6 +71,9 @@ private const val CENTRE_DAMPING = 0.92f
 
 /** Space between the dock edge and the selection pill, on every side. */
 private val DockPillInset = 6.dp
+
+/** The pill: the dock height minus the same inset on both sides. */
+private val DockPillHeight = EvoTokens.BottomNavHeight - DockPillInset * 2
 
 /**
  * One immutable snapshot per frame: the only navigation state the drawing observes. It is
@@ -450,15 +448,8 @@ internal fun DockNavigation(
                 }
             }
 
-            // 1. The selection pill, below the icons so it can never obscure them.
-            SelectionPill(
-                controller = controller,
-                metrics = metrics,
-                fillColor = tokens.accent,
-                edgeColor = tokens.accent,
-            )
-
-            // 2. Icons and labels are the front-most layer of the dock.
+            // The selected tab paints its own solid accent pill, exactly like the Settings
+            // segmented control. Nothing is drawn outside the tab bounds.
             DockContent(
                 destinations = destinations,
                 count = count,
@@ -473,50 +464,6 @@ internal fun DockNavigation(
             )
         }
     }
-}
-
-/** The one selection pill. It is placed from the draw phase, so a drag invalidates drawing only. */
-@Composable
-private fun SelectionPill(
-    controller: NavController,
-    metrics: NavMetrics,
-    fillColor: Color,
-    edgeColor: Color,
-) {
-    val fillState = rememberUpdatedState(fillColor)
-    val edgeState = rememberUpdatedState(edgeColor)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .evoGeometry("evo-nav-indicator")
-            .drawWithCache {
-                val pillWidth = metrics.tabWidth - DockPillInset.toPx() * 2f
-                val pillHeight = metrics.pillHeight
-                val radius = pillHeight / 2f
-                val top = (size.height - pillHeight) / 2f
-                val corner = CornerRadius(radius, radius)
-                val stroke = Stroke(width = 1.dp.toPx())
-                onDrawWithContent {
-                    val frame = controller.frame
-                    if (!frame.visible) return@onDrawWithContent
-                    val topLeft = Offset(frame.centerX - pillWidth / 2f, top)
-                    val pillSize = Size(pillWidth, pillHeight)
-                    drawRoundRect(
-                        color = fillState.value,
-                        topLeft = topLeft,
-                        size = pillSize,
-                        cornerRadius = corner,
-                    )
-                    drawRoundRect(
-                        color = edgeState.value,
-                        topLeft = topLeft,
-                        size = pillSize,
-                        cornerRadius = corner,
-                        style = stroke,
-                    )
-                }
-            },
-    )
 }
 
 /**
@@ -676,6 +623,7 @@ private fun DockTab(
     // capsule clipped to this tab, i.e. a second selection surface stacked over the pill.
     val tabInteraction = remember { MutableInteractionSource() }
     val tint = if (selected) textColor else mutedColor
+    val shape = RoundedCornerShape(EvoTokens.ControlRadius)
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -693,25 +641,39 @@ private fun DockTab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            destination.icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(24.dp),
-        )
-        Text(
-            destination.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { result ->
-                com.executing.app.ui.components.EvoGeometry.flag(
-                    "evo-nav-$index",
-                    "truncated",
-                    result.hasVisualOverflow,
+        // The pill is the tab background: one solid accent capsule that can never sit outside
+        // the tab or over another tab.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DockPillHeight)
+                .clip(shape)
+                .background(if (selected) tokens.accent else Color.Transparent, shape)
+                .then(if (selected) Modifier.evoGeometry("evo-nav-indicator") else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    destination.icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(24.dp),
                 )
-            },
-        )
+                Text(
+                    destination.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { result ->
+                        com.executing.app.ui.components.EvoGeometry.flag(
+                            "evo-nav-$index",
+                            "truncated",
+                            result.hasVisualOverflow,
+                        )
+                    },
+                )
+            }
+        }
     }
 }

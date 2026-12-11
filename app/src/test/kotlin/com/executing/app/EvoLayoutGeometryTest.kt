@@ -119,8 +119,22 @@ class EvoLayoutGeometryTest {
             val accent = androidx.compose.ui.graphics.Color(
                 com.executing.app.core.AccentPresets.DEFAULT,
             ).toArgb()
+            val grid = buildString {
+                append("dock colours (x every 24px, y every 12px):")
+                for (gy in nav.top.toInt()..nav.bottom.toInt() step 12) {
+                    append('\n')
+                    for (gx in nav.left.toInt()..nav.right.toInt() step 24) {
+                        val c = bitmap.getPixel(
+                            gx.coerceIn(0, bitmap.width - 1),
+                            gy.coerceIn(0, bitmap.height - 1),
+                        )
+                        append(String.format("%08X ", c))
+                    }
+                }
+            }
             assertTrue(
-                "selected tab must be painted in the accent colour, got " + Integer.toHexString(pixel),
+                "selected tab must be painted in the accent colour, got " +
+                    Integer.toHexString(pixel) + grid,
                 abs(android.graphics.Color.red(pixel) - android.graphics.Color.red(accent)) <= 6 &&
                     abs(android.graphics.Color.green(pixel) - android.graphics.Color.green(accent)) <= 6 &&
                     abs(android.graphics.Color.blue(pixel) - android.graphics.Color.blue(accent)) <= 6,
