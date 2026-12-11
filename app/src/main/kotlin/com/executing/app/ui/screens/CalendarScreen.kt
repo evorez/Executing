@@ -71,7 +71,7 @@ import com.executing.app.ui.components.readyState
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -587,14 +587,14 @@ private fun DayHabitRow(
         if (done) {
             Text(
                 "DONE",
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.success,
             )
         } else {
             Text(
                 "NOT DONE",
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.danger,
             )
@@ -673,7 +673,7 @@ private fun CalendarDayCell(
         ) {
             Text(
                 text = date.dayOfMonth.toString(),
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 color = when {

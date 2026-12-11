@@ -93,7 +93,7 @@ import com.executing.app.ui.theme.LedgerPalette
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -274,7 +274,7 @@ fun TrackersScreen(
                     Text(
                         "Days ${range.first}–${range.last}",
                         style = MaterialTheme.typography.labelMedium,
-                        fontFamily = NumericFont,
+                        fontFamily = LocalNumericFontFamily.current,
                         color = tokens.textSecondary,
                     )
                     Spacer(Modifier.height(5.dp))
@@ -523,7 +523,7 @@ private fun EmptyChartDays(
                 ) {
                     Text(
                         day.toString(),
-                        fontFamily = NumericFont,
+                        fontFamily = LocalNumericFontFamily.current,
                         style = MaterialTheme.typography.labelMedium,
                         color = tokens.textSecondary,
                     )
@@ -553,7 +553,7 @@ private fun MoodAxisLabel(level: MoodScale.Level, modifier: Modifier = Modifier)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(level.emoji, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.width(3.dp))
-                    Text(level.score.toString(), fontFamily = NumericFont, style = MaterialTheme.typography.labelMedium)
+                    Text(level.score.toString(), fontFamily = LocalNumericFontFamily.current, style = MaterialTheme.typography.labelMedium)
                 }
             }
             if (fits) {
@@ -619,7 +619,7 @@ private fun ChartDayLabels(days: Int, cellWidth: Dp, chartWidth: Dp) {
             Text(
                 "${index + 1}",
                 modifier = Modifier.width(cellWidth),
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
                 color = LocalExecutingTokens.current.textSecondary,
@@ -659,7 +659,7 @@ private fun SleepChart(
             horizontalAlignment = Alignment.End,
         ) {
             listOf(12, 10, 8, 6, 4, 2, 0).forEach { label ->
-                Text(label.toString(), fontFamily = NumericFont, style = MaterialTheme.typography.labelSmall, color = palette.muted)
+                Text(label.toString(), fontFamily = LocalNumericFontFamily.current, style = MaterialTheme.typography.labelSmall, color = palette.muted)
             }
         }
         Column(Modifier.weight(1f).horizontalScroll(scrollState)) {
@@ -787,9 +787,9 @@ private fun WaterHalfGrid(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("$day", style = MaterialTheme.typography.labelSmall, fontFamily = NumericFont, color = palette.muted)
+                            Text("$day", style = MaterialTheme.typography.labelSmall, fontFamily = LocalNumericFontFamily.current, color = palette.muted)
                             WaterDroplet(fill = glasses / goal.coerceAtLeast(1).toFloat())
-                            Text("$glasses", style = MaterialTheme.typography.labelSmall, fontFamily = NumericFont)
+                            Text("$glasses", style = MaterialTheme.typography.labelSmall, fontFamily = LocalNumericFontFamily.current)
                         }
                     }
                 }
@@ -875,7 +875,7 @@ private fun SleepEntryDialog(
         title = { Text("Sleep · ${DateLedger.formatShort(day)}") },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                Text(formatSleep(hours), fontFamily = NumericFont, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(formatSleep(hours), fontFamily = LocalNumericFontFamily.current, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Slider(
                     value = hours.toFloat(),

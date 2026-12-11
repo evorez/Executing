@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.executing.app.ui.components.EvoLogoMark
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import com.executing.app.ui.theme.LocalDisplayFontFamily
 
 @Composable
@@ -59,7 +59,7 @@ fun AppLockScreen(
             Spacer(Modifier.height(18.dp))
             Text(
                 "●".repeat(pin.length) + "○".repeat(4 - pin.length),
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.headlineSmall,
                 color = palette.ink,
             )
@@ -87,7 +87,7 @@ fun AppLockScreen(
                             },
                             enabled = key != " ",
                             modifier = Modifier.weight(1f),
-                        ) { Text(key, fontFamily = NumericFont) }
+                        ) { Text(key, fontFamily = LocalNumericFontFamily.current) }
                     }
                 }
                 Spacer(Modifier.height(7.dp))

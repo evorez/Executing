@@ -39,7 +39,7 @@ import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.readyState
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -79,7 +79,7 @@ internal fun EvoYearNavigator(
                 month.year.toString(),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge,
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 color = tokens.textPrimary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
@@ -338,7 +338,7 @@ private fun HabitOverviewLine(row: HabitOverviewRow) {
             )
             Text(
                 "${row.percent}%",
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.accentText,
             )
@@ -362,7 +362,7 @@ private fun MonthProgressLine(label: String, percent: Int) {
         Text(
             "$percent%",
             modifier = Modifier.padding(start = EvoTokens.Space8),
-            fontFamily = NumericFont,
+            fontFamily = LocalNumericFontFamily.current,
             style = MaterialTheme.typography.labelMedium,
             color = tokens.textPrimary,
         )

@@ -3,23 +3,43 @@ package com.executing.app.core
 /** User-selectable typography families. Stored as stable keys in DataStore and backups. */
 object AppFontStyle {
     const val MODERN = "MODERN"
+    const val NOTEBOOK = "NOTEBOOK"
+    const val EDITORIAL = "EDITORIAL"
+    const val TERMINAL = "TERMINAL"
+    const val NEO = "NEO"
+
+    // Legacy keys from older backups; each maps onto one of the five 2.0 styles.
     const val SYSTEM = "SYSTEM"
     const val SERIF = "SERIF"
-    const val NOTEBOOK = "NOTEBOOK"
     const val SCRIPT = "SCRIPT"
     const val TECH_MONO = "MONO"
 
-    // Legacy constants remain for backup compatibility, but the redesign uses
-    // one bundled typography system rather than platform/default serif faces.
-    val choices = listOf(MODERN)
+    val choices = listOf(MODERN, NOTEBOOK, EDITORIAL, TERMINAL, NEO)
 
-    fun label(value: String): String = when (value) {
-        SYSTEM -> "Android default"
-        SERIF -> "Serif"
+    /** Old backups keep working: every legacy key resolves to a shipped style. */
+    fun normalize(value: String): String = when (value) {
+        NOTEBOOK, SCRIPT -> NOTEBOOK
+        EDITORIAL, SERIF -> EDITORIAL
+        TERMINAL, TECH_MONO -> TERMINAL
+        NEO -> NEO
+        else -> MODERN
+    }
+
+    fun label(value: String): String = when (normalize(value)) {
+        NOTEBOOK -> "Notebook · Patrick Hand"
+        EDITORIAL -> "Editorial · Source Serif 4"
+        TERMINAL -> "Terminal · IBM Plex Mono"
+        NEO -> "Neo · Manrope"
+        else -> "Modern · Space Grotesk"
+    }
+
+    /** Short name for chips and the settings row subtitle. */
+    fun shortLabel(value: String): String = when (normalize(value)) {
         NOTEBOOK -> "Notebook"
-        SCRIPT -> "Script"
-        TECH_MONO -> "Tech Mono"
-        else -> "Modern · Inter"
+        EDITORIAL -> "Editorial"
+        TERMINAL -> "Terminal"
+        NEO -> "Neo"
+        else -> "Modern"
     }
 }
 

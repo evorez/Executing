@@ -88,7 +88,7 @@ import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -562,7 +562,7 @@ private fun WeekHabitGrid(
                     ) {
                         Text(
                             "#  Habit",
-                            fontFamily = NumericFont,
+                            fontFamily = LocalNumericFontFamily.current,
                             style = MaterialTheme.typography.labelMedium,
                             color = tokens.textSecondary,
                             maxLines = 1,
@@ -608,7 +608,7 @@ private fun WeekHabitGrid(
                                         )
                                         Text(
                                             day.dayOfMonth.toString(),
-                                            fontFamily = NumericFont,
+                                            fontFamily = LocalNumericFontFamily.current,
                                             style = MaterialTheme.typography.titleSmall,
                                             color = if (isToday) tokens.onAccent else tokens.textPrimary,
                                             maxLines = 1,
@@ -651,7 +651,7 @@ private fun WeekHabitGrid(
                             .background(tokens.cardElevated),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Σ", fontFamily = NumericFont, color = tokens.textSecondary)
+                        Text("Σ", fontFamily = LocalNumericFontFamily.current, color = tokens.textSecondary)
                     }
                     habits.forEach { habit ->
                         val done = HabitStats.rowDoneCount(
@@ -668,7 +668,7 @@ private fun WeekHabitGrid(
                         ) {
                             Text(
                                 "$done/${days.size}",
-                                fontFamily = NumericFont,
+                                fontFamily = LocalNumericFontFamily.current,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = tokens.textPrimary,
                                 maxLines = 1,
@@ -765,7 +765,7 @@ private fun MonthlyProgressFooter(
                 }
                 Text(
                     completion?.let { "$it%" } ?: "—",
-                    fontFamily = NumericFont,
+                    fontFamily = LocalNumericFontFamily.current,
                     style = MaterialTheme.typography.titleLarge,
                     color = if (completion == null) tokens.textSecondary else tokens.accentText,
                 )
@@ -885,7 +885,7 @@ private fun HabitTable(
                 ) {
                     Text(
                         "  #  Habit",
-                        fontFamily = NumericFont,
+                        fontFamily = LocalNumericFontFamily.current,
                         style = MaterialTheme.typography.labelMedium,
                         color = tokens.textSecondary,
                     )
@@ -930,7 +930,7 @@ private fun HabitTable(
                                 ) {
                                     Text(
                                         day.toString(),
-                                        fontFamily = NumericFont,
+                                        fontFamily = LocalNumericFontFamily.current,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isToday) tokens.onAccent else tokens.textPrimary,
                                     )
@@ -968,7 +968,7 @@ private fun HabitTable(
                 ) {
                     Text(
                         "Σ",
-                        fontFamily = NumericFont,
+                        fontFamily = LocalNumericFontFamily.current,
                         color = tokens.textSecondary,
                     )
                 }
@@ -983,7 +983,7 @@ private fun HabitTable(
                     ) {
                         Text(
                             "$done/${days.size}",
-                            fontFamily = NumericFont,
+                            fontFamily = LocalNumericFontFamily.current,
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.textPrimary,
                             maxLines = 1,
@@ -1101,7 +1101,7 @@ private fun HabitCell(
     ) {
         Text(
             text = text,
-            fontFamily = NumericFont,
+            fontFamily = LocalNumericFontFamily.current,
             style = if (text.length > 3) {
                 MaterialTheme.typography.labelSmall
             } else {
@@ -1192,7 +1192,7 @@ private fun OverviewCard(row: HabitOverviewRow) {
                 )
                 Text(
                     "${row.percent}%",
-                    fontFamily = NumericFont,
+                    fontFamily = LocalNumericFontFamily.current,
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.accentText,
                 )
@@ -1201,7 +1201,7 @@ private fun OverviewCard(row: HabitOverviewRow) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${row.done} / ${row.days} days",
-                    fontFamily = NumericFont,
+                    fontFamily = LocalNumericFontFamily.current,
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.textPrimary,
                     modifier = Modifier.weight(1f),

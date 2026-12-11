@@ -89,7 +89,7 @@ import com.executing.app.ui.motion.rememberReducedMotion
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.time.YearMonth
@@ -521,7 +521,7 @@ private fun WeekHeroCard(
                     if (hasData) {
                         Text(
                             score.toString(),
-                            fontFamily = NumericFont,
+                            fontFamily = LocalNumericFontFamily.current,
                             style = MaterialTheme.typography.headlineMedium,
                             color = tokens.textPrimary,
                         )
@@ -634,7 +634,7 @@ private fun WeekSeal(score: Int) {
             } else {
                 Text(
                     "80",
-                    fontFamily = NumericFont,
+                    fontFamily = LocalNumericFontFamily.current,
                     color = tokens.textMuted,
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -727,7 +727,7 @@ private fun WeekSparkline(
                     if (index == scores.lastIndex) {
                         Text(
                             score.toString(),
-                            fontFamily = NumericFont,
+                            fontFamily = LocalNumericFontFamily.current,
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.accentText,
                             maxLines = 1,
@@ -735,7 +735,7 @@ private fun WeekSparkline(
                     }
                     Text(
                         weekStart.dayOfMonth.toString(),
-                        fontFamily = NumericFont,
+                        fontFamily = LocalNumericFontFamily.current,
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.textMuted,
                         maxLines = 1,
@@ -780,7 +780,7 @@ private fun GoalRow(
                     )
                     Text(
                         formatGoalValue(goal),
-                        fontFamily = NumericFont,
+                        fontFamily = LocalNumericFontFamily.current,
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.textSecondary,
                     )

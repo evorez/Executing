@@ -53,7 +53,7 @@ import com.executing.app.core.DateLedger
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -141,7 +141,7 @@ fun StatTile(
             }
             Text(
                 value,
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = tokens.textPrimary,
@@ -215,7 +215,7 @@ fun TimeChip(
     ) {
         Text(
             text,
-            fontFamily = NumericFont,
+            fontFamily = LocalNumericFontFamily.current,
             style = MaterialTheme.typography.labelMedium,
             color = tokens.textPrimary,
             maxLines = 1,
@@ -283,7 +283,7 @@ fun DeltaPill(
                 negative -> "▼ $delta"
                 else -> "— 0"
             },
-            fontFamily = NumericFont,
+            fontFamily = LocalNumericFontFamily.current,
             style = MaterialTheme.typography.labelMedium,
             color = color,
         )

@@ -68,12 +68,14 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +88,11 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.executing.app.ui.components.EvoGeometry
+import com.executing.app.core.GlassIntensity
 import com.executing.app.ui.components.evoGeometry
+import com.executing.app.ui.motion.LocalGlassIntensity
+import com.executing.app.ui.motion.LocalHighRefreshRate
+import com.executing.app.ui.motion.LocalNavHaptics
 import com.executing.app.ui.motion.rememberReducedMotion
 import com.executing.app.ui.theme.LocalExecutingTokens
 import kotlinx.coroutines.CoroutineScope
@@ -183,6 +189,9 @@ internal fun MeeTubeBackdropHost(
     val backdrop = remember { MeeTubeBackdrop() }
     val ground = LocalExecutingTokens.current.background
     val groundState = rememberUpdatedState(ground)
+    // NAV-01: "Off" skips backdrop sampling entirely, so the glass costs nothing to draw.
+    val glassIntensity = LocalGlassIntensity.current
+    val glassIntensityState = rememberUpdatedState(glassIntensity)
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -198,7 +207,9 @@ internal fun MeeTubeBackdropHost(
                         // both hand back an empty display list, which must never blank the app.
                         drawContent()
                         val native = drawContext.canvas.nativeCanvas
-                        if (Build.VERSION.SDK_INT >= 31 && native.isHardwareAccelerated) {
+                        if (Build.VERSION.SDK_INT >= 31 && native.isHardwareAccelerated &&
+                            glassIntensityState.value != GlassIntensity.OFF
+                        ) {
                             // Crop the sampling layer to the band the glass actually reads.
                             // Everything outside it would be recorded and never sampled.
                             val region = backdrop.region
@@ -951,7 +962,16 @@ internal fun MeeTubeBottomNavigation(
     val scope = rememberCoroutineScope()
     val controller = remember(density) { NavLensController(scope, density) }
     val frameRate = rememberFrameRateHint()
+    val glassIntensity = LocalGlassIntensity.current
+    val highRefreshRate = LocalHighRefreshRate.current
+    val navHaptics = LocalNavHaptics.current
+    val haptic = LocalHapticFeedback.current
     val count = destinations.size.coerceAtLeast(1)
+    // NAV-01: exactly one commit per completed gesture, and one light tick with it.
+    val commit: (Int) -> Unit = { index ->
+        if (navHaptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onSelect(index)
+    }
     val highlight = selected != null
     val safeSelected = (selected ?: 0).coerceIn(0, count - 1)
     EvoGeometry.flag("evo-nav-state", "param$selected", true)
@@ -959,8 +979,10 @@ internal fun MeeTubeBottomNavigation(
     EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
     // Ask the display for its highest mode only while the lens is moving, then release the hint
     // so the system can drop back to an adaptive rate while the bar is idle.
-    DisposableEffect(controller, frameRate) {
-        controller.onPhaseChanged = { phase -> frameRate.request(phase != LensPhase.Idle) }
+    DisposableEffect(controller, frameRate, highRefreshRate) {
+        controller.onPhaseChanged = { phase ->
+            frameRate.request(highRefreshRate && phase != LensPhase.Idle)
+        }
         onDispose {
             controller.onPhaseChanged = null
             frameRate.request(false)
@@ -1051,6 +1073,7 @@ internal fun MeeTubeBottomNavigation(
                     metrics = metrics,
                     backdrop = backdrop,
                     pillBounds = pillBounds.value,
+                    intensity = glassIntensity,
                 )
             }
 
@@ -1062,6 +1085,7 @@ internal fun MeeTubeBottomNavigation(
                 controller = controller,
                 metrics = metrics,
                 dark = tokens.isDark,
+                glassEnabled = glassIntensity != GlassIntensity.OFF,
                 modifier = Modifier.align(Alignment.TopStart),
             )
 
@@ -1111,12 +1135,12 @@ internal fun MeeTubeBottomNavigation(
                         EvoGeometry.flag("evo-nav-state", "tap", true)
                         EvoGeometry.flag("evo-nav-state", "tap$index", true)
                         controller.tap(metrics, safeSelected, index, reducedMotion)
-                        onSelect(index)
+                        commit(index)
                     },
                     onPress = { x -> controller.press(metrics, x, safeSelected, reducedMotion) },
                     // A tap commits here, in the bar's own gesture handler, on the release. The
                     // tab's click action is kept for accessibility services only.
-                    onTap = { x -> onSelect(controller.indexAt(metrics, x)) },
+                    onTap = { x -> commit(controller.indexAt(metrics, x)) },
                     onDragStart = { x, timeMs ->
                         EvoGeometry.flag("evo-nav-state", "dragStart", true)
                         EvoGeometry.flag("evo-nav-state", "dragTabWidth", tabWidthPx > 0f)
@@ -1139,7 +1163,7 @@ internal fun MeeTubeBottomNavigation(
                                 val currentX = barPaddingPx + tabWidthPx * (safeSelected + 0.5f)
                                 controller.nudge(if (targetX > currentX) 1 else -1, reducedMotion)
                             }
-                            onSelect(target)
+                            commit(target)
                         }
                     },
                     onDragCancel = {
@@ -1164,10 +1188,13 @@ private fun MeeTubePillGlass(
     metrics: LensMetrics,
     backdrop: MeeTubeBackdrop?,
     pillBounds: Rect?,
+    intensity: String,
 ) {
     val density = LocalDensity.current.density
     val darkState = rememberUpdatedState(tokens.isDark)
     val pillBoundsState = rememberUpdatedState(pillBounds)
+    val solidState = rememberUpdatedState(tokens.surface)
+    val glassOffState = rememberUpdatedState(intensity == GlassIntensity.OFF)
     // The blurred backdrop sample only has to be re-recorded when the page behind it changes
     // or the pill is resized; dragging never touches it.
     val cropCache = remember { PillCropCache() }
@@ -1188,8 +1215,10 @@ private fun MeeTubePillGlass(
                         ),
                     )
                 }
-                val effect = if (Build.VERSION.SDK_INT >= 31) {
-                    pillEffect(size.width, size.height, metrics.barRadius, density)
+                val blurScale = if (intensity == GlassIntensity.SUBTLE) 0.45f else 1f
+                val saturation = if (intensity == GlassIntensity.SUBTLE) 1.1f else MeeTubeNavSaturation
+                val effect = if (Build.VERSION.SDK_INT >= 31 && intensity != GlassIntensity.OFF) {
+                    pillEffect(size.width, size.height, metrics.barRadius, density, blurScale, saturation)
                 } else null
                 EvoGeometry.flag("evo-shader", "pill", effect != null)
                 val grain = ShaderBrush(
@@ -1201,16 +1230,27 @@ private fun MeeTubePillGlass(
                     val currentBounds = pillBoundsState.value
                     val hardware = native.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31 && effect != null
                     clipPath(path) {
-                        this@onDrawWithContent.drawPillBackdrop(
-                            backdrop = backdrop,
-                            bounds = currentBounds,
-                            effect = if (hardware) effect else null,
-                            crop = cropLayer,
-                            dark = currentDark,
-                            fallback = !hardware,
-                            cache = cropCache,
-                        )
-                        drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
+                        if (glassOffState.value) {
+                            // No sampling and no blur: a quiet opaque capsule with the same edge.
+                            drawRoundRect(
+                                color = solidState.value,
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                                    metrics.barRadius,
+                                    metrics.barRadius,
+                                ),
+                            )
+                        } else {
+                            this@onDrawWithContent.drawPillBackdrop(
+                                backdrop = backdrop,
+                                bounds = currentBounds,
+                                effect = if (hardware) effect else null,
+                                crop = cropLayer,
+                                dark = currentDark,
+                                fallback = !hardware,
+                                cache = cropCache,
+                            )
+                            drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
+                        }
                     }
                     // The only edge the glass has: a single light hairline, no shadow tint.
                     drawRoundRect(
@@ -1509,16 +1549,18 @@ private fun pillEffect(
     height: Float,
     radius: Float,
     density: Float,
+    blurScale: Float = 1f,
+    saturation: Float = MeeTubeNavSaturation,
 ): androidx.compose.ui.graphics.RenderEffect? = runCatching {
-    val blur = MeeTubeNavBlurDp * density
-    val matrix = ColorMatrix().apply { setSaturation(MeeTubeNavSaturation) }
+    val blur = MeeTubeNavBlurDp * density * blurScale
+    val matrix = ColorMatrix().apply { setSaturation(saturation) }
     val frost = RenderEffect.createBlurEffect(
         blur,
         blur,
         RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix)),
         Shader.TileMode.CLAMP,
     )
-    if (Build.VERSION.SDK_INT < 33 || width <= 0f || height <= 0f) {
+    if (Build.VERSION.SDK_INT < 33 || width <= 0f || height <= 0f || blurScale < 0.99f) {
         frost
     } else {
         runCatching {
@@ -1557,6 +1599,7 @@ private fun MeeTubeLens(
     controller: NavLensController,
     metrics: LensMetrics,
     dark: Boolean,
+    glassEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
@@ -1641,7 +1684,7 @@ private fun MeeTubeLens(
                             // Observe the backdrop's generation: when the page re-records, this draw
                             // is invalidated and the sample below is re-recorded against the new page.
                             val generation = backdrop?.generation ?: -1
-                            if (Build.VERSION.SDK_INT >= 33 && native.isHardwareAccelerated && currentBounds != null) {
+                            if (glassEnabled && Build.VERSION.SDK_INT >= 33 && native.isHardwareAccelerated && currentBounds != null) {
                                 if (sample.needsRecord(
                                         generation = generation,
                                         centerX = current.centerX,

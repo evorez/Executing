@@ -104,7 +104,7 @@ import com.executing.app.ui.components.monthSwipe
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -472,7 +472,7 @@ private fun PlannerDateNavigator(
                             ) {
                                 Text(
                                     day.dayOfMonth.toString(),
-                                    fontFamily = NumericFont,
+                                    fontFamily = LocalNumericFontFamily.current,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (selected) tokens.onAccent else tokens.textPrimary,
                                     maxLines = 1,
@@ -730,7 +730,7 @@ private fun MoodWeekChart(
                         )
                         Text(
                             day.dayOfMonth.toString(),
-                            fontFamily = NumericFont,
+                            fontFamily = LocalNumericFontFamily.current,
                             style = MaterialTheme.typography.labelSmall,
                             color = tokens.textPrimary,
                             maxLines = 1,
@@ -783,7 +783,7 @@ private fun MoodLevelButton(
         Text(level.emoji, style = MaterialTheme.typography.titleLarge, maxLines = 1)
         Text(
             level.score.toString(),
-            fontFamily = NumericFont,
+            fontFamily = LocalNumericFontFamily.current,
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) tokens.accentText else tokens.textPrimary,
             maxLines = 1,
@@ -818,7 +818,7 @@ private fun SleepWaterStrip(
                 )
                 Text(
                     formatHours(note?.sleepHours),
-                    fontFamily = NumericFont,
+                    fontFamily = LocalNumericFontFamily.current,
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.textPrimary,
                 )
@@ -856,7 +856,7 @@ private fun SleepWaterStrip(
                 )
                 Text(
                     "${note?.waterGlasses ?: 0} / ${settings.waterGoal}",
-                    fontFamily = NumericFont,
+                    fontFamily = LocalNumericFontFamily.current,
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.textPrimary,
                 )
@@ -1091,7 +1091,7 @@ private fun TopThreeCard(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${index + 1}.",
-                        fontFamily = NumericFont,
+                        fontFamily = LocalNumericFontFamily.current,
                         style = MaterialTheme.typography.titleMedium,
                         color = tokens.textSecondary,
                         modifier = Modifier.width(28.dp),

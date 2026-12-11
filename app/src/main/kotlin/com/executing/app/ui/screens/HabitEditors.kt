@@ -34,7 +34,7 @@ import com.executing.app.data.HabitLogEntity
 import com.executing.app.ui.components.PillTone
 import com.executing.app.ui.components.SmallAction
 import com.executing.app.ui.theme.EvoTokens
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import java.time.LocalDate
 
 internal data class CellEditorState(
@@ -101,7 +101,7 @@ internal fun ValueCellEditorDialog(
                                     value = if (key == "⌫") value.dropLast(1) else value + key
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            ) { Text(key, fontFamily = NumericFont) }
+                            ) { Text(key, fontFamily = LocalNumericFontFamily.current) }
                         }
                     }
                     Spacer(Modifier.height(4.dp))

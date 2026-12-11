@@ -163,4 +163,16 @@ class HomeMetricsTest {
         assertEquals(HomeWidgets.SCORE, HomeWidgets.decodeOrder(restored.settings.uiSettings!!.homeWidgetOrder).first())
         assertTrue(HomeWidgets.HEATMAP in HomeWidgets.decodeHidden(restored.settings.uiSettings!!.homeHiddenWidgets))
     }
+
+    @Test
+    fun homeWidgetOrderMovesOneSlotAndClamps() {
+        val order = HomeWidgets.DEFAULT_ORDER
+        val moved = HomeWidgets.moved(order, 0, 2)
+        assertEquals(order[2], moved[2])
+        assertEquals(order.size, moved.size)
+        assertEquals(moved.toSet(), order.toSet())
+        // Out-of-range targets clamp instead of throwing.
+        assertEquals(order, HomeWidgets.moved(order, 0, 0))
+        assertEquals(order.size, HomeWidgets.moved(order, 3, 99).size)
+    }
 }

@@ -53,7 +53,7 @@ import com.executing.app.ui.motion.pressScale
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.theme.LocalLedgerPalette
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.delay
@@ -292,7 +292,7 @@ fun StatBadge(label: String, value: String, tone: PillTone, modifier: Modifier =
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 value,
-                fontFamily = NumericFont,
+                fontFamily = LocalNumericFontFamily.current,
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.textPrimary,
                 maxLines = 1,

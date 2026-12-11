@@ -14,8 +14,8 @@ android {
         applicationId = "com.executing.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "2.0-r13"
+        versionCode = 20
+        versionName = "2.0-r14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

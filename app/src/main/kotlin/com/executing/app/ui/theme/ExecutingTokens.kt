@@ -29,6 +29,12 @@ data class SpacingTokens(
 )
 
 @Immutable
+data class ElevationTokens(
+    val hairline: Dp = 1.dp,
+    val pressedOverlay: Float = 0.08f,
+)
+
+@Immutable
 data class MotionTokens(
     val fastMillis: Int = 120,
     val standardMillis: Int = 220,
@@ -59,6 +65,7 @@ data class ExecutingTokens(
     val radii: RadiusTokens = RadiusTokens(),
     val spacing: SpacingTokens = SpacingTokens(),
     val motion: MotionTokens = MotionTokens(),
+    val elevation: ElevationTokens = ElevationTokens(),
     val fontScale: Float,
 )
 
@@ -97,7 +104,9 @@ fun resolveExecutingTokens(
     val accentText = when {
         evorezDark -> EvoTokens.AccentText
         paper -> EvoTokens.AccentFill.darkenedForContrast(background)
-        else -> accent
+        // Legacy dark themes keep their saved accent; the text tone is lifted until it clears
+        // 4.5:1 on that theme's background (ACCESS-01).
+        else -> accent.readableOn(background)
     }
     val surface = when {
         evorezDark -> EvoTokens.Surface
@@ -119,12 +128,12 @@ fun resolveExecutingTokens(
         theme = settings.theme,
         accent = accent,
         accentText = accentText,
+        // ACCESS-01: pick the label colour by measured contrast, not a luminance guess, so
+        // mid-tone accents (Evorez Red on black) still clear 4.5:1.
         onAccent = if (evorezDark) {
             Color.White
-        } else if (accent.luminance() > 0.18f) {
-            Color(0xFF04110B)
         } else {
-            Color.White
+            onAccentTextFor(accent)
         },
         background = background,
         surface = surface,
@@ -163,6 +172,36 @@ private fun Color.lightenedForContrast(background: Color): Color {
 }
 
 /** Preserve the chosen hue while making accent icons/text readable on light surfaces. */
+private fun contrastRatio(first: Color, second: Color): Float {
+    val a = first.luminance()
+    val b = second.luminance()
+    return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+}
+
+/** White or near-black, whichever reads better on [accent]. */
+internal fun onAccentTextFor(accent: Color): Color {
+    val darkText = Color(0xFF04110B)
+    return if (contrastRatio(Color.White, accent) >= contrastRatio(darkText, accent)) {
+        Color.White
+    } else {
+        darkText
+    }
+}
+
+private fun Color.readableOn(background: Color): Color {
+    var candidate = this
+    repeat(24) {
+        if (contrastRatio(candidate, background) >= 4.5f) return candidate
+        candidate = Color(
+            red = candidate.red + (1f - candidate.red) * 0.16f,
+            green = candidate.green + (1f - candidate.green) * 0.16f,
+            blue = candidate.blue + (1f - candidate.blue) * 0.16f,
+            alpha = candidate.alpha,
+        )
+    }
+    return Color.White
+}
+
 private fun Color.darkenedForContrast(background: Color): Color {
     var candidate = this
     repeat(32) {

@@ -46,7 +46,7 @@ import com.executing.app.core.DateLedger
 
 import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.LocalExecutingTokens
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle as JavaTextStyle
@@ -131,7 +131,7 @@ fun MonthPickerPopover(
                     year.toString(),
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
-                    fontFamily = NumericFont,
+                    fontFamily = LocalNumericFontFamily.current,
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.textPrimary,
                 )
@@ -278,7 +278,7 @@ fun WeekStrip(
                     ) {
                         Text(
                             day.dayOfMonth.toString(),
-                            fontFamily = NumericFont,
+                            fontFamily = LocalNumericFontFamily.current,
                             style = MaterialTheme.typography.labelMedium,
                             color = if (selected) tokens.accentText else tokens.textPrimary,
                         )

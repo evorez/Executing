@@ -58,6 +58,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,14 +74,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.HabitCellMode
+import com.executing.app.core.HomeMetrics
+import com.executing.app.core.HomeWidgets
 import com.executing.app.core.HabitStats
 import com.executing.app.core.HabitStatus
+import com.executing.app.core.TaskSlot
 import com.executing.app.core.HabitValueMath
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
@@ -90,6 +96,8 @@ import com.executing.app.core.evorezGreetingSubtitle
 import com.executing.app.core.habitDayDelta
 import com.executing.app.core.habitDayProgress
 import com.executing.app.data.AppContainer
+import com.executing.app.data.DailyTaskEntity
+import com.executing.app.data.DailyTimeBlockEntity
 import com.executing.app.data.HabitEntity
 import com.executing.app.data.HabitLogEntity
 import com.executing.app.data.Settings
@@ -107,7 +115,7 @@ import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalExecutingTokens
 import com.executing.app.ui.motion.rememberReducedMotion
-import com.executing.app.ui.theme.NumericFont
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -247,6 +255,23 @@ fun HomeScreen(
         }
     }
 
+    // HOME-01: the dashboard order and visibility are the user's, stored as stable widget keys.
+    val widgetOrder = remember(uiSettings.homeWidgetOrder) { HomeWidgets.decodeOrder(uiSettings.homeWidgetOrder) }
+    val hiddenWidgets = remember(uiSettings.homeHiddenWidgets) { HomeWidgets.decodeHidden(uiSettings.homeHiddenWidgets) }
+    val tasksState = remember(epochDay) { dao.observeTasks(epochDay) }.collectAsLoadState()
+    val blocksState = remember(epochDay) { dao.observeTimeBlocks(epochDay) }.collectAsLoadState()
+    val isoWeekNow = remember(today) { DateLedger.isoWeek(today) }
+    val reviewState = remember(isoWeekNow) {
+        dao.observeWeeklyReview(isoWeekNow.first, isoWeekNow.second)
+    }.collectAsLoadState()
+    val notesState = remember(historyStart, epochDay) {
+        dao.observeNotesInRange(historyStart, epochDay)
+    }.collectAsLoadState()
+    val tasks = tasksState.readyState()?.value ?: emptyList()
+    val blocks = blocksState.readyState()?.value ?: emptyList()
+    val review = reviewState.readyState()?.value
+    val notes = notesState.readyState()?.value ?: emptyList()
+
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -258,65 +283,206 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(EvoTokens.SectionGap),
     ) {
-        item(key = "home-greeting") {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
-                    .evoGeometry("home-greeting"),
-            ) {
-                Text(
-                    text = "${evorezGreeting(now.hour)}.",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = tokens.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${evorezGreetingSubtitle(now.hour)}  ·  ${DateLedger.formatDate(today)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (startHerePending && habits.isEmpty()) {
-            item(key = "home-start-here") {
-                EvoCard(modifier = Modifier.evoGeometry("home-start-here")) {
-                    Column(Modifier.fillMaxWidth()) {
+        widgetOrder.forEach { widget ->
+            if (widget in hiddenWidgets) return@forEach
+            when (widget) {
+                HomeWidgets.GREETING -> item(key = "home-greeting") {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp)
+                            .evoGeometry("home-greeting"),
+                    ) {
                         Text(
-                            "Start here",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "${evorezGreeting(now.hour)}.",
+                            style = MaterialTheme.typography.headlineSmall,
                             color = tokens.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(EvoTokens.Space8))
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            "Load the Discipline Template or add one habit to begin your ledger.",
+                            text = "${evorezGreetingSubtitle(now.hour)}  ·  ${DateLedger.formatDate(today)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = tokens.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(EvoTokens.Space12))
-                        Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space12)) {
-                            EvoButton(
-                                text = "Discipline Template",
-                                onClick = {
-                                    scope.launch { container.repository.seedFullDisciplineTemplate() }
-                                },
-                                primary = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .evoGeometry("home-start-template"),
-                            )
-                            EvoButton(
-                                text = "Add Habit",
+                    }
+                }
+                HomeWidgets.SCORE -> item(key = "home-today-progress") {
+                    EvoCard {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            ProgressRing(
+                                progress = todayProgress.fraction,
+                                diameter = EvoTokens.ProgressRingDiameter,
+                                strokeWidth = 8.dp,
+                            ) {
+                                Text(
+                                    "${todayProgress.percent}%",
+                                    fontFamily = LocalNumericFontFamily.current,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = tokens.textPrimary,
+                                )
+                            }
+                            Spacer(Modifier.size(16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${todayProgress.done} / ${todayProgress.active}",
+                                    fontFamily = LocalNumericFontFamily.current,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = tokens.textPrimary,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    if (todayProgress.active == 0) "No habits active today" else "habits completed today",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.textSecondary,
+                                )
+                                if (delta != null) {
+                                    Spacer(Modifier.height(8.dp))
+                                    DeltaPill(delta = delta)
+                                }
+                            }
+                        }
+                    }
+                }
+                HomeWidgets.STREAK -> item(key = "home-stat-tiles") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+                        StatTile(
+                            value = "$streak",
+                            caption = "Day Streak",
+                            icon = LucideIcons.Flame,
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            value = "$monthCompletion%",
+                            caption = "This Month %",
+                            icon = LucideIcons.CalendarCheck,
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            value = "${goals.size}",
+                            caption = "Goals",
+                            icon = LucideIcons.Target,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(role = Role.Button, onClick = onOpenReview),
+                        )
+                    }
+                }
+                HomeWidgets.NOW_NEXT -> item(key = "home-next-up") {
+                    NextUpCard(
+                        habits = activeToday,
+                        logs = logs,
+                        blocks = blocks,
+                        epochDay = epochDay,
+                        onCheck = { habit -> onHabitCheck(habit) },
+                        onOpenPlan = onOpenToday,
+                    )
+                }
+                HomeWidgets.TOP3 -> item(key = "home-top-three") {
+                    TopThreeWidget(
+                        tasks = tasks,
+                        onToggle = { task -> scope.launch { container.repository.toggleTask(task) } },
+                        onOpenPlan = onOpenToday,
+                    )
+                }
+                HomeWidgets.WEEK_FOCUS -> item(key = "home-week-focus") {
+                    WeekFocusCard(
+                        focus = review?.nextWeekFocus.orEmpty(),
+                        onOpenReview = onOpenReview,
+                    )
+                }
+                HomeWidgets.WEEK_RINGS -> item(key = "home-week-rings") {
+                    WeekRingsCard(habits = habits, logs = logs, today = today)
+                }
+                HomeWidgets.QUICK_LOGS -> item(key = "home-quick-actions") {
+                    Column(Modifier.fillMaxWidth()) {
+                        SectionTitle("Quick Actions")
+                        Spacer(Modifier.height(EvoTokens.Space8))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
+                            QuickAction(
+                                label = "Add habit",
+                                icon = LucideIcons.Plus,
                                 onClick = { showAddHabit = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .evoGeometry("home-start-add-habit"),
+                                modifier = Modifier.weight(1f),
+                            )
+                            QuickAction(
+                                label = "Insights",
+                                icon = LucideIcons.ChartNoAxesColumnIncreasing,
+                                onClick = onOpenReview,
+                                modifier = Modifier.weight(1f),
+                            )
+                            QuickAction(
+                                label = "Plan day",
+                                icon = LucideIcons.CalendarDays,
+                                onClick = onOpenToday,
+                                modifier = Modifier.weight(1f),
                             )
                         }
+                    }
+                }
+                HomeWidgets.HEATMAP -> item(key = "home-heatmap") {
+                    HomeHeatmapCard(habits = habits, logs = logs, today = today)
+                }
+                HomeWidgets.INSIGHTS -> item(key = "home-insights") {
+                    HomeInsightsCard(
+                        habits = habits,
+                        logs = logs,
+                        notes = notes,
+                        today = today,
+                        waterGoal = settings.waterGoal,
+                    )
+                }
+                HomeWidgets.INTENTION -> item(key = "home-intention") {
+                    IntentionCard(
+                        intentionDay = settings.dailyIntentionDay,
+                        intentionText = settings.dailyIntentionText,
+                        epochDay = epochDay,
+                        onSave = { text ->
+                            scope.launch { container.settings.setDailyIntention(epochDay, text) }
+                        },
+                    )
+                }
+            }
+        }
+        val showStartHere = startHerePending && habits.isEmpty()
+        if (showStartHere) item(key = "home-start-here") {
+            EvoCard(modifier = Modifier.evoGeometry("home-start-here")) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        "Start here",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = tokens.textPrimary,
+                    )
+                    Spacer(Modifier.height(EvoTokens.Space8))
+                    Text(
+                        "Load the Discipline Template or add one habit to begin your ledger.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.textSecondary,
+                    )
+                    Spacer(Modifier.height(EvoTokens.Space12))
+                    Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space12)) {
+                        EvoButton(
+                            text = "Discipline Template",
+                            onClick = {
+                                scope.launch { container.repository.seedFullDisciplineTemplate() }
+                            },
+                            primary = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .evoGeometry("home-start-template"),
+                        )
+                        EvoButton(
+                            text = "Add Habit",
+                            onClick = { showAddHabit = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .evoGeometry("home-start-add-habit"),
+                        )
                     }
                 }
             }
@@ -324,70 +490,6 @@ fun HomeScreen(
         item(key = "home-hero") {
             EvorezMountainHero(collapse = heroCollapse)
         }
-        item(key = "home-today-progress") {
-            EvoCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRing(
-                        progress = todayProgress.fraction,
-                        diameter = EvoTokens.ProgressRingDiameter,
-                        strokeWidth = 8.dp,
-                    ) {
-                        Text(
-                            "${todayProgress.percent}%",
-                            fontFamily = NumericFont,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.textPrimary,
-                        )
-                    }
-                    Spacer(Modifier.size(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "${todayProgress.done} / ${todayProgress.active}",
-                            fontFamily = NumericFont,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = tokens.textPrimary,
-                            maxLines = 1,
-                        )
-                        Text(
-                            if (todayProgress.active == 0) "No habits active today" else "habits completed today",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = tokens.textSecondary,
-                        )
-                        if (delta != null) {
-                            Spacer(Modifier.height(8.dp))
-                            DeltaPill(delta = delta)
-                        }
-                    }
-                }
-            }
-        }
-        item(key = "home-stat-tiles") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
-                StatTile(
-                    value = "$streak",
-                    caption = "Day Streak",
-                    icon = LucideIcons.Flame,
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    value = "$monthCompletion%",
-                    caption = "This Month %",
-                    icon = LucideIcons.CalendarCheck,
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    value = "${goals.size}",
-                    caption = "Goals",
-                    icon = LucideIcons.Target,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button, onClick = onOpenReview),
-                )
-            }
-        }
-        val showStartHere = startHerePending && habits.isEmpty()
         if (!showStartHere) item(key = "home-habits-title") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle("Today's habits", modifier = Modifier.weight(1f))
@@ -453,32 +555,6 @@ fun HomeScreen(
                 }
             }
         }
-        item(key = "home-quick-actions") {
-            Column(Modifier.fillMaxWidth()) {
-                SectionTitle("Quick Actions")
-                Spacer(Modifier.height(EvoTokens.Space8))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
-                    QuickAction(
-                        label = "Add habit",
-                        icon = LucideIcons.Plus,
-                        onClick = { showAddHabit = true },
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickAction(
-                        label = "Insights",
-                        icon = LucideIcons.ChartNoAxesColumnIncreasing,
-                        onClick = onOpenReview,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickAction(
-                        label = "Plan day",
-                        icon = LucideIcons.CalendarDays,
-                        onClick = onOpenToday,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
         item(key = "home-mood") {
             MoodEmojiRow(
                 scale = settings.moodScale,
@@ -540,6 +616,327 @@ fun HomeScreen(
                 editMantra = false
             },
         )
+    }
+}
+
+/** HOME-01: the one thing to do next, derived from live data rather than a fixed slot. */
+@Composable
+private fun NextUpCard(
+    habits: List<HabitEntity>,
+    logs: List<HabitLogEntity>,
+    blocks: List<DailyTimeBlockEntity>,
+    epochDay: Long,
+    onCheck: (HabitEntity) -> Unit,
+    onOpenPlan: () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    val doneIds = logs.asSequence()
+        .filter { it.epochDay == epochDay && it.status == HabitStatus.DONE }
+        .map { it.habitId }
+        .toSet()
+    val nextHabit = habits.firstOrNull { it.id !in doneIds }
+    val nextBlock = blocks.firstOrNull { !it.isCompleted }
+    EvoCard(modifier = Modifier.fillMaxWidth().evoGeometry("home-next-up-card")) {
+        when {
+            nextHabit != null -> {
+                Text("NEXT UP", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    nextHabit.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.textPrimary,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "One tap closes the loop; the card advances on its own.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
+                Spacer(Modifier.height(12.dp))
+                EvoButton(
+                    text = "Mark done",
+                    onClick = { onCheck(nextHabit) },
+                    primary = true,
+                    modifier = Modifier.fillMaxWidth().evoGeometry("home-next-up-check"),
+                )
+            }
+            nextBlock != null -> {
+                Text("NEXT BLOCK", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${nextBlock.startTime}–${nextBlock.endTime}",
+                    fontFamily = LocalNumericFontFamily.current,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.accentText,
+                )
+                Text(
+                    nextBlock.title.ifBlank { "Untitled block" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.textPrimary,
+                )
+                TextButton(onClick = onOpenPlan) { Text("Open plan") }
+            }
+            else -> {
+                Text("ALL CLEAR", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Nothing is waiting on you.",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.textPrimary,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Plan tomorrow, or take the win and rest.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                )
+                TextButton(onClick = onOpenPlan) { Text("Open plan") }
+            }
+        }
+    }
+}
+
+/** HOME-01: today's top three, checkable straight from the dashboard. */
+@Composable
+private fun TopThreeWidget(
+    tasks: List<DailyTaskEntity>,
+    onToggle: (DailyTaskEntity) -> Unit,
+    onOpenPlan: () -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    val top = tasks.filter { it.slotType in TaskSlot.TOP3 && it.title.isNotBlank() }
+    EvoCard(modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("Top 3", modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenPlan) { Text("Plan", color = tokens.accentText) }
+        }
+        if (top.isEmpty()) {
+            Text(
+                "Name the three tasks that would make today count.",
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+            )
+        } else {
+            top.forEach { task ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Checkbox) { onToggle(task) }
+                        .heightIn(min = 44.dp)
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (task.isCompleted) LucideIcons.CircleCheck else LucideIcons.Circle,
+                        contentDescription = null,
+                        tint = if (task.isCompleted) tokens.success else tokens.textMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        task.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (task.isCompleted) tokens.textMuted else tokens.textPrimary,
+                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** HOME-01: the one-line weekly focus from the weekly review, surfaced where it is used. */
+@Composable
+private fun WeekFocusCard(focus: String, onOpenReview: () -> Unit) {
+    val tokens = LocalExecutingTokens.current
+    EvoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("WEEKLY FOCUS", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            focus.ifBlank { "Set one line to steer the week." },
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.textPrimary,
+        )
+        TextButton(onClick = onOpenReview) { Text("Open weekly review") }
+    }
+}
+
+/** HOME-01: seven small rings, one per day, so the week reads at a glance. */
+@Composable
+private fun WeekRingsCard(habits: List<HabitEntity>, logs: List<HabitLogEntity>, today: LocalDate) {
+    val tokens = LocalExecutingTokens.current
+    val days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
+    val values = remember(habits, logs, days) {
+        days.map { HomeMetrics.completionForDay(habits, logs, it.toEpochDay()) }
+    }
+    EvoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("SEVEN DAYS", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space8),
+        ) {
+            days.forEachIndexed { index, day ->
+                Column(
+                    Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ProgressRing(
+                        progress = values[index],
+                        diameter = 34.dp,
+                        strokeWidth = 4.dp,
+                    ) {
+                        Text(
+                            "${(values[index] * 100f).roundToInt()}",
+                            fontFamily = LocalNumericFontFamily.current,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.textSecondary,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        day.dayOfWeek.name.take(1),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.textMuted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** HOME-01: 12 weeks x 7 days, one cell per day, opacity by completion. */
+@Composable
+private fun HomeHeatmapCard(habits: List<HabitEntity>, logs: List<HabitLogEntity>, today: LocalDate) {
+    val tokens = LocalExecutingTokens.current
+    val weeks = 12
+    val daysPerWeek = 7
+    val start = remember(today) { today.minusDays((weeks * daysPerWeek - 1).toLong()) }
+    val values = remember(habits, logs, start) {
+        (0 until weeks * daysPerWeek).map { offset ->
+            HomeMetrics.completionForDay(habits, logs, start.plusDays(offset.toLong()).toEpochDay())
+        }
+    }
+    EvoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("12-WEEK HEATMAP", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+        Spacer(Modifier.height(10.dp))
+        Canvas(Modifier.fillMaxWidth().height(58.dp)) {
+            val gap = 2.dp.toPx()
+            val cell = ((size.width - gap * (weeks - 1)) / weeks)
+                .coerceAtMost((size.height - gap * (daysPerWeek - 1)) / daysPerWeek)
+            val gridWidth = cell * weeks + gap * (weeks - 1)
+            val left = ((size.width - gridWidth) / 2f).coerceAtLeast(0f)
+            values.forEachIndexed { index, value ->
+                val week = index / daysPerWeek
+                val day = index % daysPerWeek
+                val colour = if (value <= 0.001f) {
+                    tokens.hairline
+                } else {
+                    tokens.accent.copy(alpha = 0.25f + 0.75f * value.coerceIn(0f, 1f))
+                }
+                drawRoundRect(
+                    color = colour,
+                    topLeft = Offset(left + week * (cell + gap), day * (cell + gap)),
+                    size = Size(cell, cell),
+                    cornerRadius = CornerRadius(cell * 0.28f, cell * 0.28f),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                DateLedger.formatDate(start),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.textMuted,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                DateLedger.formatDate(today),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.textMuted,
+            )
+        }
+    }
+}
+
+/** HOME-01: local observations only - what happened, never advice. */
+@Composable
+private fun HomeInsightsCard(
+    habits: List<HabitEntity>,
+    logs: List<HabitLogEntity>,
+    notes: List<com.executing.app.data.DailyNoteEntity>,
+    today: LocalDate,
+    waterGoal: Int,
+) {
+    val tokens = LocalExecutingTokens.current
+    val observations = remember(habits, logs, notes, today, waterGoal) {
+        HomeMetrics.observations(habits, logs, notes, today, waterGoal)
+    }
+    EvoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("OBSERVATIONS", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+        Spacer(Modifier.height(6.dp))
+        if (observations.isEmpty()) {
+            Text(
+                "Fourteen recorded days unlock local observations. Nothing leaves this device.",
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.textSecondary,
+            )
+        } else {
+            observations.forEach { line ->
+                Text(
+                    "· $line",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.textSecondary,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/** HOME-01: one line of intent for today, saved locally like every other setting. */
+@Composable
+private fun IntentionCard(
+    intentionDay: Long,
+    intentionText: String,
+    epochDay: Long,
+    onSave: (String) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable(intentionText) { mutableStateOf(intentionText) }
+    val current = if (intentionDay == epochDay) intentionText.trim() else ""
+    EvoCard(modifier = Modifier.fillMaxWidth()) {
+        Text("TODAY'S INTENTION", style = MaterialTheme.typography.labelMedium, color = tokens.textMuted)
+        Spacer(Modifier.height(4.dp))
+        if (!editing) {
+            Text(
+                current.ifBlank { "One line about the day you intend to have." },
+                style = MaterialTheme.typography.titleMedium,
+                color = if (current.isBlank()) tokens.textSecondary else tokens.textPrimary,
+            )
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = { draft = current; editing = true }) {
+                Text(if (current.isBlank()) "Set intention" else "Edit", color = tokens.accentText)
+            }
+        } else {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it.take(120) },
+                label = { Text("Intention") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { editing = false }) { Text("Cancel") }
+                TextButton(onClick = {
+                    onSave(draft.trim())
+                    editing = false
+                }) { Text("Save", color = tokens.accentText) }
+            }
+        }
     }
 }
 
@@ -663,7 +1060,7 @@ private fun TodayHabitCard(
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = if (valueHabit) NumericFont else null,
+                    fontFamily = if (valueHabit) LocalNumericFontFamily.current else null,
                     color = if (done || missed) tokens.textMuted else tokens.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -744,7 +1141,7 @@ private fun QuickIncrementButton(onClick: () -> Unit) {
     ) {
         Text(
             "+1",
-            fontFamily = NumericFont,
+            fontFamily = LocalNumericFontFamily.current,
             style = MaterialTheme.typography.titleSmall,
             color = tokens.accentText,
             maxLines = 1,

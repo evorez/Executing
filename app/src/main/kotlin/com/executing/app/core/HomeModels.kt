@@ -68,6 +68,18 @@ object HomeWidgets {
         val known = order.filter { it in DEFAULT_ORDER }.distinct()
         return known + DEFAULT_ORDER.filterNot { it in known }
     }
+
+    /** Move one widget, clamped to the list. Order is the only thing Home & Layout changes. */
+    fun moved(order: List<String>, from: Int, to: Int): List<String> {
+        val normalized = normalize(order)
+        if (from !in normalized.indices) return normalized
+        val target = to.coerceIn(0, normalized.lastIndex)
+        if (from == target) return normalized
+        val result = normalized.toMutableList()
+        val item = result.removeAt(from)
+        result.add(target, item)
+        return result
+    }
 }
 
 data class DailyExecution(

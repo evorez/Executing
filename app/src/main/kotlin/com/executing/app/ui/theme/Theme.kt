@@ -24,6 +24,10 @@ import com.executing.app.core.AppTextSize
 import com.executing.app.core.ThemeMode
 import com.executing.app.core.UiSettings
 import com.executing.app.core.UiTheme
+import com.executing.app.ui.motion.LocalGlassIntensity
+import com.executing.app.ui.motion.LocalHighRefreshRate
+import com.executing.app.ui.motion.LocalNavHaptics
+import com.executing.app.ui.motion.LocalReduceMotion
 
 data class LedgerPalette(
     val background: Color,
@@ -81,16 +85,58 @@ private val SpaceGrotesk = FontFamily(
     Font(R.font.space_grotesk_variable, FontWeight.SemiBold),
     Font(R.font.space_grotesk_variable, FontWeight.Bold),
 )
-// Two families only: Space Grotesk carries headings and numbers, Inter carries body and labels.
+// FONT-01: five shipped styles. Every family is bundled under the SIL Open Font License 1.1;
+// licences live in assets/licenses and no font is fetched at runtime.
+private val PatrickHand = FontFamily(
+    Font(R.font.patrick_hand, FontWeight.Normal),
+)
+private val SourceSerif = FontFamily(
+    Font(R.font.source_serif4_variable, FontWeight.Normal),
+    Font(R.font.source_serif4_variable, FontWeight.Medium),
+    Font(R.font.source_serif4_variable, FontWeight.SemiBold),
+    Font(R.font.source_serif4_variable, FontWeight.Bold),
+)
+private val IBMPlexMono = FontFamily(
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_mono_bold, FontWeight.Bold),
+)
+private val Manrope = FontFamily(
+    Font(R.font.manrope_variable, FontWeight.Normal),
+    Font(R.font.manrope_variable, FontWeight.Medium),
+    Font(R.font.manrope_variable, FontWeight.SemiBold),
+    Font(R.font.manrope_variable, FontWeight.Bold),
+)
+
+// Modern is the default: Space Grotesk carries headings and numbers, Inter carries body and labels.
 val BodyFont: FontFamily get() = Inter
 val DisplayFont: FontFamily get() = SpaceGrotesk
-val NumericFont: FontFamily get() = SpaceGrotesk
+internal val DefaultNumericFont: FontFamily = SpaceGrotesk
 
-@Suppress("UNUSED_PARAMETER")
-private fun bodyFamily(fontStyle: String): FontFamily = Inter
+/** Numbers follow the selected style's display family so stats stay part of the typography. */
+val LocalNumericFontFamily = staticCompositionLocalOf<FontFamily> { DefaultNumericFont }
 
-@Suppress("UNUSED_PARAMETER")
-private fun displayFamily(fontStyle: String): FontFamily = SpaceGrotesk
+internal fun bodyFamily(fontStyle: String): FontFamily = when (AppFontStyle.normalize(fontStyle)) {
+    AppFontStyle.TERMINAL -> IBMPlexMono
+    AppFontStyle.NEO -> Manrope
+    else -> Inter
+}
+
+internal fun displayFamily(fontStyle: String): FontFamily = when (AppFontStyle.normalize(fontStyle)) {
+    AppFontStyle.NOTEBOOK -> PatrickHand
+    AppFontStyle.EDITORIAL -> SourceSerif
+    AppFontStyle.TERMINAL -> IBMPlexMono
+    AppFontStyle.NEO -> Manrope
+    else -> SpaceGrotesk
+}
+
+/** Handwritten numerals hurt stat legibility, so Notebook keeps Space Grotesk digits. */
+internal fun numericFamily(fontStyle: String): FontFamily = when (AppFontStyle.normalize(fontStyle)) {
+    AppFontStyle.EDITORIAL -> SourceSerif
+    AppFontStyle.TERMINAL -> IBMPlexMono
+    AppFontStyle.NEO -> Manrope
+    else -> SpaceGrotesk
+}
 
 private fun style(
     family: FontFamily,
@@ -109,11 +155,16 @@ private fun TextStyle.scale(factor: Float): TextStyle = copy(
     lineHeight = if (lineHeight.isSp) lineHeight * factor else lineHeight,
 )
 
-private fun buildTypography(display: FontFamily, body: FontFamily, factor: Float): Typography {
+private fun buildTypography(
+    display: FontFamily,
+    body: FontFamily,
+    numeric: FontFamily,
+    factor: Float,
+): Typography {
     val base = Typography(
         // L6: geometric Display 28 Bold / Title 20 SemiBold / Section 16 SemiBold.
         displaySmall = style(display, FontWeight.Bold, EvoTokens.DisplaySize, EvoTokens.DisplayLineHeight),
-        headlineMedium = style(NumericFont, FontWeight.Bold, EvoTokens.StatSize, EvoTokens.StatLineHeight),
+        headlineMedium = style(numeric, FontWeight.Bold, EvoTokens.StatSize, EvoTokens.StatLineHeight),
         headlineSmall = style(display, FontWeight.Bold, EvoTokens.DisplaySize, EvoTokens.DisplayLineHeight),
         titleLarge = style(display, FontWeight.SemiBold, EvoTokens.TitleSize, EvoTokens.TitleLineHeight),
         titleMedium = style(display, FontWeight.SemiBold, EvoTokens.SectionSize, EvoTokens.SectionLineHeight),
@@ -143,7 +194,7 @@ private fun buildTypography(display: FontFamily, body: FontFamily, factor: Float
     )
 }
 
-val LedgerTypography = buildTypography(SpaceGrotesk, Inter, 1f)
+val LedgerTypography = buildTypography(SpaceGrotesk, Inter, DefaultNumericFont, 1f)
 
 @Composable
 fun ExecutingTheme(
@@ -194,14 +245,20 @@ fun ExecutingTheme(
     }
     val body = bodyFamily(uiSettings.fontFamily)
     val display = displayFamily(uiSettings.fontFamily)
+    val numeric = numericFamily(uiSettings.fontFamily)
     val typography = remember(uiSettings.fontFamily, uiSettings.fontScale) {
-        buildTypography(display, body, AppTextSize.clampScale(uiSettings.fontScale))
+        buildTypography(display, body, numeric, AppTextSize.clampScale(uiSettings.fontScale))
     }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalLedgerPalette provides palette,
         LocalExecutingTokens provides tokens,
         LocalAppFontFamily provides body,
         LocalDisplayFontFamily provides display,
+        LocalNumericFontFamily provides numeric,
+        LocalReduceMotion provides uiSettings.reduceMotion,
+        LocalHighRefreshRate provides uiSettings.highRefreshRate,
+        LocalGlassIntensity provides uiSettings.glassIntensity,
+        LocalNavHaptics provides uiSettings.navHaptics,
     ) {
         val view = LocalView.current
         if (!view.isInEditMode) {

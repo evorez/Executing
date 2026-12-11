@@ -11,6 +11,8 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +22,7 @@ import com.executing.app.ui.components.Chip
 import com.executing.app.ui.components.EvoSheetDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,13 +40,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.executing.app.core.AccentPresets
+import com.executing.app.core.AppFontStyle
 import com.executing.app.core.AppTextSize
 import com.executing.app.core.LocalDiagnostics
+import com.executing.app.core.GlassIntensity
+import com.executing.app.core.HomeWidgets
 import com.executing.app.core.MoodLabels
 import com.executing.app.core.MoodScale
 import com.executing.app.core.TimeLedger
@@ -63,6 +75,7 @@ import com.executing.app.ui.icons.LucideIcons
 import com.executing.app.ui.theme.EvoTokens
 import com.executing.app.ui.theme.LocalAppFontFamily
 import com.executing.app.ui.theme.LocalExecutingTokens
+import com.executing.app.ui.theme.LocalNumericFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,8 +84,10 @@ import java.util.Locale
 internal enum class SettingsPage(val title: String) {
     ROOT("Settings"),
     APPEARANCE("Appearance & Themes"),
+    FONT_STUDIO("Font Studio"),
     TEXT("Text size"),
     LAYOUT("Home & Layout"),
+    NAVIGATION("Navigation & Effects"),
     TRACKER("Tracker defaults"),
     REMINDERS("Local reminders"),
     PRIVACY("Privacy & Security"),
@@ -196,6 +211,8 @@ fun SettingsPanel(
                     onSelect = { theme -> updateUi { it.copy(theme = theme) } },
                 )
                 Spacer(Modifier.height(16.dp))
+                AccentPicker(ui = ui, onUpdate = { next -> updateUi { next } })
+                Spacer(Modifier.height(16.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(EvoTokens.ControlRadius),
@@ -218,6 +235,12 @@ fun SettingsPanel(
                     }
                 }
             }
+            SettingsPage.FONT_STUDIO -> SettingsDetailCard {
+                FontStudioContent(
+                    ui = ui,
+                    onUpdate = { next -> updateUi { next } },
+                )
+            }
             SettingsPage.TEXT -> SettingsDetailCard {
                 TextSizeControl(
                     scale = ui.fontScale,
@@ -231,11 +254,23 @@ fun SettingsPanel(
                     checked = settings.spreadMode,
                     onCheckedChange = { scope.launch { container.settings.setSpreadMode(it) } },
                 )
+                Spacer(Modifier.height(16.dp))
+                HomeLayoutContent(
+                    ui = ui,
+                    onUpdate = { next -> updateUi { next } },
+                )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Floating navigation stays enabled on every main screen, including Settings. System Back always returns Home first.",
+                    "The habit list, mood row and mantra stay on Home so the core loop is never hidden. " +
+                        "Floating navigation stays enabled on every main screen, including Settings.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textMuted,
+                )
+            }
+            SettingsPage.NAVIGATION -> SettingsDetailCard {
+                NavigationEffectsContent(
+                    ui = ui,
+                    onUpdate = { next -> updateUi { next } },
                 )
             }
             SettingsPage.TRACKER -> SettingsDetailCard {
@@ -356,8 +391,15 @@ private fun SettingsRoot(
         SettingsRowDivider()
         SettingsNavigationRow(
             icon = LucideIcons.Type,
+            title = "Font Studio",
+            subtitle = "${AppFontStyle.shortLabel(ui.fontFamily)} · 5 bundled families",
+            onClick = { onOpen(SettingsPage.FONT_STUDIO) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.Text,
             title = "Text size",
-            subtitle = "${AppTextSize.percent(ui.fontScale)}% · Modern",
+            subtitle = "${AppTextSize.percent(ui.fontScale)}% · ${AppFontStyle.shortLabel(ui.fontFamily)}",
             onClick = { onOpen(SettingsPage.TEXT) },
         )
         SettingsRowDivider()
@@ -373,6 +415,14 @@ private fun SettingsRoot(
             title = "Home & Layout",
             subtitle = "Floating tabs · " + if (settings.spreadMode) "Two-page spread" else "Single page",
             onClick = { onOpen(SettingsPage.LAYOUT) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.Sparkles,
+            title = "Navigation & Effects",
+            subtitle = "${GlassIntensity.label(ui.glassIntensity)} glass · " +
+                if (ui.reduceMotion) "Reduced motion" else "Full motion",
+            onClick = { onOpen(SettingsPage.NAVIGATION) },
         )
     }
 
@@ -416,6 +466,260 @@ private fun SettingsRoot(
             onClick = { onOpen(SettingsPage.ABOUT) },
         )
     }
+}
+
+/**
+ * FONT-01: a live specimen for the five bundled families. The preview reads the same
+ * CompositionLocals every screen reads, so what it shows is exactly what the app renders.
+ */
+@Composable
+private fun FontStudioContent(
+    ui: UiSettings,
+    onUpdate: (UiSettings) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    SettingsLabel("Typeface")
+    AppFontStyle.choices.chunked(2).forEachIndexed { index, row ->
+        if (index > 0) Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { style ->
+                Chip(
+                    text = AppFontStyle.shortLabel(style),
+                    selected = AppFontStyle.normalize(ui.fontFamily) == style,
+                    onClick = { onUpdate(ui.copy(fontFamily = style)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    EvoCard {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                "Execute the day.",
+                style = MaterialTheme.typography.displaySmall,
+                fontFamily = LocalDisplayFontFamily.current,
+                color = tokens.textPrimary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "A clear plan, consistently executed. The quick brown fox jumps over the lazy dog.",
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = LocalAppFontFamily.current,
+                color = tokens.textSecondary,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "78% · 12 habits · 0123456789",
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = LocalNumericFontFamily.current,
+                color = tokens.accentText,
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Text(
+        "All five families ship inside the APK under the SIL Open Font License 1.1. " +
+            "Nothing is downloaded, and the choice is saved on this device.",
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textMuted,
+    )
+}
+
+/** THEME-01: the five 2.0 accents plus the classic swatches older installs may still use. */
+@Composable
+private fun AccentPicker(
+    ui: UiSettings,
+    onUpdate: (UiSettings) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    SettingsLabel("Accent")
+    if (ui.theme == UiTheme.EVOREZ_DARK) {
+        Text(
+            "Evorez Dark keeps its signature red. Pick another theme to use an accent.",
+            style = MaterialTheme.typography.bodySmall,
+            color = tokens.textMuted,
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    AccentSwatchRow(
+        accents = AccentPresets.featured,
+        selectedArgb = ui.accentArgb,
+        onSelect = { argb -> onUpdate(ui.copy(accentArgb = argb)) },
+    )
+    Spacer(Modifier.height(14.dp))
+    SettingsLabel("Classic accents")
+    AccentSwatchRow(
+        accents = AccentPresets.classic,
+        selectedArgb = ui.accentArgb,
+        onSelect = { argb -> onUpdate(ui.copy(accentArgb = argb)) },
+    )
+}
+
+@Composable
+private fun AccentSwatchRow(
+    accents: List<Pair<String, Long>>,
+    selectedArgb: Long,
+    onSelect: (Long) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    accents.chunked(6).forEachIndexed { index, row ->
+        if (index > 0) Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { (name, argb) ->
+                val selected = argb == selectedArgb
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(androidx.compose.ui.graphics.Color(argb))
+                        .border(
+                            width = if (selected) 2.dp else 1.dp,
+                            color = if (selected) tokens.textPrimary else tokens.hairline,
+                            shape = CircleShape,
+                        )
+                        .clickable(role = Role.Button) { onSelect(argb) }
+                        .semantics { contentDescription = "Accent $name" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(
+                            LucideIcons.Check,
+                            contentDescription = null,
+                            tint = if (argb == 0xFFE7EAEE) Color.Black else Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+            repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** HOME-01: reorder and hide the dashboard widgets; order and visibility are the only writes. */
+@Composable
+private fun HomeLayoutContent(
+    ui: UiSettings,
+    onUpdate: (UiSettings) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    val order = HomeWidgets.decodeOrder(ui.homeWidgetOrder)
+    val hidden = HomeWidgets.decodeHidden(ui.homeHiddenWidgets)
+    SettingsLabel("Home widgets")
+    order.forEachIndexed { index, id ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                HomeWidgets.label(id),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = {
+                    onUpdate(
+                        ui.copy(
+                            homeWidgetOrder = HomeWidgets.encodeOrder(
+                                HomeWidgets.moved(order, index, index - 1),
+                            ),
+                        ),
+                    )
+                },
+                enabled = index > 0,
+            ) {
+                Icon(
+                    LucideIcons.ChevronLeft,
+                    contentDescription = "Move ${HomeWidgets.label(id)} up",
+                    tint = tokens.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            IconButton(
+                onClick = {
+                    onUpdate(
+                        ui.copy(
+                            homeWidgetOrder = HomeWidgets.encodeOrder(
+                                HomeWidgets.moved(order, index, index + 1),
+                            ),
+                        ),
+                    )
+                },
+                enabled = index < order.lastIndex,
+            ) {
+                Icon(
+                    LucideIcons.ChevronRight,
+                    contentDescription = "Move ${HomeWidgets.label(id)} down",
+                    tint = tokens.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Switch(
+                checked = id !in hidden,
+                onCheckedChange = { visible ->
+                    val next = if (visible) hidden - id else hidden + id
+                    onUpdate(ui.copy(homeHiddenWidgets = HomeWidgets.encodeHidden(next)))
+                },
+            )
+        }
+    }
+}
+
+/** NAV-01 + PERF-01: the user-facing switches for the glass, motion and refresh behaviour. */
+@Composable
+private fun NavigationEffectsContent(
+    ui: UiSettings,
+    onUpdate: (UiSettings) -> Unit,
+) {
+    val tokens = LocalExecutingTokens.current
+    SettingsLabel("Glass intensity")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlassIntensity.choices.forEach { intensity ->
+            Chip(
+                text = GlassIntensity.label(intensity),
+                selected = ui.glassIntensity == intensity,
+                onClick = { onUpdate(ui.copy(glassIntensity = intensity)) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        "Full samples and blurs the page behind the floating navigation. Subtle halves the blur; " +
+            "Off draws a quiet opaque capsule and skips sampling entirely.",
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textMuted,
+    )
+    Spacer(Modifier.height(12.dp))
+    SettingsSwitchRow(
+        title = "Haptic ticks",
+        subtitle = "A light tick when a tab selection commits.",
+        checked = ui.navHaptics,
+        onCheckedChange = { enabled -> onUpdate(ui.copy(navHaptics = enabled)) },
+    )
+    SettingsSwitchRow(
+        title = "Reduce motion",
+        subtitle = "Minimise non-essential animation, on top of the system setting.",
+        checked = ui.reduceMotion,
+        onCheckedChange = { enabled -> onUpdate(ui.copy(reduceMotion = enabled)) },
+    )
+    SettingsSwitchRow(
+        title = "High refresh rate",
+        subtitle = "Use 90/120Hz displays while the navigation lens is moving.",
+        checked = ui.highRefreshRate,
+        onCheckedChange = { enabled -> onUpdate(ui.copy(highRefreshRate = enabled)) },
+    )
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "Drag the lens to preview: the selection commits once, when you let go.",
+        style = MaterialTheme.typography.bodySmall,
+        color = tokens.textMuted,
+    )
 }
 
 @Composable
@@ -832,7 +1136,8 @@ private fun AboutContent(
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "Type: Space Grotesk and Inter (SIL Open Font License 1.1); Lucide icons (ISC).",
+            "Type: Space Grotesk, Inter, Patrick Hand, Source Serif 4, IBM Plex Mono and Manrope " +
+                "(SIL Open Font License 1.1); Lucide icons (ISC).",
             style = MaterialTheme.typography.bodySmall,
             color = tokens.textMuted,
         )
