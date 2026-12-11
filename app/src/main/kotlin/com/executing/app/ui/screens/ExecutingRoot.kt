@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.executing.app.core.DateLedger
 import com.executing.app.core.UiSettings
@@ -60,6 +61,9 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
+
+/** One bottom-navigation destination. The label doubles as the accessibility name. */
+internal data class EvoDestination(val label: String, val icon: ImageVector)
 
 @Composable
 fun ExecutingRoot(
@@ -97,7 +101,19 @@ fun ExecutingRoot(
         customizeOpen = false
     }
     val useSpread = isWide && settings.spreadMode && tab in 1..3 && !customizeOpen
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val destinations = remember {
+        listOf(
+            EvoDestination("Today", LucideIcons.House),
+            EvoDestination("Habits", LucideIcons.ListChecks),
+            EvoDestination("Plan", LucideIcons.CalendarDays),
+            EvoDestination("Insights", LucideIcons.ChartNoAxesColumnIncreasing),
+        )
+    }
     val tokens = LocalExecutingTokens.current
+    // The glass capsule is permanent chrome: it keeps its place when Settings/Calendar opens,
+    // and its composition survives Back to Home.
+    val showBottomNav = !keyboardVisible
     com.executing.app.ui.components.EvoGeometry.flag("root-state", "tab$tab", true)
 
     LaunchedEffect(tab, customizeOpen, calendarOpen) {
@@ -124,176 +140,235 @@ fun ExecutingRoot(
     Box(modifier = modifier.fillMaxSize().background(tokens.background)) {
         // The activity/root already supplies the full window constraints. Keep
         // the caller's modifier without forcing an extra fill pass here.
-        Scaffold(
+        GlassBackdropHost(
             modifier = Modifier.fillMaxSize(),
-            containerColor = tokens.background,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                when {
-                    customizeOpen -> EvoSettingsTopBar(
-                        onBack = {
-                            if (settingsPage == SettingsPage.ROOT.ordinal) {
-                                goHome()
-                            } else {
-                                settingsPage = SettingsPage.ROOT.ordinal
-                            }
-                        },
-                        title = SettingsPage.entries.getOrElse(settingsPage) { SettingsPage.ROOT }.title,
-                    )
-                    calendarOpen -> EvoCalendarTopBar(onBack = ::goHome)
-                    else -> EvoBrandTopBar(
-                        onSettings = {
+            floating = {
+                if (showBottomNav) {
+                    EvoBottomNavigation(
+                        destinations = destinations,
+                        // While Settings is open no tab is selected: Settings is reached from the
+                        // top bar gear, never from a tab.
+                        selected = if (customizeOpen) null else tab,
+                        onSelect = { destination ->
+                            customizeOpen = false
+                            calendarOpen = false
                             settingsPage = SettingsPage.ROOT.ordinal
-                            customizeOpen = true
+                            tab = destination
+                            com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
                         },
-                        settingsOpen = false,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        style = visual.navStyle,
+                        glassIntensity = visual.navGlassIntensity,
+                        animationIntensity = visual.navAnimationIntensity,
+                        labels = visual.navLabels,
+                        haptics = visual.navHaptics,
+                        quality = visual.navQuality,
+                        reducedMotion = visual.navReducedMotion,
                     )
                 }
             },
-        ) { innerPadding ->
-            // L1: screen pixels start below the reserved top bar. Scroll views add their own
-            // 16dp end clearance.
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(tokens.background)
-                    .padding(innerPadding)
-                    .evoGeometry("evo-content"),
-            ) {
-                if (customizeOpen) {
-                    SettingsPanel(
-                        settings = settings,
-                        container = container,
-                        onExport = onExport,
-                        onImport = onImport,
-                        onRequestNotificationPermission = onRequestNotificationPermission,
-                        modifier = Modifier.fillMaxSize(),
-                        standalone = true,
-                        initialPage = settingsPage,
-                        onPageChange = { settingsPage = it },
-                    )
-                } else if (calendarOpen) {
-                    CalendarScreen(
-                        container = container,
-                        month = calendarMonth,
-                        onMonthChange = { calendarMonth = it },
-                        onDaySelected = { selected ->
-                            date = selected
-                            month = YearMonth.from(selected)
-                            week = DateLedger.isoWeek(selected)
-                            tab = 2
-                            calendarOpen = false
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    val screenContent: @Composable (Int) -> Unit = { destination ->
-                        // Each screen paints its own opaque background: during the cross-fade the
-                        // outgoing screen is still composed, and without this it would show
-                        // through the incoming one.
-                        Box(Modifier.fillMaxSize().background(tokens.background)) {
-                            if (useSpread) {
-                                TwoPageSpread(
-                                    left = {
-                                        HabitsScreen(
-                                            month = month,
-                                            onMonthChange = { month = it },
-                                            compact = true,
-                                            container = container,
-                                            modifier = Modifier.fillMaxSize(),
-                                            onOpenCalendar = ::openCalendar,
-                                        )
-                                    },
-                                    right = {
-                                        Column(Modifier.fillMaxSize()) {
-                                            EvoSegmentedControl(
-                                                options = listOf("Plan", "Insights"),
-                                                selectedIndex = spreadRightTab,
-                                                onSelect = { spreadRightTab = it },
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = tokens.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    when {
+                        customizeOpen -> EvoSettingsTopBar(
+                            onBack = {
+                                if (settingsPage == SettingsPage.ROOT.ordinal) {
+                                    goHome()
+                                } else {
+                                    settingsPage = SettingsPage.ROOT.ordinal
+                                }
+                            },
+                            title = SettingsPage.entries.getOrElse(settingsPage) { SettingsPage.ROOT }.title,
+                        )
+                        calendarOpen -> EvoCalendarTopBar(onBack = ::goHome)
+                        else -> EvoBrandTopBar(
+                            onSettings = {
+                                settingsPage = SettingsPage.ROOT.ordinal
+                                customizeOpen = true
+                            },
+                            settingsOpen = false,
+                        )
+                    }
+                },
+            ) { innerPadding ->
+                // L1: screen pixels start below the reserved top bar. Scroll views add their own
+                // 16dp end clearance.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(tokens.background)
+                        .padding(innerPadding)
+                        .evoGeometry("evo-content"),
+                ) {
+                    if (customizeOpen) {
+                        SettingsPanel(
+                            settings = settings,
+                            container = container,
+                            onExport = onExport,
+                            onImport = onImport,
+                            onRequestNotificationPermission = onRequestNotificationPermission,
+                            modifier = Modifier.fillMaxSize(),
+                            standalone = true,
+                            initialPage = settingsPage,
+                            onPageChange = { settingsPage = it },
+                        )
+                    } else if (calendarOpen) {
+                        CalendarScreen(
+                            container = container,
+                            month = calendarMonth,
+                            onMonthChange = { calendarMonth = it },
+                            onDaySelected = { selected ->
+                                date = selected
+                                month = YearMonth.from(selected)
+                                week = DateLedger.isoWeek(selected)
+                                tab = 2
+                                calendarOpen = false
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        val screenContent: @Composable (Int) -> Unit = { destination ->
+                            // Each screen paints its own opaque background: during the cross-fade the
+                            // outgoing screen is still composed, and without this it would show
+                            // through the incoming one.
+                            Box(Modifier.fillMaxSize().background(tokens.background)) {
+                                if (useSpread) {
+                                    TwoPageSpread(
+                                        left = {
+                                            HabitsScreen(
+                                                month = month,
+                                                onMonthChange = { month = it },
+                                                compact = true,
+                                                container = container,
+                                                modifier = Modifier.fillMaxSize(),
+                                                onOpenCalendar = ::openCalendar,
                                             )
-                                            Box(Modifier.weight(1f)) {
-                                                if (spreadRightTab == 0) {
-                                                    PlannerDestination(
-                                                        container = container,
-                                                        date = date,
-                                                        onDateChange = { date = it },
-                                                        compact = true,
-                                                    )
-                                                } else {
-                                                    StatsDestination(
-                                                        container = container,
-                                                        settings = settings,
-                                                        week = week,
-                                                        onWeekChange = { year, weekNumber ->
-                                                            week = year to weekNumber
-                                                        },
-                                                        month = month,
-                                                        onMonthChange = { month = it },
-                                                        onOpenCalendar = ::openCalendar,
-                                                        initialPeriod = initialStatsPeriod,
-                                                    )
+                                        },
+                                        right = {
+                                            Column(Modifier.fillMaxSize()) {
+                                                EvoSegmentedControl(
+                                                    options = listOf("Plan", "Insights"),
+                                                    selectedIndex = spreadRightTab,
+                                                    onSelect = { spreadRightTab = it },
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                )
+                                                Box(Modifier.weight(1f)) {
+                                                    if (spreadRightTab == 0) {
+                                                        PlannerDestination(
+                                                            container = container,
+                                                            date = date,
+                                                            onDateChange = { date = it },
+                                                            compact = true,
+                                                        )
+                                                    } else {
+                                                        StatsDestination(
+                                                            container = container,
+                                                            settings = settings,
+                                                            week = week,
+                                                            onWeekChange = { year, weekNumber ->
+                                                                week = year to weekNumber
+                                                            },
+                                                            month = month,
+                                                            onMonthChange = { month = it },
+                                                            onOpenCalendar = ::openCalendar,
+                                                            initialPeriod = initialStatsPeriod,
+                                                        )
+                                                }
                                             }
                                         }
-                                    }
-                                },
-                            )
-                        } else {
-                            when (destination) {
-                                0 -> HomeScreen(
-                                    container = container,
-                                    settings = settings,
-                                    uiSettings = visual,
-                                    initialDebriefOpen = initialDebriefOpen,
-                                    onUpdateUiSettings = { transform ->
-                                        scope.launch { container.uiSettings.update(transform) }
                                     },
-                                    onOpenReview = { tab = 3 },
-                                    onOpenToday = { tab = 2 },
-                                    modifier = Modifier.fillMaxSize(),
-                                    onOpenHabits = { tab = 1 },
                                 )
-                                1 -> HabitsScreen(
-                                    month = month,
-                                    onMonthChange = { month = it },
-                                    container = container,
-                                    modifier = Modifier.fillMaxSize(),
-                                    onOpenCalendar = ::openCalendar,
-                                )
-                                2 -> PlannerDestination(
-                                    container = container,
-                                    date = date,
-                                    onDateChange = { date = it },
-                                )
-                                else -> StatsDestination(
-                                    container = container,
-                                    settings = settings,
-                                    week = week,
-                                    onWeekChange = { year, weekNumber -> week = year to weekNumber },
-                                    month = month,
-                                    onMonthChange = { month = it },
-                                    onOpenCalendar = ::openCalendar,
-                                    initialPeriod = initialStatsPeriod,
-                                )
+                            } else {
+                                when (destination) {
+                                    0 -> HomeScreen(
+                                        container = container,
+                                        settings = settings,
+                                        uiSettings = visual,
+                                        initialDebriefOpen = initialDebriefOpen,
+                                        onUpdateUiSettings = { transform ->
+                                            scope.launch { container.uiSettings.update(transform) }
+                                        },
+                                        onOpenReview = { tab = 3 },
+                                        onOpenToday = { tab = 2 },
+                                        modifier = Modifier.fillMaxSize(),
+                                        onOpenHabits = { tab = 1 },
+                                    )
+                                    1 -> HabitsScreen(
+                                        month = month,
+                                        onMonthChange = { month = it },
+                                        container = container,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onOpenCalendar = ::openCalendar,
+                                    )
+                                    2 -> PlannerDestination(
+                                        container = container,
+                                        date = date,
+                                        onDateChange = { date = it },
+                                    )
+                                    else -> StatsDestination(
+                                        container = container,
+                                        settings = settings,
+                                        week = week,
+                                        onWeekChange = { year, weekNumber -> week = year to weekNumber },
+                                        month = month,
+                                        onMonthChange = { month = it },
+                                        onOpenCalendar = ::openCalendar,
+                                        initialPeriod = initialStatsPeriod,
+                                    )
+                                }
                             }
                         }
                     }
-                }
-                    if (rememberReducedMotion()) {
-                        screenContent(tab)
-                    } else {
-                        Crossfade(
-                            targetState = tab,
-                            animationSpec = tween(EvoTokens.TabCrossfadeMillis),
-                            label = "main-tab",
-                        ) { destination ->
-                            screenContent(destination)
+                        if (rememberReducedMotion()) {
+                            screenContent(tab)
+                        } else {
+                            Crossfade(
+                                targetState = tab,
+                                animationSpec = tween(EvoTokens.TabCrossfadeMillis),
+                                label = "main-tab",
+                            ) { destination ->
+                                screenContent(destination)
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** The floating glass navigation; see [GlassNavigation]. */
+@Composable
+private fun EvoBottomNavigation(
+    destinations: List<EvoDestination>,
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    style: String,
+    glassIntensity: Float,
+    animationIntensity: Float,
+    labels: Boolean,
+    haptics: Boolean,
+    quality: String,
+    reducedMotion: Boolean,
+) {
+    GlassNavigation(
+        destinations = destinations,
+        selected = selected,
+        onSelect = onSelect,
+        modifier = modifier,
+        style = style,
+        glassIntensity = glassIntensity,
+        animationIntensity = animationIntensity,
+        labels = labels,
+        haptics = haptics,
+        quality = quality,
+        reducedMotionOverride = reducedMotion,
+    )
 }
 
 @Composable

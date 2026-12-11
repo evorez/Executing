@@ -126,6 +126,15 @@ class UiSettingsTest {
         val decoded = com.executing.app.core.LedgerJson.decodeFromString<UiSettings>(legacy)
         assertEquals(UiTheme.PAPER_LEDGER, decoded.theme)
         assertEquals("score", decoded.homeWidgetOrder)
+        // v1 and v2 blobs predate the navigation settings: every nav field must arrive at a
+        // working default, never at a value that leaves the bar unusable.
+        assertEquals(com.executing.app.core.NavStyle.LIQUID_GLASS, decoded.navStyle)
+        assertEquals(com.executing.app.core.NavQuality.AUTO, decoded.navQuality)
+        assertEquals(1f, decoded.navGlassIntensity)
+        assertEquals(1f, decoded.navAnimationIntensity)
+        assertTrue(decoded.navLabels)
+        assertTrue(decoded.navHaptics)
+        assertFalse(decoded.navReducedMotion)
         assertFalse(decoded.schemaVersion > UiSettings.SCHEMA_VERSION)
         // The next write stamps the current schema version.
         val stamped = decoded.copy(schemaVersion = UiSettings.SCHEMA_VERSION)

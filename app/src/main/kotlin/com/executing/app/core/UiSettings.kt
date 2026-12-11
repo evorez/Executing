@@ -15,9 +15,58 @@ data class UiSettings(
     /** Home layout is visual preference only; order/hide keys never touch habit data. */
     val homeWidgetOrder: String = HomeWidgets.DEFAULT_ORDER.joinToString(","),
     val homeHiddenWidgets: String = "",
+    /** Navigation material, glass strength, motion strength, labels, haptics and quality. */
+    val navStyle: String = NavStyle.LIQUID_GLASS,
+    val navGlassIntensity: Float = 1.0f,
+    val navAnimationIntensity: Float = 1.0f,
+    val navLabels: Boolean = true,
+    val navHaptics: Boolean = true,
+    /** Navigation-specific reduced motion: shorter springs and no lens expansion. */
+    val navReducedMotion: Boolean = false,
+    val navQuality: String = NavQuality.AUTO,
 ) {
     companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
+    }
+}
+
+/** The three navigation materials: liquid glass, a light floating capsule and a classic bar. */
+object NavStyle {
+    const val LIQUID_GLASS = "LIQUID_GLASS"
+    const val MINIMAL = "MINIMAL"
+    const val CLASSIC = "CLASSIC"
+
+    val choices = listOf(LIQUID_GLASS, MINIMAL, CLASSIC)
+
+    fun normalize(value: String): String = when (value) {
+        MINIMAL, CLASSIC -> value
+        else -> LIQUID_GLASS
+    }
+
+    fun label(value: String): String = when (normalize(value)) {
+        MINIMAL -> "Minimal Floating"
+        CLASSIC -> "Classic"
+        else -> "Liquid Glass"
+    }
+}
+
+/** Adaptive graphics quality for the navigation material. */
+object NavQuality {
+    const val AUTO = "AUTO"
+    const val HIGH = "HIGH"
+    const val LOW = "LOW"
+
+    val choices = listOf(AUTO, HIGH, LOW)
+
+    fun normalize(value: String): String = when (value) {
+        HIGH, LOW -> value
+        else -> AUTO
+    }
+
+    fun label(value: String): String = when (normalize(value)) {
+        HIGH -> "High"
+        LOW -> "Low"
+        else -> "Adaptive"
     }
 }
 

@@ -62,9 +62,82 @@ class EvoLayoutGeometryTest {
             assertDp(56f, top.height, "top bar height")
             assertDp(38f, logo.width, "logo width")
             assertDp(40f, action.width, "top action width")
+            assertFloatingNavigationContract(root)
         } finally {
             activity.pause().stop().destroy()
         }
+    }
+
+    /**
+     * The floating glass navigation: one container, one selection lens, four tabs, all inside
+     * the window and clear of the bottom edge. A second lens would be a second selection
+     * surface, which is exactly the duplicate-indicator failure this guards against.
+     */
+    private fun assertFloatingNavigationContract(root: View) {
+        awaitGeometry("evo-bottom-nav")
+        val bar = EvoGeometry.require("evo-bottom-nav")
+        assertTrue("nav must have area: $bar", bar.width > 0f && bar.height > 0f)
+        assertTrue(
+            "nav must float inside the window: $bar vs ${root.width}x${root.height}",
+            bar.left >= -0.5f && bar.right <= root.width + 0.5f,
+        )
+        assertTrue(
+            "nav must float above the window bottom: $bar",
+            bar.bottom <= root.height + 0.5f && bar.bottom > root.height * 0.5f,
+        )
+        assertTrue(
+            "nav must float in from both side edges: $bar",
+            bar.left >= 4f * density && bar.right <= root.width - 4f * density,
+        )
+        // Exactly one selection lens, and it sits inside the container.
+        assertTrue(
+            "exactly one selection lens must be recorded",
+            EvoGeometry.bounds("evo-nav-indicator") != null &&
+                EvoGeometry.bounds("evo-nav-indicator-1") == null,
+        )
+        val lens = EvoGeometry.require("evo-nav-indicator")
+        assertTrue(
+            "the lens must stay inside the floating container: $lens in $bar",
+            lens.left >= bar.left - 0.75f && lens.right <= bar.right + 0.75f &&
+                lens.top >= bar.top - 0.75f && lens.bottom <= bar.bottom + 0.75f,
+        )
+        val tabs = (0..3).map { EvoGeometry.require("evo-nav-$it") }
+        // At rest the lens sits exactly on the selected tab: one indicator, in the right place.
+        idle()
+        val lensCenter = EvoGeometry.metric("evo-nav-lens-center")
+        val lensWidth = EvoGeometry.metric("evo-nav-lens-width")
+        assertTrue("lens center must be published", lensCenter != null)
+        assertTrue("lens width must be published", lensWidth != null)
+        assertTrue(
+            "lens must rest on the selected tab: center=$lensCenter, tab0=${tabs[0]}",
+            abs(lensCenter!! - (tabs[0].left + tabs[0].right) / 2f) <= 1.5f,
+        )
+        assertTrue(
+            "lens must be about one tab wide: width=$lensWidth, tab=${tabs[0].width}",
+            lensWidth!! >= tabs[0].width * 0.8f && lensWidth!! <= tabs[0].width * 1.2f,
+        )
+        tabs.forEachIndexed { index, tab ->
+            assertTrue("nav tab $index must have area: $tab", tab.width > 0f && tab.height > 0f)
+            assertFalse(
+                "nav tab $index label must never truncate",
+                EvoGeometry.flag("evo-nav-$index", "truncated"),
+            )
+        }
+        // Tabs tile the container without overlapping each other.
+        for (index in 1 until tabs.size) {
+            assertTrue(
+                "nav tab $index must start where tab ${index - 1} ends",
+                abs(tabs[index].left - tabs[index - 1].right) <= 1f,
+            )
+        }
+        assertTrue(
+            "tabs must span most of the container width: ${tabs.first().left}..${tabs.last().right} in $bar",
+            (tabs.last().right - tabs.first().left) >= bar.width * 0.8f,
+        )
+        assertTrue(
+            "the first tab must start inside the container",
+            tabs.first().left >= bar.left - 0.75f && tabs.last().right <= bar.right + 0.75f,
+        )
     }
 
     private fun darkChromeIsOpaque() {
@@ -166,7 +239,95 @@ class EvoLayoutGeometryTest {
         statsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         calendarAndCustomizeLayoutsHoldAtBothFontScales()
         settingsBackReturnsHome()
+        draggingTheLensNeverNavigatesUntilRelease()
         zeroHabitStartHereCardRetiresAfterDisciplineTemplate()
+    }
+
+    /**
+     * The lens follows the finger with no lag, grows while a finger owns it, and never navigates
+     * until the gesture ends. This is the contract that keeps the screen from switching under a
+     * drag, and keeps the bar from showing a second indicator.
+     */
+    private fun draggingTheLensNeverNavigatesUntilRelease() {
+        val (activity, root) = launch(0, UiTheme.EVOREZ_DARK, 1f)
+        try {
+            awaitGeometry("evo-bottom-nav")
+            idle()
+            val bar = EvoGeometry.require("evo-bottom-nav")
+            val tab0 = EvoGeometry.require("evo-nav-0")
+            val tab1 = EvoGeometry.require("evo-nav-1")
+            val tabWidth = tab1.left - tab0.left
+            val centreY = bar.top + bar.height / 2f
+            val restWidth = EvoGeometry.metric("evo-nav-lens-width")!!
+
+            val startX = tab0.left + tab0.width / 2f
+            val time = android.os.SystemClock.uptimeMillis()
+            activity.get().runOnUiThread {
+                root.dispatchTouchEvent(
+                    MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, startX, centreY, 0),
+                )
+            }
+            idle(2)
+            // Pressing anywhere on the bar takes the lens to the finger immediately.
+            assertTrue(
+                "the lens must jump to the finger on press: " +
+                    "${EvoGeometry.metric("evo-nav-lens-center")} vs ${startX - bar.left}",
+                abs(EvoGeometry.metric("evo-nav-lens-center")!! - (startX - bar.left)) <= 1.5f,
+            )
+            val pressedWidth = EvoGeometry.metric("evo-nav-lens-width")!!
+            assertTrue(
+                "the lens must expand while a finger owns it: $pressedWidth vs $restWidth",
+                pressedWidth > restWidth,
+            )
+
+            // Release just short of the next tab's centre line so the commit is that tab and
+            // the velocity-aware projection cannot carry it one further.
+            val dragTo = startX + tabWidth * 0.9f
+            var moveTime = time
+            repeat(4) { step ->
+                moveTime += 16L
+                val x = startX + (dragTo - startX) * (step + 1) / 4f
+                activity.get().runOnUiThread {
+                    root.dispatchTouchEvent(
+                        MotionEvent.obtain(time, moveTime, MotionEvent.ACTION_MOVE, x, centreY, 0),
+                    )
+                }
+                idle(2)
+                assertTrue(
+                    "the lens must track the finger with no lag: step $step",
+                    abs(EvoGeometry.metric("evo-nav-lens-center")!! - (x - bar.left)) <= 2f,
+                )
+                assertTrue(
+                    "Home must stay on screen while the lens is being dragged",
+                    EvoGeometry.bounds("home-greeting") != null,
+                )
+            }
+
+            activity.get().runOnUiThread {
+                root.dispatchTouchEvent(
+                    MotionEvent.obtain(time, moveTime + 16L, MotionEvent.ACTION_UP, dragTo, centreY, 0),
+                )
+            }
+            idle(20)
+            awaitGeometry("habits-top")
+            assertTrue(
+                "Home must be gone once the drag released onto Habits",
+                EvoGeometry.bounds("home-greeting") == null,
+            )
+            val settled = EvoGeometry.require("evo-nav-1")
+            assertTrue(
+                "the lens must settle on the committed tab: " +
+                    "${EvoGeometry.metric("evo-nav-lens-center')} vs tab1",
+                abs(EvoGeometry.metric("evo-nav-lens-center")!! - (settled.left + settled.width / 2f - bar.left)) <= 1.5f,
+            )
+            assertTrue(
+                "the lens must return to resting size after release: " +
+                    "${EvoGeometry.metric("evo-nav-lens-width")}",
+                abs(EvoGeometry.metric("evo-nav-lens-width")!! - restWidth) <= 1f,
+            )
+        } finally {
+            activity.pause().stop().destroy()
+        }
     }
 
     /** Back is Home-first: Settings returns to Home, and Home stays Home. */

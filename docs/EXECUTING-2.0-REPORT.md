@@ -17,7 +17,7 @@ EXECUTING 2.0 me wahi local ledger hai ( habits, plan, insights, review ) plus:
 - Plan: time blocks ka drag-drop, focus sessions (15/25/45 min), routine progress card.
 - Debrief sheet (night reminder se khulta hai), comeback card, shareable week report, Glance home-screen widget.
 - Data: app lock screen se hatate hi re-lock, versioned backup/settings decode, koi network nahi.
-- Navigation: koi bottom navigation bar nahi (user decision 2026-12-12). Home root screen hai, Settings top bar se khulta hai, Back seedha Home par lauta deta hai.
+- Navigation: floating liquid-glass capsule wapas aa gaya hai (user decision 2026-12-09) - Today, Habits, Plan, Insights. Lens finger ko draw phase mein follow karti hai, aur tab sirf gesture khatam hone par commit hota hai; drag ke dauraan screen nahi badalti. Home root screen hai, Settings top bar se khulti hai, Back seedha Home par lauta deta hai.
 
 ## 2. Implementation summary (requirement-wise)
 
@@ -25,7 +25,7 @@ EXECUTING 2.0 me wahi local ledger hai ( habits, plan, insights, review ) plus:
 |----|--------|----------|
 | AUDIT-01 | IMPLEMENTED AND VERIFIED | `docs/EXECUTING-2.0-TRACKER.md`, tag `v2.0-baseline` |
 | DESIGN-01 | PARTIALLY VERIFIED | `EvoTokens.kt`, `ExecutingTokens.kt`; contrast/type tests; screen-level token audit baaki |
-| NAV-01 | NOT APPLICABLE | User decision: bottom navigation poora hata diya gaya (`DockNavigation.kt` deleted) |
+| NAV-01 | IMPLEMENTED | Floating liquid-glass nav restore: ek hi selection lens, draw-phase tracking, commit-on-release, Settings → Navigation & Glass (material, glass intensity, animation intensity, quality, labels, haptics, reduced motion) |
 | PERF-01 | PARTIALLY IMPLEMENTED | Draw-phase motion, drag me frame loop nahi; frame-budget tests nahi |
 | THEME-01 | IMPLEMENTED AND VERIFIED | 3 themes + 5 accents; legacy keys decode hote hain (`EvorezThemeTest.removedThemesDecodeOntoTheRemainingChoices`, `UiSettingsTest`) |
 | FONT-01 | IMPLEMENTED AND VERIFIED | `res/font/` (4 OFL families), Font Studio, `AppearanceTest` (3 styles, legacy keys normalize) |
@@ -42,7 +42,7 @@ EXECUTING 2.0 me wahi local ledger hai ( habits, plan, insights, review ) plus:
 | WIDGET-01 | DEVICE TEST REQUIRED | `ExecutingWidget.kt` (Glance 1.1.1) |
 | NOTIFY-01 | DEVICE TEST REQUIRED | `ReminderScheduler` morning/night, per-type toggles |
 | REPORT-01 | PARTIALLY VERIFIED | `ReportBuilder.weekReport` test; share chooser device par baaki |
-| SETTINGS-01 | PARTIALLY VERIFIED | 12 grouped pages; navigation ka automated test nahi |
+| SETTINGS-01 | PARTIALLY VERIFIED | 12 grouped pages (Navigation & Glass juda hai); navigation ka automated test nahi |
 | DATA-01 | PARTIALLY VERIFIED | Backup v1 + settings schema v2 decode tests; Room v1 (koi table change nahi, isliye migration nahi chahiye tha); re-lock device par baaki |
 | ACCESS-01 | PARTIALLY VERIFIED | Contrast tests, 48dp nav targets, heatmap contentDescription; TalkBack pass baaki |
 | ARCH-01 | PARTIALLY VERIFIED | `docs/ARCHITECTURE.md`; CI enforcement nahi |

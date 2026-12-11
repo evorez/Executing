@@ -84,6 +84,7 @@ import java.util.Locale
 internal enum class SettingsPage(val title: String) {
     ROOT("Settings"),
     APPEARANCE("Appearance & Themes"),
+    NAVIGATION("Navigation & Glass"),
     FONT_STUDIO("Font Studio"),
     TEXT("Text size"),
     LAYOUT("Home & Layout"),
@@ -234,6 +235,12 @@ fun SettingsPanel(
                     }
                 }
             }
+            SettingsPage.NAVIGATION -> SettingsDetailCard {
+                NavSettingsContent(
+                    ui = ui,
+                    onUpdate = { next -> updateUi { next } },
+                )
+            }
             SettingsPage.FONT_STUDIO -> SettingsDetailCard {
                 FontStudioContent(
                     ui = ui,
@@ -261,7 +268,7 @@ fun SettingsPanel(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "The habit list, mood row and mantra stay on Home so the core loop is never hidden. " +
-                        "The bottom navigation stays available on every main screen, including Settings.",
+                        "The floating navigation stays available on every main screen, including Settings.",
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.textMuted,
                 )
@@ -380,6 +387,14 @@ private fun SettingsRoot(
             title = "Appearance & Themes",
             subtitle = "${UiTheme.label(ui.theme)} · ${AccentPresets.nameFor(ui.accentArgb) ?: "Crimson"}",
             onClick = { onOpen(SettingsPage.APPEARANCE) },
+        )
+        SettingsRowDivider()
+        SettingsNavigationRow(
+            icon = LucideIcons.Sparkles,
+            title = "Navigation & Glass",
+            subtitle = com.executing.app.core.NavStyle.label(ui.navStyle) +
+                " · " + com.executing.app.core.NavQuality.label(ui.navQuality),
+            onClick = { onOpen(SettingsPage.NAVIGATION) },
         )
         SettingsRowDivider()
         SettingsNavigationRow(
