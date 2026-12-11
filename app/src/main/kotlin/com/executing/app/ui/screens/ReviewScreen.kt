@@ -282,29 +282,29 @@ fun ReviewScreen(
                         StatTile(
                             value = "${scorecard.habitExecutionPercent}%",
                             caption = "habit execution",
-                            modifier = Modifier.weight(1f).evoGeometry("stats-score-0"),
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-0", clipBounds = false),
                         )
                         StatTile(
                             value = "${scorecard.topStreak} d",
                             caption = "top streak",
-                            modifier = Modifier.weight(1f).evoGeometry("stats-score-1"),
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-1", clipBounds = false),
                         )
                         StatTile(
                             value = if (scorecard.avgSleep == 0.0) "–" else formatDecimal(scorecard.avgSleep) + "h",
                             caption = "avg sleep",
-                            modifier = Modifier.weight(1f).evoGeometry("stats-score-2"),
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-2", clipBounds = false),
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
                         StatTile(
                             value = averageMoodText,
                             caption = "avg mood",
-                            modifier = Modifier.weight(1f).evoGeometry("stats-score-3"),
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-3", clipBounds = false),
                         )
                         StatTile(
                             value = "${scorecard.topThreeCompleted}/${scorecard.topThreePossible}",
                             caption = "top 3 tasks",
-                            modifier = Modifier.weight(1f).evoGeometry("stats-score-4"),
+                            modifier = Modifier.weight(1f).evoGeometry("stats-score-4", clipBounds = false),
                         )
                         Spacer(Modifier.weight(1f))
                     }
