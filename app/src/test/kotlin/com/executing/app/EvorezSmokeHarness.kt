@@ -65,7 +65,7 @@ internal object EvorezSmokeHarness {
         container: AppContainer,
         stored: Settings,
         tab: Int,
-        statsSection: Int = 0,
+        statsPeriod: Int = 0,
         calendarOpen: Boolean = false,
         customizeOpen: Boolean = false,
     ): @Composable () -> Unit = {
@@ -77,7 +77,7 @@ internal object EvorezSmokeHarness {
             onRequestNotificationPermission = {},
             uiSettings = visual,
             initialTab = tab,
-            initialStatsSection = statsSection,
+            initialStatsPeriod = statsPeriod,
             initialCalendarOpen = calendarOpen,
             initialCustomizeOpen = customizeOpen,
         )

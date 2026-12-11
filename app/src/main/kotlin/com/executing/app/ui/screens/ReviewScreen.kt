@@ -100,15 +100,17 @@ fun ReviewScreen(
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
     settings: Settings,
-    onExport: () -> Unit,
-    onImport: () -> Unit,
-    onRequestNotificationPermission: () -> Unit,
     container: AppContainer = ledgerContainer(),
     modifier: Modifier = Modifier,
     onOpenCalendar: () -> Unit = {},
-    /** -1 = legacy all sections; 0 Overview, 4 Goals, 5 Review. */
+    /** -1 = all sections; 0 Overview, 4 Goals, 5 Review. */
     statsPage: Int = -1,
     initialGoalScope: String = GoalScope.MONTHLY,
+    /**
+     * True when this screen is a section inside the Insights scroll view: the caller owns the
+     * navigator, the padding and the scrolling, so only the content is emitted here.
+     */
+    embedded: Boolean = false,
 ) {
     val dao = container.database.dao()
     val scope = rememberCoroutineScope()
@@ -191,7 +193,6 @@ fun ReviewScreen(
         "${averageMoodLevel.emoji} ${formatDecimal(scorecard.avgMood)}"
     }
     var goalFilter by rememberSaveable(initialGoalScope) { mutableStateOf(initialGoalScope) }
-    var showSettings by rememberSaveable { mutableStateOf(true) }
     var goalEditor by remember { mutableStateOf<GoalEntity?>(null) }
     var showAddGoal by remember { mutableStateOf(false) }
 
@@ -217,22 +218,31 @@ fun ReviewScreen(
     }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
+        modifier = if (embedded) {
+            modifier.fillMaxWidth()
+        } else {
+            modifier
+                .fillMaxSize()
+                .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8)
+        },
     ) {
-        EvoWeekNavigator(
-            weekStart = weekStart,
-            onWeekStartChange = ::changeWeek,
-            today = java.time.LocalDate.now(),
-        )
-        Spacer(Modifier.height(EvoTokens.Space8))
-        Column(
-            modifier = Modifier
+        if (!embedded) {
+            EvoWeekNavigator(
+                weekStart = weekStart,
+                onWeekStartChange = ::changeWeek,
+                today = java.time.LocalDate.now(),
+            )
+            Spacer(Modifier.height(EvoTokens.Space8))
+        }
+        val sectionsModifier = if (embedded) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
+                .verticalScroll(rememberScrollState())
+        }
+        Column(modifier = sectionsModifier) {
             if (statsPage == -1 || statsPage == 0) {
             WeekHeroCard(
                 score = weekScore,
@@ -445,24 +455,11 @@ fun ReviewScreen(
             if (statsPage == -1 || statsPage == 5) {
             Spacer(Modifier.height(12.dp))
             MantraCard(container)
-            Spacer(Modifier.height(12.dp))
-            EvoButton(
-                if (showSettings) "Hide settings" else "Show settings",
-                { showSettings = !showSettings },
-                modifier = Modifier.fillMaxWidth(),
-            )
             Spacer(Modifier.height(EvoTokens.Space8))
-            if (showSettings) {
-                SettingsPanel(
-                    settings = settings,
-                    container = container,
-                    onExport = onExport,
-                    onImport = onImport,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
-                )
             }
+            if (!embedded) {
+                Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
             }
-            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
         }
     }
 

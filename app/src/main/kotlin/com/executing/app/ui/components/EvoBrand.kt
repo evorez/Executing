@@ -182,8 +182,6 @@ fun EvoBrandTopBar(
 fun EvoCalendarTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onSettings: () -> Unit = {},
-    settingsOpen: Boolean = false,
     @Suppress("UNUSED_PARAMETER") scrolled: Boolean = false,
 ) {
     val tokens = LocalExecutingTokens.current
@@ -224,14 +222,6 @@ fun EvoCalendarTopBar(
                 )
             }
             EvoLogoMark()
-            Spacer(Modifier.width(EvoTokens.Space4))
-            EvoHeaderAction(
-                icon = if (settingsOpen) LucideIcons.X else LucideIcons.Settings2,
-                description = if (settingsOpen) "Close Settings" else "Settings",
-                onClick = onSettings,
-                active = settingsOpen,
-                geometryId = "evo-calendar-settings",
-            )
             Spacer(Modifier.width(EvoTokens.Space8))
         }
         Box(

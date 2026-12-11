@@ -109,6 +109,11 @@ fun TrackersScreen(
     onOpenCalendar: () -> Unit = {},
     /** -1 = all; 2 = Mood, 3 = Body (sleep + water). */
     visibleSection: Int = -1,
+    /**
+     * True when these sections live inside the Insights scroll view: the caller owns the month
+     * navigator, the padding and the scrolling.
+     */
+    embedded: Boolean = false,
 ) {
     val dao = container.database.dao()
     val tokens = LocalExecutingTokens.current
@@ -121,12 +126,18 @@ fun TrackersScreen(
     val notesReady = notesState.readyState()
     if (settingsReady == null || notesReady == null) {
         Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
+            modifier = if (embedded) {
+                modifier.fillMaxWidth()
+            } else {
+                modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding, vertical = EvoTokens.Space8)
+            },
         ) {
-            EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-            Spacer(Modifier.height(EvoTokens.Space8))
+            if (!embedded) {
+                EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
+                Spacer(Modifier.height(EvoTokens.Space8))
+            }
             BlankLoadingCard()
         }
         return
@@ -152,18 +163,27 @@ fun TrackersScreen(
     val waterDaysAtGoal = waterGoalDays(notes, settings.waterGoal)
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
+        modifier = if (embedded) {
+            modifier.fillMaxWidth()
+        } else {
+            modifier
+                .fillMaxSize()
+                .padding(horizontal = if (compact) EvoTokens.Space8 else EvoTokens.ScreenPadding, vertical = EvoTokens.Space8)
+        },
     ) {
-        EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-        Spacer(Modifier.height(EvoTokens.Space8))
-        Column(
-            modifier = Modifier
+        if (!embedded) {
+            EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
+            Spacer(Modifier.height(EvoTokens.Space8))
+        }
+        val sectionsModifier = if (embedded) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
+                .verticalScroll(rememberScrollState())
+        }
+        Column(modifier = sectionsModifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(value = moodAverage, caption = "avg mood", modifier = Modifier.weight(1f))
                 StatTile(value = sleepAverage, caption = "avg sleep", modifier = Modifier.weight(1f))
@@ -289,7 +309,9 @@ fun TrackersScreen(
                 }
             }
             }
-            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
+            if (!embedded) {
+                Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
+            }
         }
     }
 

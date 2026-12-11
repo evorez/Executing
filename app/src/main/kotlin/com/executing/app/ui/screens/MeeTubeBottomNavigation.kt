@@ -340,6 +340,7 @@ internal class NavLensController(
     private var popsMoving = false
 
     private var metricsRef: LensMetrics? = null
+    private var lensHidden = false
     private var initialised = false
     private var lensJob: Job? = null
     private var motionReduced = false
@@ -424,6 +425,16 @@ internal class NavLensController(
             popVelocities.add(0f)
         }
         return pops[index]
+    }
+
+    /**
+     * Settings is open: the bar stays as chrome, but no tab is selected and the lens is not
+     * drawn. Its position is kept, so returning to a tab needs no catch-up.
+     */
+    fun hideLens() {
+        lensHidden = true
+        cancelLensJob()
+        writeFrame(metricsRef ?: return)
     }
 
     /** The tab a bar-local x sits in. */
@@ -584,6 +595,10 @@ internal class NavLensController(
     fun rest(metrics: LensMetrics, index: Int, reducedMotion: Boolean) {
         metricsRef = metrics
         motionReduced = reducedMotion
+        if (lensHidden) {
+            lensHidden = false
+            writeFrame(metrics)
+        }
         if (!initialised) {
             snapToRest(metrics, index)
             return
@@ -825,7 +840,7 @@ internal class NavLensController(
             // small enough that a fast drag never pulls the lens back inside the bar.
             lensScaleX = lerp(restScaleX(metrics), 1f, grown) * (1f + MeeTubeStretch * speed),
             lensScaleY = lerp(restScaleY(metrics), 1f, grown) * (1f - MeeTubeStretch / 6f * speed),
-            alpha = if (initialised) 1f else 0f,
+            alpha = if (initialised && !lensHidden) 1f else 0f,
             magnify = lerp(1f, MeeTubeLensZoom, grown),
             barScaleX = barScale,
             barScaleY = barScale,
@@ -925,7 +940,8 @@ private fun rememberFrameRateHint(): FrameRateHint {
 @Composable
 internal fun MeeTubeBottomNavigation(
     destinations: List<EvoDestination>,
-    selected: Int,
+    /** The selected tab, or null while a non-tab destination (Settings) is open. */
+    selected: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -936,7 +952,8 @@ internal fun MeeTubeBottomNavigation(
     val controller = remember(density) { NavLensController(scope, density) }
     val frameRate = rememberFrameRateHint()
     val count = destinations.size.coerceAtLeast(1)
-    val safeSelected = selected.coerceIn(0, count - 1)
+    val highlight = selected != null
+    val safeSelected = (selected ?: 0).coerceIn(0, count - 1)
     EvoGeometry.flag("evo-nav-state", "param$selected", true)
     EvoGeometry.flag("evo-nav-state", "selected$safeSelected", true)
     EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
@@ -989,7 +1006,13 @@ internal fun MeeTubeBottomNavigation(
             val backdrop = LocalMeeTubeBackdrop.current
             // The lens is the only selection indicator: it rests on the selected tab and
             // glides there when selection changes from outside the navigation gestures.
-            LaunchedEffect(safeSelected, metrics) { controller.rest(metrics, safeSelected, reducedMotion) }
+            LaunchedEffect(safeSelected, metrics, highlight) {
+                if (highlight) {
+                    controller.rest(metrics, safeSelected, reducedMotion)
+                } else {
+                    controller.hideLens()
+                }
+            }
 
             // 1. Outer floating glass container. It paints only the glass, directly: the
             //    icons never travel through a recorded layer, so no driver can drop them.
@@ -1081,6 +1104,7 @@ internal fun MeeTubeBottomNavigation(
                     destinations = destinations,
                     count = count,
                     safeSelected = safeSelected,
+                    highlight = highlight,
                     controller = controller,
                     dark = tokens.isDark,
                     onSelect = { index ->
@@ -1217,6 +1241,8 @@ private fun MeeTubePillContent(
     destinations: List<EvoDestination>,
     count: Int,
     safeSelected: Int,
+    /** False while Settings is open: no tab is lit and the lens stays hidden. */
+    highlight: Boolean,
     controller: NavLensController,
     dark: Boolean,
     onSelect: (Int) -> Unit,
@@ -1338,8 +1364,8 @@ private fun MeeTubePillContent(
                 MeeTubeTab(
                     index = index,
                     destination = destination,
-                    selected = index == safeSelected,
-                    selectedIndex = safeSelected,
+                    selected = highlight && index == safeSelected,
+                    selectedIndex = if (highlight) safeSelected else -1,
                     controller = controller,
                     contentColor = contentColor,
                     onSelect = onSelect,

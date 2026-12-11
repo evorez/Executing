@@ -41,7 +41,7 @@ import com.executing.app.ui.theme.NumericFont
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Month/Year overview for the Stats period switch. Both ranges come from Room. */
+/** Month/Year overview for the Insights period switch. Both ranges come from Room. */
 @Composable
 internal fun StatsPeriodOverview(
     period: Int,
@@ -50,11 +50,36 @@ internal fun StatsPeriodOverview(
     onMonthChange: (YearMonth) -> Unit,
     onOpenCalendar: () -> Unit,
     modifier: Modifier = Modifier,
+    /** True = a section inside the Insights scroll: no navigator, no padding, no scrolling. */
+    embedded: Boolean = false,
 ) {
     if (period == 1) {
-        MonthOverview(container, month, onMonthChange, onOpenCalendar, modifier)
+        MonthOverview(container, month, onMonthChange, onOpenCalendar, modifier, embedded)
     } else {
-        YearOverview(container, month, onMonthChange, modifier)
+        YearOverview(container, month, onMonthChange, modifier, embedded)
+    }
+}
+
+/** The year navigator shown above the Insights scroll while the Year period is selected. */
+@Composable
+internal fun EvoYearNavigator(
+    month: YearMonth,
+    onMonthChange: (YearMonth) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    EvoCard(modifier = modifier, contentPadding = EvoTokens.Space4) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            EvoButton("Previous", { onMonthChange(month.minusYears(1)) })
+            Text(
+                month.year.toString(),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = NumericFont,
+                color = LocalExecutingTokens.current.textPrimary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            EvoButton("Next", { onMonthChange(month.plusYears(1)) })
+        }
     }
 }
 
@@ -65,6 +90,7 @@ private fun MonthOverview(
     onMonthChange: (YearMonth) -> Unit,
     onOpenCalendar: () -> Unit,
     modifier: Modifier,
+    embedded: Boolean = false,
 ) {
     val dao = container.database.dao()
     val bounds = DateLedger.monthBounds(month)
@@ -76,12 +102,18 @@ private fun MonthOverview(
     val logsReady = logsState.readyState()
     val today = remember { LocalDate.now() }
     Column(
-        modifier
-            .fillMaxSize()
-            .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
+        modifier = if (embedded) {
+            modifier.fillMaxWidth()
+        } else {
+            modifier
+                .fillMaxSize()
+                .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8)
+        },
     ) {
-        EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
-        Spacer(Modifier.height(EvoTokens.Space8))
+        if (!embedded) {
+            EvoMonthNavigator(month, onMonthChange, onOpenCalendar = onOpenCalendar)
+            Spacer(Modifier.height(EvoTokens.Space8))
+        }
         if (habitsReady == null || logsReady == null) {
             BlankLoadingCard()
             return@Column
@@ -95,10 +127,14 @@ private fun MonthOverview(
             habitOverviewForMonth(habits, logs, month, today)
         }
         Column(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
+            if (embedded) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
                 StatTile(
@@ -142,7 +178,9 @@ private fun MonthOverview(
                     }
                 }
             }
-            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
+            if (!embedded) {
+                Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
+            }
         }
     }
 }
@@ -153,6 +191,7 @@ private fun YearOverview(
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
     modifier: Modifier,
+    embedded: Boolean = false,
 ) {
     val dao = container.database.dao()
     val year = month.year
@@ -174,25 +213,18 @@ private fun YearOverview(
         }
     }
     Column(
-        modifier
-            .fillMaxSize()
-            .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
+        modifier = if (embedded) {
+            modifier.fillMaxWidth()
+        } else {
+            modifier
+                .fillMaxSize()
+                .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8)
+        },
     ) {
-        EvoCard(contentPadding = EvoTokens.Space4) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                EvoButton("Previous", { onMonthChange(month.minusYears(1)) })
-                Text(
-                    year.toString(),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = NumericFont,
-                    color = LocalExecutingTokens.current.textPrimary,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                EvoButton("Next", { onMonthChange(month.plusYears(1)) })
-            }
+        if (!embedded) {
+            EvoYearNavigator(month = month, onMonthChange = onMonthChange)
+            Spacer(Modifier.height(EvoTokens.Space8))
         }
-        Spacer(Modifier.height(EvoTokens.Space8))
         if (habitsReady == null || logsReady == null) {
             BlankLoadingCard()
             return@Column
@@ -202,10 +234,14 @@ private fun YearOverview(
         val bestStreak = summaries.maxOfOrNull { it.second.bestStreak } ?: 0
         val active = summaries.maxOfOrNull { it.second.activeHabitsThisMonth } ?: 0
         Column(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
+            if (embedded) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.CardGap)) {
                 StatTile(
@@ -237,7 +273,9 @@ private fun YearOverview(
                     if (index != summaries.lastIndex) Spacer(Modifier.height(EvoTokens.Space8))
                 }
             }
-            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
+            if (!embedded) {
+                Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
+            }
         }
     }
 }

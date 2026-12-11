@@ -17,26 +17,14 @@ class EvorezCrossScreenUiSmokeTest {
         EvorezSmokeHarness.draw("Home", EvorezSmokeHarness.root(container, stored, tab = 0))
         EvorezSmokeHarness.draw("Habits", EvorezSmokeHarness.root(container, stored, tab = 1))
         EvorezSmokeHarness.draw("Planner", EvorezSmokeHarness.root(container, stored, tab = 2))
-        EvorezSmokeHarness.draw("Review", EvorezSmokeHarness.root(container, stored, tab = 3))
+        EvorezSmokeHarness.draw("Insights week", EvorezSmokeHarness.root(container, stored, tab = 3))
         EvorezSmokeHarness.draw(
-            "Stats habits",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 1),
+            "Insights month",
+            EvorezSmokeHarness.root(container, stored, tab = 3, statsPeriod = 1),
         )
         EvorezSmokeHarness.draw(
-            "Stats mood",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 2),
-        )
-        EvorezSmokeHarness.draw(
-            "Stats body",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 3),
-        )
-        EvorezSmokeHarness.draw(
-            "Stats goals",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 4),
-        )
-        EvorezSmokeHarness.draw(
-            "Stats review",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 5),
+            "Insights year",
+            EvorezSmokeHarness.root(container, stored, tab = 3, statsPeriod = 2),
         )
         EvorezSmokeHarness.draw(
             "Calendar",

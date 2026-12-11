@@ -18,22 +18,14 @@ class EvorezStatsUiSmokeTest {
     @Test
     fun statsScreensComposeAt360DpAnd130PercentText() {
         val (container, stored) = EvorezSmokeHarness.seed()
-        EvorezSmokeHarness.draw("Review", EvorezSmokeHarness.root(container, stored, tab = 3))
+        EvorezSmokeHarness.draw("Insights week", EvorezSmokeHarness.root(container, stored, tab = 3))
         EvorezSmokeHarness.draw(
-            "Stats mood",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 2),
+            "Insights month",
+            EvorezSmokeHarness.root(container, stored, tab = 3, statsPeriod = 1),
         )
         EvorezSmokeHarness.draw(
-            "Stats body",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 3),
-        )
-        EvorezSmokeHarness.draw(
-            "Stats goals",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 4),
-        )
-        EvorezSmokeHarness.draw(
-            "Stats review",
-            EvorezSmokeHarness.root(container, stored, tab = 3, statsSection = 5),
+            "Insights year",
+            EvorezSmokeHarness.root(container, stored, tab = 3, statsPeriod = 2),
         )
         EvorezSmokeHarness.draw("Settings") {
             SettingsPanel(

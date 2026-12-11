@@ -29,7 +29,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -64,8 +66,9 @@ import com.executing.app.data.AppContainer
 import com.executing.app.data.Settings
 import com.executing.app.ui.components.EvoBrandTopBar
 import com.executing.app.ui.components.EvoCalendarTopBar
+import com.executing.app.ui.components.EvoMonthNavigator
 import com.executing.app.ui.components.EvoSettingsTopBar
-import com.executing.app.ui.components.EvoChipRow
+import com.executing.app.ui.components.EvoWeekNavigator
 import com.executing.app.ui.components.evoGeometry
 import com.executing.app.ui.components.EvoSegmentedControl
 import com.executing.app.ui.motion.rememberReducedMotion
@@ -89,7 +92,7 @@ fun ExecutingRoot(
     modifier: Modifier = Modifier,
     uiSettings: UiSettings? = null,
     initialTab: Int = 0,
-    initialStatsSection: Int = 0,
+    initialStatsPeriod: Int = 0,
     initialCalendarOpen: Boolean = false,
     initialCustomizeOpen: Boolean = false,
 ) {
@@ -115,10 +118,10 @@ fun ExecutingRoot(
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val destinations = remember {
         listOf(
-            EvoDestination("Home", LucideIcons.House),
+            EvoDestination("Today", LucideIcons.House),
             EvoDestination("Habits", LucideIcons.ListChecks),
-            EvoDestination("Planner", LucideIcons.CalendarDays),
-            EvoDestination("Stats", LucideIcons.ChartNoAxesColumnIncreasing),
+            EvoDestination("Plan", LucideIcons.CalendarDays),
+            EvoDestination("Insights", LucideIcons.ChartNoAxesColumnIncreasing),
         )
     }
     val tokens = LocalExecutingTokens.current
@@ -157,7 +160,9 @@ fun ExecutingRoot(
                 if (showBottomNav) {
                     EvoBottomNavigation(
                         destinations = destinations,
-                        selected = tab,
+                        // While Settings is open no tab is selected: Settings is reached from the
+                        // top bar gear, never from a tab.
+                        selected = if (customizeOpen) null else tab,
                         onSelect = { destination ->
                             customizeOpen = false
                             calendarOpen = false
@@ -177,14 +182,7 @@ fun ExecutingRoot(
             topBar = {
                 when {
                     customizeOpen -> EvoSettingsTopBar(onBack = ::goHome, title = settingsTitle ?: "Settings")
-                    calendarOpen -> EvoCalendarTopBar(
-                        onBack = ::goHome,
-                        onSettings = {
-                            calendarOpen = false
-                            customizeOpen = true
-                        },
-                        settingsOpen = false,
-                    )
+                    calendarOpen -> EvoCalendarTopBar(onBack = ::goHome)
                     else -> EvoBrandTopBar(
                         onSettings = { customizeOpen = true },
                         settingsOpen = false,
@@ -243,50 +241,51 @@ fun ExecutingRoot(
                     )
                 } else {
                     val screenContent: @Composable (Int) -> Unit = { destination ->
-                        if (useSpread) {
-                            TwoPageSpread(
-                                left = {
-                                    HabitsScreen(
-                                        month = month,
-                                        onMonthChange = { month = it },
-                                        compact = true,
-                                        container = container,
-                                        modifier = Modifier.fillMaxSize(),
-                                        onOpenCalendar = ::openCalendar,
-                                    )
-                                },
-                                right = {
-                                    Column(Modifier.fillMaxSize()) {
-                                        EvoSegmentedControl(
-                                            options = listOf("Planner", "Stats"),
-                                            selectedIndex = spreadRightTab,
-                                            onSelect = { spreadRightTab = it },
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        // Each screen paints its own opaque background: during the cross-fade the
+                        // outgoing screen is still composed, and without this it would show
+                        // through the incoming one.
+                        Box(Modifier.fillMaxSize().background(tokens.background)) {
+                            if (useSpread) {
+                                TwoPageSpread(
+                                    left = {
+                                        HabitsScreen(
+                                            month = month,
+                                            onMonthChange = { month = it },
+                                            compact = true,
+                                            container = container,
+                                            modifier = Modifier.fillMaxSize(),
+                                            onOpenCalendar = ::openCalendar,
                                         )
-                                        Box(Modifier.weight(1f)) {
-                                            if (spreadRightTab == 0) {
-                                                PlannerDestination(
-                                                    container = container,
-                                                    date = date,
-                                                    onDateChange = { date = it },
-                                                    compact = true,
-                                                )
-                                            } else {
-                                                StatsDestination(
-                                                    container = container,
-                                                    settings = settings,
-                                                    week = week,
-                                                    onWeekChange = { year, weekNumber ->
-                                                        week = year to weekNumber
-                                                    },
-                                                    month = month,
-                                                    onMonthChange = { month = it },
-                                                    onExport = onExport,
-                                                    onImport = onImport,
-                                                    onRequestNotificationPermission = onRequestNotificationPermission,
-                                                    onOpenCalendar = ::openCalendar,
-                                                    initialSection = initialStatsSection,
-                                                )
+                                    },
+                                    right = {
+                                        Column(Modifier.fillMaxSize()) {
+                                            EvoSegmentedControl(
+                                                options = listOf("Plan", "Insights"),
+                                                selectedIndex = spreadRightTab,
+                                                onSelect = { spreadRightTab = it },
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                            )
+                                            Box(Modifier.weight(1f)) {
+                                                if (spreadRightTab == 0) {
+                                                    PlannerDestination(
+                                                        container = container,
+                                                        date = date,
+                                                        onDateChange = { date = it },
+                                                        compact = true,
+                                                    )
+                                                } else {
+                                                    StatsDestination(
+                                                        container = container,
+                                                        settings = settings,
+                                                        week = week,
+                                                        onWeekChange = { year, weekNumber ->
+                                                            week = year to weekNumber
+                                                        },
+                                                        month = month,
+                                                        onMonthChange = { month = it },
+                                                        onOpenCalendar = ::openCalendar,
+                                                        initialPeriod = initialStatsPeriod,
+                                                    )
                                             }
                                         }
                                     }
@@ -325,15 +324,13 @@ fun ExecutingRoot(
                                     onWeekChange = { year, weekNumber -> week = year to weekNumber },
                                     month = month,
                                     onMonthChange = { month = it },
-                                    onExport = onExport,
-                                    onImport = onImport,
-                                    onRequestNotificationPermission = onRequestNotificationPermission,
                                     onOpenCalendar = ::openCalendar,
-                                    initialSection = initialStatsSection,
+                                    initialPeriod = initialStatsPeriod,
                                 )
                             }
                         }
                     }
+                }
                     if (rememberReducedMotion()) {
                         screenContent(tab)
                     } else {
@@ -368,6 +365,11 @@ private fun PlannerDestination(
     )
 }
 
+/**
+ * The Insights tab: one period selector, the date navigator for that period, and a single
+ * scrollable view. There is no section row - habit management lives in the Habits tab, and
+ * Settings lives behind the top bar gear.
+ */
 @Composable
 private fun StatsDestination(
     container: AppContainer,
@@ -376,121 +378,109 @@ private fun StatsDestination(
     onWeekChange: (Int, Int) -> Unit,
     month: YearMonth,
     onMonthChange: (YearMonth) -> Unit,
-    onExport: () -> Unit,
-    onImport: () -> Unit,
-    onRequestNotificationPermission: () -> Unit,
     onOpenCalendar: () -> Unit,
-    initialSection: Int = 0,
+    initialPeriod: Int = 0,
 ) {
-    var period by rememberSaveable { mutableStateOf(0) }
-    var section by rememberSaveable(initialSection) { mutableStateOf(initialSection.coerceIn(0, 5)) }
+    var period by rememberSaveable(initialPeriod) { mutableStateOf(initialPeriod.coerceIn(0, 2)) }
+    val weekStart = DateLedger.startOfIsoWeek(week.first, week.second)
     Column(Modifier.fillMaxSize()) {
-        EvoSegmentedControl(
-            options = listOf("Week", "Month", "Year"),
-            selectedIndex = period,
-            onSelect = { period = it },
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .evoGeometry("stats-period"),
-            geometryPrefix = "stats-period-option",
-        )
-        EvoChipRow(
-            options = listOf("Overview", "Habits", "Mood", "Body", "Goals", "Review"),
-            selectedIndex = section,
-            onSelect = { section = it },
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
+        // The only selector on this screen: the period. Everything below it is one scroll.
+        Box(
+            Modifier
+                .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8)
                 .evoGeometry("stats-top"),
-            geometryPrefix = "stats-section",
-        )
-        Spacer(Modifier.height(EvoTokens.Space8))
-        Box(Modifier.weight(1f)) {
-            when (section) {
-                0 -> if (period == 0) {
-                    ReviewScreen(
-                        isoYear = week.first,
-                        isoWeek = week.second,
-                        onWeekChange = onWeekChange,
-                        month = month,
-                        onMonthChange = onMonthChange,
-                        settings = settings,
-                        onExport = onExport,
-                        onImport = onImport,
-                        onRequestNotificationPermission = onRequestNotificationPermission,
-                        container = container,
-                        modifier = Modifier.fillMaxSize(),
-                        onOpenCalendar = onOpenCalendar,
-                        statsPage = 0,
-                    )
-                } else {
-                    StatsPeriodOverview(
-                        period = period,
-                        container = container,
-                        month = month,
-                        onMonthChange = onMonthChange,
-                        onOpenCalendar = onOpenCalendar,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                1 -> HabitsScreen(
-                    month = month,
-                    onMonthChange = onMonthChange,
-                    container = container,
-                    modifier = Modifier.fillMaxSize(),
-                    onOpenCalendar = onOpenCalendar,
-                )
-                2 -> TrackersScreen(
-                    month = month,
-                    onMonthChange = onMonthChange,
-                    container = container,
-                    modifier = Modifier.fillMaxSize(),
-                    onOpenCalendar = onOpenCalendar,
-                    visibleSection = 2,
-                )
-                3 -> TrackersScreen(
-                    month = month,
-                    onMonthChange = onMonthChange,
-                    container = container,
-                    modifier = Modifier.fillMaxSize(),
-                    onOpenCalendar = onOpenCalendar,
-                    visibleSection = 3,
-                )
-                4 -> ReviewScreen(
-                    isoYear = week.first,
-                    isoWeek = week.second,
-                    onWeekChange = onWeekChange,
-                    month = month,
-                    onMonthChange = onMonthChange,
-                    settings = settings,
-                    onExport = onExport,
-                    onImport = onImport,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
-                    container = container,
-                    modifier = Modifier.fillMaxSize(),
-                    onOpenCalendar = onOpenCalendar,
-                    statsPage = 4,
-                    initialGoalScope = if (period == 2) {
-                        com.executing.app.core.GoalScope.YEARLY
-                    } else {
-                        com.executing.app.core.GoalScope.MONTHLY
+        ) {
+            EvoSegmentedControl(
+                options = listOf("Week", "Month", "Year"),
+                selectedIndex = period,
+                onSelect = { period = it },
+                modifier = Modifier.evoGeometry("stats-period"),
+                geometryPrefix = "stats-period-option",
+            )
+        }
+        Box(Modifier.padding(horizontal = EvoTokens.ScreenPadding)) {
+            when (period) {
+                0 -> EvoWeekNavigator(
+                    weekStart = weekStart,
+                    onWeekStartChange = { target ->
+                        val iso = DateLedger.isoWeek(target)
+                        onWeekChange(iso.first, iso.second)
                     },
+                    today = LocalDate.now(),
                 )
-                else -> ReviewScreen(
+                1 -> EvoMonthNavigator(month = month, onMonthChange = onMonthChange, onOpenCalendar = onOpenCalendar)
+                else -> EvoYearNavigator(month = month, onMonthChange = onMonthChange)
+            }
+        }
+        Spacer(Modifier.height(EvoTokens.Space8))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = EvoTokens.ScreenPadding, vertical = EvoTokens.Space8),
+        ) {
+            when (period) {
+                0 -> ReviewScreen(
                     isoYear = week.first,
                     isoWeek = week.second,
                     onWeekChange = onWeekChange,
                     month = month,
                     onMonthChange = onMonthChange,
                     settings = settings,
-                    onExport = onExport,
-                    onImport = onImport,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
                     container = container,
-                    modifier = Modifier.fillMaxSize(),
+                    statsPage = 0,
+                    embedded = true,
+                )
+                else -> StatsPeriodOverview(
+                    period = period,
+                    container = container,
+                    month = month,
+                    onMonthChange = onMonthChange,
                     onOpenCalendar = onOpenCalendar,
-                    statsPage = 5,
+                    embedded = true,
                 )
             }
+            Spacer(Modifier.height(EvoTokens.Space12))
+            TrackersScreen(
+                month = month,
+                onMonthChange = onMonthChange,
+                container = container,
+                onOpenCalendar = onOpenCalendar,
+                embedded = true,
+            )
+            Spacer(Modifier.height(EvoTokens.Space12))
+            ReviewScreen(
+                isoYear = week.first,
+                isoWeek = week.second,
+                onWeekChange = onWeekChange,
+                month = month,
+                onMonthChange = onMonthChange,
+                settings = settings,
+                container = container,
+                statsPage = 4,
+                initialGoalScope = if (period == 2) {
+                    com.executing.app.core.GoalScope.YEARLY
+                } else {
+                    com.executing.app.core.GoalScope.MONTHLY
+                },
+                embedded = true,
+            )
+            if (period == 0) {
+                Spacer(Modifier.height(EvoTokens.Space12))
+                ReviewScreen(
+                    isoYear = week.first,
+                    isoWeek = week.second,
+                    onWeekChange = onWeekChange,
+                    month = month,
+                    onMonthChange = onMonthChange,
+                    settings = settings,
+                    container = container,
+                    statsPage = 5,
+                    embedded = true,
+                )
+            }
+            Spacer(Modifier.height(EvoTokens.ScrollEndClearance).evoGeometry("stats-end"))
         }
     }
 }
@@ -498,7 +488,7 @@ private fun StatsDestination(
 @Composable
 private fun EvoBottomNavigation(
     destinations: List<EvoDestination>,
-    selected: Int,
+    selected: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
