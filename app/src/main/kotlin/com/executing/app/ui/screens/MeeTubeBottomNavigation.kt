@@ -1212,7 +1212,7 @@ private fun MeeTubePillContent(
         val dragCancel = dragCancelHandler
         val tap = tapHandler
         val gestureEnd = gestureEndHandler
-        suspend PointerInputScope.() -> Unit {
+        val block: suspend PointerInputScope.() -> Unit = {
             awaitEachGesture {
                 // A system cancel (shade pulled, window focus lost) delivers no pointer event at
                 // all: Compose cancels this coroutine instead. The gesture must still unwind, or
@@ -1275,6 +1275,7 @@ private fun MeeTubePillContent(
                 }
             }
         }
+        block
     }
     Box(
         Modifier
