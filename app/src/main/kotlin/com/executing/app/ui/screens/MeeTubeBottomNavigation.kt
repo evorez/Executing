@@ -1693,15 +1693,19 @@ private fun MeeTubeLens(
     }
 }
 
-/** Where the lens sits inside the bar, in bar pixels. Fractional, and only ever applied as a
- * layer transform, so a moving lens never invalidates layout. */
+/**
+ * Where the lens sits inside the bar, in bar pixels.
+ *
+ * The lens is a sibling of the bar's own glass, not a child of it, so it is drawn in the bar's
+ * unscaled space: pointer coordinates arrive in that same space, which is what keeps the lens
+ * exactly under the finger while the bar pops around it. Fractional, and only ever applied to
+ * the canvas, so a moving lens never invalidates layout.
+ */
 private fun lensPlacementX(frame: NavFrame, metrics: LensMetrics): Float =
-    metrics.pillWidth / 2f + (frame.centerX - metrics.pillWidth / 2f) * frame.barScaleX -
-        metrics.lensWidth / 2f + frame.barTranslationX
+    frame.centerX - metrics.lensWidth / 2f
 
 private fun lensPlacementY(frame: NavFrame, metrics: LensMetrics): Float =
-    metrics.pillHeight / 2f + (frame.centerY - metrics.pillHeight / 2f) * frame.barScaleY -
-        metrics.lensHeight / 2f
+    frame.centerY - metrics.lensHeight / 2f
 
 /** The inputs of a refraction sample, so an unchanged sample is never re-recorded. */
 private class LensSampleKey {
