@@ -110,12 +110,12 @@ class EvorezThemeTest {
     @Test
     fun fiveFontStylesResolveToDistinctDisplayFamilies() {
         val families = com.executing.app.core.AppFontStyle.choices.map {
-            com.executing.app.ui.theme.displayFamilyFor(it)
+            com.executing.app.ui.theme.displayFamily(it)
         }.toSet()
         assertTrue("expected distinct display families, got ${families.size}", families.size >= 4)
         assertEquals(
-            com.executing.app.ui.theme.displayFamilyFor(com.executing.app.core.AppFontStyle.MODERN),
-            com.executing.app.ui.theme.displayFamilyFor(com.executing.app.core.AppFontStyle.SYSTEM),
+            com.executing.app.ui.theme.displayFamily(com.executing.app.core.AppFontStyle.MODERN),
+            com.executing.app.ui.theme.displayFamily(com.executing.app.core.AppFontStyle.SYSTEM),
         )
     }
 }
