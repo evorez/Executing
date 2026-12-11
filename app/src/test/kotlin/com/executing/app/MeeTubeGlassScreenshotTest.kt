@@ -267,6 +267,179 @@ class MeeTubeGlassScreenshotTest {
         }
     }
 
+    /**
+     * The core regression: the lens must sit under the finger on every pointer move, must not
+     * commit a tab until release, must survive rapid reversal and an interrupted settle, and
+     * must ask for a high refresh rate only while it is actually moving.
+     */
+    @Test
+    fun lensTracksFingerAndCommitsOnlyOnRelease() {
+        val app = RuntimeEnvironment.getApplication() as ExecutingApplication
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        val visual = UiSettings(theme = UiTheme.EVOREZ_DARK, fontScale = 1f)
+        val selections = mutableListOf<Int>()
+        runAndroidComposeUiTest<ComponentActivity> {
+            mainClock.autoAdvance = false
+            setContent {
+                ExecutingTheme(uiSettings = visual) {
+                    var selected by remember { mutableStateOf(0) }
+                    val destinations = remember {
+                        listOf(
+                            EvoDestination("Today", LucideIcons.House),
+                            EvoDestination("Habits", LucideIcons.ListChecks),
+                            EvoDestination("Trackers", LucideIcons.ChartNoAxesColumnIncreasing),
+                            EvoDestination("Review", LucideIcons.CalendarDays),
+                        )
+                    }
+                    Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
+                        MeeTubeBackdropHost(
+                            floating = {
+                                MeeTubeBottomNavigation(
+                                    destinations = destinations,
+                                    selected = selected,
+                                    onSelect = {
+                                        selections += it
+                                        selected = it
+                                    },
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
+                            },
+                        ) { Box(Modifier.fillMaxSize()) }
+                    }
+                }
+            }
+            val activity = checkNotNull(activity)
+            fun idle(steps: Int) {
+                repeat(steps) {
+                    mainClock.advanceTimeBy(16)
+                    waitForIdle()
+                }
+            }
+            var time = SystemClock.uptimeMillis()
+            fun dispatch(action: Int, x: Float, y: Float) {
+                runOnUiThread {
+                    val event = MotionEvent.obtain(time, time, action, x, y, 0)
+                    activity.dispatchTouchEvent(event)
+                    event.recycle()
+                }
+            }
+            fun lensCentre(): Float {
+                val lens = checkNotNull(EvoGeometry.bounds("evo-nav-lens")) { "lens has no bounds" }
+                return (lens.left + lens.right) / 2f
+            }
+            fun tabCentre(index: Int): Float {
+                val tab = EvoGeometry.require("evo-nav-$index")
+                return (tab.left + tab.right) / 2f
+            }
+
+            idle(10)
+            val y = (EvoGeometry.require("evo-nav-0").let { (it.top + it.bottom) / 2f })
+
+            // Press: a subtle swell in place, before any movement.
+            dispatch(MotionEvent.ACTION_DOWN, tabCentre(0), y)
+            idle(3)
+            check(EvoGeometry.flag("evo-nav-state", "lensSwell")) {
+                "press must swell the lens slightly"
+            }
+            check(selections.isEmpty()) { "a press must not navigate: $selections" }
+
+            // Drag across all four tabs in small steps: the lens must be under the finger each
+            // time, not snapping between tab centres.
+            val startX = tabCentre(0)
+            val endX = tabCentre(3)
+            val steps = 12
+            for (step in 1..steps) {
+                time += 16L
+                val x = startX + (endX - startX) * step / steps
+                dispatch(MotionEvent.ACTION_MOVE, x, y)
+                idle(1)
+                val centre = lensCentre()
+                check(kotlin.math.abs(centre - x) <= 2.5f) {
+                    "lens did not follow the finger at step $step: lens=$centre finger=$x"
+                }
+            }
+            check(selections.isEmpty()) {
+                "crossing tabs must not commit navigation: $selections"
+            }
+            check(EvoGeometry.flag("evo-nav-state", "highRefresh")) {
+                "a high refresh rate must be requested while the lens is moving"
+            }
+            check(EvoGeometry.flag("evo-nav-state", "lensGrown")) {
+                "the lens must grow while dragging"
+            }
+
+            // Release commits exactly once, on the tab under the finger.
+            time += 16L
+            dispatch(MotionEvent.ACTION_UP, endX, y)
+            idle(30)
+            check(selections == listOf(3)) { "release must commit tab 3 once: $selections" }
+            check(kotlin.math.abs(lensCentre() - tabCentre(3)) <= 2f) {
+                "lens must rest on the committed tab: ${lensCentre()} vs ${tabCentre(3)}"
+            }
+            check(!EvoGeometry.flag("evo-nav-state", "highRefresh")) {
+                "the refresh-rate hint must be released once the lens is idle"
+            }
+            check(!EvoGeometry.flag("evo-nav-state", "lensGrown")) {
+                "lens must shrink back to a capsule after release"
+            }
+
+            // Rapid reversal: drag right past tab 2, then back to tab 1 and release.
+            dispatch(MotionEvent.ACTION_DOWN, tabCentre(3), y)
+            idle(2)
+            time += 16L
+            dispatch(MotionEvent.ACTION_MOVE, tabCentre(3) - 12f, y)
+            idle(1)
+            time += 16L
+            dispatch(MotionEvent.ACTION_MOVE, tabCentre(2), y)
+            idle(1)
+            time += 16L
+            val reversedX = tabCentre(1) + 8f
+            dispatch(MotionEvent.ACTION_MOVE, reversedX, y)
+            idle(1)
+            check(kotlin.math.abs(lensCentre() - reversedX) <= 2.5f) {
+                "lens must follow a reversal immediately: ${lensCentre()} vs $reversedX"
+            }
+            time += 16L
+            dispatch(MotionEvent.ACTION_UP, reversedX, y)
+            idle(30)
+            check(selections == listOf(3, 1)) { "reversal must commit the nearest tab: $selections" }
+
+            // A plain tap glides the lens without growing it.
+            dispatch(MotionEvent.ACTION_DOWN, tabCentre(0), y)
+            idle(2)
+            time += 16L
+            dispatch(MotionEvent.ACTION_UP, tabCentre(0), y)
+            idle(30)
+            check(selections == listOf(3, 1, 0)) { "a tap must commit its tab: $selections" }
+            check(kotlin.math.abs(lensCentre() - tabCentre(0)) <= 2f) {
+                "lens must glide to the tapped tab: ${lensCentre()} vs ${tabCentre(0)}"
+            }
+
+            // Interrupted settle: release, then grab the lens again while it is still gliding.
+            dispatch(MotionEvent.ACTION_DOWN, tabCentre(1), y)
+            idle(2)
+            time += 16L
+            dispatch(MotionEvent.ACTION_MOVE, tabCentre(1) + 25f, y)
+            idle(1)
+            time += 16L
+            dispatch(MotionEvent.ACTION_UP, tabCentre(1) + 25f, y)
+            idle(2) // the settle towards tab 1 is still in flight
+            dispatch(MotionEvent.ACTION_DOWN, tabCentre(1) + 25f, y)
+            idle(1)
+            time += 16L
+            val interruptedX = tabCentre(2) + 6f
+            dispatch(MotionEvent.ACTION_MOVE, interruptedX, y)
+            idle(1)
+            check(kotlin.math.abs(lensCentre() - interruptedX) <= 2.5f) {
+                "a new drag must cancel the settling spring at once: ${lensCentre()} vs $interruptedX"
+            }
+            time += 16L
+            dispatch(MotionEvent.ACTION_UP, interruptedX, y)
+            idle(30)
+            check(selections.last() == 2) { "interrupted settle must commit tab 2: $selections" }
+        }
+    }
+
     private fun brightPixels(bitmap: Bitmap, bounds: EvoNodeBounds): Int {
         var count = 0
         val left = bounds.left.toInt().coerceIn(0, bitmap.width - 1)

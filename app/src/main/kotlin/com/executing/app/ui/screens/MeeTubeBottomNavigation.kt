@@ -1,5 +1,7 @@
 package com.executing.app.ui.screens
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
@@ -9,11 +11,12 @@ import android.graphics.Paint as NativePaint
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.hardware.display.DisplayManager
 import android.os.Build
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import android.os.PowerManager
+import android.view.View
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,7 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,11 +68,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -117,28 +124,40 @@ private const val MeeTubeLensZoom = 1.12f
 private const val MeeTubeLensRefractionDp = 16f
 private const val MeeTubeLensFrost = 0.06f
 private const val MeeTubeNoiseAlpha = 10 / 255f
-private const val MeeTubeGrowMs = 90f
-private const val MeeTubeGlideDelayMs = 16f
-private const val MeeTubeSettleMs = 140f
 private const val MeeTubeStretch = 0.26f
 
-private val MeeTubeEmphasizedDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-private val MeeTubeStandard = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private val MeeTubeOvershoot = androidx.compose.animation.core.Easing { t ->
-    val x = t - 1f
-    x * x * (3f * x + 2f) + 1f
-}
-
-/** The content behind the floating navigation, recorded once per draw and never recursively. */
+/**
+ * The content behind the floating navigation. The glass only ever samples a small band of the
+ * page (the pill plus a refraction margin), so the recorded layer is cropped to that region
+ * instead of holding the whole screen. The page itself is always painted directly; the layer
+ * is a sampling source, never a display path.
+ */
 internal class MeeTubeBackdrop {
     var layer: GraphicsLayer? = null
     var originInRoot: Offset = Offset.Zero
+    /** Root-space band the glass needs. Null means "record the whole page". */
+    var region: Rect? = null
+    private val generationState = mutableStateOf(0)
+
+    /**
+     * Bumped whenever [layer] is re-recorded. It is snapshot state so the glass that samples the
+     * layer redraws (and re-records its own crop) when the page behind it changes.
+     */
+    var generation: Int
+        get() = generationState.value
+        private set(value) {
+            generationState.value = value
+        }
+
+    internal fun bumpGeneration() {
+        generation += 1
+    }
 }
 
 private val LocalMeeTubeBackdrop = staticCompositionLocalOf<MeeTubeBackdrop?> { null }
 
 /**
- * Records normal page content into [MeeTubeBackdrop] and places the floating navigation above it.
+ * Records page content into [MeeTubeBackdrop] and places the floating navigation above it.
  * The nav is deliberately outside the recorder so blur can never feed back into itself.
  */
 @Composable
@@ -165,21 +184,43 @@ internal fun MeeTubeBackdropHost(
                         // both hand back an empty display list, which must never blank the app.
                         drawContent()
                         val native = drawContext.canvas.nativeCanvas
-                        val width = size.width.roundToInt()
-                        val height = size.height.roundToInt()
-                        if (Build.VERSION.SDK_INT >= 31 && native.isHardwareAccelerated && width > 0 && height > 0) {
-                            val layer = slot.layer ?: obtainGraphicsLayer().also { slot.layer = it }
-                            val recorded = runCatching {
-                                layer.record(
-                                    density = this,
-                                    layoutDirection = layoutDirection,
-                                    size = IntSize(width, height),
-                                ) {
-                                    drawRect(groundState.value)
-                                    this@onDrawWithContent.drawContent()
+                        if (Build.VERSION.SDK_INT >= 31 && native.isHardwareAccelerated) {
+                            // Crop the sampling layer to the band the glass actually reads.
+                            // Everything outside it would be recorded and never sampled.
+                            val region = backdrop.region
+                            val left = region?.left?.let { (it - backdrop.originInRoot.x).coerceIn(0f, size.width) } ?: 0f
+                            val top = region?.top?.let { (it - backdrop.originInRoot.y).coerceIn(0f, size.height) } ?: 0f
+                            val right = region?.right?.let { (it - backdrop.originInRoot.x).coerceIn(left, size.width) }
+                                ?: size.width
+                            val bottom = region?.bottom?.let { (it - backdrop.originInRoot.y).coerceIn(top, size.height) }
+                                ?: size.height
+                            val width = (right - left).roundToInt()
+                            val height = (bottom - top).roundToInt()
+                            if (width > 0 && height > 0) {
+                                val layer = slot.layer ?: obtainGraphicsLayer().also { slot.layer = it }
+                                val recorded = runCatching {
+                                    layer.record(
+                                        density = this,
+                                        layoutDirection = layoutDirection,
+                                        size = IntSize(width, height),
+                                    ) {
+                                        drawContext.canvas.save()
+                                        drawContext.canvas.translate(-left, -top)
+                                        drawRect(groundState.value)
+                                        this@onDrawWithContent.drawContent()
+                                        drawContext.canvas.restore()
+                                    }
                                 }
+                                if (recorded.isSuccess) {
+                                    backdrop.layer = layer
+                                    backdrop.originInRoot = Offset(left, top) + backdrop.originInRoot
+                                    backdrop.bumpGeneration()
+                                } else {
+                                    backdrop.layer = null
+                                }
+                            } else {
+                                backdrop.layer = null
                             }
-                            backdrop.layer = if (recorded.isSuccess) layer else null
                         } else {
                             backdrop.layer = null
                         }
@@ -215,53 +256,29 @@ private data class LensMetrics(
     val barRadius: Float,
     val lensWidth: Float,
     val lensHeight: Float,
+    val tabCount: Int,
 )
 
-/** A damped spring evaluated analytically, so glide timing and speed share the same curve. */
-private class LensSpring(
-    from: Float,
-    to: Float,
-    velocity: Float,
-    stiffness: Float,
-    dampingRatio: Float,
-    precision: Float,
-) {
-    private val from = from
-    private val to = to
-    private val x0 = (from - to).toDouble()
-    private val v0 = velocity.toDouble()
-    private val omega = sqrt(stiffness.toDouble())
-    private val zeta = dampingRatio.toDouble()
-    val durationMs: Long
+/** The lens is always in exactly one of these states. No animation runs while it is [Idle]. */
+private enum class LensPhase { Idle, Pressed, Dragging, Settling }
 
-    init {
-        var settled = 0L
-        if (abs(to - from) > 0.000001f) {
-            for (ms in 1..2000) {
-                if (abs(offset(ms / 1000.0)) > precision) settled = ms.toLong()
-            }
-        }
-        durationMs = settled
-    }
+private const val LENS_CENTRE_STIFFNESS = 900f
+private const val LENS_CENTRE_DAMPING = 0.92f
+private const val LENS_PRESENCE_STIFFNESS = 1600f
+private const val LENS_PRESS_PRESENCE = 0.08f
+private const val LENS_TAB_POP = 1.3f
+private const val LENS_POP_STIFFNESS = 1400f
+private const val LENS_POP_DAMPING = 0.62f
 
-    private fun offset(t: Double): Double {
-        if (zeta < 1.0) {
-            val damped = omega * sqrt(1.0 - zeta * zeta)
-            return exp(-zeta * omega * t) * (
-                x0 * kotlin.math.cos(damped * t) +
-                    (v0 + zeta * omega * x0) / damped * sin(damped * t)
-                )
-        }
-        return (x0 + (v0 + omega * x0) * t) * exp(-omega * t)
-    }
-
-    fun interpolation(input: Float): Float {
-        if (input >= 1f || durationMs == 0L) return 1f
-        val value = to + offset(input * durationMs / 1000.0)
-        return ((value - from) / (to - from)).toFloat()
-    }
-}
-
+/**
+ * One persistent glass lens.
+ *
+ * Dragging writes the centre straight from the pointer, so no spring or tween restarts on a
+ * pointer event and the lens never waits for a gesture to finish before moving. Releasing hands
+ * the spring the finger's position *and* velocity; any new gesture cancels the settling loop
+ * before it can fight the finger. Every animated value is read in the placement or
+ * graphicsLayer phase, so a drag never recomposes the navigation bar.
+ */
 private class NavLensController(
     private val scope: CoroutineScope,
     private val density: Float,
@@ -272,143 +289,372 @@ private class NavLensController(
         private set(value) {
             frameState.value = value
         }
+
     var barScaleX by mutableStateOf(1f)
         private set
     var barScaleY by mutableStateOf(1f)
         private set
     var barTranslationX by mutableStateOf(0f)
         private set
+
+    var phase by mutableStateOf(LensPhase.Idle)
+        private set
+    var onPhaseChanged: ((LensPhase) -> Unit)? = null
+
+    /** The tab under the finger, or null when the bar is at rest. */
+    var hovered by mutableStateOf<Int?>(null)
+        private set
+
     val isDragging: Boolean
-        get() = dragging
+        get() = phase == LensPhase.Dragging
+
+    private val pops = ArrayList<MutableState<Float>>(4)
+    private val popVelocities = ArrayList<Float>(4)
 
     private var lensJob: Job? = null
-    private var motionJob: Job? = null
-    private var dragGrowthJob: Job? = null
-    private var dragging = false
-    private var followDrag = false
-    private var animatingIndex: Int? = null
-    private var restingIndex: Int? = null
+    private var barJob: Job? = null
+    private var metricsRef: LensMetrics? = null
+    private var initialised = false
+    private var lensFlagged = false
 
-    fun dragStart(
-        metrics: LensMetrics,
-        centerX: Float,
-        reducedMotion: Boolean,
-        lensSupported: Boolean,
-    ) {
-        val wasDragging = dragging
-        dragging = true
-        if (!wasDragging) {
-            lensJob?.cancel()
-            motionJob?.cancel()
-            dragGrowthJob?.cancel()
-            animatingIndex = null
-            restingIndex = null
-            followDrag = lensSupported && !reducedMotion
-            if (followDrag) {
-                // The same lens that rests on the selection grows into the drag lens.
-                val startScaleX = if (frame.visible) frame.scaleX else restScaleX(metrics)
-                val startScaleY = if (frame.visible) frame.scaleY else restScaleY(metrics)
-                val startMagnify = if (frame.visible) frame.magnify else 1f
-                frame = LensFrame(
-                    visible = true,
-                    centerX = centerX,
-                    centerY = metrics.pillHeight / 2f,
-                    width = metrics.lensWidth,
-                    height = metrics.lensHeight,
-                    scaleX = startScaleX,
-                    scaleY = startScaleY,
-                    alpha = 1f,
-                    magnify = startMagnify,
-                )
-                dragGrowthJob = scope.launch {
-                    val started = withFrameNanos { it }
-                    while (true) {
-                        val now = withFrameNanos { it }
-                        val t = ((now - started) / 1_000_000f / MeeTubeGrowMs).coerceIn(0f, 1f)
-                        val eased = MeeTubeEmphasizedDecelerate.transform(t)
-                        frame = frame.copy(
-                            scaleX = lerp(startScaleX, 1f, eased),
-                            scaleY = lerp(startScaleY, 1f, eased),
-                            alpha = 1f,
-                            magnify = lerp(startMagnify, MeeTubeLensZoom, eased),
-                        )
-                        if (t >= 1f) break
-                    }
-                }
-            }
-            popBar(true, reducedMotion)
+    // The centre spring, in pill pixels and pill pixels per second.
+    private var centerX = 0f
+    private var centerVelocity = 0f
+    private var centerTarget = 0f
+
+    // 0 is the resting capsule, 1 the fully grown lens.
+    private var presence = 0f
+    private var presenceVelocity = 0f
+    private var presenceTarget = 0f
+
+    // Finger velocity while dragging, in pill pixels per millisecond.
+    private var dragVelocity = 0f
+    private var lastDragX = 0f
+    private var lastDragT = 0L
+    private var motionReduced = false
+
+    /** Scale of an individual tab, animated by the same frame loop as the lens. */
+    fun popState(index: Int): MutableState<Float> {
+        while (pops.size <= index) {
+            pops.add(mutableStateOf(1f))
+            popVelocities.add(0f)
         }
-        if (followDrag && frame.visible) {
-            frame = frame.copy(centerX = centerX)
+        return pops[index]
+    }
+
+    /** The finger landed on the bar: the lens swells a little, in place. */
+    fun press(metrics: LensMetrics, selectedIndex: Int, reducedMotion: Boolean) {
+        metricsRef = metrics
+        motionReduced = reducedMotion
+        if (!initialised) {
+            snapToRest(metrics, selectedIndex)
+            return
         }
+        // A press must never interrupt a glide that is already on its way to a tab.
+        if (phase == LensPhase.Dragging || phase == LensPhase.Settling) return
+        centerTarget = centreOf(metrics, selectedIndex)
+        presenceTarget = LENS_PRESS_PRESENCE
+        updatePhase(LensPhase.Pressed)
+        startLoop(reducedMotion)
     }
 
-    fun dragTo(centerX: Float) {
-        if (followDrag && frame.visible) frame = frame.copy(centerX = centerX)
+    /** The finger crossed touch slop: the same lens grows and starts tracking directly. */
+    fun dragStart(metrics: LensMetrics, x: Float, timeMs: Long, reducedMotion: Boolean) {
+        metricsRef = metrics
+        motionReduced = reducedMotion
+        cancelLensJob()
+        updatePhase(LensPhase.Dragging)
+        presenceTarget = 1f
+        centerX = clampCentre(metrics, x)
+        centerVelocity = 0f
+        dragVelocity = 0f
+        lastDragX = centerX
+        lastDragT = timeMs
+        updateHovered(indexFor(metrics, centerX))
+        writeFrame(metrics)
+        startLoop(reducedMotion)
+        popBar(out = true, reducedMotion = reducedMotion)
     }
 
-    fun release(
-        metrics: LensMetrics,
-        fromX: Float,
-        targetIndex: Int,
-        reducedMotion: Boolean,
-        lensSupported: Boolean,
-    ) {
-        dragging = false
-        dragGrowthJob?.cancel()
-        followDrag = false
-        val targetX = metrics.barPadding + metrics.tabWidth * (targetIndex + 0.5f)
-        if (lensSupported && !reducedMotion) {
-            play(metrics, fromX, targetX, grown = true, targetIndex)
-        } else {
-            lensJob?.cancel()
-            animatingIndex = null
-            restingIndex = targetIndex
-            frame = restFrame(metrics, targetX)
+    /** Every pointer move lands here. Nothing is restarted: the centre is simply written. */
+    fun dragTo(metrics: LensMetrics, x: Float, timeMs: Long) {
+        if (phase != LensPhase.Dragging) return
+        val target = clampCentre(metrics, x)
+        val dt = (timeMs - lastDragT).coerceAtLeast(1L)
+        val instantaneous = (target - lastDragX) / dt
+        dragVelocity = if (dragVelocity == 0f) instantaneous else dragVelocity * 0.65f + instantaneous * 0.35f
+        lastDragX = target
+        lastDragT = timeMs
+        centerX = target
+        updateHovered(indexFor(metrics, centerX))
+        writeFrame(metrics)
+    }
+
+    /**
+     * The finger lifted. Navigation is committed here and only here, to the tab nearest the
+     * release point; the finger's velocity is carried into the spring so the lens glides to it
+     * instead of snapping. Returns the tab that was committed.
+     */
+    fun release(metrics: LensMetrics, releaseX: Float, reducedMotion: Boolean): Int {
+        metricsRef = metrics
+        motionReduced = reducedMotion
+        val target = indexFor(metrics, releaseX)
+        if (phase != LensPhase.Dragging && phase != LensPhase.Pressed) return target
+        updatePhase(LensPhase.Settling)
+        centerTarget = centreOf(metrics, target)
+        centerVelocity = (dragVelocity * 1000f).coerceIn(
+            -metrics.tabWidth * 12f,
+            metrics.tabWidth * 12f,
+        )
+        presenceTarget = 0f
+        dragVelocity = 0f
+        updateHovered(null)
+        startLoop(reducedMotion)
+        popBar(out = false, reducedMotion = reducedMotion)
+        return target
+    }
+
+    /** A cancelled gesture: the lens returns to the tab that is still selected. */
+    fun cancel(metrics: LensMetrics, selectedIndex: Int, reducedMotion: Boolean) {
+        metricsRef = metrics
+        motionReduced = reducedMotion
+        if (phase != LensPhase.Dragging) {
+            endPress(reducedMotion)
+            return
         }
-        popBar(false, reducedMotion)
+        updatePhase(LensPhase.Settling)
+        centerTarget = centreOf(metrics, selectedIndex)
+        centerVelocity = 0f
+        presenceTarget = 0f
+        dragVelocity = 0f
+        updateHovered(null)
+        startLoop(reducedMotion)
+        popBar(out = false, reducedMotion = reducedMotion)
     }
 
-    fun nudge(direction: Int) {
-        jiggle(direction)
+    /** A tap that never became a drag: the lens only loses its press swell. */
+    fun endPress(reducedMotion: Boolean) {
+        motionReduced = reducedMotion
+        if (phase != LensPhase.Pressed) return
+        updatePhase(LensPhase.Settling)
+        presenceTarget = 0f
+        startLoop(reducedMotion)
     }
 
+    /** A tap glides the lens between tabs with the same spring. */
     fun tap(
         metrics: LensMetrics,
         fromIndex: Int,
         toIndex: Int,
         reducedMotion: Boolean,
-        lensSupported: Boolean,
     ) {
-        if (fromIndex == toIndex) return
-        val fromX = if (frame.visible) frame.centerX else metrics.barPadding + metrics.tabWidth * (fromIndex + 0.5f)
-        val toX = metrics.barPadding + metrics.tabWidth * (toIndex + 0.5f)
-        if (lensSupported && !reducedMotion) {
-            jiggle(if (toX > fromX) 1 else -1)
-            play(metrics, fromX, toX, grown = false, toIndex)
-        } else {
-            lensJob?.cancel()
-            animatingIndex = null
-            restingIndex = toIndex
-            frame = restFrame(metrics, toX)
-            if (!reducedMotion) jiggle(if (toX > fromX) 1 else -1)
+        metricsRef = metrics
+        motionReduced = reducedMotion
+        if (!initialised) {
+            snapToRest(metrics, toIndex)
+            return
         }
+        if (fromIndex == toIndex) {
+            endPress(reducedMotion)
+            return
+        }
+        cancelLensJob()
+        updatePhase(LensPhase.Settling)
+        centerTarget = centreOf(metrics, toIndex)
+        centerVelocity = 0f
+        presenceTarget = 0f
+        updateHovered(null)
+        startLoop(reducedMotion)
     }
 
     /** Keep the one lens resting on [index]; glide there when it is already on screen. */
-    fun rest(metrics: LensMetrics, index: Int) {
-        if (dragging) return
-        if (animatingIndex == index && lensJob?.isActive == true) return
-        if (restingIndex == index && frame.visible && animatingIndex == null) return
-        val targetX = metrics.barPadding + metrics.tabWidth * (index + 0.5f)
-        if (frame.visible) {
-            play(metrics, frame.centerX, targetX, grown = false, index)
-        } else {
-            lensJob?.cancel()
-            animatingIndex = null
-            restingIndex = index
-            frame = restFrame(metrics, targetX)
+    fun rest(metrics: LensMetrics, index: Int, reducedMotion: Boolean) {
+        metricsRef = metrics
+        motionReduced = reducedMotion
+        if (!initialised) {
+            snapToRest(metrics, index)
+            return
         }
+        if (phase == LensPhase.Dragging) return
+        val target = centreOf(metrics, index)
+        if (phase == LensPhase.Settling && abs(centerTarget - target) < 0.5f) return
+        if (phase == LensPhase.Idle && abs(centerX - target) < 0.5f && presence < 0.01f) return
+        if (phase != LensPhase.Settling) updatePhase(LensPhase.Settling)
+        centerTarget = target
+        presenceTarget = 0f
+        startLoop(reducedMotion)
+    }
+
+    fun nudge(direction: Int, reducedMotion: Boolean) {
+        jiggle(direction, reducedMotion)
+    }
+
+    private fun snapToRest(metrics: LensMetrics, index: Int) {
+        cancelLensJob()
+        initialised = true
+        updatePhase(LensPhase.Idle)
+        centerX = centreOf(metrics, index)
+        centerVelocity = 0f
+        centerTarget = centerX
+        presence = 0f
+        presenceVelocity = 0f
+        presenceTarget = 0f
+        dragVelocity = 0f
+        updateHovered(null)
+        writeFrame(metrics)
+    }
+
+    private fun updatePhase(value: LensPhase) {
+        if (phase == value) return
+        phase = value
+        onPhaseChanged?.invoke(value)
+    }
+
+    private fun updateHovered(index: Int?) {
+        if (hovered == index) return
+        hovered = index
+        EvoGeometry.flag("evo-nav-state", "hoveredNull", index == null)
+        EvoGeometry.flag("evo-nav-state", "hovered0", index == 0)
+        EvoGeometry.flag("evo-nav-state", "hovered2", index == 2)
+    }
+
+    private fun indexFor(metrics: LensMetrics, x: Float): Int =
+        ((x - metrics.barPadding) / metrics.tabWidth).toInt().coerceIn(0, metrics.tabCount - 1)
+
+    /**
+     * One coroutine drives every animated value, and only while something is actually moving.
+     * The frame delta comes from vsync timestamps, so the physics are identical at 60, 90 and
+     * 120Hz instead of assuming a 16ms step.
+     */
+    private fun startLoop(reducedMotion: Boolean) {
+        cancelLensJob()
+        if (reducedMotion) {
+            // Reduced motion still tracks the finger and lands exactly, without oscillation.
+            if (phase != LensPhase.Dragging) {
+                centerX = centerTarget
+                centerVelocity = 0f
+            }
+            presence = presenceTarget
+            presenceVelocity = 0f
+            for (index in 0 until pops.size) {
+                pops[index].value = if (index == hovered) LENS_TAB_POP else 1f
+                popVelocities[index] = 0f
+            }
+            if (phase == LensPhase.Settling) updatePhase(LensPhase.Idle)
+            writeFrame(metricsRef ?: return)
+            return
+        }
+        lensJob = scope.launch {
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                val dt = ((now - last) / 1_000_000_000f).coerceIn(1f / 240f, 1f / 30f)
+                last = now
+                val metrics = metricsRef ?: break
+                updateTargets(metrics)
+                if (phase != LensPhase.Dragging) {
+                    val acceleration = springAcceleration(
+                        centerX,
+                        centerVelocity,
+                        centerTarget,
+                        LENS_CENTRE_STIFFNESS,
+                        LENS_CENTRE_DAMPING,
+                    )
+                    centerVelocity += acceleration * dt
+                    centerX += centerVelocity * dt
+                }
+                val presenceAcceleration = springAcceleration(
+                    presence,
+                    presenceVelocity,
+                    presenceTarget,
+                    LENS_PRESENCE_STIFFNESS,
+                    damping = 1f,
+                )
+                presenceVelocity += presenceAcceleration * dt
+                presence = (presence + presenceVelocity * dt).coerceIn(0f, 1.15f)
+                val popsMoving = updatePops(dt)
+                writeFrame(metrics)
+                val centreDone = phase == LensPhase.Dragging ||
+                    (abs(centerX - centerTarget) < 0.25f && abs(centerVelocity) < 4f)
+                val presenceDone =
+                    abs(presence - presenceTarget) < 0.003f && abs(presenceVelocity) < 0.05f
+                // While the finger is down the loop stays alive so the hovered tab's pop and
+                // the press swell keep animating; it stops as soon as the lens settles.
+                if (phase != LensPhase.Dragging && centreDone && presenceDone && !popsMoving) {
+                    if (phase == LensPhase.Settling) {
+                        updatePhase(LensPhase.Idle)
+                        centerX = centerTarget
+                        centerVelocity = 0f
+                        presence = 0f
+                        presenceVelocity = 0f
+                        writeFrame(metrics)
+                    }
+                    break
+                }
+            }
+        }
+    }
+
+    /** While the lens travels it stays grown; it shrinks only as it reaches its tab. */
+    private fun updateTargets(metrics: LensMetrics) {
+        presenceTarget = when (phase) {
+            LensPhase.Dragging -> 1f
+            LensPhase.Pressed -> LENS_PRESS_PRESENCE
+            LensPhase.Settling ->
+                if (abs(centerX - centerTarget) > metrics.tabWidth * 0.3f) 1f else 0f
+            LensPhase.Idle -> 0f
+        }
+    }
+
+    /** Returns true while any tab is still springing to its pop scale. */
+    private fun updatePops(dt: Float): Boolean {
+        var moving = false
+        for (index in 0 until pops.size) {
+            val state = pops[index]
+            val target = if (index == hovered) LENS_TAB_POP else 1f
+            var velocity = popVelocities[index]
+            val value = state.value
+            velocity += springAcceleration(value, velocity, target, LENS_POP_STIFFNESS, LENS_POP_DAMPING) * dt
+            var next = value + velocity * dt
+            if (abs(next - target) < 0.0015f && abs(velocity) < 0.02f) {
+                next = target
+                velocity = 0f
+            } else {
+                moving = true
+            }
+            popVelocities[index] = velocity
+            if (next != value) state.value = next
+        }
+        return moving
+    }
+
+    private fun writeFrame(metrics: LensMetrics) {
+        val grown = presence.coerceIn(0f, 1f)
+        val speed = if (phase == LensPhase.Dragging && !motionReduced) {
+            (abs(dragVelocity) / (metrics.tabWidth / 120f)).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        frame = LensFrame(
+            visible = true,
+            centerX = centerX,
+            centerY = metrics.pillHeight / 2f,
+            width = metrics.lensWidth,
+            height = metrics.lensHeight,
+            // The stretch is mostly horizontal (along the drag axis); the vertical squeeze stays
+            // small enough that a fast drag never pulls the lens back inside the bar.
+            scaleX = lerp(restScaleX(metrics), 1f, grown) * (1f + MeeTubeStretch * speed),
+            scaleY = lerp(restScaleY(metrics), 1f, grown) * (1f - MeeTubeStretch / 6f * speed),
+            alpha = 1f,
+            magnify = lerp(1f, MeeTubeLensZoom, grown),
+        )
+        if (!lensFlagged) {
+            lensFlagged = true
+            EvoGeometry.flag("evo-nav-state", "lens", true)
+        }
+        // Test hooks: the drawn state, without asking tests to infer it from layout bounds.
+        EvoGeometry.flag("evo-nav-state", "lensGrown", grown > 0.9f)
+        EvoGeometry.flag("evo-nav-state", "lensSwell", grown in 0.03f..0.4f)
     }
 
     private fun restScaleX(metrics: LensMetrics): Float =
@@ -417,20 +663,22 @@ private class NavLensController(
     private fun restScaleY(metrics: LensMetrics): Float =
         metrics.tabHeight / metrics.lensHeight
 
-    private fun restFrame(metrics: LensMetrics, centerX: Float): LensFrame = LensFrame(
-        visible = true,
-        centerX = centerX,
-        centerY = metrics.pillHeight / 2f,
-        width = metrics.lensWidth,
-        height = metrics.lensHeight,
-        scaleX = restScaleX(metrics),
-        scaleY = restScaleY(metrics),
-        alpha = 1f,
-        magnify = 1f,
-    )
+    private fun centreOf(metrics: LensMetrics, index: Int): Float =
+        metrics.barPadding + metrics.tabWidth * (index + 0.5f)
+
+    private fun clampCentre(metrics: LensMetrics, x: Float): Float {
+        val first = centreOf(metrics, 0)
+        val last = centreOf(metrics, metrics.tabCount - 1)
+        return x.coerceIn(min(first, last), max(first, last))
+    }
+
+    private fun cancelLensJob() {
+        lensJob?.cancel()
+        lensJob = null
+    }
 
     private fun popBar(out: Boolean, reducedMotion: Boolean) {
-        motionJob?.cancel()
+        barJob?.cancel()
         val fromX = barScaleX
         val fromY = barScaleY
         val target = if (out) 1.06f else 1f
@@ -440,28 +688,34 @@ private class NavLensController(
             barTranslationX = 0f
             return
         }
-        val spring = LensSpring(0f, 1f, 0f, 420f, 0.38f, 0.002f)
-        motionJob = scope.launch {
+        barJob = scope.launch {
             val started = withFrameNanos { it }
-            val duration = max(1L, spring.durationMs)
+            val duration = 260f
             while (true) {
                 val now = withFrameNanos { it }
-                val elapsed = (now - started) / 1_000_000f
-                val t = (elapsed / duration).coerceIn(0f, 1f)
-                val p = spring.interpolation(t)
+                val t = ((now - started) / 1_000_000f / duration).coerceIn(0f, 1f)
+                val p = 1f - exp(-7.0 * t).toFloat()
                 barScaleX = lerp(fromX, target, p)
                 barScaleY = lerp(fromY, target, p)
                 if (t >= 1f) break
             }
+            barScaleX = target
+            barScaleY = target
         }
     }
 
-    private fun jiggle(direction: Int) {
-        motionJob?.cancel()
+    private fun jiggle(direction: Int, reducedMotion: Boolean) {
+        barJob?.cancel()
+        if (reducedMotion) {
+            barScaleX = 1f
+            barScaleY = 1f
+            barTranslationX = 0f
+            return
+        }
         val fromX = barScaleX
         val fromY = barScaleY
         val lean = 6f * density * direction
-        motionJob = scope.launch {
+        barJob = scope.launch {
             val started = withFrameNanos { it }
             val duration = 700f
             while (true) {
@@ -480,79 +734,84 @@ private class NavLensController(
         }
     }
 
-    private fun play(
-        metrics: LensMetrics,
-        fromX: Float,
-        toX: Float,
-        grown: Boolean,
-        targetIndex: Int,
-    ) {
-        lensJob?.cancel()
-        animatingIndex = targetIndex
-        restingIndex = null
-        val glide = LensSpring(0f, 1f, 0f, 1000f, 0.82f, 0.004f)
-        val glideMs = max(1L, glide.durationMs)
-        var peakSpeed = 0.001f
-        for (i in 1 until 40) {
-            peakSpeed = max(peakSpeed, springSpeed(glide, i / 40f))
+    private fun springAcceleration(
+        value: Float,
+        velocity: Float,
+        target: Float,
+        stiffness: Float,
+        damping: Float,
+    ): Float {
+        val critical = 2f * sqrt(stiffness) * damping
+        return -stiffness * (value - target) - critical * velocity
+    }
+}
+
+private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
+/** A window-level refresh-rate hint, the compatible path on every API level this app ships on. */
+private class FrameRateHint(private val view: View) {
+    private val power = view.context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    private val maxRate: Float = runCatching {
+        (view.context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .displays
+            .firstOrNull()
+            ?.supportedModes
+            ?.maxOfOrNull { it.refreshRate }
+    }.getOrNull() ?: 60f
+    private var active = false
+
+    fun request(high: Boolean) {
+        if (high == active) return
+        active = high
+        if (!high) {
+            apply(0f)
+            EvoGeometry.flag("evo-nav-state", "highRefresh", false)
+            return
         }
-        val topSpeed = peakSpeed
-        val reach = min(1f, abs(toX - fromX) / max(1f, metrics.tabWidth))
-        val settleAt = MeeTubeGlideDelayMs + glideMs * 0.7f
-        val total = settleAt + MeeTubeSettleMs
-        val restX = restScaleX(metrics)
-        val restY = restScaleY(metrics)
-        frame = LensFrame(
-            visible = true,
-            centerX = fromX,
-            centerY = metrics.pillHeight / 2f,
-            width = metrics.lensWidth,
-            height = metrics.lensHeight,
-            scaleX = if (frame.visible) frame.scaleX else restX,
-            scaleY = if (frame.visible) frame.scaleY else restY,
-            alpha = 1f,
-            magnify = if (frame.visible) frame.magnify else 1f,
-        )
-        lensJob = scope.launch {
-            val started = withFrameNanos { it }
-            while (true) {
-                val now = withFrameNanos { it }
-                val ms = (now - started) / 1_000_000f
-                val grow = if (grown) 1f else MeeTubeEmphasizedDecelerate.transform((ms / MeeTubeGrowMs).coerceIn(0f, 1f))
-                val travel = ((ms - MeeTubeGlideDelayMs) / glideMs).coerceIn(0f, 1f)
-                val settle = MeeTubeStandard.transform(((ms - settleAt) / MeeTubeSettleMs).coerceIn(0f, 1f))
-                val presence = grow * (1f - settle)
-                val speed = if (travel <= 0f || travel >= 1f) {
-                    0f
-                } else {
-                    min(1f, springSpeed(glide, travel) / topSpeed) * reach
-                }
-                frame = LensFrame(
-                    visible = true,
-                    centerX = fromX + (toX - fromX) * glide.interpolation(travel),
-                    centerY = metrics.pillHeight / 2f,
-                    width = metrics.lensWidth,
-                    height = metrics.lensHeight,
-                    scaleX = lerp(restX, 1f, presence) * (1f + MeeTubeStretch * speed),
-                    scaleY = lerp(restY, 1f, presence) * (1f - MeeTubeStretch / 3f * speed),
-                    alpha = 1f,
-                    magnify = lerp(1f, MeeTubeLensZoom, presence),
-                )
-                if (ms >= total) break
+        // Respect the device: never ask for a high rate while power saving or thermally limited.
+        if (power?.isPowerSaveMode == true) return
+        val thermal = if (Build.VERSION.SDK_INT >= 29) {
+            power?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE
+        } else {
+            PowerManager.THERMAL_STATUS_NONE
+        }
+        if (thermal >= PowerManager.THERMAL_STATUS_MODERATE) return
+        apply(maxRate)
+        EvoGeometry.flag("evo-nav-state", "highRefresh", true)
+    }
+
+    private fun apply(rate: Float) {
+        if (Build.VERSION.SDK_INT >= 35) {
+            // View.setRequestedFrameRate is the per-view API Compose's requestedFrameRate
+            // modifier wraps; it only exists from API 35, which this project does not compile
+            // against yet, so it is used reflectively and is strictly optional.
+            runCatching {
+                View::class.java
+                    .getMethod("setRequestedFrameRate", java.lang.Float.TYPE)
+                    .invoke(view, rate)
             }
-            frame = restFrame(metrics, toX)
-            animatingIndex = null
-            restingIndex = targetIndex
+        }
+        runCatching {
+            val window = view.context.findActivity()?.window ?: return@runCatching
+            window.attributes = window.attributes.apply { preferredRefreshRate = rate }
         }
     }
 }
 
-private fun springSpeed(spring: LensSpring, t: Float): Float {
-    val d = 0.01f
-    return abs(spring.interpolation(min(1f, t + d)) - spring.interpolation(max(0f, t - d)))
+private fun Context.findActivity(): android.app.Activity? {
+    var context: Context = this
+    while (context is ContextWrapper) {
+        if (context is android.app.Activity) return context
+        context = context.baseContext
+    }
+    return null
 }
 
-private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+@Composable
+private fun rememberFrameRateHint(): FrameRateHint {
+    val view = LocalView.current
+    return remember(view) { FrameRateHint(view) }
+}
 
 @Composable
 internal fun MeeTubeBottomNavigation(
@@ -566,18 +825,21 @@ internal fun MeeTubeBottomNavigation(
     val density = LocalDensity.current.density
     val scope = rememberCoroutineScope()
     val controller = remember(density) { NavLensController(scope, density) }
+    val frameRate = rememberFrameRateHint()
     val count = destinations.size.coerceAtLeast(1)
     val safeSelected = selected.coerceIn(0, count - 1)
     EvoGeometry.flag("evo-nav-state", "param$selected", true)
     EvoGeometry.flag("evo-nav-state", "selected$safeSelected", true)
-    var dragPosition by remember { mutableStateOf<Float?>(null) }
-    var dragCenterX by remember { mutableStateOf(0f) }
-    var hoveredIndex by remember { mutableStateOf<Int?>(null) }
-    val lensSupported = Build.VERSION.SDK_INT >= 33 && !reducedMotion
     EvoGeometry.flag("evo-nav-state", "reducedMotion", reducedMotion)
-    // Read lens state in this restartable scope so drag updates invalidate the navigation.
-    val lens = controller.frame
-    EvoGeometry.flag("evo-nav-state", "lens", lens.visible)
+    // Ask the display for its highest mode only while the lens is moving, then release the hint
+    // so the system can drop back to an adaptive rate while the bar is idle.
+    DisposableEffect(controller, frameRate) {
+        controller.onPhaseChanged = { phase -> frameRate.request(phase != LensPhase.Idle) }
+        onDispose {
+            controller.onPhaseChanged = null
+            frameRate.request(false)
+        }
+    }
 
     Box(
         modifier = modifier
@@ -611,13 +873,20 @@ internal fun MeeTubeBottomNavigation(
                     barRadius = MeeTubeNavCornerDp * density,
                     lensWidth = max(tabWidthPx + 24f * density, lensHeight * 1.55f),
                     lensHeight = lensHeight,
+                    tabCount = count,
                 )
             }
             val pillBounds = remember { mutableStateOf<Rect?>(null) }
             val backdrop = LocalMeeTubeBackdrop.current
             // The lens is the only selection indicator: it rests on the selected tab and
             // glides there when selection changes from outside the navigation gestures.
-            LaunchedEffect(safeSelected, metrics) { controller.rest(metrics, safeSelected) }
+            LaunchedEffect(safeSelected, metrics) { controller.rest(metrics, safeSelected, reducedMotion) }
+
+            // Pointer positions already arrive in the row's unscaled local space (Compose inverts
+            // the bar's graphicsLayer), so the pill-space centre is simply the local x plus the
+            // row inset. The lens placement re-applies the bar scale, which keeps it under the
+            // finger even while the bar pops.
+            fun centerFor(x: Float): Float = x + barPaddingPx
 
             // 1. Outer floating glass container. It paints only the glass, directly: the
             //    icons never travel through a recorded layer, so no driver can drop them.
@@ -634,7 +903,17 @@ internal fun MeeTubeBottomNavigation(
                         shape = RoundedCornerShape(MeeTubeNavCornerDp.dp),
                         clip = false,
                     )
-                    .onGloballyPositioned { pillBounds.value = Rect(it.positionInRoot(), it.size.toSize()) }
+                    .onGloballyPositioned {
+                        val bounds = Rect(it.positionInRoot(), it.size.toSize())
+                        pillBounds.value = bounds
+                        // Tell the backdrop recorder which band of the page the glass samples.
+                        backdrop?.region = Rect(
+                            bounds.left - 32f * density,
+                            bounds.top - 32f * density,
+                            bounds.right + 32f * density,
+                            bounds.bottom + 32f * density,
+                        )
+                    }
                     .evoGeometry("evo-bottom-nav"),
             ) {
                 MeeTubePillGlass(
@@ -671,65 +950,45 @@ internal fun MeeTubeBottomNavigation(
                     destinations = destinations,
                     count = count,
                     safeSelected = safeSelected,
-                    hoveredIndex = hoveredIndex,
-                    tabWidth = tabWidth,
+                    controller = controller,
                     dark = tokens.isDark,
                     onSelect = { index ->
                         EvoGeometry.flag("evo-nav-state", "tap", true)
                         EvoGeometry.flag("evo-nav-state", "tap$index", true)
-                        dragPosition = null
-                        hoveredIndex = null
-                        controller.tap(metrics, safeSelected, index, reducedMotion, lensSupported)
+                        controller.tap(metrics, safeSelected, index, reducedMotion)
                         onSelect(index)
                     },
-                    onDragStart = { x ->
+                    onPress = { controller.press(metrics, safeSelected, reducedMotion) },
+                    onDragStart = { x, timeMs ->
                         EvoGeometry.flag("evo-nav-state", "dragStart", true)
                         EvoGeometry.flag("evo-nav-state", "dragTabWidth", tabWidthPx > 0f)
                         if (tabWidthPx > 0f) {
-                            val position = navigationPositionForX(x, tabWidthPx, count)
-                            dragPosition = position
-                            hoveredIndex = navigationTargetForPosition(position, count)
-                            val center = barPaddingPx + (position + 0.5f) * tabWidthPx
-                            dragCenterX = center
-                            controller.dragStart(metrics, center, reducedMotion, lensSupported)
+                            controller.dragStart(metrics, centerFor(x), timeMs, reducedMotion)
                             EvoGeometry.flag("evo-nav-state", "lensAfterStart", controller.frame.visible)
                             EvoGeometry.flag("evo-nav-state", "draggingAfterStart", controller.isDragging)
                         }
                     },
-                    onDrag = { _, dragAmount ->
+                    onDrag = { x, timeMs ->
                         EvoGeometry.flag("evo-nav-state", "dragMove", true)
-                        if (tabWidthPx > 0f) {
-                            val position = ((dragPosition ?: safeSelected.toFloat()) + dragAmount / tabWidthPx)
-                                .coerceIn(0f, (count - 1).toFloat())
-                            dragPosition = position
-                            hoveredIndex = navigationTargetForPosition(position, count)
-                            val center = barPaddingPx + (position + 0.5f) * tabWidthPx
-                            dragCenterX = center
-                            controller.dragTo(center)
-                        }
+                        controller.dragTo(metrics, centerFor(x), timeMs)
                     },
-                    onDragEnd = {
+                    onDragEnd = { x ->
                         EvoGeometry.flag("evo-nav-state", "dragEnd", true)
-                        val targetIndex = navigationTargetForPosition(dragPosition ?: safeSelected.toFloat(), count)
-                        dragPosition = null
-                        hoveredIndex = null
-                        val from = if (controller.frame.visible) controller.frame.centerX else dragCenterX
-                        controller.release(metrics, from, targetIndex, reducedMotion, lensSupported)
-                        if (targetIndex != safeSelected) {
+                        val target = controller.release(metrics, centerFor(x), reducedMotion)
+                        if (target != safeSelected) {
                             if (!reducedMotion) {
-                                val targetX = barPaddingPx + tabWidthPx * (targetIndex + 0.5f)
-                                controller.nudge(if (targetX > from) 1 else -1)
+                                val targetX = barPaddingPx + tabWidthPx * (target + 0.5f)
+                                val currentX = barPaddingPx + tabWidthPx * (safeSelected + 0.5f)
+                                controller.nudge(if (targetX > currentX) 1 else -1, reducedMotion)
                             }
-                            onSelect(targetIndex)
+                            onSelect(target)
                         }
                     },
                     onDragCancel = {
                         EvoGeometry.flag("evo-nav-state", "dragCancel", true)
-                        dragPosition = null
-                        hoveredIndex = null
-                        val from = if (controller.frame.visible) controller.frame.centerX else dragCenterX
-                        controller.release(metrics, from, safeSelected, reducedMotion, lensSupported)
+                        controller.cancel(metrics, safeSelected, reducedMotion)
                     },
+                    onGestureEnd = { controller.endPress(reducedMotion) },
                 )
             }
         }
@@ -751,6 +1010,9 @@ private fun MeeTubePillGlass(
     val density = LocalDensity.current.density
     val darkState = rememberUpdatedState(tokens.isDark)
     val pillBoundsState = rememberUpdatedState(pillBounds)
+    // The blurred backdrop sample only has to be re-recorded when the page behind it changes
+    // or the pill is resized; dragging never touches it.
+    val cropCache = remember { PillCropCache() }
     Box(
         Modifier
             .fillMaxSize()
@@ -788,6 +1050,7 @@ private fun MeeTubePillGlass(
                             crop = cropLayer,
                             dark = currentDark,
                             fallback = !hardware,
+                            cache = cropCache,
                         )
                         drawRect(brush = grain, alpha = MeeTubeNoiseAlpha)
                     }
@@ -799,28 +1062,37 @@ private fun MeeTubePillGlass(
 /**
  * The tab icons and labels. This is the front-most navigation layer: it is drawn after
  * the selection lens, so the lens can never obscure the selected icon or label.
+ *
+ * Gestures are resolved here, once, for the whole bar: the pointer is tracked continuously
+ * from the first frame past touch slop, and every move is forwarded to the controller as it
+ * arrives. Nothing about the drag is buffered until the gesture ends, and no pointer event
+ * restarts an animation.
  */
 @Composable
 private fun MeeTubePillContent(
     destinations: List<EvoDestination>,
     count: Int,
     safeSelected: Int,
-    hoveredIndex: Int?,
-    tabWidth: androidx.compose.ui.unit.Dp,
+    controller: NavLensController,
     dark: Boolean,
     onSelect: (Int) -> Unit,
-    onDragStart: (Float) -> Unit,
-    onDrag: (Float, Float) -> Unit,
-    onDragEnd: () -> Unit,
+    onPress: (Float) -> Unit,
+    onDragStart: (Float, Long) -> Unit,
+    onDrag: (Float, Long) -> Unit,
+    onDragEnd: (Float) -> Unit,
     onDragCancel: () -> Unit,
+    onGestureEnd: () -> Unit,
 ) {
-    val density = LocalDensity.current.density
-    val tabWidthPx = tabWidth.value * density
     EvoGeometry.flag("evo-nav-state", "pill$safeSelected", true)
-    EvoGeometry.flag("evo-nav-state", "hoveredNull", hoveredIndex == null)
-    EvoGeometry.flag("evo-nav-state", "hovered0", hoveredIndex == 0)
-    EvoGeometry.flag("evo-nav-state", "hovered2", hoveredIndex == 2)
     val contentColor = if (dark) Color.White else Color.Black
+    // pointerInput keeps its block across recompositions, so the handlers must be read through
+    // updated state: a stale capture would navigate with a stale selected tab.
+    val pressHandler = rememberUpdatedState(onPress)
+    val dragStartHandler = rememberUpdatedState(onDragStart)
+    val dragHandler = rememberUpdatedState(onDrag)
+    val dragEndHandler = rememberUpdatedState(onDragEnd)
+    val dragCancelHandler = rememberUpdatedState(onDragCancel)
+    val gestureEndHandler = rememberUpdatedState(onGestureEnd)
     Box(
         Modifier
             .fillMaxSize()
@@ -829,40 +1101,75 @@ private fun MeeTubePillContent(
         Row(
             Modifier
                 .fillMaxSize()
-                .pointerInput(count, tabWidthPx) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset -> onDragStart(offset.x) },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            onDrag(change.position.x, dragAmount)
-                        },
-                        onDragEnd = onDragEnd,
-                        onDragCancel = onDragCancel,
-                    )
+                .pointerInput(count) {
+                    // The bar resolves its gesture in the Initial pass, so it claims a drag
+                    // before the tab click handlers see it: a drag that ends on a tab must not
+                    // also fire that tab's click.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        val downX = down.position.x
+                        val downY = down.position.y
+                        val slop = viewConfiguration.touchSlop
+                        var dragging = false
+                        var pointerId = down.id
+                        pressHandler.value(downX)
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == pointerId }
+                                ?: event.changes.firstOrNull()
+                                ?: break
+                            if (!dragging) {
+                                if (!change.pressed) {
+                                    // A tap, or a gesture someone else owns: only the press
+                                    // swell is undone. Tab selection is handled by `selectable`,
+                                    // and a tap that was consumed still leaves the lens to shrink.
+                                    gestureEndHandler.value()
+                                    break
+                                }
+                                val dx = change.position.x - downX
+                                val dy = change.position.y - downY
+                                if (abs(dx) >= slop && abs(dx) >= abs(dy)) {
+                                    dragging = true
+                                    change.consume()
+                                    dragStartHandler.value(change.position.x, change.uptimeMillis)
+                                }
+                            } else {
+                                if (!change.pressed) {
+                                    // Claim the release too, so no tab click fires underneath
+                                    // a drag that happens to end on it.
+                                    val alreadyConsumed = change.isConsumed
+                                    change.consume()
+                                    if (alreadyConsumed) {
+                                        dragCancelHandler.value()
+                                    } else {
+                                        dragEndHandler.value(change.position.x)
+                                    }
+                                    break
+                                }
+                                change.consume()
+                                dragHandler.value(change.position.x, change.uptimeMillis)
+                            }
+                        }
+                    }
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val highlighted = if (hoveredIndex != null) hoveredIndex else safeSelected
             destinations.forEachIndexed { index, destination ->
-                val lit = index == highlighted
-                EvoGeometry.flag("evo-nav-$index", "lit", lit)
-                val popped = index == hoveredIndex
-                val pop by animateFloatAsState(
-                    targetValue = if (popped) 1.3f else 1f,
-                    animationSpec = if (popped) {
-                        tween(durationMillis = 240, easing = MeeTubeOvershoot)
-                    } else {
-                        tween(durationMillis = 180, easing = MeeTubeStandard)
-                    },
-                    label = "nav-tab-pop",
-                )
+                // Read in this tab's own scope: only the tab that gains or loses the hover
+                // recomposes, and only when the hovered tab actually changes.
+                EvoGeometry.flag("evo-nav-$index", "lit", index == (controller.hovered ?: safeSelected))
+                val pop = controller.popState(index)
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .graphicsLayer {
-                            scaleX = pop
-                            scaleY = pop
+                            val scale = pop.value
+                            scaleX = scale
+                            scaleY = scale
                         }
                         .clip(CircleShape)
                         .selectable(
@@ -900,6 +1207,13 @@ private fun MeeTubePillContent(
     }
 }
 
+/** Remembers what the blurred pill sample was last recorded from, so redraws skip the work. */
+private class PillCropCache {
+    var generation = -1
+    var width = -1
+    var height = -1
+}
+
 private fun ContentDrawScope.drawPillBackdrop(
     backdrop: MeeTubeBackdrop?,
     bounds: Rect?,
@@ -907,34 +1221,43 @@ private fun ContentDrawScope.drawPillBackdrop(
     crop: GraphicsLayer,
     dark: Boolean,
     fallback: Boolean,
+    cache: PillCropCache,
 ) {
     val source = backdrop?.layer
     if (fallback || effect == null || source == null || bounds == null || bounds.width <= 0f || bounds.height <= 0f) {
         drawRect(Color(if (dark) MeeTubeNavFallbackDark else MeeTubeNavFallbackLight))
         return
     }
+    val generation = backdrop?.generation ?: -1
     crop.renderEffect = effect
-    val recorded = runCatching {
-        crop.record(
-            density = this,
-            layoutDirection = layoutDirection,
-            size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-        ) {
-            drawContext.canvas.save()
-            drawContext.canvas.translate(
-                -(bounds.left - backdrop.originInRoot.x),
-                -(bounds.top - backdrop.originInRoot.y),
-            )
-            drawLayer(source)
-            drawContext.canvas.restore()
+    val width = size.width.roundToInt()
+    val height = size.height.roundToInt()
+    if (cache.generation != generation || cache.width != width || cache.height != height) {
+        val recorded = runCatching {
+            crop.record(
+                density = this,
+                layoutDirection = layoutDirection,
+                size = IntSize(width, height),
+            ) {
+                drawContext.canvas.save()
+                drawContext.canvas.translate(
+                    -(bounds.left - backdrop.originInRoot.x),
+                    -(bounds.top - backdrop.originInRoot.y),
+                )
+                drawLayer(source)
+                drawContext.canvas.restore()
+            }
+        }
+        cache.generation = if (recorded.isSuccess) generation else -1
+        cache.width = width
+        cache.height = height
+        if (recorded.isFailure) {
+            drawRect(Color(if (dark) MeeTubeNavFallbackDark else MeeTubeNavFallbackLight))
+            return
         }
     }
-    if (recorded.isSuccess) {
-        drawLayer(crop)
-        drawRect(Color(if (dark) MeeTubeNavTintDark else MeeTubeNavTintLight))
-    } else {
-        drawRect(Color(if (dark) MeeTubeNavFallbackDark else MeeTubeNavFallbackLight))
-    }
+    drawLayer(crop)
+    drawRect(Color(if (dark) MeeTubeNavTintDark else MeeTubeNavTintLight))
 }
 
 private fun pillEffect(
@@ -1018,6 +1341,8 @@ private fun MeeTubeLens(
                 val grain = ShaderBrush(
                     BitmapShader(meeTubeNoiseBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT),
                 )
+                var recordedGeneration = -1
+                var recordedFrame: LensFrame? = null
                 val fallbackRim = androidx.compose.ui.graphics.Brush.linearGradient(
                     0f to Color(0x66FFFFFF.toInt()),
                     0.35f to Color(0x14FFFFFF.toInt()),
@@ -1037,14 +1362,20 @@ private fun MeeTubeLens(
                     } else {
                         Color.Black.copy(alpha = MeeTubeLensFrost)
                     }
+                    // Observe the backdrop's generation: when the page re-records, this draw is
+                    // invalidated and the sample below is re-recorded against the new content.
+                    val generation = backdrop?.generation ?: -1
                     if (Build.VERSION.SDK_INT >= 33 && native.isHardwareAccelerated && currentBounds != null) {
-                        val recorded = runCatching {
-                            layer.renderEffect = effect
-                            layer.record(
-                                density = this,
-                                layoutDirection = layoutDirection,
-                                size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                            ) {
+                        if (recordedGeneration != generation || recordedFrame != current) {
+                            recordedGeneration = generation
+                            recordedFrame = current
+                            runCatching {
+                                layer.renderEffect = effect
+                                layer.record(
+                                    density = this,
+                                    layoutDirection = layoutDirection,
+                                    size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                                ) {
                                 val sx = current.magnify * currentBarScaleX / current.scaleX.coerceAtLeast(0.01f)
                                 val sy = current.magnify * currentBarScaleY / current.scaleY.coerceAtLeast(0.01f)
                                 drawContext.canvas.save()
@@ -1067,8 +1398,9 @@ private fun MeeTubeLens(
                                 drawContext.canvas.restore()
                             }
                         }
+                        }
                         clipPath(lensPath) {
-                            if (recorded.isSuccess) drawLayer(layer)
+                            drawLayer(layer)
                             drawRect(frost)
                         }
                     } else {
