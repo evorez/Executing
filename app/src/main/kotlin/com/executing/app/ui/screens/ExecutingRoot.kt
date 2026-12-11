@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -131,9 +132,11 @@ fun ExecutingRoot(
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 // available.y < 0: the finger moves up, so content is scrolling towards the end.
-                if (available.y < -0.5f) {
+                // A small threshold keeps a fling's jitter from restarting the transition on
+                // every frame, which would leave the bar stuck mid-height.
+                if (available.y < -4f) {
                     dockHiddenByScroll = true
-                } else if (available.y > 0.5f) {
+                } else if (available.y > 4f) {
                     dockHiddenByScroll = false
                 }
                 return Offset.Zero
@@ -206,19 +209,24 @@ fun ExecutingRoot(
                     exit = slideOutVertically(animationSpec = tween(150)) { it } +
                         shrinkVertically(animationSpec = tween(150)),
                 ) {
-                    DockNavigation(
-                        destinations = destinations,
-                        // While Settings is open no tab is selected: Settings is reached from the
-                        // top bar gear, never from a tab.
-                        selected = if (customizeOpen) null else tab,
-                        onSelect = { destination ->
-                            customizeOpen = false
-                            calendarOpen = false
-                            settingsPage = SettingsPage.ROOT.ordinal
-                            tab = destination
-                            com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
-                        },
-                    )
+                    // The bar's height animates, so its children must be clipped to the animating
+                    // bounds. Without this the 80dp dock spills above a half-collapsed bar and
+                    // reads as a broken overlay on top of the page.
+                    Box(Modifier.clipToBounds()) {
+                        DockNavigation(
+                            destinations = destinations,
+                            // While Settings is open no tab is selected: Settings is reached from the
+                            // top bar gear, never from a tab.
+                            selected = if (customizeOpen) null else tab,
+                            onSelect = { destination ->
+                                customizeOpen = false
+                                calendarOpen = false
+                                settingsPage = SettingsPage.ROOT.ordinal
+                                tab = destination
+                                com.executing.app.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
+                            },
+                        )
+                    }
                 }
             },
         ) { innerPadding ->
