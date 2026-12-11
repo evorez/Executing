@@ -27,7 +27,8 @@ class EvorezContrastTest {
     @Test
     fun accentAndStatusColoursMeetAaForTheirUse() {
         assertAa("accent text on card", tokens.accentText, tokens.card)
-        assertAa("white on accent", Color.White, tokens.accent)
+        // The on-accent colour is chosen by measured contrast, so it is not always white.
+        assertAa("on-accent label on accent", tokens.onAccent, tokens.accent)
         assertAa("success on card", tokens.success, tokens.card)
         assertAa("danger on card", tokens.danger, tokens.card)
         assertAa("warning on card", tokens.warning, tokens.card)

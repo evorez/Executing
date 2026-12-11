@@ -88,7 +88,7 @@ class EvoLayoutGeometryTest {
                 (top.left + 4f * density).roundToInt().coerceIn(0, bitmap.width - 1),
                 (top.top + top.height / 2f).roundToInt().coerceIn(0, bitmap.height - 1),
             )
-            assertColorClose(android.graphics.Color.BLACK, topPixel, "top bar")
+            assertColorClose(EvoTokens.Background.toArgb(), topPixel, "top bar")
             // The dock is a Settings-style segmented control: inset from both screen edges
             // inside a full-width opaque surface, and pinned to the bottom edge.
             assertTrue(

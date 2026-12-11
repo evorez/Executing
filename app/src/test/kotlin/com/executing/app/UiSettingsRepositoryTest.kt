@@ -48,7 +48,8 @@ class UiSettingsRepositoryTest {
 
         // Midnight was removed; a dark choice survives as AMOLED.
         assertEquals(UiTheme.AMOLED, migrated.theme)
-        assertEquals(AppFontStyle.SERIF, migrated.fontFamily)
+        // SERIF was removed; the old key resolves to the shipped Serif family.
+        assertEquals(AppFontStyle.EDITORIAL, migrated.fontFamily)
         assertEquals(AppTextSize.factor(AppTextSize.LARGE), migrated.fontScale)
         assertEquals(UiSettings.SCHEMA_VERSION, migrated.schemaVersion)
 
