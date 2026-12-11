@@ -257,6 +257,7 @@ fun HomeScreen(
         }
     }
 
+    val showStartHere = startHerePending && habits.isEmpty()
     // HOME-01: the dashboard order and visibility are the user's, stored as stable widget keys.
     val widgetOrder = remember(uiSettings.homeWidgetOrder) { HomeWidgets.decodeOrder(uiSettings.homeWidgetOrder) }
     val hiddenWidgets = remember(uiSettings.homeHiddenWidgets) { HomeWidgets.decodeHidden(uiSettings.homeHiddenWidgets) }
@@ -290,32 +291,74 @@ fun HomeScreen(
             when (widget) {
                 HomeWidgets.GREETING -> {
                     item(key = "home-greeting") {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp)
-                            .evoGeometry("home-greeting"),
-                    ) {
-                        Text(
-                            text = "${evorezGreeting(now.hour)}.",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = tokens.textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "${evorezGreetingSubtitle(now.hour)}  ·  ${DateLedger.formatDate(today)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = tokens.textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp)
+                                .evoGeometry("home-greeting"),
+                        ) {
+                            Text(
+                                text = "${evorezGreeting(now.hour)}.",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = tokens.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "${evorezGreetingSubtitle(now.hour)}  ·  ${DateLedger.formatDate(today)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tokens.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     // The hero belongs with the greeting: it is the top of the day, not a widget.
                     item(key = "home-hero") {
                         EvorezMountainHero(collapse = heroCollapse)
+                    }
+
+                    // With no habits yet, the first-run card sits directly under the hero, above
+                    // every data widget, so it is visible without scrolling.
+                    if (showStartHere) {
+                        item(key = "home-start-here") {
+                            EvoCard(modifier = Modifier.evoGeometry("home-start-here")) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(
+                                        "Start here",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = tokens.textPrimary,
+                                    )
+                                    Spacer(Modifier.height(EvoTokens.Space8))
+                                    Text(
+                                        "Load the Discipline Template or add one habit to begin your ledger.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = tokens.textSecondary,
+                                    )
+                                    Spacer(Modifier.height(EvoTokens.Space12))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space12)) {
+                                        EvoButton(
+                                            text = "Discipline Template",
+                                            onClick = {
+                                                scope.launch { container.repository.seedFullDisciplineTemplate() }
+                                            },
+                                            primary = true,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .evoGeometry("home-start-template"),
+                                        )
+                                        EvoButton(
+                                            text = "Add Habit",
+                                            onClick = { showAddHabit = true },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .evoGeometry("home-start-add-habit"),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 HomeWidgets.SCORE -> item(key = "home-today-progress") {
@@ -473,44 +516,6 @@ fun HomeScreen(
                 awayDays = awayDays,
                 onPlan = onOpenToday,
             )
-        }
-        val showStartHere = startHerePending && habits.isEmpty()
-        if (showStartHere) item(key = "home-start-here") {
-            EvoCard(modifier = Modifier.evoGeometry("home-start-here")) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text(
-                        "Start here",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = tokens.textPrimary,
-                    )
-                    Spacer(Modifier.height(EvoTokens.Space8))
-                    Text(
-                        "Load the Discipline Template or add one habit to begin your ledger.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.textSecondary,
-                    )
-                    Spacer(Modifier.height(EvoTokens.Space12))
-                    Row(horizontalArrangement = Arrangement.spacedBy(EvoTokens.Space12)) {
-                        EvoButton(
-                            text = "Discipline Template",
-                            onClick = {
-                                scope.launch { container.repository.seedFullDisciplineTemplate() }
-                            },
-                            primary = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .evoGeometry("home-start-template"),
-                        )
-                        EvoButton(
-                            text = "Add Habit",
-                            onClick = { showAddHabit = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .evoGeometry("home-start-add-habit"),
-                        )
-                    }
-                }
-            }
         }
         if (!showStartHere) item(key = "home-habits-title") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

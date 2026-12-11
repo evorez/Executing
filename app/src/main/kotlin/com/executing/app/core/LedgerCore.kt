@@ -386,8 +386,9 @@ object HabitStats {
             val active = activeHabitsOn(habits, day)
             val skipped = skippedByDay[day] ?: emptySet()
             val counted = active.filter { it.id !in skipped }
+            if (counted.isEmpty()) continue // every active habit skipped: neutral day
             val done = doneByDay[day] ?: emptySet()
-            val allDone = counted.isNotEmpty() && counted.all { it.id in done }
+            val allDone = counted.all { it.id in done }
             current = if (allDone) current + 1 else 0
             longest = maxOf(longest, current)
         }
