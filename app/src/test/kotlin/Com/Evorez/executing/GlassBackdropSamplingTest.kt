@@ -136,10 +136,11 @@ class GlassBackdropSamplingTest {
                         .size(240.dp, 68.dp)
                         .background(Color.Black),
                 )
+                // Only the floating layer can see the recorded page; the content never can.
+                probe()
             },
         ) {
             Box(Modifier.fillMaxSize().background(Color.Red))
-            probe()
         }
     }
 }
