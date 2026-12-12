@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -22,10 +23,11 @@ import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
+import kotlin.math.abs
 
 /**
- * Unclipped sibling halo behind [LiquidGlassView] so the subtle luminous glass glow
- * radiates softly outside the glass capsule without inner washout or outline clipping.
+ * Unclipped sibling shadow behind [LiquidGlassView] so the floating glass capsule
+ * lifts cleanly off scrolling content without any colored ring or inner washout.
  */
 class NavOuterHaloView @JvmOverloads constructor(
     context: Context,
@@ -34,9 +36,8 @@ class NavOuterHaloView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private var isDark = true
-    private var accentColor = Color.argb(46, 255, 46, 59)
-    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val outerAmbientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val rimAmbientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val haloRect = RectF()
     private var lastBlurPx = -1f
 
@@ -44,9 +45,8 @@ class NavOuterHaloView @JvmOverloads constructor(
         setWillNotDraw(false)
     }
 
-    fun updateStyle(isDarkTheme: Boolean, accentArgb: Int) {
+    fun updateStyle(isDarkTheme: Boolean, @Suppress("UNUSED_PARAMETER") accentArgb: Int) {
         isDark = isDarkTheme
-        accentColor = accentArgb
         lastBlurPx = -1f
         invalidate()
     }
@@ -62,29 +62,28 @@ class NavOuterHaloView @JvmOverloads constructor(
         val blurPx = 10f * density
         if (blurPx != lastBlurPx) {
             lastBlurPx = blurPx
-            haloPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
-            outerAmbientPaint.maskFilter = BlurMaskFilter(blurPx * 0.55f, BlurMaskFilter.Blur.OUTER)
+            shadowPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
+            rimAmbientPaint.maskFilter = BlurMaskFilter(blurPx * 0.55f, BlurMaskFilter.Blur.OUTER)
         }
 
         haloRect.set(pad, pad, w - pad, h - pad)
         val r = minOf(haloRect.width(), haloRect.height()) * 0.5f
 
-        outerAmbientPaint.strokeWidth = 2.5f * density
-        outerAmbientPaint.color = if (isDark) {
-            Color.argb(38, 255, 255, 255)
+        rimAmbientPaint.strokeWidth = 2.2f * density
+        rimAmbientPaint.color = if (isDark) {
+            Color.argb(30, 255, 255, 255)
         } else {
-            Color.argb(32, 20, 24, 34)
+            Color.argb(26, 20, 24, 34)
         }
-        canvas.drawRoundRect(haloRect, r, r, outerAmbientPaint)
+        canvas.drawRoundRect(haloRect, r, r, rimAmbientPaint)
 
-        haloPaint.strokeWidth = 3.2f * density
-        haloPaint.color = Color.argb(
-            if (isDark) 34 else 22,
-            Color.red(accentColor),
-            Color.green(accentColor),
-            Color.blue(accentColor)
-        )
-        canvas.drawRoundRect(haloRect, r, r, haloPaint)
+        shadowPaint.strokeWidth = 3.5f * density
+        shadowPaint.color = if (isDark) {
+            Color.argb(72, 0, 0, 0)
+        } else {
+            Color.argb(28, 16, 20, 30)
+        }
+        canvas.drawRoundRect(haloRect, r, r, shadowPaint)
     }
 }
 
@@ -98,15 +97,33 @@ class LiquidGlassView @JvmOverloads constructor(
     private class Api31Renderer {
         val blurNode = RenderNode("LiquidGlassSurface")
         var isRecording = false
-        var cachedBlurSatEffect: RenderEffect? = null
-        var lastRadiusPx = -1f
-        var lastSaturation = -1f
+
+        private var cachedBlurSatEffect: RenderEffect? = null
+        private var lastBlurRadiusPx = -1f
+        private var lastSaturation = -1f
+
+        private var cachedFullEffect: RenderEffect? = null
+        private var cachedUsedShader = false
+        private var lastEffW = -1f
+        private var lastEffH = -1f
+        private var lastEffCorner = -1f
+        private var lastEffBezel = -1f
+        private var lastEffRefract = -1f
+        private var lastEffDispersion = -1f
+        private var lastEffIsDark = true
+        private var lastEffRadius = -1f
+
         private var liquidShader: RuntimeShader? = null
         private var shaderFailed = false
 
-        fun ensureBlurSatEffect(radiusPx: Float, saturation: Float): RenderEffect {
+        var lastRecordedOx = Float.NaN
+        var lastRecordedOy = Float.NaN
+        var lastRecordedW = -1
+        var lastRecordedH = -1
+
+        private fun ensureBlurSatEffect(radiusPx: Float, saturation: Float): RenderEffect {
             val existing = cachedBlurSatEffect
-            if (existing != null && radiusPx == lastRadiusPx && saturation == lastSaturation) {
+            if (existing != null && radiusPx == lastBlurRadiusPx && saturation == lastSaturation) {
                 return existing
             }
             val blurFx = RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
@@ -114,7 +131,7 @@ class LiquidGlassView @JvmOverloads constructor(
             val satFx = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
             return RenderEffect.createChainEffect(blurFx, satFx).also {
                 cachedBlurSatEffect = it
-                lastRadiusPx = radiusPx
+                lastBlurRadiusPx = radiusPx
                 lastSaturation = saturation
             }
         }
@@ -122,51 +139,69 @@ class LiquidGlassView @JvmOverloads constructor(
         fun ensureEffect(
             radiusPx: Float,
             saturation: Float,
-            rectL: Float,
-            rectT: Float,
-            rectR: Float,
-            rectB: Float,
+            w: Float,
+            h: Float,
             cornerPx: Float,
-            maxW: Float,
-            maxH: Float,
             bezelPx: Float,
             refractPx: Float,
             dispersionPx: Float,
-            tintColor: Int,
             isDark: Boolean
         ): Pair<RenderEffect, Boolean> {
+            val existing = cachedFullEffect
+            if (existing != null &&
+                radiusPx == lastEffRadius &&
+                saturation == lastSaturation &&
+                w == lastEffW &&
+                h == lastEffH &&
+                cornerPx == lastEffCorner &&
+                bezelPx == lastEffBezel &&
+                refractPx == lastEffRefract &&
+                dispersionPx == lastEffDispersion &&
+                isDark == lastEffIsDark
+            ) {
+                return existing to cachedUsedShader
+            }
+
             val blurSatFx = ensureBlurSatEffect(radiusPx, saturation)
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || shaderFailed) {
-                return blurSatFx to false
-            }
-            return try {
-                val shader = liquidShader ?: RuntimeShader(LIQUID_GLASS_AGSL).also { liquidShader = it }
-                shader.setFloatUniform("uRect", rectL, rectT, rectR, rectB)
-                shader.setFloatUniform("uMaxBounds", maxW.coerceAtLeast(1f), maxH.coerceAtLeast(1f))
-                shader.setFloatUniform("uCornerRadius", cornerPx)
-                shader.setFloatUniform("uBezelWidth", bezelPx)
-                shader.setFloatUniform("uRefractStrength", refractPx)
-                shader.setFloatUniform("uDispersion", dispersionPx)
-                shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
-                shader.setFloatUniform(
-                    "uTint",
-                    Color.red(tintColor) / 255f,
-                    Color.green(tintColor) / 255f,
-                    Color.blue(tintColor) / 255f,
-                    Color.alpha(tintColor) / 255f
-                )
-                // Restrained outer-rim sheen without inward washout
-                shader.setFloatUniform("uRimSpecAlpha", if (isDark) 0.16f else 0.24f)
-                shader.setFloatUniform("uCoreSoftenPx", radiusPx * 0.36f)
-                val liquidFx = RenderEffect.createRuntimeShaderEffect(shader, "backdrop")
-                RenderEffect.createChainEffect(liquidFx, blurSatFx) to true
-            } catch (_: Throwable) {
-                shaderFailed = true
+            val (resultFx, usedShader) = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || shaderFailed) {
                 blurSatFx to false
+            } else {
+                try {
+                    val shader = liquidShader ?: RuntimeShader(LIQUID_GLASS_AGSL).also { liquidShader = it }
+                    val maxW = (w - 1f).coerceAtLeast(1f)
+                    val maxH = (h - 1f).coerceAtLeast(1f)
+                    shader.setFloatUniform("uRect", 0f, 0f, w, h)
+                    shader.setFloatUniform("uMaxBounds", maxW, maxH)
+                    shader.setFloatUniform("uCornerRadius", cornerPx)
+                    shader.setFloatUniform("uBezelWidth", bezelPx)
+                    shader.setFloatUniform("uRefractStrength", refractPx)
+                    shader.setFloatUniform("uDispersion", dispersionPx)
+                    shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
+                    shader.setFloatUniform("uRimSpecAlpha", if (isDark) 0.16f else 0.22f)
+                    shader.setFloatUniform("uCoreSoftenPx", radiusPx * 0.36f)
+                    val liquidFx = RenderEffect.createRuntimeShaderEffect(shader, "backdrop")
+                    RenderEffect.createChainEffect(liquidFx, blurSatFx) to true
+                } catch (_: Throwable) {
+                    shaderFailed = true
+                    blurSatFx to false
+                }
             }
+
+            cachedFullEffect = resultFx
+            cachedUsedShader = usedShader
+            lastEffRadius = radiusPx
+            lastEffW = w
+            lastEffH = h
+            lastEffCorner = cornerPx
+            lastEffBezel = bezelPx
+            lastEffRefract = refractPx
+            lastEffDispersion = dispersionPx
+            lastEffIsDark = isDark
+            return resultFx to usedShader
         }
 
         companion object {
+            // Pure optical glass refraction & dispersion (no opaque/grey tint fill)
             private const val LIQUID_GLASS_AGSL = """
                 uniform shader backdrop;
                 uniform float4 uRect;
@@ -176,7 +211,6 @@ class LiquidGlassView @JvmOverloads constructor(
                 uniform float uRefractStrength;
                 uniform float uDispersion;
                 uniform float uIsDark;
-                uniform float4 uTint;
                 uniform float uRimSpecAlpha;
                 uniform float uCoreSoftenPx;
 
@@ -235,14 +269,12 @@ class LiquidGlassView @JvmOverloads constructor(
                             backdrop.eval(clamp(baseCoord + float2(s, -s), float2(0.0), uMaxBounds)).rgb +
                             backdrop.eval(clamp(baseCoord + float2(-s, -s), float2(0.0), uMaxBounds)).rgb
                         ) * half(0.25);
-                        refracted = mix(refracted, avgCore, half(0.45 * coreMask));
+                        refracted = mix(refracted, avgCore, half(0.42 * coreMask));
                     }
 
-                    half3 glassColor = mix(refracted, half3(uTint.rgb), half(uTint.a));
-
-                    // Restrained outer-edge refraction bounce without inward glow washout
+                    // Pure optical edge refraction sheen & specular highlight (no grey fill)
                     float innerBounce = pow(t, 2.6) * (1.0 - pow(t, 4.0));
-                    glassColor += half3(innerBounce * (uIsDark > 0.5 ? 0.015 : 0.025));
+                    half3 glassColor = refracted + half3(innerBounce * (uIsDark > 0.5 ? 0.018 : 0.025));
 
                     float diagTopLeft = clamp(-n.x * 0.52 - n.y * 0.85, 0.0, 1.0);
                     float diagBotRight = clamp(n.x * 0.52 + n.y * 0.85, 0.0, 1.0);
@@ -256,14 +288,215 @@ class LiquidGlassView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Pre-allocated 1/8-scale software stack-blur fallback for Android 8.0–11 (API 26–30),
+     * providing a real plain-blur backdrop with zero per-frame heap allocations.
+     */
+    private class LegacyBlurRenderer {
+        private var smallBitmap: Bitmap? = null
+        private var smallCanvas: Canvas? = null
+        private var pix = IntArray(0)
+        private var rBuf = IntArray(0)
+        private var gBuf = IntArray(0)
+        private var bBuf = IntArray(0)
+        private var vMin = IntArray(0)
+        private var dv = IntArray(0)
+        private var lastDvRadius = -1
+        private var smallW = 0
+        private var smallH = 0
+        var lastOx = Float.NaN
+        var lastOy = Float.NaN
+        var isCapturing = false
+
+        val drawPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        fun ensureBlurredBitmap(
+            src: BackdropSourceLayout,
+            w: Int,
+            h: Int,
+            ox: Float,
+            oy: Float,
+            clearColor: Int,
+            dirty: Boolean
+        ): Bitmap? {
+            val targetW = (w / DOWNSAMPLE).coerceAtLeast(8)
+            val targetH = (h / DOWNSAMPLE).coerceAtLeast(4)
+            val sizeChanged = targetW != smallW || targetH != smallH || smallBitmap == null
+            if (sizeChanged) {
+                smallBitmap?.recycle()
+                smallBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                smallCanvas = Canvas(smallBitmap!!)
+                smallW = targetW
+                smallH = targetH
+                val len = targetW * targetH
+                pix = IntArray(len)
+                rBuf = IntArray(len)
+                gBuf = IntArray(len)
+                bBuf = IntArray(len)
+                vMin = IntArray(maxOf(targetW, targetH))
+            }
+
+            val bmp = smallBitmap ?: return null
+            val sc = smallCanvas ?: return null
+            if (!dirty && !sizeChanged && ox == lastOx && oy == lastOy) {
+                return bmp
+            }
+
+            isCapturing = true
+            try {
+                sc.save()
+                sc.drawColor(clearColor)
+                sc.scale(1f / DOWNSAMPLE, 1f / DOWNSAMPLE)
+                sc.translate(-ox, -oy)
+                src.draw(sc)
+                sc.restore()
+            } finally {
+                isCapturing = false
+            }
+
+            stackBlurInPlace(bmp, BLUR_RADIUS)
+            lastOx = ox
+            lastOy = oy
+            return bmp
+        }
+
+        private fun stackBlurInPlace(bitmap: Bitmap, radius: Int) {
+            val w = bitmap.width
+            val h = bitmap.height
+            if (w <= 2 || h <= 2 || radius < 1) return
+            bitmap.getPixels(pix, 0, w, 0, 0, w, h)
+
+            val wm = w - 1
+            val hm = h - 1
+            val div = radius + radius + 1
+            val divSum = ((div + 1) shr 1) * ((div + 1) shr 1)
+            val dvLen = 256 * divSum
+            if (lastDvRadius != radius || dv.size != dvLen) {
+                dv = IntArray(dvLen)
+                for (i in 0 until dvLen) dv[i] = i / divSum
+                lastDvRadius = radius
+            }
+
+            val stack = Array(div) { IntArray(3) }
+            val r1 = radius + 1
+            var yw = 0
+            var yi = 0
+
+            for (y in 0 until h) {
+                var rsum = 0; var gsum = 0; var bsum = 0
+                var routsum = 0; var goutsum = 0; var boutsum = 0
+                var rinsum = 0; var ginsum = 0; var binsum = 0
+
+                for (i in -radius..radius) {
+                    val p = pix[yi + i.coerceIn(0, wm)]
+                    val sir = stack[i + radius]
+                    sir[0] = (p and 0xff0000) shr 16
+                    sir[1] = (p and 0x00ff00) shr 8
+                    sir[2] = p and 0x0000ff
+                    val rbs = r1 - abs(i)
+                    rsum += sir[0] * rbs
+                    gsum += sir[1] * rbs
+                    bsum += sir[2] * rbs
+                    if (i > 0) {
+                        rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
+                    } else {
+                        routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
+                    }
+                }
+                var stackPointer = radius
+                for (x in 0 until w) {
+                    rBuf[yi] = dv[rsum]
+                    gBuf[yi] = dv[gsum]
+                    bBuf[yi] = dv[bsum]
+
+                    rsum -= routsum; gsum -= goutsum; bsum -= boutsum
+                    val stackStart = (stackPointer - radius + div) % div
+                    val sir = stack[stackStart]
+                    routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
+
+                    if (y == 0) vMin[x] = minOf(x + radius + 1, wm)
+                    val p = pix[yw + vMin[x]]
+                    sir[0] = (p and 0xff0000) shr 16
+                    sir[1] = (p and 0x00ff00) shr 8
+                    sir[2] = p and 0x0000ff
+
+                    rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
+                    rsum += rinsum; gsum += ginsum; bsum += binsum
+
+                    stackPointer = (stackPointer + 1) % div
+                    val sirNext = stack[stackPointer]
+                    routsum += sirNext[0]; goutsum += sirNext[1]; boutsum += sirNext[2]
+                    rinsum -= sirNext[0]; ginsum -= sirNext[1]; binsum -= sirNext[2]
+                    yi++
+                }
+                yw += w
+            }
+
+            for (x in 0 until w) {
+                var rsum = 0; var gsum = 0; var bsum = 0
+                var routsum = 0; var goutsum = 0; var boutsum = 0
+                var rinsum = 0; var ginsum = 0; var binsum = 0
+                var yp = -radius * w
+
+                for (i in -radius..radius) {
+                    yi = maxOf(0, yp) + x
+                    val sir = stack[i + radius]
+                    sir[0] = rBuf[yi]; sir[1] = gBuf[yi]; sir[2] = bBuf[yi]
+                    val rbs = r1 - abs(i)
+                    rsum += sir[0] * rbs; gsum += sir[1] * rbs; bsum += sir[2] * rbs
+                    if (i > 0) {
+                        rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
+                    } else {
+                        routsum += sir[0]; goutsum += sir[1]; boutsum += sir[2]
+                    }
+                    if (i < hm) yp += w
+                }
+                yi = x
+                var stackPointer = radius
+                for (y in 0 until h) {
+                    pix[yi] = (0xff000000.toInt()) or (dv[rsum] shl 16) or (dv[gsum] shl 8) or dv[bsum]
+                    rsum -= routsum; gsum -= goutsum; bsum -= boutsum
+                    val stackStart = (stackPointer - radius + div) % div
+                    val sir = stack[stackStart]
+                    routsum -= sir[0]; goutsum -= sir[1]; boutsum -= sir[2]
+
+                    if (x == 0) vMin[y] = minOf(y + r1, hm) * w
+                    val p = x + vMin[y]
+                    sir[0] = rBuf[p]; sir[1] = gBuf[p]; sir[2] = bBuf[p]
+
+                    rinsum += sir[0]; ginsum += sir[1]; binsum += sir[2]
+                    rsum += rinsum; gsum += ginsum; bsum += binsum
+
+                    stackPointer = (stackPointer + 1) % div
+                    val sirNext = stack[stackPointer]
+                    routsum += sirNext[0]; goutsum += sirNext[1]; boutsum += sirNext[2]
+                    rinsum -= sirNext[0]; ginsum -= sirNext[1]; binsum -= sirNext[2]
+                    yi += w
+                }
+            }
+            bitmap.setPixels(pix, 0, w, 0, 0, w, h)
+        }
+
+        fun release() {
+            smallBitmap?.recycle()
+            smallBitmap = null
+            smallCanvas = null
+        }
+
+        companion object {
+            private const val DOWNSAMPLE = 8
+            private const val BLUR_RADIUS = 4
+        }
+    }
+
     private val api31Renderer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Api31Renderer() else null
+    private val legacyBlurRenderer = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) LegacyBlurRenderer() else null
+
     private var sourceLayout: BackdropSourceLayout? = null
     private var blurRadiusDp = 22f
-    private var saturationBoost = 1.62f
+    private var saturationBoost = 1.58f
     private var cornerDp = 999f
     private var isDark = true
-    private var liveTintColor = Color.argb(128, 0x16, 0x16, 0x1C)
-    private var fallbackFillColor = Color.argb(236, 0x1C, 0x1C, 0x1E)
     private var windowClearColor = Color.BLACK
     private var rimColor = Color.argb(0x38, 255, 255, 255)
     private var specTopColor = Color.argb(140, 255, 255, 255)
@@ -273,8 +506,8 @@ class LiquidGlassView @JvmOverloads constructor(
     private val selfLoc = IntArray(2)
     private var lastX = Int.MIN_VALUE
     private var lastY = Int.MIN_VALUE
+    private var backdropDirty = true
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shapePath = Path()
     private val rectF = RectF()
@@ -293,6 +526,7 @@ class LiquidGlassView @JvmOverloads constructor(
             if (dx != lastX || dy != lastY) {
                 lastX = dx
                 lastY = dy
+                backdropDirty = true
                 invalidate()
             }
         }
@@ -303,7 +537,12 @@ class LiquidGlassView @JvmOverloads constructor(
         setWillNotDraw(false)
     }
 
-    fun isActiveBlur() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && sourceLayout != null
+    fun isActiveBlur(): Boolean = sourceLayout != null
+
+    internal fun onBackdropInvalidated() {
+        backdropDirty = true
+        invalidate()
+    }
 
     fun attachGlass(
         source: BackdropSourceLayout,
@@ -316,26 +555,21 @@ class LiquidGlassView @JvmOverloads constructor(
         isDark = isDarkTheme
         cornerDp = cornerRadiusDp
         blurRadiusDp = blurDp
+        backdropDirty = true
 
         if (isDarkTheme) {
-            liveTintColor = Color.argb(128, 0x16, 0x16, 0x1C)
-            fallbackFillColor = Color.argb(236, 0x1C, 0x1C, 0x1E)
             windowClearColor = Color.BLACK
-            rimColor = Color.argb(0x38, 255, 255, 255)
-            specTopColor = Color.argb(140, 255, 255, 255)
-            specBotColor = Color.argb(74, 255, 255, 255)
+            rimColor = Color.argb(0x3C, 255, 255, 255)
+            specTopColor = Color.argb(150, 255, 255, 255)
+            specBotColor = Color.argb(80, 255, 255, 255)
         } else {
-            liveTintColor = Color.argb(140, 0xFF, 0xFF, 0xFF)
-            fallbackFillColor = Color.argb(236, 0xFF, 0xFF, 0xFF)
             windowClearColor = Color.parseColor("#F7F8FA")
-            rimColor = Color.argb(0x6E, 255, 255, 255)
+            rimColor = Color.argb(0x70, 255, 255, 255)
             specTopColor = Color.argb(245, 255, 255, 255)
             specBotColor = Color.argb(190, 255, 255, 255)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            source.registerObserver(this)
-        }
+        source.registerObserver(this)
 
         val density = resources.displayMetrics.density
         outlineProvider = object : ViewOutlineProvider() {
@@ -354,6 +588,7 @@ class LiquidGlassView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        backdropDirty = true
         rebuildCachedGeometry(w, h)
     }
 
@@ -393,6 +628,7 @@ class LiquidGlassView @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         if (viewTreeObserver.isAlive) viewTreeObserver.removeOnPreDrawListener(preDrawListener)
         sourceLayout?.unregisterObserver(this)
+        legacyBlurRenderer?.release()
         super.onDetachedFromWindow()
     }
 
@@ -408,63 +644,93 @@ class LiquidGlassView @JvmOverloads constructor(
         val rPx = if (cornerDp >= 900f) maxR else (cornerDp * density).coerceAtMost(maxR)
 
         val src = sourceLayout
+        if (src == null || !src.isShown) return
+
+        src.getLocationInWindow(srcLoc)
+        getLocationInWindow(selfLoc)
+        val ox = (selfLoc[0] - srcLoc[0]).toFloat()
+        val oy = (selfLoc[1] - srcLoc[1]).toFloat()
+
         val renderer = api31Renderer
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            renderer != null && src != null && src.isShown && canvas.isHardwareAccelerated
+            renderer != null && canvas.isHardwareAccelerated
         ) {
             val srcNode = src.getRenderNode()
             if (srcNode != null && src.width > 0 && src.height > 0 && srcNode.hasDisplayList()) {
-                src.getLocationInWindow(srcLoc)
-                getLocationInWindow(selfLoc)
-                val ox = (selfLoc[0] - srcLoc[0]).toFloat()
-                val oy = (selfLoc[1] - srcLoc[1]).toFloat()
-
-                val (effect, usedShaderTint) = renderer.ensureEffect(
+                val (effect, _) = renderer.ensureEffect(
                     radiusPx = (blurRadiusDp * density).coerceIn(1f, 160f),
                     saturation = saturationBoost,
-                    rectL = ox, rectT = oy, rectR = ox + w, rectB = oy + h,
+                    w = w,
+                    h = h,
                     cornerPx = rPx,
-                    maxW = (src.width - 1).toFloat(),
-                    maxH = (src.height - 1).toFloat(),
                     bezelPx = 12f * density,
                     refractPx = 11.5f * density,
                     dispersionPx = 1.65f * density,
-                    tintColor = liveTintColor,
                     isDark = isDark
                 )
 
                 val bNode = renderer.blurNode
-                if (!renderer.isRecording) {
-                    bNode.setPosition(0, 0, src.width, src.height)
-                    bNode.translationX = -ox
-                    bNode.translationY = -oy
+                val needsRecord = backdropDirty ||
+                    !bNode.hasDisplayList() ||
+                    renderer.lastRecordedOx != ox ||
+                    renderer.lastRecordedOy != oy ||
+                    renderer.lastRecordedW != width ||
+                    renderer.lastRecordedH != height
+
+                if (needsRecord && !renderer.isRecording) {
+                    // Crop RenderNode strictly to the floating pill dimensions (width x height)
+                    bNode.setPosition(0, 0, width, height)
                     val rec = bNode.beginRecording()
                     renderer.isRecording = true
                     try {
                         rec.drawColor(windowClearColor)
+                        rec.save()
+                        rec.translate(-ox, -oy)
                         rec.drawRenderNode(srcNode)
+                        rec.restore()
                     } finally {
                         renderer.isRecording = false
                         bNode.endRecording()
                     }
-                    bNode.setRenderEffect(effect)
-                    if (bNode.hasDisplayList()) {
-                        val save = canvas.save()
-                        canvas.clipPath(shapePath)
-                        canvas.drawRenderNode(bNode)
-                        if (!usedShaderTint) {
-                            fillPaint.color = liveTintColor
-                            canvas.drawRect(rectF, fillPaint)
-                        }
-                        canvas.restoreToCount(save)
-                        return
-                    }
+                    renderer.lastRecordedOx = ox
+                    renderer.lastRecordedOy = oy
+                    renderer.lastRecordedW = width
+                    renderer.lastRecordedH = height
+                }
+
+                bNode.setRenderEffect(effect)
+                backdropDirty = false
+                if (bNode.hasDisplayList()) {
+                    val save = canvas.save()
+                    canvas.clipPath(shapePath)
+                    canvas.drawRenderNode(bNode)
+                    canvas.restoreToCount(save)
+                    return
                 }
             }
         }
 
-        fillPaint.color = fallbackFillColor
-        canvas.drawRoundRect(rectF, rPx, rPx, fillPaint)
+        // Plain-blur fallback for older Android (API 26–30) with zero grey fill
+        val legacy = legacyBlurRenderer
+        if (legacy != null && !legacy.isCapturing && src.width > 0 && src.height > 0) {
+            val blurred = legacy.ensureBlurredBitmap(
+                src = src,
+                w = width,
+                h = height,
+                ox = ox,
+                oy = oy,
+                clearColor = windowClearColor,
+                dirty = backdropDirty
+            )
+            backdropDirty = false
+            if (blurred != null) {
+                val save = canvas.save()
+                canvas.clipPath(shapePath)
+                canvas.drawBitmap(blurred, null, rectF, legacy.drawPaint)
+                canvas.restoreToCount(save)
+                return
+            }
+        }
     }
 
     override fun onDrawForeground(canvas: Canvas) {

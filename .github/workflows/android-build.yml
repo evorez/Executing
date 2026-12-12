@@ -36,11 +36,11 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Run Unit Tests, Lint & Build Debug APK
+      - name: Run Unit Tests, Lint & Build Debug + Release APKs
         id: gradle_build
         run: |
           set -o pipefail
-          gradle testDebugUnitTest lintDebug assembleDebug --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          gradle testDebugUnitTest lintDebug assembleDebug assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log
 
       - name: Report Failure Details to Commit Comment
         if: failure()
@@ -65,11 +65,36 @@ jobs:
           urllib.request.urlopen(req)
           PY
 
-      - name: Prepare EXECUTING-debug.apk
+      - name: Prepare & Sign EXECUTING-release.apk and EXECUTING-debug.apk
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk EXECUTING-debug.apk
-          ls -lh EXECUTING-debug.apk
-          sha256sum EXECUTING-debug.apk
+
+          RELEASE_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          RELEASE_SIGNED_CANDIDATE="app/build/outputs/apk/release/app-release.apk"
+          if [ -f "$RELEASE_SIGNED_CANDIDATE" ]; then
+            cp "$RELEASE_SIGNED_CANDIDATE" EXECUTING-release.apk
+          else
+            SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+            BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+            keytool -genkeypair -v \
+              -keystore ci-release.jks \
+              -alias executing-ci \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass executing-ci-pass -keypass executing-ci-pass \
+              -dname "CN=EXECUTING CI, OU=Mobile, O=Evorez, L=Srinagar, ST=JK, C=IN"
+            "$BUILD_TOOLS_DIR/zipalign" -p -f 4 "$RELEASE_UNSIGNED" EXECUTING-release-aligned.apk
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks ci-release.jks \
+              --ks-key-alias executing-ci \
+              --ks-pass pass:executing-ci-pass \
+              --key-pass pass:executing-ci-pass \
+              --out EXECUTING-release.apk \
+              EXECUTING-release-aligned.apk
+            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs EXECUTING-release.apk
+          fi
+
+          ls -lh EXECUTING-release.apk EXECUTING-debug.apk
+          sha256sum EXECUTING-release.apk EXECUTING-debug.apk
 
       - name: Report Test & APK Summary to Commit Comment
         if: success()
@@ -90,13 +115,16 @@ jobs:
               sk = int(root.attrib.get("skipped", 0))
               total_tests += t; total_fail += fl; total_err += er; total_skip += sk
               lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
-          apk_bytes = open("EXECUTING-debug.apk", "rb").read()
-          sha = hashlib.sha256(apk_bytes).hexdigest()
+          rel_bytes = open("EXECUTING-release.apk", "rb").read()
+          rel_sha = hashlib.sha256(rel_bytes).hexdigest()
+          dbg_bytes = open("EXECUTING-debug.apk", "rb").read()
+          dbg_sha = hashlib.sha256(dbg_bytes).hexdigest()
           summary = (
               f"### CI Build & Test Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Total unit tests: **{total_tests}** (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
-              f"- APK size: **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB)\n"
-              f"- APK SHA-256: `{sha}`\n\n" + "\n".join(lines)
+              f"- Release APK (`EXECUTING-release.apk`): **{len(rel_bytes)} bytes** ({len(rel_bytes)/1024/1024:.2f} MiB), SHA-256: `{rel_sha}`\n"
+              f"- Debug APK (`EXECUTING-debug.apk`): **{len(dbg_bytes)} bytes** ({len(dbg_bytes)/1024/1024:.2f} MiB), SHA-256: `{dbg_sha}`\n\n"
+              + "\n".join(lines)
           )
           req = urllib.request.Request(
               f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
@@ -117,16 +145,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="preview-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" EXECUTING-debug.apk \
+          gh release create "$TAG" EXECUTING-release.apk EXECUTING-debug.apk \
             --target "$GITHUB_SHA" \
             --title "EXECUTING Preview Build #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated debug APK build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA})." \
+            --notes "Automated release + debug APK build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA})." \
             --prerelease
-
-      - name: Upload APK Artifact
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: EXECUTING-debug-apk
-          path: EXECUTING-debug.apk
-          retention-days: 30
