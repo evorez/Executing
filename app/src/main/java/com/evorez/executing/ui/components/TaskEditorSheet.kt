@@ -247,11 +247,7 @@ fun TaskEditorSheet(
             if (scheduleType == ScheduleType.ONCE) {
                 val parsedDate = runCatching { LocalDate.parse(startDateIso) }.getOrDefault(LocalDate.now())
                 val today = LocalDate.now()
-                val dateLabel = when (parsedDate) {
-                    today -> "Today ($parsedDate)"
-                    today.plusDays(1) -> "Tomorrow ($parsedDate)"
-                    else -> parsedDate.toString()
-                }
+                val dateLabel = formatFriendlyDate(parsedDate, today)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

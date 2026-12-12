@@ -521,7 +521,7 @@ fun CalendarScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = com.evorez.executing.ui.components.LocalExecutingBottomClearance.current),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Month Grid — renders immediately on frame 1; data dots/fills bind once background calculation finishes

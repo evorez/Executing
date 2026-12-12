@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,7 +72,9 @@ import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
-import com.evorez.executing.domain.engine.StreakCalculator
+import com.evorez.executing.domain.engine.ExecutionStatsCalculator
+import com.evorez.executing.domain.engine.HeatmapDayCell
+import com.evorez.executing.domain.engine.RangeExecutionScore
 import com.evorez.executing.domain.model.ExecutionScoreWeights
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -79,11 +82,15 @@ import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
+import com.evorez.executing.ui.components.pressableClick
+import com.evorez.executing.ui.components.sharedTaskBounds
 import com.evorez.executing.ui.screens.home.taskBadgeEmoji
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -92,6 +99,21 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private data class StatsComputedSnapshot(
+    val periodScore: RangeExecutionScore,
+    val previousPeriodScore: RangeExecutionScore,
+    val topStreak: Int,
+    val bestStreak365: Int,
+    val heatmap12Weeks: List<HeatmapDayCell>,
+    val eightWeekTrend: List<Pair<String, Int?>>,
+    val disciplineDaysThisMonth: Int,
+    val taskRates: Map<Long, Int?>,
+    val yearRate: Int?,
+    val monthlyRates: List<Pair<YearMonth, Int?>>,
+    val totalYearCompleted: Int,
+    val yearCells: List<HeatmapDayCell>
+)
 
 @Composable
 fun StatsScreen(
@@ -147,51 +169,150 @@ fun StatsScreen(
     }
 
     val effectiveEnd = if (rangeEnd.isAfter(today)) today else rangeEnd
+    val bottomClearance = LocalExecutingBottomClearance.current
 
-    // Authoritative Execution Score for the selected period (single source of truth for Hero + Breakdown)
-    val periodScore = remember(
-        rangeStart, rangeEnd, allHabits, allLogs, allTasks, journalEntries, trackerLogs, settings.scoreWeights, today
-    ) {
-        ExecutionScoreCalculator.calculateForRange(
+    val emptyScore = remember(rangeStart, rangeEnd, settings.scoreWeights) {
+        val norm = settings.scoreWeights.normalized()
+        RangeExecutionScore(
             startDate = rangeStart,
             endDate = rangeEnd,
-            habits = allHabits,
-            logs = allLogs,
-            tasks = allTasks,
-            journalEntries = journalEntries,
-            trackerLogs = trackerLogs,
-            weights = settings.scoreWeights,
-            today = today
+            totalScore = null,
+            habitScore = null,
+            priorityScore = null,
+            reflectionScore = null,
+            baseWeights = norm,
+            effectiveHabitWeight = 0,
+            effectivePriorityWeight = 0,
+            effectiveReflectionWeight = 0,
+            habitPointsContributed = 0,
+            priorityPointsContributed = 0,
+            reflectionPointsContributed = 0,
+            explanation = "Calculating period metrics..."
         )
     }
 
-    val previousPeriodScore = remember(
-        periodTab, rangeStart, allHabits, allLogs, allTasks, journalEntries, trackerLogs, settings.scoreWeights, today
+    val snapshotState = produceState(
+        initialValue = StatsComputedSnapshot(
+            periodScore = emptyScore,
+            previousPeriodScore = emptyScore,
+            topStreak = 0,
+            bestStreak365 = 0,
+            heatmap12Weeks = emptyList(),
+            eightWeekTrend = emptyList(),
+            disciplineDaysThisMonth = 0,
+            taskRates = emptyMap(),
+            yearRate = null,
+            monthlyRates = emptyList(),
+            totalYearCompleted = 0,
+            yearCells = emptyList()
+        ),
+        key1 = Triple(periodTab, rangeStart, rangeEnd),
+        key2 = Triple(allHabits, allLogs, activeHabits),
+        key3 = Triple(allTasks, journalEntries, Pair(trackerLogs, settings.scoreWeights))
     ) {
-        val (prevStart, prevEnd) = when (periodTab) {
-            0 -> rangeStart.minusWeeks(1) to rangeStart.minusDays(1)
-            1 -> {
-                val pm = rangeStart.minusMonths(1)
-                pm.withDayOfMonth(1) to pm.withDayOfMonth(pm.lengthOfMonth())
+        val computed = withContext(Dispatchers.Default) {
+            val periodScore = ExecutionScoreCalculator.calculateForRange(
+                startDate = rangeStart,
+                endDate = rangeEnd,
+                habits = allHabits,
+                logs = allLogs,
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                today = today
+            )
+            val (prevStart, prevEnd) = when (periodTab) {
+                0 -> rangeStart.minusWeeks(1) to rangeStart.minusDays(1)
+                1 -> {
+                    val pm = rangeStart.minusMonths(1)
+                    pm.withDayOfMonth(1) to pm.withDayOfMonth(pm.lengthOfMonth())
+                }
+                else -> {
+                    val py = rangeStart.minusYears(1)
+                    py.withDayOfYear(1) to py.withDayOfYear(py.lengthOfYear())
+                }
             }
-            else -> {
-                val py = rangeStart.minusYears(1)
-                py.withDayOfYear(1) to py.withDayOfYear(py.lengthOfYear())
+            val previousPeriodScore = ExecutionScoreCalculator.calculateForRange(
+                startDate = prevStart,
+                endDate = prevEnd,
+                habits = allHabits,
+                logs = allLogs,
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                today = today
+            )
+            val activeStats = ExecutionStatsCalculator.computeStats(activeHabits, allLogs, today, today, today = today)
+            val topStreak = activeStats.habitStats.values.maxOfOrNull { it.currentStreak } ?: 0
+            val bestStreak365 = activeStats.habitStats.values.maxOfOrNull { it.longestStreak } ?: 0
+
+            val heatmap12Weeks = if (periodTab == 2) emptyList() else AnalyticsCalculator.buildAnnualHeatmap(allHabits, allLogs, today, daysBack = 83)
+            val eightWeekTrend = (7 downTo 0).map { w ->
+                val wEnd = today.minusWeeks(w.toLong())
+                val wStart = wEnd.minusDays(6)
+                val label = wStart.format(DateTimeFormatter.ofPattern("d/M"))
+                label to AnalyticsCalculator.completionRateForRange(allHabits, allLogs, wStart, wEnd, today)
             }
+            val disciplineDaysThisMonth = if (activeHabits.isEmpty()) 0 else {
+                var c = today.withDayOfMonth(1)
+                var count = 0
+                while (!c.isAfter(today)) {
+                    val r = AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, c, c, today) ?: 0
+                    if (r >= 80) count++
+                    c = c.plusDays(1)
+                }
+                count
+            }
+            val taskRates = activeHabits.associate { task ->
+                val r = if (rangeStart.isAfter(today)) null
+                else AnalyticsCalculator.completionRateForRange(listOf(task), allLogs, rangeStart, effectiveEnd, today)
+                task.id to r
+            }
+            val year = rangeStart.year
+            val yearStart = LocalDate.of(year, 1, 1)
+            val yearEnd = minOf(LocalDate.of(year, 12, 31), today)
+            val yearRate = if (periodTab != 2 || yearStart.isAfter(today)) null
+            else AnalyticsCalculator.completionRateForRange(allHabits, allLogs, yearStart, yearEnd, today)
+            val monthlyRates = if (periodTab != 2) emptyList() else (1..12).map { m ->
+                val ym = YearMonth.of(year, m)
+                val s = ym.atDay(1)
+                val e = minOf(ym.atEndOfMonth(), today)
+                val rate = if (s.isAfter(today)) null else AnalyticsCalculator.completionRateForRange(allHabits, allLogs, s, e, today)
+                ym to rate
+            }
+            val totalYearCompleted = if (periodTab != 2) 0 else {
+                val prefix = "$year-"
+                allLogs.count { it.dateIso.startsWith(prefix) && it.state == HabitDayState.COMPLETED }
+            }
+            val yearCells = if (periodTab != 2) emptyList() else {
+                val end = if (year == today.year) today else LocalDate.of(year, 12, 31)
+                val daysInYear = if (end.isBefore(yearStart)) 0 else ChronoUnit.DAYS.between(yearStart, end).toInt()
+                if (daysInYear < 0 || yearStart.isAfter(today)) emptyList()
+                else AnalyticsCalculator.buildAnnualHeatmap(allHabits, allLogs, end, daysBack = daysInYear)
+            }
+            StatsComputedSnapshot(
+                periodScore = periodScore,
+                previousPeriodScore = previousPeriodScore,
+                topStreak = topStreak,
+                bestStreak365 = bestStreak365,
+                heatmap12Weeks = heatmap12Weeks,
+                eightWeekTrend = eightWeekTrend,
+                disciplineDaysThisMonth = disciplineDaysThisMonth,
+                taskRates = taskRates,
+                yearRate = yearRate,
+                monthlyRates = monthlyRates,
+                totalYearCompleted = totalYearCompleted,
+                yearCells = yearCells
+            )
         }
-        ExecutionScoreCalculator.calculateForRange(
-            startDate = prevStart,
-            endDate = prevEnd,
-            habits = allHabits,
-            logs = allLogs,
-            tasks = allTasks,
-            journalEntries = journalEntries,
-            trackerLogs = trackerLogs,
-            weights = settings.scoreWeights,
-            today = today
-        )
+        value = computed
     }
 
+    val snapshot = snapshotState.value
+    val periodScore = snapshot.periodScore
+    val previousPeriodScore = snapshot.previousPeriodScore
     val avgScore = periodScore.totalScore
     val normW = periodScore.baseWeights
 
@@ -216,40 +337,11 @@ fun StatsScreen(
         waterLogs.count { it.value >= tgt }
     } ?: 0
 
-    val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
-    val topStreak = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak } ?: 0
-    }
-    val bestStreak365 = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak } ?: 0
-    }
-
-    val heatmap12Weeks = remember(allHabits, allLogs, today) {
-        AnalyticsCalculator.buildAnnualHeatmap(allHabits, allLogs, today, daysBack = 83)
-    }
-
-    val eightWeekTrend = remember(allHabits, allLogs, today) {
-        (7 downTo 0).map { w ->
-            val wEnd = today.minusWeeks(w.toLong())
-            val wStart = wEnd.minusDays(6)
-            val label = wStart.format(DateTimeFormatter.ofPattern("d/M"))
-            label to AnalyticsCalculator.completionRateForRange(allHabits, allLogs, wStart, wEnd, today)
-        }
-    }
-
-    val disciplineDaysThisMonth = remember(activeHabits, allLogs, today) {
-        if (activeHabits.isEmpty()) 0
-        else {
-            var c = today.withDayOfMonth(1)
-            var count = 0
-            while (!c.isAfter(today)) {
-                val r = AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, c, c, today) ?: 0
-                if (r >= 80) count++
-                c = c.plusDays(1)
-            }
-            count
-        }
-    }
+    val topStreak = snapshot.topStreak
+    val bestStreak365 = snapshot.bestStreak365
+    val heatmap12Weeks = snapshot.heatmap12Weeks
+    val eightWeekTrend = snapshot.eightWeekTrend
+    val disciplineDaysThisMonth = snapshot.disciplineDaysThisMonth
 
     val periodFocusMinutes = remember(focusSessions, rangeStart, effectiveEnd) {
         focusSessions.filter {
@@ -271,7 +363,7 @@ fun StatsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Segmented Week | Month | Year Pill
@@ -482,31 +574,10 @@ fun StatsScreen(
             if (periodTab == 2) {
                 item(key = "yearly_consistency") {
                     val year = rangeStart.year
-                    val yearStart = LocalDate.of(year, 1, 1)
-                    val yearEnd = minOf(LocalDate.of(year, 12, 31), today)
-                    val yearRate = remember(allHabits, allLogs, year, today) {
-                        if (yearStart.isAfter(today)) null
-                        else AnalyticsCalculator.completionRateForRange(allHabits, allLogs, yearStart, yearEnd, today)
-                    }
-                    val monthlyRates = remember(allHabits, allLogs, year, today) {
-                        (1..12).map { m ->
-                            val ym = YearMonth.of(year, m)
-                            val s = ym.atDay(1)
-                            val e = minOf(ym.atEndOfMonth(), today)
-                            val rate = if (s.isAfter(today)) null else AnalyticsCalculator.completionRateForRange(allHabits, allLogs, s, e, today)
-                            ym to rate
-                        }
-                    }
-                    val totalYearCompleted = remember(allLogs, year) {
-                        val prefix = "$year-"
-                        allLogs.count { it.dateIso.startsWith(prefix) && it.state == HabitDayState.COMPLETED }
-                    }
-                    val yearCells = remember(allHabits, allLogs, year, today) {
-                        val end = if (year == today.year) today else LocalDate.of(year, 12, 31)
-                        val daysInYear = if (end.isBefore(yearStart)) 0 else ChronoUnit.DAYS.between(yearStart, end).toInt()
-                        if (daysInYear < 0 || yearStart.isAfter(today)) emptyList()
-                        else AnalyticsCalculator.buildAnnualHeatmap(allHabits, allLogs, end, daysBack = daysInYear)
-                    }
+                    val yearRate = snapshot.yearRate
+                    val monthlyRates = snapshot.monthlyRates
+                    val totalYearCompleted = snapshot.totalYearCompleted
+                    val yearCells = snapshot.yearCells
                     var inspectedYearCell by remember(year) { mutableStateOf<Int?>(null) }
                     var inspectedMonthIdx by remember(year) { mutableStateOf<Int?>(null) }
 
@@ -922,17 +993,23 @@ fun StatsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         activeHabits.forEachIndexed { idx, task ->
                             if (idx > 0) Spacer(modifier = Modifier.height(10.dp))
-                            val rate = remember(task, allLogs, rangeStart, effectiveEnd, today) {
-                                if (rangeStart.isAfter(today)) null
-                                else AnalyticsCalculator.completionRateForRange(listOf(task), allLogs, rangeStart, effectiveEnd, today)
-                            }
+                            val rate = snapshot.taskRates[task.id]
                             Column(
-                                modifier = Modifier.fillMaxWidth().clickable { onOpenHabitDetail(task.id) }
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .pressableClick { onOpenHabitDetail(task.id) }
                             ) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                                         Text(taskBadgeEmoji(task.iconKey, task.category), style = MaterialTheme.typography.bodyMedium)
-                                        Text(task.name, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = task.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.textPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.sharedTaskBounds("task_title_${task.id}")
+                                        )
                                     }
                                     Text(
                                         text = rate?.let { "$it%" } ?: "—",

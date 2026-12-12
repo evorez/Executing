@@ -1,11 +1,16 @@
 package com.evorez.executing.ui.components
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,15 +50,18 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -72,6 +80,8 @@ import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -84,6 +94,86 @@ data class SafeAreaInsets(
 )
 
 val LocalExecutingSafeInsets = staticCompositionLocalOf { SafeAreaInsets() }
+val LocalExecutingBottomClearance = staticCompositionLocalOf { 112.dp }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
+val LocalAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
+val LocalAllowTaskSharedElements = staticCompositionLocalOf { false }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+fun Modifier.sharedTaskBounds(key: String): Modifier = composed {
+    val sharedScope = LocalSharedTransitionScope.current
+    val animScope = LocalAnimatedVisibilityScope.current
+    val allowShared = LocalAllowTaskSharedElements.current
+    val reduced = ExecutingTheme.reduceMotion
+    if (sharedScope != null && animScope != null && allowShared && !reduced) {
+        with(sharedScope) {
+            this@composed.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = key),
+                animatedVisibilityScope = animScope,
+                boundsTransform = { _, _ -> ExecutingMotion.iosSpring(false) }
+            )
+        }
+    } else {
+        this
+    }
+}
+
+fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
+    targetScale: Float = 0.97f
+): Modifier = composed {
+    val reduced = ExecutingTheme.reduceMotion
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed && !reduced) targetScale else 1f,
+        animationSpec = ExecutingMotion.iosSpring(reduced),
+        label = "pressScale"
+    )
+    if (scale == 1f) this else this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+fun Modifier.pressableClick(
+    enabled: Boolean = true,
+    targetScale: Float = 0.975f,
+    onClick: () -> Unit
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    this
+        .pressScale(interactionSource, enabled = enabled, targetScale = targetScale)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = androidx.compose.foundation.LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick
+        )
+}
+
+private val friendlyDayMonthFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
+private val friendlyDayMonthYearFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
+private val friendlyWeekdayDayMonthFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d MMM")
+
+fun formatFriendlyDate(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
+    today -> "Today"
+    today.minusDays(1) -> "Yesterday"
+    today.plusDays(1) -> "Tomorrow"
+    else -> if (date.year == today.year) date.format(friendlyDayMonthFmt) else date.format(friendlyDayMonthYearFmt)
+}
+
+fun formatFriendlyDateWithDay(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
+    today -> "Today · ${date.format(friendlyDayMonthFmt)}"
+    today.minusDays(1) -> "Yesterday · ${date.format(friendlyDayMonthFmt)}"
+    today.plusDays(1) -> "Tomorrow · ${date.format(friendlyDayMonthFmt)}"
+    else -> if (date.year == today.year) date.format(friendlyWeekdayDayMonthFmt) else date.format(friendlyDayMonthYearFmt)
+}
+
+fun formatFriendlyDateIso(iso: String, today: LocalDate = LocalDate.now()): String =
+    runCatching { LocalDate.parse(iso) }.map { formatFriendlyDate(it, today) }.getOrDefault(iso)
 
 /**
  * Centralized top & horizontal display-cutout safe-area padding.
@@ -147,11 +237,22 @@ fun ExecutingCard(
         )
     }
 
+    val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
+                if (onClick != null && interactionSource != null) {
+                    Modifier
+                        .pressScale(interactionSource, targetScale = 0.98f)
+                        .clip(shape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = androidx.compose.foundation.LocalIndication.current,
+                            onClick = onClick
+                        )
+                } else Modifier
             ),
         shape = shape,
         color = containerColor,
@@ -184,6 +285,7 @@ fun ExecutingTopBar(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    titleModifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
@@ -230,8 +332,9 @@ fun ExecutingTopBar(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
                 color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = titleModifier
             )
         }
         Row(
@@ -505,10 +608,16 @@ fun ExecutingPillChip(
         animationSpec = ExecutingMotion.crispTween(reduced, 150),
         label = "chipFg"
     )
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
+            .pressScale(interactionSource, targetScale = 0.95f)
             .clip(RoundedCornerShape(ExecutingRadii.pill))
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(ExecutingRadii.pill),
         color = bg,
         border = BorderStroke(

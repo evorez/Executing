@@ -51,8 +51,9 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
+import com.evorez.executing.ui.components.pressScale
 import com.evorez.executing.ui.theme.ExecutingBorders
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
 
@@ -71,6 +72,7 @@ fun SettingsScreen(
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
+    val bottomClearance = LocalExecutingBottomClearance.current
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -85,7 +87,7 @@ fun SettingsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 12.dp,
-                bottom = ExecutingSpacing.navClearance
+                bottom = bottomClearance
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -337,10 +339,16 @@ private fun SettingsNavRow(
     onClick: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressScale(interactionSource, targetScale = 0.985f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            )
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

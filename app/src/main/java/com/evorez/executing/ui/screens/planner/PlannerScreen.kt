@@ -74,12 +74,16 @@ import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.SectionHeader
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.components.formatFriendlyDate
+import com.evorez.executing.ui.components.formatFriendlyDateIso
+import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.theme.ExecutingBorders
+import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -110,9 +114,12 @@ fun PlannerScreen(
     onOpenJournal: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val bottomClearance = LocalExecutingBottomClearance.current
     val today = remember { LocalDate.now() }
     var selectedDate by remember { mutableStateOf(today) }
     val selectedIso = selectedDate.toString()
+    val friendlySelected = remember(selectedDate, today) { formatFriendlyDateWithDay(selectedDate, today) }
 
     val weekDays = remember(selectedDate) {
         val monday = selectedDate.minusDays(((selectedDate.dayOfWeek.value - 1).toLong()))
@@ -176,7 +183,7 @@ fun PlannerScreen(
     ) {
         ExecutingTopBar(
             title = "Plan",
-            subtitle = if (selectedDate == today) "Today · $selectedIso" else selectedIso
+            subtitle = friendlySelected
         )
 
         // Week Strip
@@ -232,7 +239,7 @@ fun PlannerScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (pastIncompleteOnceTasks.isNotEmpty()) {
@@ -250,7 +257,7 @@ fun PlannerScreen(
                                     color = colors.textPrimary
                                 )
                                 Text(
-                                    "Review and move selected items to $selectedIso.",
+                                    "Review and move selected items to ${formatFriendlyDate(selectedDate, today)}.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -296,7 +303,7 @@ fun PlannerScreen(
                         onClick = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null, topThree = true) }
                     ) {
                         Text(
-                            text = "Star any task to lock your top priorities for $selectedIso.",
+                            text = "Star any task to lock your top priorities for ${formatFriendlyDate(selectedDate, today)}.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -306,6 +313,11 @@ fun PlannerScreen(
                 items(topThree, key = { "top_${it.id}" }) { task ->
                     val isDone = logsForSelectedDate[task.id]?.state == HabitDayState.COMPLETED
                     UnifiedPlanTaskRow(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
                         indexNumber = topThree.indexOf(task) + 1,
                         task = task,
                         isCompleted = isDone,
@@ -335,6 +347,11 @@ fun PlannerScreen(
                 items(untimedOnceTasks, key = { "todo_${it.id}" }) { task ->
                     val isDone = logsForSelectedDate[task.id]?.state == HabitDayState.COMPLETED
                     UnifiedPlanTaskRow(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
                         indexNumber = null,
                         task = task,
                         isCompleted = isDone,
@@ -371,7 +388,14 @@ fun PlannerScreen(
                     val isDone = logsForSelectedDate[task.id]?.state == HabitDayState.COMPLETED
                     var dragAcc by remember(task.id) { mutableFloatStateOf(0f) }
 
-                    ExecutingCard(onClick = { editingTask = task; showTaskSheet = true }) {
+                    ExecutingCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
+                        onClick = { editingTask = task; showTaskSheet = true }
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -427,7 +451,7 @@ fun PlannerScreen(
                                         textDecoration = if (isDone) TextDecoration.LineThrough else null
                                     ),
                                     color = if (isDone) colors.textTertiary else colors.textPrimary,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Row(
@@ -526,7 +550,7 @@ fun PlannerScreen(
             title = { Text("Move Unfinished Tasks", color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Select tasks to roll over to $selectedIso:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Select tasks to roll over to ${formatFriendlyDate(selectedDate, today)}:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     pastIncompleteOnceTasks.take(10).forEach { t ->
                         val checked = t.id in selectedIds
                         Row(
@@ -541,7 +565,7 @@ fun PlannerScreen(
                             )
                             Column {
                                 Text(t.name, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                                Text("From ${t.startDateIso}", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text("From ${formatFriendlyDateIso(t.startDateIso, today)}", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             }
                         }
                     }
@@ -585,6 +609,7 @@ fun PlannerScreen(
 
 @Composable
 private fun UnifiedPlanTaskRow(
+    modifier: Modifier = Modifier,
     indexNumber: Int?,
     task: HabitEntity,
     isCompleted: Boolean,
@@ -594,7 +619,7 @@ private fun UnifiedPlanTaskRow(
     onDelete: (() -> Unit)?
 ) {
     val colors = ExecutingTheme.colors
-    ExecutingCard(onClick = onEdit, elevated = task.isTopThree) {
+    ExecutingCard(modifier = modifier, onClick = onEdit, elevated = task.isTopThree) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (indexNumber != null) {
                 Text(
@@ -625,7 +650,7 @@ private fun UnifiedPlanTaskRow(
                         textDecoration = if (isCompleted) TextDecoration.LineThrough else null
                     ),
                     color = if (isCompleted) colors.textTertiary else colors.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 val timeMeta = task.startTimeMinutes?.let { s ->
@@ -706,7 +731,7 @@ private fun PlannerTemplatesSheet(
             ) {
                 Column {
                     Text("Day Templates", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
-                    Text("Apply or manage blueprints for $selectedIso", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text("Apply or manage blueprints for ${formatFriendlyDateIso(selectedIso)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
                 Button(
                     onClick = { showCreateCustom = true },

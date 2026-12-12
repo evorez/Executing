@@ -10,6 +10,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -30,12 +33,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -88,7 +96,11 @@ import com.evorez.executing.domain.model.FontChoice
 import com.evorez.executing.domain.model.JournalFontStyle
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.ui.ExecutingViewModel
+import com.evorez.executing.ui.components.LocalAllowTaskSharedElements
+import com.evorez.executing.ui.components.LocalAnimatedVisibilityScope
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.LocalExecutingSafeInsets
+import com.evorez.executing.ui.components.LocalSharedTransitionScope
 import com.evorez.executing.ui.components.SafeAreaInsets
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
@@ -159,7 +171,7 @@ private fun ScreenTransitionContainer(
         )
 
     val dimAlpha by transition.animateFloat(
-        transitionSpec = { ExecutingMotion.iosSpring(reduceMotion) },
+        transitionSpec = { ExecutingMotion.iosSlideTween(reduceMotion) },
         label = "subScreenDim"
     ) { state ->
         when (state) {
@@ -169,20 +181,23 @@ private fun ScreenTransitionContainer(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawWithContent {
-                drawContent()
-                if (dimAlpha > 0.001f) {
-                    drawRect(Color.Black.copy(alpha = dimAlpha))
+    CompositionLocalProvider(LocalAnimatedVisibilityScope provides scope) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    drawContent()
+                    if (dimAlpha > 0.001f) {
+                        drawRect(Color.Black.copy(alpha = dimAlpha))
+                    }
                 }
-            }
-    ) {
-        content()
+        ) {
+            content()
+        }
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ExecutingAppShell(
     viewModel: ExecutingViewModel,
@@ -382,12 +397,21 @@ fun ExecutingAppShell(
                     val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
                     val activeEntry by navController.currentBackStackEntryAsState()
                     val activeRoute = activeEntry?.destination?.route
-                    val routeHistory = remember { arrayOf<String?>(null, null) }
-                    if (activeRoute != routeHistory[1]) {
-                        routeHistory[0] = routeHistory[1]
-                        routeHistory[1] = activeRoute
+                    var currentCommittedRoute by remember { mutableStateOf<String?>(null) }
+                    var prevCommittedRoute by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(activeRoute) {
+                        if (activeRoute != currentCommittedRoute) {
+                            prevCommittedRoute = currentCommittedRoute
+                            currentCommittedRoute = activeRoute
+                        }
                     }
-                    val prevCommittedRoute = routeHistory[0]
+                    val allowTaskSharedElements =
+                        activeRoute == Routes.HABIT_DETAIL || prevCommittedRoute == Routes.HABIT_DETAIL
+
+                    val hasBottomOverlay = liveUndoState != null || snackbarHostState.currentSnackbarData != null
+                    val dynamicBottomClearance = liveSafeInsets.bottom +
+                        (if (liveShowBottomBar && liveNavVisible) 92.dp else 16.dp) +
+                        (if (hasBottomOverlay) 68.dp else 16.dp)
 
                     val hideThresholdPx = with(LocalDensity.current) { 42.dp.toPx() }
                     val showThresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
@@ -429,95 +453,127 @@ fun ExecutingAppShell(
                         }
                     }
 
-                    CompositionLocalProvider(LocalExecutingSafeInsets provides liveSafeInsets) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(liveColors.background)
-                                .nestedScroll(navScrollConnection)
+                    SharedTransitionLayout {
+                        CompositionLocalProvider(
+                            LocalExecutingSafeInsets provides liveSafeInsets,
+                            LocalExecutingBottomClearance provides dynamicBottomClearance,
+                            LocalSharedTransitionScope provides this,
+                            LocalAllowTaskSharedElements provides allowTaskSharedElements
                         ) {
-                            fun isTabSwitch(from: String?, to: String?): Boolean =
-                                from != null && to != null && from in primaryTabRoutes && to in primaryTabRoutes
-
-                            fun isOnboardingFlow(from: String?, to: String?): Boolean =
-                                from == Routes.ONBOARDING || to == Routes.ONBOARDING
-
-                            NavHost(
-                                navController = navController,
-                                startDestination = startDest,
-                                enterTransition = {
-                                    val from = initialState.destination.route
-                                    val to = targetState.destination.route
-                                    when {
-                                        liveReduceMotion -> EnterTransition.None
-                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
-                                            fadeIn(
-                                                tween(
-                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
-                                                    easing = ExecutingMotion.StandardEasing
-                                                )
-                                            )
-                                        else ->
-                                            slideInHorizontally(
-                                                animationSpec = ExecutingMotion.iosSpring(false)
-                                            ) { fullWidth -> fullWidth }
-                                    }
-                                },
-                                exitTransition = {
-                                    val from = initialState.destination.route
-                                    val to = targetState.destination.route
-                                    when {
-                                        liveReduceMotion -> ExitTransition.None
-                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
-                                            fadeOut(
-                                                tween(
-                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
-                                                    easing = ExecutingMotion.FastOutEasing
-                                                )
-                                            )
-                                        else ->
-                                            slideOutHorizontally(
-                                                animationSpec = ExecutingMotion.iosSpring(false)
-                                            ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
-                                    }
-                                },
-                                popEnterTransition = {
-                                    val from = initialState.destination.route
-                                    val to = targetState.destination.route
-                                    when {
-                                        liveReduceMotion -> EnterTransition.None
-                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
-                                            fadeIn(
-                                                tween(
-                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
-                                                    easing = ExecutingMotion.StandardEasing
-                                                )
-                                            )
-                                        else ->
-                                            slideInHorizontally(
-                                                animationSpec = ExecutingMotion.iosSpring(false)
-                                            ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
-                                    }
-                                },
-                                popExitTransition = {
-                                    val from = initialState.destination.route
-                                    val to = targetState.destination.route
-                                    when {
-                                        liveReduceMotion -> ExitTransition.None
-                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
-                                            fadeOut(
-                                                tween(
-                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
-                                                    easing = ExecutingMotion.FastOutEasing
-                                                )
-                                            )
-                                        else ->
-                                            slideOutHorizontally(
-                                                animationSpec = ExecutingMotion.iosSpring(false)
-                                            ) { fullWidth -> fullWidth }
-                                    }
-                                }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(liveColors.background)
+                                    .nestedScroll(navScrollConnection)
                             ) {
+                                fun isTabSwitch(from: String?, to: String?): Boolean =
+                                    from != null && to != null && from in primaryTabRoutes && to in primaryTabRoutes
+
+                                fun isOnboardingFlow(from: String?, to: String?): Boolean =
+                                    from == Routes.ONBOARDING || to == Routes.ONBOARDING
+
+                                NavHost(
+                                    navController = navController,
+                                    startDestination = startDest,
+                                    enterTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        when {
+                                            liveReduceMotion -> EnterTransition.None
+                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                                fadeIn(
+                                                    tween(
+                                                        durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                        easing = ExecutingMotion.StandardEasing
+                                                    )
+                                                )
+                                            else ->
+                                                slideInHorizontally(
+                                                    animationSpec = ExecutingMotion.iosSlideTween(false)
+                                                ) { fullWidth -> fullWidth }
+                                        }
+                                    },
+                                    exitTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        when {
+                                            liveReduceMotion -> ExitTransition.None
+                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                                fadeOut(
+                                                    tween(
+                                                        durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                        easing = ExecutingMotion.FastOutEasing
+                                                    )
+                                                )
+                                            else ->
+                                                slideOutHorizontally(
+                                                    animationSpec = ExecutingMotion.iosSlideTween(false)
+                                                ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
+                                        }
+                                    },
+                                    popEnterTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        when {
+                                            liveReduceMotion -> EnterTransition.None
+                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                                fadeIn(
+                                                    tween(
+                                                        durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                        easing = ExecutingMotion.StandardEasing
+                                                    )
+                                                )
+                                            else ->
+                                                slideInHorizontally(
+                                                    animationSpec = ExecutingMotion.iosSlideTween(false)
+                                                ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
+                                        }
+                                    },
+                                    popExitTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        when {
+                                            liveReduceMotion -> ExitTransition.None
+                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                                fadeOut(
+                                                    tween(
+                                                        durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                        easing = ExecutingMotion.FastOutEasing
+                                                    )
+                                                )
+                                            else ->
+                                                slideOutHorizontally(
+                                                    animationSpec = ExecutingMotion.iosSlideTween(false)
+                                                ) { fullWidth -> fullWidth }
+                                        }
+                                    },
+                                    predictivePopEnterTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        when {
+                                            liveReduceMotion -> EnterTransition.None
+                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                                fadeIn(tween(ExecutingMotion.TabFadeDurationMs, easing = LinearEasing))
+                                            else ->
+                                                slideInHorizontally(
+                                                    animationSpec = tween(ExecutingMotion.SlideDurationMs, easing = LinearEasing)
+                                                ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
+                                        }
+                                    },
+                                    predictivePopExitTransition = {
+                                        val from = initialState.destination.route
+                                        val to = targetState.destination.route
+                                        when {
+                                            liveReduceMotion -> ExitTransition.None
+                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                                fadeOut(tween(ExecutingMotion.TabFadeDurationMs, easing = LinearEasing))
+                                            else ->
+                                                slideOutHorizontally(
+                                                    animationSpec = tween(ExecutingMotion.SlideDurationMs, easing = LinearEasing)
+                                                ) { fullWidth -> fullWidth }
+                                        }
+                                    }
+                                ) {
                                 composable(Routes.ONBOARDING) { entry ->
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
                                         OnboardingScreen(
@@ -983,7 +1039,9 @@ fun ExecutingAppShell(
                                 }
                             }
 
-                            // Undo Check-In Pill Bar
+                            // Undo Check-In Pill Bar (positioned cleanly above nav/gesture bar)
+                            val overlayBottomPad = liveSafeInsets.bottom +
+                                if (liveShowBottomBar && liveNavVisible) 90.dp else 16.dp
                             AnimatedVisibility(
                                 visible = liveUndoState != null,
                                 enter = if (liveReduceMotion) EnterTransition.None else fadeIn() + slideInVertically { it / 2 },
@@ -991,7 +1049,7 @@ fun ExecutingAppShell(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .padding(
-                                        bottom = if (liveShowBottomBar && liveNavVisible) 100.dp else 24.dp,
+                                        bottom = overlayBottomPad,
                                         start = 20.dp,
                                         end = 20.dp
                                     )
@@ -1003,17 +1061,31 @@ fun ExecutingAppShell(
                                         border = androidx.compose.foundation.BorderStroke(0.75.dp, liveColors.border)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
                                                 text = "Updated \"${u.habitName}\"",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = liveColors.textPrimary
+                                                color = liveColors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
                                             TextButton(onClick = { viewModel.undoLastHabitAction() }) {
                                                 Text("UNDO", color = liveColors.accent)
+                                            }
+                                            IconButton(
+                                                onClick = { viewModel.dismissUndo() },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Close,
+                                                    contentDescription = "Dismiss",
+                                                    tint = liveColors.textTertiary,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
                                             }
                                         }
                                     }
@@ -1024,9 +1096,10 @@ fun ExecutingAppShell(
                                 hostState = snackbarHostState,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(bottom = if (liveShowBottomBar && liveNavVisible) 96.dp else 16.dp)
+                                    .padding(bottom = overlayBottomPad)
                             )
                         }
+                    }
                     }
                 }
             }

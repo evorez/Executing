@@ -60,9 +60,10 @@ import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 
@@ -77,6 +78,8 @@ fun RoutinesScreen(
     onToggleHabit: (HabitEntity) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val bottomClearance = LocalExecutingBottomClearance.current
     val todayIso = remember { LocalDate.now().toString() }
     val logsToday = remember(allLogs, todayIso) { allLogs.filter { it.dateIso == todayIso } }
     val logsTodayByHabit = remember(logsToday) { logsToday.associateBy { it.habitId } }
@@ -99,7 +102,7 @@ fun RoutinesScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (routines.isEmpty()) {
@@ -116,7 +119,14 @@ fun RoutinesScreen(
                 items(routines, key = { it.routine.id }) { rwh ->
                     val (done, total) = AnalyticsCalculator.routineCompletionToday(rwh, logsToday)
                     val pct = if (total == 0) 0f else done.toFloat() / total
-                    ExecutingCard(elevated = true) {
+                    ExecutingCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
+                        elevated = true
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,

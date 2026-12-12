@@ -59,15 +59,17 @@ import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.executingWordmark
+import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.pressableClick
+import com.evorez.executing.ui.components.sharedTaskBounds
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -140,8 +142,9 @@ fun HomeScreen(
         }
     }
     val dateLabel = remember(today) {
-        today.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))
+        formatFriendlyDateWithDay(today, today)
     }
+    val bottomClearance = LocalExecutingBottomClearance.current
 
     Column(
         modifier = Modifier
@@ -206,7 +209,7 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 4.dp,
-                bottom = ExecutingSpacing.navClearance
+                bottom = bottomClearance
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -324,7 +327,7 @@ fun HomeScreen(
                                         ),
                                         color = if (isDone) colors.textTertiary else colors.textPrimary,
                                         modifier = Modifier.weight(1f),
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -401,10 +404,11 @@ fun HomeScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .sharedTaskBounds("task_card_${habit.id}")
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(colors.surfaceElevated.copy(alpha = 0.6f))
                                         .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(14.dp))
-                                        .clickable { onOpenHabitDetail(habit.id) }
+                                        .pressableClick { onOpenHabitDetail(habit.id) }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -428,8 +432,9 @@ fun HomeScreen(
                                                 textDecoration = if (done) TextDecoration.LineThrough else null
                                             ),
                                             color = if (done) colors.textTertiary else colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.sharedTaskBounds("task_title_${habit.id}")
                                         )
                                         val sub = when {
                                             habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION -> {

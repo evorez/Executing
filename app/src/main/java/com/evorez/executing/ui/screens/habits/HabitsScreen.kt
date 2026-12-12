@@ -66,6 +66,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,8 +81,9 @@ import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.domain.engine.AnalyticsCalculator
+import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
-import com.evorez.executing.domain.engine.StreakCalculator
+import com.evorez.executing.domain.engine.HabitStreakStats
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -91,12 +93,17 @@ import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.sharedTaskBounds
 import com.evorez.executing.ui.theme.ExecutingBorders
+import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -125,6 +132,8 @@ fun HabitsScreen(
     onEnsureRemindersEnabled: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val bottomClearance = LocalExecutingBottomClearance.current
     val haptics = LocalExecutingHaptics.current
     val today = remember { LocalDate.now() }
     val todayIso = remember { today.toString() }
@@ -147,6 +156,16 @@ fun HabitsScreen(
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val sourceList = if (showArchived) archivedHabits else activeHabits
+    val habitStatsById by produceState(
+        initialValue = emptyMap<Long, HabitStreakStats>(),
+        key1 = sourceList,
+        key2 = allLogs,
+        key3 = today
+    ) {
+        value = withContext(Dispatchers.Default) {
+            ExecutionStatsCalculator.computeStats(sourceList, allLogs, today, today, today = today).habitStats
+        }
+    }
     val categories = remember(sourceList) {
         listOf("All") + sourceList.map { it.category }.distinct().sorted()
     }
@@ -289,7 +308,7 @@ fun HabitsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = ExecutingSpacing.navClearance
+                bottom = bottomClearance
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -312,11 +331,12 @@ fun HabitsScreen(
                     val hLogs = logsByHabit[habit.id].orEmpty()
                     val todayLog = hLogs.firstOrNull { it.dateIso == todayIso }
                     val state = HabitScheduleEngine.resolveDayState(habit, today, todayLog, today)
-                    val stats = remember(habit, hLogs, today) { StreakCalculator.calculate(habit, hLogs, today) }
+                    val stats = habitStatsById[habit.id]
                     var menuOpen by remember { mutableStateOf(false) }
 
                     val cardContent: @Composable () -> Unit = {
                         ExecutingCard(
+                            modifier = Modifier.sharedTaskBounds("task_card_${habit.id}"),
                             onClick = { onOpenHabitDetail(habit.id) },
                             elevated = state == HabitDayState.COMPLETED
                         ) {
@@ -375,8 +395,9 @@ fun HabitsScreen(
                                         text = habit.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.sharedTaskBounds("task_title_${habit.id}")
                                     )
                                     val metaParts = buildList {
                                         add(habit.category)
@@ -384,8 +405,10 @@ fun HabitsScreen(
                                             val valNow = todayLog?.recordedValue ?: 0.0
                                             add("${valNow.toInt()}/${habit.targetValue.toInt()} ${habit.unit}".trim())
                                         }
-                                        add("${stats.currentStreak}d")
-                                        add("${stats.completionRatePercent}%")
+                                        if (stats != null) {
+                                            add("${stats.currentStreak}d")
+                                            add("${stats.completionRatePercent}%")
+                                        }
                                     }
                                     Text(
                                         text = metaParts.joinToString(" · "),
@@ -514,6 +537,11 @@ fun HabitsScreen(
                         )
                         SwipeToDismissBox(
                             state = swipeState,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                                placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                                fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                            ),
                             enableDismissFromStartToEnd = true,
                             enableDismissFromEndToStart = true,
                             backgroundContent = {
@@ -548,7 +576,15 @@ fun HabitsScreen(
                             cardContent()
                         }
                     } else {
-                        cardContent()
+                        Box(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                                placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                                fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                            )
+                        ) {
+                            cardContent()
+                        }
                     }
                 }
             }
@@ -875,7 +911,7 @@ fun HabitsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "${selDate.format(DateTimeFormatter.ofPattern("EEE, d MMM"))} · ${
+                                        text = "${formatFriendlyDateWithDay(selDate, today)} · ${
                                             if (daySum.scheduledCount == 0) "No tasks"
                                             else "${daySum.completedCount}/${daySum.scheduledCount} (${daySum.ratePercent ?: 0}%)"
                                         }",

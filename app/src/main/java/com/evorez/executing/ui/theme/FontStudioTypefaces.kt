@@ -194,35 +194,35 @@ fun buildExecutingTypography(
         bodyMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = spScaled(if (isMonoBody) 13f else 14f),
-            lineHeight = spScaled(20.5f)
+            fontSize = spScaled(if (isMonoBody) 13.5f else 14.5f),
+            lineHeight = spScaled(21f)
         ),
         bodySmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = spScaled(12.2f),
-            lineHeight = spScaled(17f)
+            fontSize = spScaled(13.2f),
+            lineHeight = spScaled(18.5f)
         ),
         labelLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(13f),
-            lineHeight = spScaled(18f),
+            fontSize = spScaled(13.5f),
+            lineHeight = spScaled(18.5f),
             letterSpacing = 0.1.sp
         ),
         labelMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = spScaled(11.5f),
-            lineHeight = spScaled(15f),
-            letterSpacing = 0.25.sp
+            fontSize = spScaled(12.5f),
+            lineHeight = spScaled(16.5f),
+            letterSpacing = 0.2.sp
         ),
         labelSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(10.5f),
-            lineHeight = spScaled(14f),
-            letterSpacing = 0.75.sp
+            fontSize = spScaled(11.5f),
+            lineHeight = spScaled(15.5f),
+            letterSpacing = 0.6.sp
         )
     )
 }

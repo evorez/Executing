@@ -68,6 +68,7 @@ object ExecutingMotion {
     const val SharedSpringDamping: Float = 0.88f
     const val SharedSpringStiffness: Float = 380f
     const val TabFadeDurationMs: Int = 200
+    const val SlideDurationMs: Int = 300
 
     fun <T> iosSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
         if (reducedMotion) {
@@ -78,6 +79,9 @@ object ExecutingMotion {
                 stiffness = SharedSpringStiffness
             )
         }
+
+    fun <T> iosSlideTween(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        crispTween(reducedMotion, SlideDurationMs)
 
     fun <T> crispTween(reducedMotion: Boolean, durationMs: Int = TabFadeDurationMs): FiniteAnimationSpec<T> =
         if (reducedMotion) {

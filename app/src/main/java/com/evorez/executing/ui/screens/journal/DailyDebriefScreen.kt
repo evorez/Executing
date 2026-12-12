@@ -34,10 +34,11 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.SectionHeader
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 
@@ -67,16 +68,17 @@ fun DailyDebriefScreen(
 
     val pastDebriefs = remember(entries) { entries.filter { it.isDailyDebrief } }
 
+    val bottomClearance = LocalExecutingBottomClearance.current
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Daily Debrief",
-            subtitle = "Evening close · $todayIso",
+            subtitle = "Evening close · ${formatFriendlyDateWithDay(today, today)}",
             onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {

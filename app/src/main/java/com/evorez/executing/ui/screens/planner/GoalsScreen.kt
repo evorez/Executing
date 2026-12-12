@@ -62,7 +62,9 @@ import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -79,6 +81,8 @@ fun GoalsScreen(
     onSaveGoal: (GoalEntity, List<String>?) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val bottomClearance = LocalExecutingBottomClearance.current
     var showCreate by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
@@ -95,7 +99,7 @@ fun GoalsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (goals.isEmpty()) {
@@ -113,7 +117,15 @@ fun GoalsScreen(
                     val linkedTasks = tasks.filter { it.linkedGoalId == gwm.goal.id }
                     val linkedHabits = habits.filter { it.linkedGoalId == gwm.goal.id }
                     val pct = AnalyticsCalculator.computeGoalProgress(gwm, linkedTasks, linkedHabits, logs)
-                    ExecutingCard(onClick = { onOpenGoalDetail(gwm.goal.id) }, elevated = true) {
+                    ExecutingCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
+                        onClick = { onOpenGoalDetail(gwm.goal.id) },
+                        elevated = true
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

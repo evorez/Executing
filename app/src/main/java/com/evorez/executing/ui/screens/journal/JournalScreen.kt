@@ -48,10 +48,12 @@ import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.components.formatFriendlyDateIso
 import com.evorez.executing.ui.theme.ExecutingFonts
+import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -67,6 +69,8 @@ fun JournalScreen(
 ) {
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val bottomClearance = LocalExecutingBottomClearance.current
     val journalFontFamily = remember(settings.journalFont, settings.fontChoice) {
         ExecutingFonts.resolveJournal(settings.journalFont, settings.fontChoice)
     }
@@ -151,7 +155,7 @@ fun JournalScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (filtered.isEmpty()) {
@@ -172,14 +176,22 @@ fun JournalScreen(
                 }
             } else {
                 items(filtered, key = { it.id }) { entry ->
-                    ExecutingCard(onClick = { editingEntry = entry }, elevated = true) {
+                    ExecutingCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
+                        onClick = { editingEntry = entry },
+                        elevated = true
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${entry.dateIso} · ${entry.style.displayName}".uppercase(),
+                                text = "${formatFriendlyDateIso(entry.dateIso)} · ${entry.style.displayName}".uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textTertiary
                             )
@@ -285,7 +297,7 @@ private fun JournalEditorView(
     ) {
         ExecutingTopBar(
             title = "Notebook",
-            subtitle = "${initial.dateIso} · $saveStatus",
+            subtitle = "${formatFriendlyDateIso(initial.dateIso)} · $saveStatus",
             onBack = onClose
         )
 

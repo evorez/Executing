@@ -53,10 +53,12 @@ import com.evorez.executing.ui.components.ExecutingConfirmDialog
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.SectionHeader
+import com.evorez.executing.ui.components.formatFriendlyDate
+import com.evorez.executing.ui.components.sharedTaskBounds
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 
@@ -111,6 +113,7 @@ fun HabitDetailScreen(
             title = habit.name,
             subtitle = "${habit.category} · ${habit.scheduleType.name.lowercase().replace('_', ' ')}",
             onBack = onBack,
+            titleModifier = Modifier.sharedTaskBounds("task_title_${habit.id}"),
             actions = {
                 IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
@@ -130,13 +133,17 @@ fun HabitDetailScreen(
             }
         )
 
+        val bottomClearance = LocalExecutingBottomClearance.current
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "hero_stats") {
-                ExecutingCard(elevated = true) {
+                ExecutingCard(
+                    modifier = Modifier.sharedTaskBounds("task_card_${habit.id}"),
+                    elevated = true
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -281,8 +288,8 @@ fun HabitDetailScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = iso,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        text = formatFriendlyDate(d, today),
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = colors.textPrimary
                                     )
                                     if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {

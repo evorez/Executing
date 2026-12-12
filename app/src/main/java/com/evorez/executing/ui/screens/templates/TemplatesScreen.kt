@@ -51,10 +51,11 @@ import com.evorez.executing.data.templates.TemplateHabitItem
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.SectionHeader
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -72,6 +73,8 @@ fun TemplatesScreen(
     onRestoreDefaultTemplates: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val bottomClearance = LocalExecutingBottomClearance.current
     var previewTemplate by remember { mutableStateOf<StarterTemplate?>(null) }
     var showCreateCustom by remember { mutableStateOf(false) }
 
@@ -100,7 +103,7 @@ fun TemplatesScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (parsedCustom.isNotEmpty()) {
@@ -108,7 +111,15 @@ fun TemplatesScreen(
                     SectionHeader("Your Custom Templates")
                 }
                 items(parsedCustom, key = { it.first.id }) { (entity, tpl) ->
-                    ExecutingCard(onClick = { previewTemplate = tpl }, elevated = true) {
+                    ExecutingCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
+                        onClick = { previewTemplate = tpl },
+                        elevated = true
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(tpl.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
@@ -150,7 +161,15 @@ fun TemplatesScreen(
                 }
             } else {
                 items(visibleBuiltIns, key = { it.id }) { tpl ->
-                    ExecutingCard(onClick = { previewTemplate = tpl }, elevated = true) {
+                    ExecutingCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
+                        onClick = { previewTemplate = tpl },
+                        elevated = true
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
