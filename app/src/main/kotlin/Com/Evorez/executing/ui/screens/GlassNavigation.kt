@@ -128,12 +128,6 @@ private const val LENS_EXPANSION = 1.06f
 /** How much the lens magnifies the page sample it sits over. */
 private const val LensMagnification = 1.1f
 
-/**
- * The lens keeps more of the page's detail than the container does: it is an optical
- * element, so it magnifies a *lighter* frost instead of repeating the container's. That is
- * what makes it read as a swelling of the glass rather than as a second surface on top.
- */
-private const val LensBlurShare = 0.45f
 private const val CENTRE_STIFFNESS = 900f
 private const val CENTRE_DAMPING = 0.92f
 
@@ -811,11 +805,10 @@ private fun GlassPill(
                     // Only the frost is platform-gated. The sample itself is composited on every
                     // canvas, so the material is real wherever it is drawn, and so a test can
                     // actually see it.
-                    val frost = if (native.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31) {
-                        effect
-                    } else {
-                        null
-                    }
+                    // A GraphicsLayer can only be drawn on a hardware canvas: on a software
+                    // canvas drawRenderNode throws, so the sample is skipped rather than drawn.
+                    val canSample = blurEnabled && native.isHardwareAccelerated
+                    val frost = if (canSample && Build.VERSION.SDK_INT >= 31) effect else null
                     clipPath(path) {
                         when (material) {
                             NavStyle.CLASSIC -> drawRect(color = surface)
@@ -827,7 +820,7 @@ private fun GlassPill(
                                 },
                             )
                             else -> {
-                                if (blurEnabled) {
+                                if (canSample) {
                                     this@onDrawWithContent.drawGlassSample(
                                         backdrop = backdrop,
                                         bounds = pillBoundsState.value,
@@ -911,7 +904,7 @@ private fun SelectionCapsule(
             .evoGeometry("evo-nav-indicator")
             .drawWithCache {
                 val lensEffect = if (Build.VERSION.SDK_INT >= 31) {
-                    pillEffect(density, intensity * LensBlurShare)
+                    pillEffect(density, intensity)
                 } else {
                     null
                 }
@@ -939,16 +932,12 @@ private fun SelectionCapsule(
                     // The lens shares the container's sample and only lightens the frost, so
                     // it is the same glass rather than a second surface. Only the frost is
                     // platform-gated; the sample itself composites everywhere.
+                    // A GraphicsLayer needs a hardware canvas; software rendering throws.
                     val canSample = blurEnabled &&
+                        drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
                         backdropState.value?.layer != null &&
                         boundsState.value != null
-                    val lensFrost = if (Build.VERSION.SDK_INT >= 31 &&
-                        drawContext.canvas.nativeCanvas.isHardwareAccelerated
-                    ) {
-                        lensEffect
-                    } else {
-                        null
-                    }
+                    val lensFrost = if (Build.VERSION.SDK_INT >= 31) lensEffect else null
                     clipPath(path) {
                         if (canSample) {
                             withTransform({
