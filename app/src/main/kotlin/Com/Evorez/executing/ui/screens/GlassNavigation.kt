@@ -978,8 +978,7 @@ private fun SelectionCapsule(
                                 size = capsuleSize,
                                 cornerRadius = corner,
                             )
-                            canSample -> {
-                            withTransform({
+                            canSample -> withTransform({
                                 scale(
                                     LensMagnification,
                                     LensMagnification,
