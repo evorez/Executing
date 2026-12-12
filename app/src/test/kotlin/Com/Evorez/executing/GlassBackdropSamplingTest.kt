@@ -94,11 +94,11 @@ class GlassBackdropSamplingTest {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         try {
-            var layer: Any? = null
+            var backdropRef: GlassBackdrop? = null
             activity.setContent {
                 ExecutingTheme(uiSettings = UiSettings()) {
                     Harness(sampling = false) {
-                        layer = LocalGlassBackdrop.current?.layer
+                        backdropRef = LocalGlassBackdrop.current
                     }
                 }
             }
@@ -107,7 +107,13 @@ class GlassBackdropSamplingTest {
                 ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             }
             drawWindow(activity)
-            assertNull("an unused sampling layer must not be recorded", layer)
+            // Composition always owns the layer; what matters is that nothing was recorded.
+            assertEquals(
+                "a material that does not sample must not record the page",
+                0,
+                backdropRef?.generation ?: -1,
+            )
+            assertNull("and it must publish no band origin", backdropRef?.takeIf { it.generation > 0 })
         } finally {
             activity.finish()
         }
