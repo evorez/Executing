@@ -1,0 +1,165 @@
+package com.evorez.executing.ui.screens.journal
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.evorez.executing.data.db.HabitEntity
+import com.evorez.executing.data.db.HabitLogEntity
+import com.evorez.executing.data.db.JournalEntryEntity
+import com.evorez.executing.domain.engine.AnalyticsCalculator
+import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.ui.components.ExecutingCard
+import com.evorez.executing.ui.components.ExecutingPillChip
+import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.SectionHeader
+import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.theme.ExecutingRadii
+import com.evorez.executing.ui.theme.ExecutingSpacing
+import com.evorez.executing.ui.theme.ExecutingTheme
+import java.time.LocalDate
+
+@Composable
+fun DailyDebriefScreen(
+    habits: List<HabitEntity>,
+    logs: List<HabitLogEntity>,
+    entries: List<JournalEntryEntity>,
+    onBack: () -> Unit,
+    onSaveDebrief: (String, String, String, String, String, Int?, () -> Unit) -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val today = remember { LocalDate.now() }
+    val todayIso = remember { today.toString() }
+
+    val todaySummary = remember(habits, logs, today) {
+        AnalyticsCalculator.completionSummaryForRange(habits, logs, today, today, today)
+    }
+    val completed = todaySummary.completedCount
+    val scheduledCount = todaySummary.scheduledCount
+
+    var wentWell by remember { mutableStateOf("") }
+    var struggled by remember { mutableStateOf("") }
+    var learned by remember { mutableStateOf("") }
+    var improveTomorrow by remember { mutableStateOf("") }
+    var mood by remember { mutableStateOf<Int?>(null) }
+
+    val pastDebriefs = remember(entries) { entries.filter { it.isDailyDebrief } }
+
+    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        ExecutingTopBar(
+            title = "Daily Debrief",
+            subtitle = "Evening close · $todayIso",
+            onBack = onBack
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                ExecutingCard(elevated = true) {
+                    Text("TODAY'S ACTUAL EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "$completed of $scheduledCount scheduled tasks completed",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textPrimary
+                    )
+                }
+            }
+
+            item {
+                ExecutingCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = wentWell,
+                            onValueChange = { wentWell = it },
+                            label = { Text("What went well today?") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = struggled,
+                            onValueChange = { struggled = it },
+                            label = { Text("What created friction?") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = learned,
+                            onValueChange = { learned = it },
+                            label = { Text("What did you learn?") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = improveTomorrow,
+                            onValueChange = { improveTomorrow = it },
+                            label = { Text("One adjustment for tomorrow") },
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("EVENING MOOD (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (1..5).forEach { m ->
+                                ExecutingPillChip("$m / 5", mood == m, { mood = if (mood == m) null else m })
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Button(
+                            onClick = {
+                                onSaveDebrief(todayIso, wentWell, struggled, learned, improveTomorrow, mood, onBack)
+                            },
+                            enabled = wentWell.isNotBlank() || struggled.isNotBlank() || learned.isNotBlank() || improveTomorrow.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
+                        ) {
+                            Text("Save Debrief to Journal")
+                        }
+                    }
+                }
+            }
+
+            if (pastDebriefs.isNotEmpty()) {
+                item {
+                    SectionHeader("Past Debriefs")
+                }
+                items(pastDebriefs.take(10), key = { it.id }) { d ->
+                    ExecutingCard(recessed = true) {
+                        Text(d.dateIso, style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(d.content, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                }
+            }
+        }
+    }
+}
