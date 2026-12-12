@@ -4,6 +4,7 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.domain.model.HabitDayState
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 data class HabitStatsSummary(
     val currentStreak: Int,
@@ -33,19 +34,23 @@ object StreakCalculator {
         var running = 0
         var totalCompleted = 0
         var totalScheduled = 0
+        var completedPoints = 0.0
 
         var cursor = start
         while (!cursor.isAfter(endBound)) {
-            val state = HabitScheduleEngine.resolveDayState(habit, cursor, logByDate[cursor.toString()], today)
+            val log = logByDate[cursor.toString()]
+            val state = HabitScheduleEngine.resolveDayState(habit, cursor, log, today)
             when (state) {
                 HabitDayState.COMPLETED -> {
                     totalCompleted++
                     totalScheduled++
+                    completedPoints += 1.0
                     running++
                     if (running > longest) longest = running
                 }
                 HabitDayState.PARTIALLY_COMPLETED -> {
                     totalScheduled++
+                    completedPoints += HabitScheduleEngine.progressFraction(habit, log).toDouble().coerceIn(0.1, 0.99)
                     running = 0
                 }
                 HabitDayState.MISSED -> {
@@ -54,7 +59,7 @@ object StreakCalculator {
                 }
                 HabitDayState.INTENTIONALLY_SKIPPED,
                 HabitDayState.NOT_SCHEDULED -> {
-                    // Preserves existing streak; does not increment or count as failure
+                    // Preserves existing streak; excluded from completion denominator
                 }
                 HabitDayState.PENDING -> {
                     // Today not completed yet: do not count as scheduled failure yet,
@@ -84,7 +89,7 @@ object StreakCalculator {
             back = back.minusDays(1)
         }
 
-        val rate = if (totalScheduled == 0) 0 else ((totalCompleted * 100.0) / totalScheduled).toInt().coerceIn(0, 100)
+        val rate = if (totalScheduled == 0) 0 else ((completedPoints * 100.0) / totalScheduled).roundToInt().coerceIn(0, 100)
         return HabitStatsSummary(
             currentStreak = currentStreak,
             longestStreak = maxOf(longest, currentStreak),

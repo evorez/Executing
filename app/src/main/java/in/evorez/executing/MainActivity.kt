@@ -3,6 +3,7 @@ package `in`.evorez.executing
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,7 +41,6 @@ import `in`.evorez.executing.ui.theme.ExecutingTheme
 class MainActivity : FragmentActivity() {
 
     private val viewModel: ExecutingViewModel by viewModels()
-    private var isUnlocked by mutableStateOf(false)
     private var lockError by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,19 +49,28 @@ class MainActivity : FragmentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        requestHighestRefreshRate()
 
         val deepLinkRoute = intent?.getStringExtra("navigate_to")
 
         setContent {
-            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
+            val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
 
-            LaunchedEffect(settings.highRefreshRatePreferred) {
-                applyRefreshRatePreference(settings.highRefreshRatePreferred)
+            val settings = loadedSettings
+            if (settings == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(ComposeColor(0xFF0A0B0E))
+                )
+                return@setContent
             }
 
-            LaunchedEffect(settings.appLockEnabled) {
+            LaunchedEffect(settings.appLockEnabled, isUnlocked) {
                 if (!settings.appLockEnabled) {
-                    isUnlocked = true
+                    AppLockManager.unlock()
+                    lockError = null
                 } else if (!isUnlocked) {
                     promptUnlock()
                 }
@@ -116,11 +126,24 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppLockManager.clearSuppressRelock()
+        requestHighestRefreshRate()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLockManager.onActivityStopped(
+            isChangingConfigurations = isChangingConfigurations,
+            appLockEnabled = viewModel.loadedSettings.value?.appLockEnabled == true
+        )
+    }
+
     private fun promptUnlock() {
         AppLockManager.authenticate(
             activity = this,
             onSuccess = {
-                isUnlocked = true
                 lockError = null
             },
             onError = { msg ->
@@ -129,35 +152,27 @@ class MainActivity : FragmentActivity() {
         )
     }
 
-    private fun applyRefreshRatePreference(preferHigh: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val currentDisplay = display ?: return
-            val modes = currentDisplay.supportedModes
+    @Suppress("DEPRECATION")
+    private fun requestHighestRefreshRate() {
+        val currentDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display ?: windowManager.defaultDisplay
+        } else {
+            windowManager.defaultDisplay
+        }
+        val attrs = window.attributes
+        attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        if (currentDisplay != null) {
             val currentMode = currentDisplay.mode
-            val sameResModes = modes.filter {
+            val sameResModes = currentDisplay.supportedModes.filter {
                 it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight
             }
-            val targetMode = if (preferHigh) {
-                sameResModes
-                    .filter { it.refreshRate <= 120.5f }
-                    .maxByOrNull { it.refreshRate }
-                    ?: sameResModes.maxByOrNull { it.refreshRate }
-            } else {
-                sameResModes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+            val highestMode = sameResModes.maxByOrNull { it.refreshRate }
+                ?: currentDisplay.supportedModes.maxByOrNull { it.refreshRate }
+            if (highestMode != null) {
+                attrs.preferredDisplayModeId = highestMode.modeId
+                attrs.preferredRefreshRate = highestMode.refreshRate
             }
-            if (targetMode != null) {
-                val attrs = window.attributes
-                if (attrs.preferredDisplayModeId != targetMode.modeId) {
-                    attrs.preferredDisplayModeId = targetMode.modeId
-                    window.attributes = attrs
-                }
-            }
-        } else {
-            val attrs = window.attributes
-            if (preferHigh) {
-                attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
-            }
-            window.attributes = attrs
         }
+        window.attributes = attrs
     }
 }

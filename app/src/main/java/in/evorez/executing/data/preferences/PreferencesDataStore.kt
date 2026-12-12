@@ -222,9 +222,9 @@ class PreferencesRepository(private val context: Context) {
             runCatching { QuickActionKey.valueOf(name) }.getOrNull()
         }?.takeIf { it.isNotEmpty() } ?: defaultQuickActions()
 
-        val legacyHapticsEnabled = p[Keys.HAPTICS] ?: true
-        val hapticIntensity = p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) }
-            ?: if (legacyHapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+        val hapticsEnabled = p[Keys.HAPTICS]
+            ?: (p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) != HapticIntensity.OFF } ?: true)
+        val hapticIntensity = if (hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
 
         return AppSettings(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
@@ -253,7 +253,7 @@ class PreferencesRepository(private val context: Context) {
                 ?: GraphicsQuality.HIGH,
             showNavLabels = p[Keys.SHOW_NAV_LABELS] ?: true,
             autoHideNavOnScroll = p[Keys.AUTO_HIDE_NAV_ON_SCROLL] ?: true,
-            hapticsEnabled = hapticIntensity != HapticIntensity.OFF,
+            hapticsEnabled = hapticsEnabled,
             hapticIntensity = hapticIntensity,
             reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
             highRefreshRatePreferred = p[Keys.HIGH_REFRESH_PREFERRED] ?: true,
@@ -388,8 +388,8 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.GRAPHICS_QUALITY] = s.graphicsQuality.name
         p[Keys.SHOW_NAV_LABELS] = s.showNavLabels
         p[Keys.AUTO_HIDE_NAV_ON_SCROLL] = s.autoHideNavOnScroll
-        p[Keys.HAPTICS] = s.hapticIntensity != HapticIntensity.OFF
-        p[Keys.HAPTIC_INTENSITY] = s.hapticIntensity.name
+        p[Keys.HAPTICS] = s.hapticsEnabled
+        p[Keys.HAPTIC_INTENSITY] = if (s.hapticsEnabled) HapticIntensity.STANDARD.name else HapticIntensity.OFF.name
         p[Keys.REDUCED_MOTION] = s.reducedMotion
         p[Keys.HIGH_REFRESH_PREFERRED] = s.highRefreshRatePreferred
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
@@ -52,9 +53,11 @@ fun DailyDebriefScreen(
     val today = remember { LocalDate.now() }
     val todayIso = remember { today.toString() }
 
-    val scheduled = remember(habits, today) { habits.filter { HabitScheduleEngine.isScheduledOn(it, today) } }
-    val logsToday = remember(logs, todayIso) { logs.filter { it.dateIso == todayIso }.associateBy { it.habitId } }
-    val completed = scheduled.count { logsToday[it.id]?.state == HabitDayState.COMPLETED }
+    val todaySummary = remember(habits, logs, today) {
+        AnalyticsCalculator.completionSummaryForRange(habits, logs, today, today, today)
+    }
+    val completed = todaySummary.completedCount
+    val scheduledCount = todaySummary.scheduledCount
 
     var wentWell by remember { mutableStateOf("") }
     var struggled by remember { mutableStateOf("") }
@@ -81,7 +84,7 @@ fun DailyDebriefScreen(
                     Text("TODAY'S ACTUAL EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "$completed of ${scheduled.size} scheduled tasks completed",
+                        text = "$completed of $scheduledCount scheduled tasks completed",
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         color = colors.textPrimary
                     )

@@ -618,17 +618,7 @@ fun ExecutingAppShell(
                                             onSaveBlock = { viewModel.savePlannerBlock(it) },
                                             onDeleteBlock = { viewModel.deletePlannerBlock(it) },
                                             onApplyTemplateDay = { tpl, dateIso ->
-                                                tpl.timeBlocks.forEach { b ->
-                                                    viewModel.savePlannerBlock(
-                                                        PlannerBlockEntity(
-                                                            title = b.title,
-                                                            category = b.category,
-                                                            dateIso = dateIso,
-                                                            startMinutes = b.startMinutes,
-                                                            endMinutes = b.endMinutes
-                                                        )
-                                                    )
-                                                }
+                                                viewModel.applyTemplateDay(tpl, dateIso)
                                             },
                                             onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
                                             onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },

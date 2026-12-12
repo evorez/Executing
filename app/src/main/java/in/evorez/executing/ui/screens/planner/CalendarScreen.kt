@@ -64,6 +64,7 @@ import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.model.ExecutionScoreBreakdown
@@ -290,8 +291,10 @@ private fun prepareCalendarData(
             val h = ph.habit
             val log = dLogMap[h.id]
             if ((!h.isArchived || log != null) && ph.isScheduledOn(date, iso)) {
-                scheduledCount++
                 val state = ph.resolveDayState(date, iso, log, today)
+                if (state != HabitDayState.INTENTIONALLY_SKIPPED) {
+                    scheduledCount++
+                }
                 if (state == HabitDayState.COMPLETED) {
                     doneCount++
                 } else if (!isAfterToday && state == HabitDayState.MISSED) {
@@ -358,7 +361,11 @@ private fun prepareCalendarData(
         }
     }
 
-    val selRate = if (selHabitStates.isEmpty()) 0 else (selDone * 100) / selHabitStates.size
+    val selRate = if (isFutureDate) {
+        0
+    } else {
+        AnalyticsCalculator.completionRateForRange(habits, selLogs, selectedDate, selectedDate, today) ?: 0
+    }
     val scoreBreakdown = ExecutionScoreCalculator.calculateForDate(
         date = selectedDate,
         habits = habits,
@@ -657,6 +664,7 @@ fun CalendarScreen(
                 val selDone = selectedDay?.selDone ?: 0
                 val selPartial = selectedDay?.selPartial ?: 0
                 val selSkipped = selectedDay?.selSkipped ?: 0
+                val selEffectiveScheduled = (selHabitsSize - selSkipped).coerceAtLeast(0)
                 val selMissed = selectedDay?.selMissed ?: 0
                 val selPending = selectedDay?.selPending ?: 0
                 val selRate = selectedDay?.selRate ?: 0
@@ -704,7 +712,7 @@ fun CalendarScreen(
                                     isFutureDate -> "$selHabitsSize scheduled"
                                     else -> {
                                         val scoreTxt = scoreBreakdown?.totalScore?.let { " · Score $it" } ?: ""
-                                        "$selRate% · $selDone/$selHabitsSize$scoreTxt"
+                                        "$selRate% · $selDone/$selEffectiveScheduled$scoreTxt"
                                     }
                                 }
                                 Text(

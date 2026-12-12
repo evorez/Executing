@@ -546,16 +546,17 @@ fun HabitsScreen(
                                     }
                                     activeSched + archivedLogged
                                 }
-                                val dayDone = dayHabits.count { h ->
-                                    val log = logsByHabit[h.id].orEmpty().firstOrNull { it.dateIso == anchorIso }
-                                    HabitScheduleEngine.resolveDayState(h, gridAnchorDate, log, today) == HabitDayState.COMPLETED
+                                val daySummary = remember(dayHabits, allLogs, gridAnchorDate, today, isFuture) {
+                                    if (isFuture) null
+                                    else AnalyticsCalculator.completionSummaryForRange(dayHabits, allLogs, gridAnchorDate, gridAnchorDate, today)
                                 }
-                                val daySkipped = dayHabits.count { h ->
+                                val dayDone = daySummary?.completedCount ?: 0
+                                val daySkipped = daySummary?.skippedCount ?: dayHabits.count { h ->
                                     val log = logsByHabit[h.id].orEmpty().firstOrNull { it.dateIso == anchorIso }
                                     HabitScheduleEngine.resolveDayState(h, gridAnchorDate, log, today) == HabitDayState.INTENTIONALLY_SKIPPED
                                 }
-                                val effectiveSched = (dayHabits.size - daySkipped).coerceAtLeast(0)
-                                val dayPct = if (effectiveSched == 0 || isFuture) null else (dayDone * 100) / effectiveSched
+                                val effectiveSched = daySummary?.scheduledCount ?: (dayHabits.size - daySkipped).coerceAtLeast(0)
+                                val dayPct = if (isFuture) null else daySummary?.ratePercent
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

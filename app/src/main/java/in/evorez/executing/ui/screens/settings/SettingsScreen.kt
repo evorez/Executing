@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Backup
@@ -31,18 +30,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -50,7 +51,6 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.theme.ExecutingBorders
-import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
@@ -70,7 +70,6 @@ fun SettingsScreen(
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Studio, 1 = Execution, 2 = System
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -79,276 +78,231 @@ fun SettingsScreen(
             onBack = onBack
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                .background(colors.surface)
-                .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            listOf("Studio", "Execution", "System").forEachIndexed { idx, label ->
-                val active = selectedTab == idx
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(ExecutingRadii.pill))
-                        .background(if (active) colors.accent else colors.surface)
-                        .clickable {
-                            haptics.segmentSwitch()
-                            selectedTab = idx
-                        }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (active) colors.onAccent else colors.textSecondary
-                    )
-                }
-            }
-        }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = ExecutingSpacing.navClearance
+            ),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            when (selectedTab) {
-                0 -> {
-                    item(key = "profile_snapshot") {
-                        ExecutingCard(elevated = true) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("ACTIVE THEME", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = colors.textPrimary
-                                    )
-                                    Text(
-                                        text = "${settings.fontChoice.label} · ${(settings.fontScaleMultiplier * 100).roundToInt()}%",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
-                                    )
+            item(key = "profile_snapshot") {
+                ExecutingCard(elevated = true, customPadding = PaddingValues(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ACTIVE THEME",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.8.sp
+                                ),
+                                color = colors.textSecondary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${settings.fontChoice.label} · ${(settings.fontScaleMultiplier * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent)
+                                .border(ExecutingBorders.standard, colors.textPrimary.copy(alpha = 0.25f), CircleShape)
+                        )
+                    }
+                }
+            }
+
+            item(key = "appearance_and_interface") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsSectionHeader("APPEARANCE & INTERFACE")
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Palette,
+                            title = "Appearance Studio",
+                            subtitle = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenAppearance()
+                            }
+                        )
+                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        SettingsNavRow(
+                            icon = Icons.Outlined.FontDownload,
+                            title = "Font Studio",
+                            subtitle = settings.fontChoice.label,
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenFontStudio()
+                            }
+                        )
+                        ExecutingHairlineDivider()
+                        SettingsSwitchRow(
+                            title = "Show Tab Labels",
+                            checked = settings.showNavLabels,
+                            subtitle = "Display text labels inside the bottom navigation bar"
+                        ) { v ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(showNavLabels = v) }
+                        }
+                        ExecutingHairlineDivider()
+                        SettingsSwitchRow(
+                            title = "Auto-hide Navigation on Scroll",
+                            checked = settings.autoHideNavOnScroll,
+                            subtitle = "Hide bar when scrolling down; reveal on scroll up"
+                        ) { v ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(autoHideNavOnScroll = v) }
+                        }
+                        ExecutingHairlineDivider()
+                        SettingsSwitchRow(
+                            title = "Show Home Greetings",
+                            checked = settings.showGreetings,
+                            subtitle = "Display daily greeting and date header on Home"
+                        ) { v ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(showGreetings = v) }
+                        }
+                    }
+                }
+            }
+
+            item(key = "execution_and_focus") {
+                var pomoDraft by remember(settings.defaultPomodoroWorkMin) {
+                    mutableFloatStateOf(settings.defaultPomodoroWorkMin.toFloat())
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsSectionHeader("EXECUTION & FOCUS")
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                        SettingsSwitchRow(
+                            title = "Discipline Mode",
+                            checked = settings.disciplineModeEnabled,
+                            subtitle = "Emphasize overdue and daily execution accountability"
+                        ) { v ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(disciplineModeEnabled = v) }
+                        }
+                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        SliderRowHeader("Pomodoro Focus Block", "${pomoDraft.roundToInt()} min")
+                        Slider(
+                            value = pomoDraft,
+                            onValueChange = { v ->
+                                if (v.roundToInt() != pomoDraft.roundToInt()) {
+                                    haptics.sliderDetent()
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.accent)
-                                        .border(ExecutingBorders.standard, colors.textPrimary.copy(alpha = 0.25f), CircleShape)
+                                pomoDraft = v
+                            },
+                            onValueChangeFinished = {
+                                onUpdateSettings { it.copy(defaultPomodoroWorkMin = pomoDraft.roundToInt()) }
+                            },
+                            valueRange = 15f..60f,
+                            steps = 8
+                        )
+                        ExecutingHairlineDivider()
+                        SettingsSwitchRow(
+                            title = "Focus Completion Sound",
+                            checked = settings.focusSoundEnabled,
+                            subtitle = "Play an audio chime when a focus session finishes"
+                        ) { v ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(focusSoundEnabled = v) }
+                        }
+                        ExecutingHairlineDivider()
+                        SettingsNavRow(
+                            icon = Icons.Outlined.ViewModule,
+                            title = "Starter & Custom Templates",
+                            subtitle = "Manage task & planner blueprints",
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenTemplates()
+                            }
+                        )
+                    }
+                }
+            }
+
+            item(key = "feedback_group") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsSectionHeader("FEEDBACK")
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                        SettingsSwitchRow(
+                            title = "Haptic Feedback",
+                            checked = settings.hapticsEnabled,
+                            subtitle = "Tactile response on completions, switches, and navigation"
+                        ) { enabled ->
+                            onUpdateSettings {
+                                it.copy(
+                                    hapticsEnabled = enabled,
+                                    hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
                                 )
                             }
-                        }
-                    }
-
-                    item(key = "studio_nav") {
-                        ExecutingCard(customPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Palette,
-                                title = "Appearance Studio",
-                                subtitle = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenAppearance()
-                                }
-                            )
-                            ExecutingHairlineDivider(indentStart = 46.dp)
-                            SettingsNavRow(
-                                icon = Icons.Outlined.FontDownload,
-                                title = "Font Studio",
-                                subtitle = settings.fontChoice.label,
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenFontStudio()
-                                }
-                            )
-                        }
-                    }
-
-                    item(key = "nav_and_effects") {
-                        ExecutingCard {
-                            Text("NAVIGATION & EFFECTS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            SettingsSwitchRow("Show Tab Labels", settings.showNavLabels) { v ->
+                            if (enabled) {
+                                haptics.updateConfig(true, HapticIntensity.STANDARD)
                                 haptics.buttonPress()
-                                onUpdateSettings { it.copy(showNavLabels = v) }
-                            }
-                            ExecutingHairlineDivider()
-                            SettingsSwitchRow(
-                                title = "Auto-hide navigation on scroll",
-                                checked = settings.autoHideNavOnScroll,
-                                subtitle = "Hide bar on scroll down; reveal on scroll up"
-                            ) { v ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(autoHideNavOnScroll = v) }
-                            }
-                            ExecutingHairlineDivider()
-                            SettingsSwitchRow("Show Home Greetings", settings.showGreetings) { v ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(showGreetings = v) }
-                            }
-                        }
-                    }
-
-                    item(key = "performance_and_haptics") {
-                        ExecutingCard {
-                            Text("PERFORMANCE & HAPTICS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                    .background(colors.surfaceRecessed)
-                                    .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
-                                    .padding(3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                HapticIntensity.entries.forEach { level ->
-                                    val active = settings.hapticIntensity == level
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                            .background(if (active) colors.accent else colors.surfaceRecessed)
-                                            .clickable {
-                                                onUpdateSettings {
-                                                    it.copy(
-                                                        hapticIntensity = level,
-                                                        hapticsEnabled = level != HapticIntensity.OFF
-                                                    )
-                                                }
-                                                if (level != HapticIntensity.OFF) {
-                                                    haptics.segmentSwitch()
-                                                }
-                                            }
-                                            .padding(vertical = 7.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = level.label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (active) colors.onAccent else colors.textSecondary
-                                        )
-                                    }
-                                }
-                            }
-                            ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-                            SettingsSwitchRow(
-                                title = "High Refresh Rate (Adaptive)",
-                                checked = settings.highRefreshRatePreferred,
-                                subtitle = "Prefer 90/120Hz when supported; respects battery policy"
-                            ) { v ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(highRefreshRatePreferred = v) }
-                            }
-                            ExecutingHairlineDivider()
-                            SettingsSwitchRow("Reduced Motion", settings.reducedMotion) { v ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(reducedMotion = v) }
                             }
                         }
                     }
                 }
+            }
 
-                1 -> {
-                    item(key = "execution_settings") {
-                        var pomoDraft by remember(settings.defaultPomodoroWorkMin) {
-                            mutableFloatStateOf(settings.defaultPomodoroWorkMin.toFloat())
-                        }
-                        ExecutingCard {
-                            SettingsSwitchRow("Discipline Mode", settings.disciplineModeEnabled) { v ->
+            item(key = "system_and_data") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SettingsSectionHeader("SYSTEM & DATA")
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Notifications,
+                            title = "Notifications & Reminders",
+                            subtitle = if (settings.notificationsEnabled) "Active" else "Off",
+                            onClick = {
                                 haptics.buttonPress()
-                                onUpdateSettings { it.copy(disciplineModeEnabled = v) }
+                                onOpenNotifications()
                             }
-                            ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            SliderRowHeader("Pomodoro Focus Block", "${pomoDraft.roundToInt()} min")
-                            Slider(
-                                value = pomoDraft,
-                                onValueChange = { v ->
-                                    if (v.roundToInt() != pomoDraft.roundToInt()) {
-                                        haptics.sliderDetent()
-                                    }
-                                    pomoDraft = v
-                                },
-                                onValueChangeFinished = {
-                                    onUpdateSettings { it.copy(defaultPomodoroWorkMin = pomoDraft.roundToInt()) }
-                                },
-                                valueRange = 15f..60f,
-                                steps = 8
-                            )
-                            SettingsSwitchRow("Focus Completion Sound", settings.focusSoundEnabled) { v ->
+                        )
+                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Lock,
+                            title = "Privacy & Security",
+                            subtitle = if (settings.appLockEnabled) "App Lock enabled" else "Offline-only · Zero telemetry",
+                            onClick = {
                                 haptics.buttonPress()
-                                onUpdateSettings { it.copy(focusSoundEnabled = v) }
+                                onOpenPrivacySecurity()
                             }
-                            ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
-                            SettingsNavRow(
-                                icon = Icons.Outlined.ViewModule,
-                                title = "Starter & Custom Templates",
-                                subtitle = "Manage task & planner blueprints",
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenTemplates()
-                                }
-                            )
-                        }
-                    }
-                }
-
-                else -> {
-                    item(key = "system_group") {
-                        ExecutingCard(customPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Notifications,
-                                title = "Notifications & Reminders",
-                                subtitle = if (settings.notificationsEnabled) "Active" else "Off",
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenNotifications()
-                                }
-                            )
-                            ExecutingHairlineDivider(indentStart = 46.dp)
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Lock,
-                                title = "Privacy & Security",
-                                subtitle = if (settings.appLockEnabled) "App Lock enabled" else "Offline-only · Zero telemetry",
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenPrivacySecurity()
-                                }
-                            )
-                            ExecutingHairlineDivider(indentStart = 46.dp)
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Backup,
-                                title = "Backup, Restore & Export",
-                                subtitle = "Verified JSON & CSV export",
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenBackupRestore()
-                                }
-                            )
-                            ExecutingHairlineDivider(indentStart = 46.dp)
-                            SettingsNavRow(
-                                icon = Icons.Outlined.Info,
-                                title = "About",
-                                subtitle = "EVOREZ",
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenAbout()
-                                }
-                            )
-                        }
+                        )
+                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Backup,
+                            title = "Backup, Restore & Export",
+                            subtitle = "Verified JSON & CSV export",
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenBackupRestore()
+                            }
+                        )
+                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        SettingsNavRow(
+                            icon = Icons.Outlined.Info,
+                            title = "About",
+                            subtitle = "EVOREZ",
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenAbout()
+                            }
+                        )
                     }
                 }
             }
@@ -357,18 +311,34 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsSectionHeader(title: String) {
+    val colors = ExecutingTheme.colors
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.85.sp
+        ),
+        color = colors.textSecondary,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
 private fun SliderRowHeader(title: String, value: String) {
     val colors = ExecutingTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
         Text(
             text = value,
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = colors.textPrimary
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            color = colors.accent
         )
     }
 }
@@ -385,16 +355,17 @@ private fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(21.dp))
+        Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(22.dp))
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+            Spacer(modifier = Modifier.height(2.dp))
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textTertiary, modifier = Modifier.size(20.dp))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -410,17 +381,27 @@ internal fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+        Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
             if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.textSecondary,
+                uncheckedTrackColor = colors.surfaceRecessed,
+                uncheckedBorderColor = colors.border
+            )
+        )
     }
 }

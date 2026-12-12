@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +65,11 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val prefs = app.preferences
     val repo = app.repository
 
-    val settings: StateFlow<AppSettings> = prefs.settingsFlow
+    val loadedSettings: StateFlow<AppSettings?> = prefs.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val settings: StateFlow<AppSettings> = loadedSettings
+        .map { it ?: AppSettings() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     val activeHabits: StateFlow<List<HabitEntity>> = repo.observeActiveHabits()
@@ -543,6 +548,18 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             )
             refreshPlatform()
             _messages.tryEmit("Imported $count items from ${template.name}")
+        }
+    }
+
+    fun applyTemplateDay(template: StarterTemplate, targetDateIso: String) {
+        viewModelScope.launch {
+            val added = repo.applyTemplateDayBlocks(template, targetDateIso)
+            refreshPlatform()
+            if (added > 0) {
+                _messages.tryEmit("Applied $added time block${if (added == 1) "" else "s"} from ${template.name}")
+            } else {
+                _messages.tryEmit("${template.name} blocks are already scheduled for this day")
+            }
         }
     }
 

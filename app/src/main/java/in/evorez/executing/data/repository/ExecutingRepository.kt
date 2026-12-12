@@ -433,13 +433,13 @@ class ExecutingRepository(private val db: ExecutingDatabase) {
                 }
 
             val existingBlocks = plannerDao.getBlocksForDate(targetDateIso)
-                .map { "${it.title.trim().lowercase()}_${it.startMinutes}" }
-                .toSet()
+                .map { blockDedupKey(it.title, it.startMinutes) }
+                .toMutableSet()
             template.timeBlocks
                 .filter { it.title in selectedBlockTitles }
                 .forEach { b ->
-                    val key = "${b.title.trim().lowercase()}_${b.startMinutes}"
-                    if (key !in existingBlocks) {
+                    val key = blockDedupKey(b.title, b.startMinutes)
+                    if (existingBlocks.add(key)) {
                         plannerDao.insert(
                             PlannerBlockEntity(
                                 title = b.title,
@@ -466,6 +466,38 @@ class ExecutingRepository(private val db: ExecutingDatabase) {
 
             importedCount
         }
+    }
+
+    suspend fun applyTemplateDayBlocks(
+        template: StarterTemplate,
+        targetDateIso: String
+    ): Int {
+        return db.withTransaction {
+            val existingBlocks = plannerDao.getBlocksForDate(targetDateIso)
+                .map { blockDedupKey(it.title, it.startMinutes) }
+                .toMutableSet()
+            var addedCount = 0
+            template.timeBlocks.forEach { b ->
+                val key = blockDedupKey(b.title, b.startMinutes)
+                if (existingBlocks.add(key)) {
+                    plannerDao.insert(
+                        PlannerBlockEntity(
+                            title = b.title,
+                            category = b.category,
+                            dateIso = targetDateIso,
+                            startMinutes = b.startMinutes,
+                            endMinutes = b.endMinutes
+                        )
+                    )
+                    addedCount++
+                }
+            }
+            addedCount
+        }
+    }
+
+    private fun blockDedupKey(title: String, startMinutes: Int): String {
+        return "${title.trim().lowercase()}|$startMinutes"
     }
 
     // --- Reviews ---

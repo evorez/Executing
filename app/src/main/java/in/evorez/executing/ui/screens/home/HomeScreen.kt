@@ -141,10 +141,13 @@ fun HomeScreen(
     val scheduledToday = remember(activeHabits, today) {
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
     }
-    val completedToday = scheduledToday.count { habit ->
-        HabitScheduleEngine.resolveDayState(habit, today, todayLogsMap[habit.id], today) == HabitDayState.COMPLETED
+    val todaySummary = remember(activeHabits, allLogs, today) {
+        AnalyticsCalculator.completionSummaryForRange(activeHabits, allLogs, today, today, today)
     }
-    val completionFraction = if (scheduledToday.isEmpty()) 0f else completedToday.toFloat() / scheduledToday.size
+    val completedToday = todaySummary.completedCount
+    val effectiveScheduledToday = todaySummary.scheduledCount
+    val completionFraction = todaySummary.fraction
+    val todayRatePercent = todaySummary.ratePercent ?: 0
 
     val topThreeTasks = remember(allTasks, todayIso) {
         allTasks.filter { it.dateIso == todayIso && it.isTopThree }.take(3)
@@ -178,14 +181,8 @@ fun HomeScreen(
         val sunday = today.minusDays((today.dayOfWeek.value % 7).toLong())
         (0..6).map { offset ->
             val day = sunday.plusDays(offset.toLong())
-            val dIso = day.toString()
-            val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
-            val done = sched.count { h ->
-                val l = logsByHabit[h.id]?.firstOrNull { it.dateIso == dIso }
-                HabitScheduleEngine.resolveDayState(h, day, l, today) == HabitDayState.COMPLETED
-            }
-            val pct = if (sched.isEmpty()) 0f else done.toFloat() / sched.size
-            Triple(day, done, pct)
+            val summary = AnalyticsCalculator.completionSummaryForRange(activeHabits, allLogs, day, day, today)
+            Triple(day, summary.completedCount, summary.fraction)
         }
     }
 
@@ -330,13 +327,13 @@ fun HomeScreen(
                     ) {
                         ExecutingProgressRing(
                             progress = completionFraction,
-                            centerLabel = "${(completionFraction * 100).toInt()}%",
+                            centerLabel = "$todayRatePercent%",
                             size = 86.dp,
                             strokeWidth = 6.dp
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "$completedToday / ${scheduledToday.size}",
+                                text = "$completedToday / $effectiveScheduledToday",
                                 style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textPrimary
                             )
@@ -504,7 +501,7 @@ fun HomeScreen(
                         ) {
                             Text("TODAY'S TASKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             Text(
-                                text = "$completedToday/${scheduledToday.size}",
+                                text = "$completedToday/$effectiveScheduledToday",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textSecondary
                             )

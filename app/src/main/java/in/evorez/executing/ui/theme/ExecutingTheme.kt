@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.haptics.rememberExecutingHaptics
 
@@ -48,7 +49,7 @@ fun ExecutingTheme(
 ) {
     val systemDark = isSystemInDarkTheme()
     val systemAnimationsDisabled = rememberSystemAnimationsDisabled()
-    val effectiveReduceMotion = settings.reducedMotion || systemAnimationsDisabled
+    val effectiveReduceMotion = systemAnimationsDisabled
     val colors = buildExecutingColors(
         baseAppearance = settings.baseAppearance,
         accentPalette = settings.accentPalette,
@@ -57,7 +58,7 @@ fun ExecutingTheme(
     )
     val hapticsController = rememberExecutingHaptics(
         hapticsEnabled = settings.hapticsEnabled,
-        intensity = settings.hapticIntensity
+        intensity = if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
     )
 
     val materialScheme = if (colors.isDark) {

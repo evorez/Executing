@@ -39,6 +39,7 @@ import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.HabitDayState
@@ -190,10 +191,12 @@ class DailyProgressWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val db = ExecutingDatabase.getInstance(context)
         val today = LocalDate.now()
-        val habits = db.habitDao().getActiveHabits().filter { HabitScheduleEngine.isScheduledOn(it, today) }
-        val logsToday = db.habitLogDao().getLogsForDate(today.toString()).associateBy { it.habitId }
-        val completed = habits.count { logsToday[it.id]?.state == HabitDayState.COMPLETED }
-        val pct = if (habits.isEmpty()) 0 else (completed * 100) / habits.size
+        val habits = db.habitDao().getActiveHabits()
+        val logsTodayList = db.habitLogDao().getLogsForDate(today.toString())
+        val todaySummary = AnalyticsCalculator.completionSummaryForRange(habits, logsTodayList, today, today, today)
+        val completed = todaySummary.completedCount
+        val scheduledCount = todaySummary.scheduledCount
+        val pct = todaySummary.ratePercent ?: 0
         val allLogs = db.habitLogDao().getAllLogs().groupBy { it.habitId }
         val topStreak = habits.maxOfOrNull {
             StreakCalculator.calculate(it, allLogs[it.id].orEmpty(), today).currentStreak
@@ -220,7 +223,7 @@ class DailyProgressWidget : GlanceAppWidget() {
                     style = TextStyle(color = WidgetTextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 )
                 Text(
-                    text = "$completed/${habits.size} habits · ${topStreak}d streak",
+                    text = "$completed/$scheduledCount habits · ${topStreak}d streak",
                     style = TextStyle(color = WidgetTextMuted, fontSize = 12.sp)
                 )
             }

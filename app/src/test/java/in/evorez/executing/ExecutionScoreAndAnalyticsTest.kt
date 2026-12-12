@@ -6,6 +6,7 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
+import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
@@ -203,5 +204,36 @@ class ExecutionScoreAndAnalyticsTest {
         )
         assertNotNull(rate)
         assertEquals(100, rate)
+    }
+
+    @Test
+    fun completionSummaryForRange_excludesSkippedTasks_consistentlyWithExecutionScore() {
+        val today = LocalDate.of(2026, 12, 11)
+        val habits = listOf(
+            habit(1L),
+            habit(2L),
+            habit(3L, type = HabitType.NUMERICAL, target = 4.0)
+        )
+        val logs = listOf(
+            HabitLogEntity(habitId = 1L, dateIso = today.toString(), state = HabitDayState.COMPLETED),
+            HabitLogEntity(habitId = 2L, dateIso = today.toString(), state = HabitDayState.INTENTIONALLY_SKIPPED),
+            HabitLogEntity(habitId = 3L, dateIso = today.toString(), state = HabitDayState.PARTIALLY_COMPLETED, recordedValue = 2.0)
+        )
+
+        val summary = AnalyticsCalculator.completionSummaryForRange(habits, logs, today, today, today)
+        assertEquals(1, summary.completedCount)
+        assertEquals(2, summary.scheduledCount)
+        assertEquals(1, summary.skippedCount)
+        // (1.0 + 0.5) / 2 = 75%
+        assertEquals(75, summary.ratePercent)
+        assertEquals(0.75f, summary.fraction, 0.001f)
+
+        val partialHabitStreak = StreakCalculator.calculate(
+            habits[2],
+            listOf(logs[2]),
+            today.plusDays(1)
+        )
+        // Dec 11 partial (0.5), Dec 12 pending (excluded from streak denominator): 0.5 / 1 = 50%
+        assertEquals(50, partialHabitStreak.completionRatePercent)
     }
 }

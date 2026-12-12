@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 object NotificationChannels {
@@ -50,7 +51,7 @@ object NotificationChannels {
         manager.createNotificationChannels(channels)
     }
 
-    fun hasNotificationPermission(context: Context): Boolean {
+    fun hasPostNotificationsPermission(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
@@ -59,5 +60,10 @@ object NotificationChannels {
         } else {
             true
         }
+    }
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        return hasPostNotificationsPermission(context) &&
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 }

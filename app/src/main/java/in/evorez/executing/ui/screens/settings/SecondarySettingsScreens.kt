@@ -1,17 +1,20 @@
 package `in`.evorez.executing.ui.screens.settings
 
 import android.Manifest
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,12 +51,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.BuildConfig
 import `in`.evorez.executing.R
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -62,7 +71,10 @@ import `in`.evorez.executing.ui.theme.ExecutingFonts
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 @Composable
 fun NotificationsSettingsScreen(
@@ -72,54 +84,124 @@ fun NotificationsSettingsScreen(
 ) {
     val colors = ExecutingTheme.colors
     val context = LocalContext.current
-    var permissionDeniedNote by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var hasSystemPermission by remember {
+        mutableStateOf(NotificationChannels.hasNotificationPermission(context))
+    }
+    var permissionDeniedNote by remember {
+        mutableStateOf(false)
+    }
+    var pendingEnableAfterSettings by remember {
+        mutableStateOf(false)
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val nowGranted = NotificationChannels.hasNotificationPermission(context)
+                hasSystemPermission = nowGranted
+                if (nowGranted) {
+                    permissionDeniedNote = false
+                    if (pendingEnableAfterSettings) {
+                        pendingEnableAfterSettings = false
+                        onUpdateSettings { it.copy(notificationsEnabled = true) }
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
+        val fullAccess = granted && NotificationChannels.hasNotificationPermission(context)
+        hasSystemPermission = fullAccess
+        if (fullAccess) {
             permissionDeniedNote = false
+            pendingEnableAfterSettings = false
             onUpdateSettings { it.copy(notificationsEnabled = true) }
         } else {
             permissionDeniedNote = true
+            pendingEnableAfterSettings = true
             onUpdateSettings { it.copy(notificationsEnabled = false) }
         }
     }
+
+    val showSystemSettingsAction = permissionDeniedNote ||
+        !hasSystemPermission && settings.notificationsEnabled
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(title = "Notifications", subtitle = "Calm, non-intrusive reminders", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    SettingsSwitchRow("Enable Reminders", settings.notificationsEnabled) { enable ->
-                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !NotificationChannels.hasNotificationPermission(context)
-                        ) {
-                            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    SettingsSwitchRow(
+                        title = "Enable Reminders",
+                        checked = settings.notificationsEnabled && hasSystemPermission,
+                        subtitle = if (settings.notificationsEnabled && !hasSystemPermission) {
+                            "Permission required in Android Settings"
                         } else {
-                            onUpdateSettings { it.copy(notificationsEnabled = enable) }
+                            "Receive scheduled task and review reminders"
+                        }
+                    ) { enable ->
+                        if (!enable) {
+                            pendingEnableAfterSettings = false
+                            onUpdateSettings { it.copy(notificationsEnabled = false) }
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !NotificationChannels.hasPostNotificationsPermission(context)
+                        ) {
+                            AppLockManager.suppressNextRelockForSystemActivity()
+                            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else if (!NotificationChannels.hasNotificationPermission(context)) {
+                            permissionDeniedNote = true
+                            pendingEnableAfterSettings = true
+                            onUpdateSettings { it.copy(notificationsEnabled = false) }
+                        } else {
+                            permissionDeniedNote = false
+                            pendingEnableAfterSettings = false
+                            onUpdateSettings { it.copy(notificationsEnabled = true) }
                         }
                     }
-                    if (permissionDeniedNote) {
-                        Spacer(modifier = Modifier.height(6.dp))
+
+                    if (showSystemSettingsAction) {
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Notification permission was denied. Enable it in Android App Settings to receive reminders.",
+                            text = "Notification permission is currently disabled. Allow notifications for EXECUTING in Android System Settings to turn reminders on.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.warning
                         )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                pendingEnableAfterSettings = true
+                                openSystemNotificationSettings(context)
+                            },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            border = BorderStroke(ExecutingBorders.standard, colors.warning.copy(alpha = 0.6f))
+                        ) {
+                            Text("Open System Notification Settings", color = colors.textPrimary)
+                        }
                     }
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text("REMINDER CHANNELS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "REMINDER CHANNELS",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     SettingsSwitchRow("Task Reminders", settings.habitRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(habitRemindersEnabled = v) }
                     }
@@ -176,7 +258,7 @@ fun NotificationsSettingsScreen(
                     Text(
                         text = "Reminders use battery-friendly Android scheduling and reschedule automatically after reboot or timezone changes.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.textTertiary
+                        color = colors.textSecondary
                     )
                 }
             }
@@ -201,6 +283,8 @@ fun BackupRestoreScreen(
     val scope = rememberCoroutineScope()
 
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var statusIsError by remember { mutableStateOf(false) }
+    var isWorking by remember { mutableStateOf(false) }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var pendingPreview by remember { mutableStateOf<BackupPreview?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -208,61 +292,89 @@ fun BackupRestoreScreen(
     val backupSaver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    val jsonStr = onCreateBackupJson()
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(jsonStr.toByteArray(Charsets.UTF_8))
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isWorking = true
+            runCatching {
+                val jsonStr = onCreateBackupJson()
+                withContext(Dispatchers.IO) {
+                    val out = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: context.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Unable to open output stream for the selected destination.")
+                    out.use { stream ->
+                        stream.write(jsonStr.toByteArray(Charsets.UTF_8))
+                        stream.flush()
                     }
-                }.onSuccess {
-                    statusMsg = "Full backup saved successfully."
-                }.onFailure {
-                    statusMsg = "Backup export failed: ${it.message}"
                 }
+            }.onSuccess {
+                statusIsError = false
+                statusMsg = "Full JSON backup saved successfully."
+            }.onFailure { err ->
+                statusIsError = true
+                statusMsg = "Backup export failed: ${err.readableMessage()}"
             }
+            isWorking = false
         }
     }
 
     val csvSaver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    val csv = onCreateCsv()
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(csv.toByteArray(Charsets.UTF_8))
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isWorking = true
+            runCatching {
+                val csv = onCreateCsv()
+                withContext(Dispatchers.IO) {
+                    val out = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: context.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Unable to open output stream for the selected CSV file.")
+                    out.use { stream ->
+                        stream.write(csv.toByteArray(Charsets.UTF_8))
+                        stream.flush()
                     }
-                }.onSuccess {
-                    statusMsg = "CSV exported successfully."
-                }.onFailure {
-                    statusMsg = "CSV export failed: ${it.message}"
                 }
+            }.onSuccess {
+                statusIsError = false
+                statusMsg = "CSV exported successfully."
+            }.onFailure { err ->
+                statusIsError = true
+                statusMsg = "CSV export failed: ${err.readableMessage()}"
             }
+            isWorking = false
         }
     }
 
     val backupOpener = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isWorking = true
             runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IOException("Unable to open the selected backup file.")
+                    input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                }
             }.onSuccess { raw ->
                 when (val res = onValidateBackup(raw)) {
                     is BackupValidationResult.Valid -> {
                         pendingRestoreJson = raw
                         pendingPreview = res.preview
                         statusMsg = null
+                        statusIsError = false
                     }
                     is BackupValidationResult.Invalid -> {
+                        statusIsError = true
                         statusMsg = res.reason
                     }
                 }
-            }.onFailure {
-                statusMsg = "Could not read selected file: ${it.message}"
+            }.onFailure { err ->
+                statusIsError = true
+                statusMsg = "Could not read selected file: ${err.readableMessage()}"
             }
+            isWorking = false
         }
     }
 
@@ -271,12 +383,16 @@ fun BackupRestoreScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text("LOCAL STORAGE INVENTORY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(
+                        "LOCAL STORAGE INVENTORY",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "$habitCount tasks · $logCount logs · $journalCount journal entries",
@@ -288,25 +404,41 @@ fun BackupRestoreScreen(
 
             if (statusMsg != null) {
                 item {
-                    ExecutingCard(accentBorder = true) {
-                        Text(statusMsg!!, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    ExecutingCard(accentBorder = statusIsError) {
+                        Text(
+                            text = statusMsg!!,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (statusIsError) colors.danger else colors.success
+                        )
                     }
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text("EXPORT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(
+                        "EXPORT",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
-                        onClick = { backupSaver.launch("executing_backup_${System.currentTimeMillis()}.json") },
+                        onClick = {
+                            AppLockManager.suppressNextRelockForSystemActivity()
+                            backupSaver.launch("executing_backup_${System.currentTimeMillis()}.json")
+                        },
+                        enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                     ) { Text("Create Full JSON Backup") }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
-                        onClick = { csvSaver.launch("executing_records_${System.currentTimeMillis()}.csv") },
+                        onClick = {
+                            AppLockManager.suppressNextRelockForSystemActivity()
+                            csvSaver.launch("executing_records_${System.currentTimeMillis()}.csv")
+                        },
+                        enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) { Text("Export Task & Focus CSV", color = colors.textPrimary) }
@@ -315,7 +447,11 @@ fun BackupRestoreScreen(
 
             item {
                 ExecutingCard {
-                    Text("RESTORE FROM BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(
+                        "RESTORE FROM BACKUP",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Backups are verified with SHA-256 checksums and previewed before replacing local records.",
@@ -324,7 +460,11 @@ fun BackupRestoreScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(
-                        onClick = { backupOpener.launch(arrayOf("application/json", "*/*")) },
+                        onClick = {
+                            AppLockManager.suppressNextRelockForSystemActivity()
+                            backupOpener.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+                        },
+                        enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) { Text("Select Backup File", color = colors.textPrimary) }
@@ -333,10 +473,15 @@ fun BackupRestoreScreen(
 
             item {
                 ExecutingCard {
-                    Text("DANGER ZONE", style = MaterialTheme.typography.labelSmall, color = colors.danger)
+                    Text(
+                        "DANGER ZONE",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.danger
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = { showClearConfirm = true },
+                        enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) { Text("Delete All Local Data", color = colors.danger) }
@@ -362,9 +507,16 @@ fun BackupRestoreScreen(
                 pendingPreview = null
                 pendingRestoreJson = null
                 scope.launch {
+                    isWorking = true
                     val res = onRestoreBackup(raw)
-                    statusMsg = if (res.isSuccess) "Backup restored successfully."
-                    else "Restore failed (existing data preserved): ${res.exceptionOrNull()?.message}"
+                    if (res.isSuccess) {
+                        statusIsError = false
+                        statusMsg = "Backup restored successfully."
+                    } else {
+                        statusIsError = true
+                        statusMsg = "Restore failed (existing data preserved): ${res.exceptionOrNull()?.readableMessage() ?: "Unknown error"}"
+                    }
+                    isWorking = false
                 }
             },
             onDismiss = {
@@ -383,6 +535,7 @@ fun BackupRestoreScreen(
             onConfirm = {
                 onClearAllData()
                 showClearConfirm = false
+                statusIsError = false
                 statusMsg = "Workspace cleared."
             },
             onDismiss = { showClearConfirm = false }
@@ -397,18 +550,26 @@ fun PrivacySecurityScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val context = LocalContext.current
+    val activity = remember(context) { context.findFragmentActivity() }
+    var lockStatusMessage by remember { mutableStateOf<String?>(null) }
+
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(title = "Privacy & Security", subtitle = "Offline-first architecture", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text("PRIVACY GUARANTEES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "PRIVACY GUARANTEES",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "• No INTERNET permission requested.\n• No accounts, ads, telemetry, or analytics SDKs.\n• Journal entries never appear in notifications.\n• Cloud auto-backup is disabled so your data stays strictly on-device.",
                         style = MaterialTheme.typography.bodySmall,
@@ -419,14 +580,41 @@ fun PrivacySecurityScreen(
 
             item {
                 ExecutingCard {
-                    SettingsSwitchRow("Require Device Lock on Launch", settings.appLockEnabled) { v ->
-                        onUpdateSettings { it.copy(appLockEnabled = v) }
+                    SettingsSwitchRow(
+                        title = "Require Device Lock on Launch",
+                        checked = settings.appLockEnabled,
+                        subtitle = "Uses Android BiometricPrompt / device PIN to protect app access"
+                    ) { enable ->
+                        if (!enable) {
+                            lockStatusMessage = null
+                            onUpdateSettings { it.copy(appLockEnabled = false) }
+                        } else if (!AppLockManager.isDeviceAuthAvailable(context)) {
+                            lockStatusMessage = "Set up a screen lock (PIN, pattern, or biometric) in Android Settings first."
+                        } else if (activity == null) {
+                            lockStatusMessage = "Unable to launch authentication prompt from this context."
+                        } else {
+                            AppLockManager.authenticate(
+                                activity = activity,
+                                title = "Enable App Lock",
+                                subtitle = "Verify your identity to lock EXECUTING on launch",
+                                onSuccess = {
+                                    lockStatusMessage = null
+                                    onUpdateSettings { it.copy(appLockEnabled = true) }
+                                },
+                                onError = { msg ->
+                                    lockStatusMessage = msg
+                                }
+                            )
+                        }
                     }
-                    Text(
-                        text = "Uses Android BiometricPrompt / device PIN to protect UI access.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textTertiary
-                    )
+                    if (lockStatusMessage != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = lockStatusMessage!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.warning
+                        )
+                    }
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
                     SettingsSwitchRow("Hide Details on Home Widgets", settings.hideSensitiveWidgets) { v ->
                         onUpdateSettings { it.copy(hideSensitiveWidgets = v) }
@@ -504,7 +692,7 @@ fun AboutScreen(
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             color = colors.surfaceRecessed,
-                            border = androidx.compose.foundation.BorderStroke(ExecutingBorders.hairline, colors.borderSubtle)
+                            border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle)
                         ) {
                             Text(
                                 text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
@@ -529,7 +717,7 @@ private fun AboutLinkPill(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(ExecutingRadii.pill),
         color = colors.accentSoft,
-        border = androidx.compose.foundation.BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
+        border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
     ) {
         Text(
             text = label,
@@ -556,6 +744,37 @@ fun LicensesScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+private fun openSystemNotificationSettings(context: Context) {
+    AppLockManager.suppressNextRelockForSystemActivity()
+    val appSettingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val fallbackIntent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null)
+    ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching {
+        context.startActivity(appSettingsIntent)
+    }.onFailure {
+        runCatching { context.startActivity(fallbackIntent) }
+    }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
+private fun Throwable.readableMessage(): String {
+    return localizedMessage?.takeIf { it.isNotBlank() }
+        ?: message?.takeIf { it.isNotBlank() }
+        ?: this::class.java.simpleName
 }
 
 private fun fmtTime(minutes: Int): String {

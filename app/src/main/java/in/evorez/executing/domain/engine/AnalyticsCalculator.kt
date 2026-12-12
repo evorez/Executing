@@ -10,6 +10,15 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
+data class CompletionSummary(
+    val completedCount: Int,
+    val scheduledCount: Int,
+    val skippedCount: Int,
+    val earnedPoints: Double,
+    val ratePercent: Int?,
+    val fraction: Float
+)
+
 data class HeatmapDayCell(
     val date: LocalDate,
     val completedCount: Int,
@@ -27,16 +36,20 @@ data class PeriodComparison(
 
 object AnalyticsCalculator {
 
-    fun completionRateForRange(
+    fun completionSummaryForRange(
         habits: List<HabitEntity>,
         logs: List<HabitLogEntity>,
         startDate: LocalDate,
         endDate: LocalDate,
         today: LocalDate = LocalDate.now()
-    ): Int? {
-        if (habits.isEmpty() || startDate.isAfter(endDate)) return null
+    ): CompletionSummary {
+        if (habits.isEmpty() || startDate.isAfter(endDate)) {
+            return CompletionSummary(0, 0, 0, 0.0, null, 0f)
+        }
         val logsByKey = logs.associateBy { it.habitId to it.dateIso }
         var scheduled = 0
+        var completed = 0
+        var skipped = 0
         var completedPoints = 0.0
         var d = startDate
         while (!d.isAfter(endDate) && !d.isAfter(today)) {
@@ -48,24 +61,45 @@ object AnalyticsCalculator {
                     when (state) {
                         HabitDayState.COMPLETED -> {
                             scheduled++
+                            completed++
                             completedPoints += 1.0
                         }
                         HabitDayState.PARTIALLY_COMPLETED -> {
                             scheduled++
                             completedPoints += HabitScheduleEngine.progressFraction(habit, log).toDouble().coerceIn(0.1, 0.99)
                         }
-                        HabitDayState.MISSED -> scheduled++
-                        HabitDayState.PENDING -> if (!d.isAfter(today)) scheduled++
-                        HabitDayState.INTENTIONALLY_SKIPPED,
+                        HabitDayState.MISSED,
+                        HabitDayState.PENDING -> scheduled++
+                        HabitDayState.INTENTIONALLY_SKIPPED -> skipped++
                         HabitDayState.NOT_SCHEDULED -> Unit
                     }
                 }
             }
             d = d.plusDays(1)
         }
-        if (scheduled == 0) return null
-        return ((completedPoints * 100.0) / scheduled).roundToInt().coerceIn(0, 100)
+        val ratePercent = if (scheduled == 0) {
+            null
+        } else {
+            ((completedPoints * 100.0) / scheduled).roundToInt().coerceIn(0, 100)
+        }
+        val fraction = if (scheduled == 0) 0f else (completedPoints / scheduled).toFloat().coerceIn(0f, 1f)
+        return CompletionSummary(
+            completedCount = completed,
+            scheduledCount = scheduled,
+            skippedCount = skipped,
+            earnedPoints = completedPoints,
+            ratePercent = ratePercent,
+            fraction = fraction
+        )
     }
+
+    fun completionRateForRange(
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        today: LocalDate = LocalDate.now()
+    ): Int? = completionSummaryForRange(habits, logs, startDate, endDate, today).ratePercent
 
     fun buildAnnualHeatmap(
         habits: List<HabitEntity>,
@@ -192,11 +226,8 @@ object AnalyticsCalculator {
         logsToday: List<HabitLogEntity>,
         today: LocalDate = LocalDate.now()
     ): Pair<Int, Int> {
-        val logMap = logsToday.associateBy { it.habitId }
         val activeHabits = routine.habits.filter { !it.isArchived }
-        val completed = activeHabits.count { h ->
-            HabitScheduleEngine.resolveDayState(h, today, logMap[h.id], today) == HabitDayState.COMPLETED
-        }
-        return completed to activeHabits.size
+        val summary = completionSummaryForRange(activeHabits, logsToday, today, today, today)
+        return summary.completedCount to summary.scheduledCount
     }
 }
