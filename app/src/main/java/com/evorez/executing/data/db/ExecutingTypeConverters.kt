@@ -7,6 +7,7 @@ import com.evorez.executing.domain.model.GoalHorizon
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.JournalStyle
+import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 
 class ExecutingTypeConverters {
@@ -30,4 +31,8 @@ class ExecutingTypeConverters {
 
     @TypeConverter fun fromJournalStyle(v: JournalStyle): String = v.name
     @TypeConverter fun toJournalStyle(v: String): JournalStyle = JournalStyle.valueOf(v)
+
+    @TypeConverter fun fromReminderMode(v: ReminderMode): String = v.name
+    @TypeConverter fun toReminderMode(v: String): ReminderMode =
+        runCatching { ReminderMode.valueOf(v) }.getOrDefault(ReminderMode.NONE)
 }

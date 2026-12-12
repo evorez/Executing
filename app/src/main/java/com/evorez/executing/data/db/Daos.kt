@@ -32,7 +32,7 @@ interface HabitDao {
     @Query("SELECT * FROM habits WHERE id = :id")
     suspend fun getHabit(id: Long): HabitEntity?
 
-    @Query("SELECT * FROM habits WHERE reminderEnabled = 1 AND isArchived = 0")
+    @Query("SELECT * FROM habits WHERE (reminderEnabled = 1 OR reminderMode != 'NONE') AND isArchived = 0")
     suspend fun getHabitsWithReminders(): List<HabitEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

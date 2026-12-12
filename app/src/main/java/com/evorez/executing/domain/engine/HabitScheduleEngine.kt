@@ -32,6 +32,7 @@ object HabitScheduleEngine {
         }
 
         return when (habit.scheduleType) {
+            ScheduleType.ONCE -> date == start
             ScheduleType.DAILY -> true
             ScheduleType.SELECTED_WEEKDAYS -> isDayInMask(habit.scheduleDaysMask, date.dayOfWeek)
             ScheduleType.WEEKLY_FREQUENCY -> true // Flexible within week unless rest day

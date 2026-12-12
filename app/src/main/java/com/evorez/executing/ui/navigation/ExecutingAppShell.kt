@@ -85,13 +85,14 @@ import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.domain.model.FontChoice
+import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.ui.ExecutingViewModel
 import com.evorez.executing.ui.components.LocalExecutingSafeInsets
 import com.evorez.executing.ui.components.SafeAreaInsets
+import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.screens.focus.FocusScreen
 import com.evorez.executing.ui.screens.habits.HabitDetailScreen
-import com.evorez.executing.ui.screens.habits.HabitEditorSheet
 import com.evorez.executing.ui.screens.habits.HabitsScreen
 import com.evorez.executing.ui.screens.habits.NumericHabitLogDialog
 import com.evorez.executing.ui.screens.habits.RoutinesScreen
@@ -598,7 +599,8 @@ fun ExecutingAppShell(
                                             onReorderHabits = { viewModel.reorderHabits(it) },
                                             onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                             onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                            onOpenTemplates = { navController.navigate(Routes.TEMPLATES) }
+                                            onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
+                                            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() }
                                         )
                                     }
                                 }
@@ -606,22 +608,21 @@ fun ExecutingAppShell(
                                 composable(PrimaryTab.PLANNER.route) { entry ->
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
                                         PlannerScreen(
-                                            allTasks = liveAllTasks,
-                                            allBlocks = liveAllBlocks,
                                             activeHabits = liveActiveHabits,
+                                            allLogs = liveAllLogs,
                                             goals = liveGoals,
                                             customTemplates = liveCustomTemplates,
-                                            onSaveTask = { viewModel.saveTask(it) },
-                                            onToggleTask = { viewModel.toggleTask(it) },
-                                            onDeleteTask = { viewModel.deleteTask(it) },
-                                            onRolloverTasks = { ids, target -> viewModel.rolloverTasks(ids, target) },
-                                            onSaveBlock = { viewModel.savePlannerBlock(it) },
-                                            onDeleteBlock = { viewModel.deletePlannerBlock(it) },
+                                            onSaveTask = { viewModel.saveHabit(it) },
+                                            onToggleTask = { h, d -> viewModel.toggleHabit(h, d) },
+                                            onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
+                                            onDeleteTask = { viewModel.deleteHabit(it) },
+                                            onRolloverTasks = { ids, target -> viewModel.rolloverOnceTasks(ids, target) },
                                             onApplyTemplateDay = { tpl, dateIso ->
                                                 viewModel.applyTemplateDay(tpl, dateIso)
                                             },
                                             onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
                                             onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
+                                            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                             onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
                                             onOpenGoals = { navController.navigate(Routes.GOALS) },
                                             onOpenJournal = { navController.navigate(Routes.JOURNAL) }
@@ -1253,68 +1254,21 @@ fun ExecutingAppShell(
         }
     )
 
-    if (showQuickHabitSheet) {
-        HabitEditorSheet(
+    if (showQuickHabitSheet || showQuickTaskDialog) {
+        TaskEditorSheet(
             initial = null,
             goals = goals,
-            onDismiss = { showQuickHabitSheet = false },
+            defaultScheduleType = if (showQuickTaskDialog) ScheduleType.ONCE else ScheduleType.DAILY,
+            defaultTopThree = showQuickTaskDialog,
+            onDismiss = {
+                showQuickHabitSheet = false
+                showQuickTaskDialog = false
+            },
+            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
             onSave = {
                 viewModel.saveHabit(it)
                 showQuickHabitSheet = false
-            }
-        )
-    }
-
-    if (showQuickTaskDialog) {
-        var taskTitle by remember { mutableStateOf("") }
-        var top3 by remember { mutableStateOf(true) }
-        AlertDialog(
-            onDismissRequest = { showQuickTaskDialog = false },
-            shape = RoundedCornerShape(ExecutingRadii.lg),
-            containerColor = colors.surfaceElevated,
-            title = { Text("Quick Task", color = colors.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = taskTitle,
-                        onValueChange = { taskTitle = it },
-                        label = { Text("Task title") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(ExecutingRadii.sm),
-                        colors = executingTextFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Top 3 Priority", color = colors.textPrimary)
-                        Switch(checked = top3, onCheckedChange = { top3 = it })
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (taskTitle.isNotBlank()) {
-                            viewModel.saveTask(
-                                TaskEntity(
-                                    title = taskTitle.trim(),
-                                    dateIso = LocalDate.now().toString(),
-                                    isTopThree = top3
-                                )
-                            )
-                            showQuickTaskDialog = false
-                        }
-                    },
-                    enabled = taskTitle.isNotBlank(),
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showQuickTaskDialog = false }) { Text("Cancel", color = colors.textSecondary) }
+                showQuickTaskDialog = false
             }
         )
     }

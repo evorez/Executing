@@ -18,6 +18,9 @@ import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.PreferencesRepository
+import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -175,8 +178,82 @@ object BackupManager {
                 if (body.habitLogs.isNotEmpty()) db.habitLogDao().insertAll(body.habitLogs)
                 body.routines.forEach { db.routineDao().insertRoutine(it) }
                 if (body.routineCrossRefs.isNotEmpty()) db.routineDao().insertCrossRefs(body.routineCrossRefs)
-                if (body.tasks.isNotEmpty()) db.taskDao().insertAll(body.tasks)
-                if (body.plannerBlocks.isNotEmpty()) db.plannerBlockDao().insertAll(body.plannerBlocks)
+                // Migrate legacy v1 blocks/tasks into unified habits if present in older backups
+                val existingHabitsById = db.habitDao().getAllHabits().associateBy { it.id }.toMutableMap()
+                var nextOrder = (existingHabitsById.values.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                body.plannerBlocks.forEach { block ->
+                    val linked = block.linkedHabitId?.let { existingHabitsById[it] }
+                    val dur = (block.endMinutes - block.startMinutes).coerceAtLeast(15)
+                    val targetId = if (linked != null) {
+                        if (linked.startTimeMinutes == null) {
+                            val updated = linked.copy(
+                                startTimeMinutes = block.startMinutes,
+                                durationMinutes = dur,
+                                reminderEnabled = block.reminderEnabled || linked.reminderEnabled,
+                                reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else linked.reminderTimeMinutes,
+                                reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else linked.reminderMode
+                            )
+                            db.habitDao().update(updated)
+                            existingHabitsById[linked.id] = updated
+                        }
+                        linked.id
+                    } else {
+                        val isRec = block.recurrenceMask != 0
+                        db.habitDao().insert(
+                            HabitEntity(
+                                name = block.title,
+                                description = block.notes,
+                                category = block.category.ifBlank { "Planning" },
+                                scheduleType = if (isRec) ScheduleType.SELECTED_WEEKDAYS else ScheduleType.ONCE,
+                                scheduleDaysMask = if (isRec) block.recurrenceMask else 0b1111111,
+                                startDateIso = block.dateIso,
+                                startTimeMinutes = block.startMinutes,
+                                durationMinutes = dur,
+                                reminderEnabled = block.reminderEnabled,
+                                reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else null,
+                                reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE,
+                                notes = block.notes,
+                                linkedGoalId = block.linkedGoalId,
+                                sortOrder = nextOrder++
+                            )
+                        )
+                    }
+                    if (block.isCompleted) {
+                        db.habitLogDao().upsert(
+                            HabitLogEntity(habitId = targetId, dateIso = block.dateIso, state = HabitDayState.COMPLETED, recordedValue = 1.0)
+                        )
+                    }
+                }
+                body.tasks.forEach { task ->
+                    val linked = task.linkedHabitId?.let { existingHabitsById[it] }
+                    val targetId = if (linked != null) {
+                        if (task.isTopThree && !linked.isTopThree) {
+                            val updated = linked.copy(isTopThree = true)
+                            db.habitDao().update(updated)
+                            existingHabitsById[linked.id] = updated
+                        }
+                        linked.id
+                    } else {
+                        db.habitDao().insert(
+                            HabitEntity(
+                                name = task.title,
+                                description = task.notes,
+                                category = "Planning",
+                                scheduleType = ScheduleType.ONCE,
+                                startDateIso = task.dateIso,
+                                isTopThree = task.isTopThree,
+                                notes = task.notes,
+                                linkedGoalId = task.linkedGoalId,
+                                sortOrder = nextOrder++
+                            )
+                        )
+                    }
+                    if (task.isCompleted) {
+                        db.habitLogDao().upsert(
+                            HabitLogEntity(habitId = targetId, dateIso = task.dateIso, state = HabitDayState.COMPLETED, recordedValue = 1.0)
+                        )
+                    }
+                }
                 if (body.journalEntries.isNotEmpty()) db.journalDao().insertAll(body.journalEntries)
                 body.personalTrackers.forEach { db.personalTrackerDao().upsertTracker(it) }
                 if (body.trackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(body.trackerLogs)

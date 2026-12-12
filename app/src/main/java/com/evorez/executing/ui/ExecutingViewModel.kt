@@ -245,6 +245,31 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun toggleHabitTopThree(habit: HabitEntity) {
+        viewModelScope.launch {
+            repo.toggleHabitTopThree(habit)
+            refreshPlatform()
+        }
+    }
+
+    fun rolloverOnceTasks(taskIds: List<Long>, targetDateIso: String) {
+        viewModelScope.launch {
+            repo.rolloverOnceTasks(taskIds, targetDateIso)
+            refreshPlatform()
+            _messages.tryEmit("Moved ${taskIds.size} tasks to $targetDateIso")
+        }
+    }
+
+    fun ensureRemindersEnabled() {
+        viewModelScope.launch {
+            val current = settings.value
+            if (!current.notificationsEnabled) {
+                prefs.update { it.copy(notificationsEnabled = true) }
+                refreshPlatform()
+            }
+        }
+    }
+
     // --- Routines ---
     fun saveRoutine(routine: RoutineEntity, habitIds: List<Long>) {
         viewModelScope.launch {

@@ -152,13 +152,15 @@ fun HomeScreen(
     val completionFraction = todaySummary.fraction
     val todayRatePercent = todaySummary.ratePercent
 
-    val topThreeTasks = remember(allTasks, todayIso) {
-        allTasks.filter { it.dateIso == todayIso && it.isTopThree }.take(3)
+    val topThreeTasks = remember(scheduledToday) {
+        scheduledToday.filter { it.isTopThree }.take(3)
     }
 
-    val nextBlock = remember(allBlocks, todayIso, nowMinutes) {
-        allBlocks.filter { it.dateIso == todayIso && it.endMinutes >= nowMinutes }
-            .minByOrNull { it.startMinutes }
+    val nextTimedTask = remember(scheduledToday, nowMinutes) {
+        scheduledToday.filter {
+            val start = it.startTimeMinutes ?: return@filter false
+            (start + it.durationMinutes) >= nowMinutes
+        }.minByOrNull { it.startTimeMinutes!! }
     }
 
     val bestStreak = remember(todayUnifiedStats) {
@@ -415,7 +417,7 @@ fun HomeScreen(
                     }
                     if (topThreeTasks.isEmpty()) {
                         Text(
-                            text = "Name the three tasks that would make today count.",
+                            text = "Star up to 3 tasks that would make today count.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
                             modifier = Modifier.clickable(onClick = onOpenQuickTaskCreator)
@@ -423,26 +425,27 @@ fun HomeScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             topThreeTasks.forEachIndexed { idx, task ->
+                                val isDone = logsToday[task.id]?.state == HabitDayState.COMPLETED
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .clickable { onToggleTask(task) }
+                                        .clickable { onToggleHabit(task) }
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = "0${idx + 1}",
                                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = if (task.isCompleted) colors.textTertiary else colors.accent
+                                        color = if (isDone) colors.textTertiary else colors.accent
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = task.title,
+                                        text = task.name,
                                         style = MaterialTheme.typography.bodyMedium.copy(
-                                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null
+                                            textDecoration = if (isDone) TextDecoration.LineThrough else null
                                         ),
-                                        color = if (task.isCompleted) colors.textTertiary else colors.textPrimary,
+                                        color = if (isDone) colors.textTertiary else colors.textPrimary,
                                         modifier = Modifier.weight(1f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -463,18 +466,20 @@ fun HomeScreen(
                     ) {
                         Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(3.dp))
-                        if (nextBlock != null) {
+                        if (nextTimedTask != null && nextTimedTask.startTimeMinutes != null) {
+                            val startMin = nextTimedTask.startTimeMinutes
+                            val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
                             Text(
-                                text = "${nextBlock.title} · %02d:%02d – %02d:%02d".format(
-                                    nextBlock.startMinutes / 60, nextBlock.startMinutes % 60,
-                                    nextBlock.endMinutes / 60, nextBlock.endMinutes % 60
+                                text = "${nextTimedTask.name} · %02d:%02d – %02d:%02d".format(
+                                    startMin / 60, startMin % 60,
+                                    endMin / 60, endMin % 60
                                 ),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.textPrimary
                             )
                         } else {
                             Text(
-                                text = "No time blocks left today. Open Plan to schedule focus.",
+                                text = "No timed tasks left today. Open Plan to schedule.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )

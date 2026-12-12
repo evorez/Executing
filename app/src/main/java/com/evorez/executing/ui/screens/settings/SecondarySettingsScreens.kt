@@ -96,6 +96,12 @@ fun NotificationsSettingsScreen(
     var hasSystemPermission by remember {
         mutableStateOf(NotificationChannels.hasNotificationPermission(context))
     }
+    var canExactAlarms by remember {
+        mutableStateOf(NotificationChannels.canScheduleExactAlarms(context))
+    }
+    var canFullScreenAlarms by remember {
+        mutableStateOf(NotificationChannels.canUseFullScreenIntent(context))
+    }
     var permissionDeniedNote by remember {
         mutableStateOf(false)
     }
@@ -108,6 +114,8 @@ fun NotificationsSettingsScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 val nowGranted = NotificationChannels.hasNotificationPermission(context)
                 hasSystemPermission = nowGranted
+                canExactAlarms = NotificationChannels.canScheduleExactAlarms(context)
+                canFullScreenAlarms = NotificationChannels.canUseFullScreenIntent(context)
                 if (nowGranted) {
                     permissionDeniedNote = false
                     if (pendingEnableAfterSettings) {
@@ -238,16 +246,78 @@ fun NotificationsSettingsScreen(
             item {
                 ExecutingCard {
                     Text(
-                        "REMINDER CHANNELS",
+                        "ALARM PERMISSIONS",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    SettingsSwitchRow("Task Reminders", settings.habitRemindersEnabled) { v ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Exact Alarm Scheduling", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text(
+                                text = if (canExactAlarms) "Allowed · alarms ring at exact scheduled times" else "Needed so task alarms fire on the exact minute",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (canExactAlarms) colors.success else colors.warning
+                            )
+                        }
+                        if (!canExactAlarms) {
+                            OutlinedButton(
+                                onClick = {
+                                    AppLockManager.suppressNextRelockForSystemActivity()
+                                    NotificationChannels.openExactAlarmSettings(context)
+                                },
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
+                                Text("Allow", color = colors.textPrimary)
+                            }
+                        }
+                    }
+                    ExecutingHairlineDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Full-Screen Alarm Display", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text(
+                                text = if (canFullScreenAlarms) "Allowed · alarm screen opens over lock screen" else "Needed for full-screen Snooze / Stop / Done view",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (canFullScreenAlarms) colors.success else colors.warning
+                            )
+                        }
+                        if (!canFullScreenAlarms) {
+                            OutlinedButton(
+                                onClick = {
+                                    AppLockManager.suppressNextRelockForSystemActivity()
+                                    NotificationChannels.openFullScreenIntentSettings(context)
+                                },
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
+                                Text("Allow", color = colors.textPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                ExecutingCard {
+                    Text(
+                        "REMINDER TYPES",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsSwitchRow("Recurring Task Reminders", settings.habitRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(habitRemindersEnabled = v) }
                     }
                     ExecutingHairlineDivider()
-                    SettingsSwitchRow("Planner Block Reminders", settings.plannerRemindersEnabled) { v ->
+                    SettingsSwitchRow("One-Time Task Reminders", settings.plannerRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(plannerRemindersEnabled = v) }
                     }
                     ExecutingHairlineDivider()
@@ -297,7 +367,7 @@ fun NotificationsSettingsScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Reminders use battery-friendly Android scheduling and reschedule automatically after reboot or timezone changes.",
+                        text = "Notifications honor Quiet Hours. Alarms ring at their scheduled time and reschedule automatically after reboot or timezone changes.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )

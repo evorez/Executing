@@ -13,6 +13,7 @@ import com.evorez.executing.domain.model.GoalHorizon
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.JournalStyle
+import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 
@@ -89,8 +90,12 @@ data class HabitEntity(
     val customDatesCsv: String = "",
     val startDateIso: String,
     val endDateIso: String? = null,
+    val startTimeMinutes: Int? = null, // nullable 0..1439; null = untimed
+    val durationMinutes: Int = 30,
     val reminderEnabled: Boolean = false,
     val reminderTimeMinutes: Int? = null, // minutes since midnight 0..1439
+    val reminderMode: ReminderMode = ReminderMode.NONE,
+    val isTopThree: Boolean = false,
     val notes: String = "",
     val linkedGoalId: Long? = null,
     val sortOrder: Int = 0,

@@ -1,5 +1,6 @@
 package com.evorez.executing.domain.engine
 
+import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.domain.model.TimeBlockOverlap
 
@@ -23,6 +24,35 @@ object OverlapDetector {
                         secondBlockId = b.id,
                         firstTitle = a.title,
                         secondTitle = b.title,
+                        overlapMinutes = mins
+                    )
+                }
+            }
+        }
+        return overlaps
+    }
+
+    fun detectTimedTaskOverlaps(tasks: List<HabitEntity>): List<TimeBlockOverlap> {
+        val timed = tasks.filter { it.startTimeMinutes != null }
+            .sortedBy { it.startTimeMinutes!! }
+        if (timed.size < 2) return emptyList()
+        val overlaps = mutableListOf<TimeBlockOverlap>()
+        for (i in timed.indices) {
+            val a = timed[i]
+            val aStart = a.startTimeMinutes ?: continue
+            val aEnd = (aStart + a.durationMinutes.coerceAtLeast(15)).coerceAtMost(1440)
+            for (j in i + 1 until timed.size) {
+                val b = timed[j]
+                val bStart = b.startTimeMinutes ?: continue
+                if (bStart >= aEnd) break
+                val bEnd = (bStart + b.durationMinutes.coerceAtLeast(15)).coerceAtMost(1440)
+                val mins = minOf(aEnd, bEnd) - maxOf(aStart, bStart)
+                if (mins > 0) {
+                    overlaps += TimeBlockOverlap(
+                        firstBlockId = a.id,
+                        secondBlockId = b.id,
+                        firstTitle = a.name,
+                        secondTitle = b.name,
                         overlapMinutes = mins
                     )
                 }

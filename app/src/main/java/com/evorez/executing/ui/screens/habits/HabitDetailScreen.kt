@@ -47,6 +47,7 @@ import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingConfirmDialog
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -312,7 +313,7 @@ fun HabitDetailScreen(
     }
 
     if (showEdit) {
-        HabitEditorSheet(
+        TaskEditorSheet(
             initial = habit,
             goals = goals,
             onDismiss = { showEdit = false },

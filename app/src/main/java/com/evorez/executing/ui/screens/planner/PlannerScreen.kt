@@ -7,8 +7,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,14 +23,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,13 +45,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,24 +58,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.db.CustomTemplateEntity
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
-import com.evorez.executing.data.db.PlannerBlockEntity
-import com.evorez.executing.data.db.TaskEntity
+import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.templates.BuiltInTemplates
 import com.evorez.executing.data.templates.StarterTemplate
 import com.evorez.executing.data.templates.TemplateTimeBlockItem
+import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.OverlapDetector
+import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.SectionHeader
+import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -89,20 +92,19 @@ import java.util.Locale
 
 @Composable
 fun PlannerScreen(
-    allTasks: List<TaskEntity>,
-    allBlocks: List<PlannerBlockEntity>,
     activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     customTemplates: List<CustomTemplateEntity>,
-    onSaveTask: (TaskEntity) -> Unit,
-    onToggleTask: (TaskEntity) -> Unit,
+    onSaveTask: (HabitEntity) -> Unit,
+    onToggleTask: (HabitEntity, String) -> Unit,
+    onToggleTopThree: (HabitEntity) -> Unit,
     onDeleteTask: (Long) -> Unit,
     onRolloverTasks: (List<Long>, String) -> Unit,
-    onSaveBlock: (PlannerBlockEntity) -> Unit,
-    onDeleteBlock: (Long) -> Unit,
     onApplyTemplateDay: (StarterTemplate, String) -> Unit,
     onSaveCustomTemplate: (CustomTemplateEntity) -> Unit,
     onDeleteCustomTemplate: (Long) -> Unit,
+    onEnsureRemindersEnabled: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenGoals: () -> Unit,
     onOpenJournal: () -> Unit
@@ -117,24 +119,55 @@ fun PlannerScreen(
         (0..6).map { monday.plusDays(it.toLong()) }
     }
 
-    val dayTasks = remember(allTasks, selectedIso) { allTasks.filter { it.dateIso == selectedIso } }
-    val topThree = dayTasks.filter { it.isTopThree }.take(3)
-    val regularTasks = dayTasks.filter { !it.isTopThree }
-    val dayBlocks = remember(allBlocks, selectedIso) {
-        allBlocks.filter { it.dateIso == selectedIso }.sortedBy { it.startMinutes }
+    val logsForSelectedDate = remember(allLogs, selectedIso) {
+        allLogs.filter { it.dateIso == selectedIso }.associateBy { it.habitId }
     }
-    val overlaps = remember(dayBlocks) { OverlapDetector.detectOverlaps(dayBlocks) }
-
-    val pastIncompleteTasks = remember(allTasks, selectedIso) {
-        allTasks.filter { !it.isCompleted && it.dateIso < selectedIso }
+    val completedOnceIds = remember(allLogs) {
+        allLogs.filter { it.state == HabitDayState.COMPLETED }.map { it.habitId }.toSet()
     }
 
-    var showTaskDialog by remember { mutableStateOf(false) }
-    var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
-    var showBlockDialog by remember { mutableStateOf(false) }
-    var editingBlock by remember { mutableStateOf<PlannerBlockEntity?>(null) }
+    val dayTasks = remember(activeHabits, selectedDate) {
+        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    }
+    val topThree = remember(dayTasks) {
+        dayTasks.filter { it.isTopThree }
+    }
+    val untimedOnceTasks = remember(dayTasks) {
+        dayTasks.filter { it.scheduleType == ScheduleType.ONCE && it.startTimeMinutes == null }
+    }
+    val timedTasks = remember(dayTasks) {
+        dayTasks.filter { it.startTimeMinutes != null }.sortedBy { it.startTimeMinutes!! }
+    }
+    val overlaps = remember(timedTasks) {
+        OverlapDetector.detectTimedTaskOverlaps(timedTasks)
+    }
+    val pastIncompleteOnceTasks = remember(activeHabits, completedOnceIds, selectedIso) {
+        activeHabits.filter {
+            it.scheduleType == ScheduleType.ONCE &&
+                it.startDateIso < selectedIso &&
+                it.id !in completedOnceIds
+        }
+    }
+
+    var showTaskSheet by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<HabitEntity?>(null) }
+    var sheetDefaultSchedule by remember { mutableStateOf(ScheduleType.ONCE) }
+    var sheetDefaultStartMin by remember { mutableStateOf<Int?>(null) }
+    var sheetDefaultTopThree by remember { mutableStateOf(false) }
     var showRolloverDialog by remember { mutableStateOf(false) }
     var showTemplatesSheet by remember { mutableStateOf(false) }
+
+    fun openNewTaskSheet(
+        schedule: ScheduleType = ScheduleType.ONCE,
+        startMinutes: Int? = null,
+        topThree: Boolean = false
+    ) {
+        editingTask = null
+        sheetDefaultSchedule = schedule
+        sheetDefaultStartMin = startMinutes
+        sheetDefaultTopThree = topThree
+        showTaskSheet = true
+    }
 
     Column(
         modifier = Modifier
@@ -217,13 +250,25 @@ fun PlannerScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (pastIncompleteTasks.isNotEmpty()) {
+            if (pastIncompleteOnceTasks.isNotEmpty()) {
                 item(key = "rollover_banner") {
                     ExecutingCard(onClick = { showRolloverDialog = true }, accentBorder = true) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Unfinished Past Tasks (${pastIncompleteTasks.size})", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text("Review and move selected items to $selectedIso.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                Text(
+                                    "Unfinished Past Tasks (${pastIncompleteOnceTasks.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    "Review and move selected items to $selectedIso.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
                             }
                             Text("Review →", color = colors.accent, style = MaterialTheme.typography.labelLarge)
                         }
@@ -251,21 +296,22 @@ fun PlannerScreen(
                 }
             }
 
+            // Top 3 Priorities (starred tasks)
             item(key = "top3_header") {
                 SectionHeader(
-                    title = "Top 3 Priorities (${topThree.size}/3)",
+                    title = "Top 3 Priorities (${topThree.size})",
                     actionLabel = "+ Add",
-                    onAction = {
-                        editingTask = null
-                        showTaskDialog = true
-                    }
+                    onAction = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null, topThree = true) }
                 )
             }
             if (topThree.isEmpty()) {
                 item(key = "top3_empty") {
-                    ExecutingCard(recessed = true, onClick = { editingTask = null; showTaskDialog = true }) {
+                    ExecutingCard(
+                        recessed = true,
+                        onClick = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null, topThree = true) }
+                    ) {
                         Text(
-                            text = "Lock up to 3 high-impact outcomes for $selectedIso.",
+                            text = "Star any task to lock your top priorities for $selectedIso.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -273,68 +319,74 @@ fun PlannerScreen(
                 }
             } else {
                 items(topThree, key = { "top_${it.id}" }) { task ->
-                    PlannerTaskRow(
+                    val isDone = logsForSelectedDate[task.id]?.state == HabitDayState.COMPLETED
+                    UnifiedPlanTaskRow(
                         indexNumber = topThree.indexOf(task) + 1,
                         task = task,
-                        onToggle = { onToggleTask(task) },
-                        onEdit = { editingTask = task; showTaskDialog = true },
-                        onDelete = { onDeleteTask(task.id) }
+                        isCompleted = isDone,
+                        onToggle = { onToggleTask(task, selectedIso) },
+                        onToggleTopThree = { onToggleTopThree(task) },
+                        onEdit = { editingTask = task; showTaskSheet = true },
+                        onDelete = if (task.scheduleType == ScheduleType.ONCE) ({ onDeleteTask(task.id) }) else null
                     )
                 }
             }
 
-            item(key = "tasks_header") {
+            // Untimed Once Tasks To-Do List
+            item(key = "todo_header") {
                 SectionHeader(
-                    title = "Tasks (${regularTasks.size})",
+                    title = "To-Do (${untimedOnceTasks.size})",
                     actionLabel = "+ Task",
-                    onAction = {
-                        editingTask = null
-                        showTaskDialog = true
-                    }
+                    onAction = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null, topThree = false) }
                 )
             }
-            if (regularTasks.isEmpty()) {
-                item(key = "tasks_empty") {
+            if (untimedOnceTasks.isEmpty()) {
+                item(key = "todo_empty") {
                     ExecutingCard(recessed = true) {
-                        Text("No secondary tasks queued.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text("No untimed one-time tasks for this day.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     }
                 }
             } else {
-                items(regularTasks, key = { "task_${it.id}" }) { task ->
-                    PlannerTaskRow(
+                items(untimedOnceTasks, key = { "todo_${it.id}" }) { task ->
+                    val isDone = logsForSelectedDate[task.id]?.state == HabitDayState.COMPLETED
+                    UnifiedPlanTaskRow(
                         indexNumber = null,
                         task = task,
-                        onToggle = { onToggleTask(task) },
-                        onEdit = { editingTask = task; showTaskDialog = true },
+                        isCompleted = isDone,
+                        onToggle = { onToggleTask(task, selectedIso) },
+                        onToggleTopThree = { onToggleTopThree(task) },
+                        onEdit = { editingTask = task; showTaskSheet = true },
                         onDelete = { onDeleteTask(task.id) }
                     )
                 }
             }
 
-            item(key = "blocks_header") {
+            // Timeline (Timed Tasks)
+            item(key = "timeline_header") {
                 SectionHeader(
-                    title = "Time Blocks (${dayBlocks.size})",
-                    actionLabel = "+ Block",
-                    onAction = {
-                        editingBlock = null
-                        showBlockDialog = true
-                    }
+                    title = "Timeline (${timedTasks.size})",
+                    actionLabel = "+ Timed",
+                    onAction = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = 9 * 60, topThree = false) }
                 )
             }
-            if (dayBlocks.isEmpty()) {
-                item(key = "blocks_empty") {
+            if (timedTasks.isEmpty()) {
+                item(key = "timeline_empty") {
                     ExecutingEmptyState(
                         icon = Icons.Outlined.Add,
-                        title = "No time blocks scheduled",
-                        message = "Reserve focused blocks or apply a day template.",
-                        actionLabel = "Add Time Block",
-                        onAction = { editingBlock = null; showBlockDialog = true }
+                        title = "No timed tasks scheduled",
+                        message = "Add a time to any task or apply a day template.",
+                        actionLabel = "New Timed Task",
+                        onAction = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = 9 * 60, topThree = false) }
                     )
                 }
             } else {
-                items(dayBlocks, key = { "blk_${it.id}" }) { block ->
-                    var dragAcc by remember(block.id) { mutableFloatStateOf(0f) }
-                    ExecutingCard(onClick = { editingBlock = block; showBlockDialog = true }) {
+                items(timedTasks, key = { "time_${it.id}" }) { task ->
+                    val startMin = task.startTimeMinutes ?: 0
+                    val endMin = (startMin + task.durationMinutes).coerceAtMost(1440)
+                    val isDone = logsForSelectedDate[task.id]?.state == HabitDayState.COMPLETED
+                    var dragAcc by remember(task.id) { mutableFloatStateOf(0f) }
+
+                    ExecutingCard(onClick = { editingTask = task; showTaskSheet = true }) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -342,18 +394,18 @@ fun PlannerScreen(
                             Box(
                                 modifier = Modifier
                                     .width(3.dp)
-                                    .height(34.dp)
+                                    .height(36.dp)
                                     .clip(RoundedCornerShape(2.dp))
-                                    .background(colors.accent)
+                                    .background(if (isDone) colors.success else colors.accent)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.Outlined.DragIndicator,
                                 contentDescription = "Drag up or down to shift by 15 min",
                                 tint = colors.textTertiary,
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .pointerInput(block) {
+                                    .size(20.dp)
+                                    .pointerInput(task) {
                                         detectVerticalDragGestures(
                                             onDragEnd = { dragAcc = 0f }
                                         ) { _, dragAmount ->
@@ -361,24 +413,61 @@ fun PlannerScreen(
                                             if (kotlin.math.abs(dragAcc) > 28f) {
                                                 val step = if (dragAcc > 0) 15 else -15
                                                 dragAcc = 0f
-                                                val duration = block.endMinutes - block.startMinutes
-                                                val nextStart = (block.startMinutes + step).coerceIn(0, 1440 - duration)
-                                                onSaveBlock(block.copy(startMinutes = nextStart, endMinutes = nextStart + duration))
+                                                val dur = task.durationMinutes.coerceIn(15, 720)
+                                                val nextStart = (startMin + step).coerceIn(0, 1440 - dur)
+                                                onSaveTask(task.copy(startTimeMinutes = nextStart))
                                             }
                                         }
                                     }
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isDone) colors.success else colors.surface)
+                                    .border(ExecutingBorders.standard, if (isDone) colors.success else colors.border, CircleShape)
+                                    .clickable { onToggleTask(task, selectedIso) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isDone) {
+                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
+                                }
+                            }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(block.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                 Text(
-                                    text = "${formatMin(block.startMinutes)} – ${formatMin(block.endMinutes)} · ${block.category}",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                    color = colors.textSecondary
+                                    text = task.name,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        textDecoration = if (isDone) TextDecoration.LineThrough else null
+                                    ),
+                                    color = if (isDone) colors.textTertiary else colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "${formatMin(startMin)} – ${formatMin(endMin)} · ${task.durationMinutes}m",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.textSecondary
+                                    )
+                                    if (task.reminderMode == ReminderMode.ALARM) {
+                                        Icon(Icons.Outlined.Alarm, contentDescription = "Alarm", tint = colors.accent, modifier = Modifier.size(13.dp))
+                                    } else if (task.reminderMode == ReminderMode.NOTIFICATION) {
+                                        Icon(Icons.Outlined.Notifications, contentDescription = "Notification", tint = colors.textSecondary, modifier = Modifier.size(13.dp))
+                                    }
+                                }
                             }
-                            IconButton(onClick = { onDeleteBlock(block.id) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete block", tint = colors.danger, modifier = Modifier.size(18.dp))
+                            IconButton(onClick = { onToggleTopThree(task) }, modifier = Modifier.size(32.dp)) {
+                                Icon(
+                                    imageVector = if (task.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                    contentDescription = "Toggle Top 3",
+                                    tint = if (task.isTopThree) colors.accent else colors.textTertiary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -387,30 +476,30 @@ fun PlannerScreen(
         }
     }
 
-    if (showTaskDialog) {
-        TaskEditorDialog(
+    if (showTaskSheet) {
+        TaskEditorSheet(
             initial = editingTask,
-            dateIso = selectedIso,
-            canAddTopThree = topThree.size < 3 || editingTask?.isTopThree == true,
             goals = goals,
-            onDismiss = { showTaskDialog = false },
-            onSave = { onSaveTask(it); showTaskDialog = false }
-        )
-    }
-
-    if (showBlockDialog) {
-        BlockEditorDialog(
-            initial = editingBlock,
-            dateIso = selectedIso,
-            habits = activeHabits,
-            onDismiss = { showBlockDialog = false },
-            onSave = { onSaveBlock(it); showBlockDialog = false }
+            defaultDateIso = selectedIso,
+            defaultScheduleType = sheetDefaultSchedule,
+            defaultStartMinutes = sheetDefaultStartMin,
+            defaultTopThree = sheetDefaultTopThree,
+            onDismiss = {
+                showTaskSheet = false
+                editingTask = null
+            },
+            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+            onSave = { saved ->
+                onSaveTask(saved)
+                showTaskSheet = false
+                editingTask = null
+            }
         )
     }
 
     if (showRolloverDialog) {
-        val selectedIds = remember(pastIncompleteTasks) {
-            mutableStateListOf<Long>().apply { addAll(pastIncompleteTasks.map { it.id }) }
+        val selectedIds = remember(pastIncompleteOnceTasks) {
+            mutableStateListOf<Long>().apply { addAll(pastIncompleteOnceTasks.map { it.id }) }
         }
         AlertDialog(
             onDismissRequest = { showRolloverDialog = false },
@@ -420,7 +509,7 @@ fun PlannerScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Select tasks to roll over to $selectedIso:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    pastIncompleteTasks.take(10).forEach { t ->
+                    pastIncompleteOnceTasks.take(10).forEach { t ->
                         val checked = t.id in selectedIds
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable {
@@ -428,10 +517,13 @@ fun PlannerScreen(
                             },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(checked = checked, onCheckedChange = { if (checked) selectedIds.remove(t.id) else selectedIds.add(t.id) })
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { if (checked) selectedIds.remove(t.id) else selectedIds.add(t.id) }
+                            )
                             Column {
-                                Text(t.title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                                Text("From ${t.dateIso}", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text(t.name, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                Text("From ${t.startDateIso}", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             }
                         }
                     }
@@ -457,7 +549,7 @@ fun PlannerScreen(
     if (showTemplatesSheet) {
         PlannerTemplatesSheet(
             selectedIso = selectedIso,
-            dayBlocks = dayBlocks,
+            timedTasks = timedTasks,
             customTemplates = customTemplates,
             onDismiss = { showTemplatesSheet = false },
             onApply = { tpl ->
@@ -471,12 +563,14 @@ fun PlannerScreen(
 }
 
 @Composable
-private fun PlannerTaskRow(
+private fun UnifiedPlanTaskRow(
     indexNumber: Int?,
-    task: TaskEntity,
+    task: HabitEntity,
+    isCompleted: Boolean,
     onToggle: () -> Unit,
+    onToggleTopThree: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: (() -> Unit)?
 ) {
     val colors = ExecutingTheme.colors
     ExecutingCard(onClick = onEdit, elevated = task.isTopThree) {
@@ -491,217 +585,67 @@ private fun PlannerTaskRow(
             }
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(if (task.isCompleted) colors.accent else colors.surfaceElevated)
-                    .border(
-                        width = ExecutingBorders.standard,
-                        color = if (task.isCompleted) colors.accent else colors.border,
-                        shape = CircleShape
-                    )
+                    .background(if (isCompleted) colors.success else colors.surface)
+                    .border(ExecutingBorders.standard, if (isCompleted) colors.success else colors.border, CircleShape)
                     .clickable(onClick = onToggle),
                 contentAlignment = Alignment.Center
             ) {
-                if (task.isCompleted) {
-                    Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(15.dp))
+                if (isCompleted) {
+                    Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = task.title,
+                    text = task.name,
                     style = MaterialTheme.typography.titleSmall.copy(
-                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null
+                        textDecoration = if (isCompleted) TextDecoration.LineThrough else null
                     ),
-                    color = if (task.isCompleted) colors.textTertiary else colors.textPrimary,
+                    color = if (isCompleted) colors.textTertiary else colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (task.notes.isNotBlank()) {
-                    Text(task.notes, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val timeMeta = task.startTimeMinutes?.let { s ->
+                    "${formatMin(s)} · ${task.durationMinutes}m"
+                }
+                val meta = listOfNotNull(
+                    timeMeta,
+                    task.description.takeIf { it.isNotBlank() }
+                ).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+            IconButton(onClick = onToggleTopThree, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = if (task.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    contentDescription = "Toggle Top 3",
+                    tint = if (task.isTopThree) colors.accent else colors.textTertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = colors.danger, modifier = Modifier.size(17.dp))
+                }
             }
         }
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TaskEditorDialog(
-    initial: TaskEntity?,
-    dateIso: String,
-    canAddTopThree: Boolean,
-    goals: List<GoalWithMilestones>,
-    onDismiss: () -> Unit,
-    onSave: (TaskEntity) -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
-    var note by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
-    var isTopThree by remember(initial) { mutableStateOf(initial?.isTopThree ?: false) }
-    var goalId by remember(initial) { mutableStateOf(initial?.linkedGoalId) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(ExecutingRadii.lg),
-        containerColor = colors.surfaceElevated,
-        title = { Text(if (initial == null) "New Task" else "Edit Task", color = colors.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Task title") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(ExecutingRadii.sm),
-                    colors = executingTextFieldColors()
-                )
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Notes (optional)") },
-                    shape = RoundedCornerShape(ExecutingRadii.sm),
-                    colors = executingTextFieldColors()
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Top 3 Priority", color = colors.textPrimary)
-                    Switch(checked = isTopThree, enabled = canAddTopThree || isTopThree, onCheckedChange = { isTopThree = it })
-                }
-                if (goals.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ExecutingPillChip("No Goal", goalId == null, { goalId = null })
-                        goals.forEach { g ->
-                            ExecutingPillChip(g.goal.title, goalId == g.goal.id, { goalId = g.goal.id })
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (title.isNotBlank()) {
-                        onSave(
-                            (initial ?: TaskEntity(title = title.trim(), dateIso = dateIso)).copy(
-                                title = title.trim(),
-                                notes = note.trim(),
-                                isTopThree = isTopThree,
-                                linkedGoalId = goalId
-                            )
-                        )
-                    }
-                },
-                enabled = title.isNotBlank(),
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) } }
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BlockEditorDialog(
-    initial: PlannerBlockEntity?,
-    dateIso: String,
-    habits: List<HabitEntity>,
-    onDismiss: () -> Unit,
-    onSave: (PlannerBlockEntity) -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
-    var category by remember(initial) { mutableStateOf(initial?.category ?: "Deep Work") }
-    var startHour by remember(initial) { mutableIntStateOf((initial?.startMinutes ?: 9 * 60) / 60) }
-    var startMin by remember(initial) { mutableIntStateOf((initial?.startMinutes ?: 0) % 60) }
-    var durationMin by remember(initial) { mutableIntStateOf((initial?.let { it.endMinutes - it.startMinutes } ?: 60)) }
-    var linkedHabitId by remember(initial) { mutableStateOf(initial?.linkedHabitId) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(ExecutingRadii.lg),
-        containerColor = colors.surfaceElevated,
-        title = { Text(if (initial == null) "New Time Block" else "Edit Time Block", color = colors.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Block title") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(ExecutingRadii.sm),
-                    colors = executingTextFieldColors()
-                )
-                Text("Category", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Deep Work", "Study", "Admin", "Health", "Planning").forEach { c ->
-                        ExecutingPillChip(c, category == c, { category = c })
-                    }
-                }
-                Text("Start: ${formatMin(startHour * 60 + startMin)} · Duration: ${durationMin}m", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ExecutingPillChip("-30m", false, {
-                        val next = (startHour * 60 + startMin - 30).coerceAtLeast(0)
-                        startHour = next / 60; startMin = next % 60
-                    })
-                    ExecutingPillChip("+30m", false, {
-                        val next = (startHour * 60 + startMin + 30).coerceAtMost(23 * 60)
-                        startHour = next / 60; startMin = next % 60
-                    })
-                    ExecutingPillChip("Dur 30m", durationMin == 30, { durationMin = 30 })
-                    ExecutingPillChip("Dur 60m", durationMin == 60, { durationMin = 60 })
-                    ExecutingPillChip("Dur 90m", durationMin == 90, { durationMin = 90 })
-                }
-                if (habits.isNotEmpty()) {
-                    Text("Link Task", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ExecutingPillChip("None", linkedHabitId == null, { linkedHabitId = null })
-                        habits.take(4).forEach { h ->
-                            ExecutingPillChip(h.name, linkedHabitId == h.id, { linkedHabitId = h.id })
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (title.isNotBlank()) {
-                        val st = startHour * 60 + startMin
-                        val en = (st + durationMin).coerceAtMost(24 * 60)
-                        onSave(
-                            (initial ?: PlannerBlockEntity(
-                                title = title.trim(),
-                                dateIso = dateIso,
-                                startMinutes = st,
-                                endMinutes = en
-                            )).copy(
-                                title = title.trim(),
-                                category = category,
-                                startMinutes = st,
-                                endMinutes = en,
-                                linkedHabitId = linkedHabitId
-                            )
-                        )
-                    }
-                },
-                enabled = title.isNotBlank(),
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) } }
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlannerTemplatesSheet(
     selectedIso: String,
-    dayBlocks: List<PlannerBlockEntity>,
+    timedTasks: List<HabitEntity>,
     customTemplates: List<CustomTemplateEntity>,
     onDismiss: () -> Unit,
     onApply: (StarterTemplate) -> Unit,
@@ -759,7 +703,7 @@ private fun PlannerTemplatesSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                 Text(
-                                    text = "${tpl.timeBlocks.size} blocks · ${tpl.description}",
+                                    text = "${tpl.timeBlocks.size} timed items · ${tpl.description}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary,
                                     maxLines = 1,
@@ -779,7 +723,7 @@ private fun PlannerTemplatesSheet(
                 ExecutingCard(onClick = { onApply(tpl) }) {
                     Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                     Text(
-                        text = if (tpl.timeBlocks.isNotEmpty()) "${tpl.timeBlocks.size} time blocks · ${tpl.description}" else tpl.description,
+                        text = if (tpl.timeBlocks.isNotEmpty()) "${tpl.timeBlocks.size} timed tasks · ${tpl.description}" else tpl.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -800,8 +744,8 @@ private fun PlannerTemplatesSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (dayBlocks.isNotEmpty()) {
-                            "Saves today's ${dayBlocks.size} time block(s) as a reusable template."
+                        text = if (timedTasks.isNotEmpty()) {
+                            "Saves today's ${timedTasks.size} timed task(s) as a reusable template."
                         } else {
                             "Creates a custom focus template with a 90-minute Deep Work block."
                         },
@@ -829,8 +773,11 @@ private fun PlannerTemplatesSheet(
                 Button(
                     onClick = {
                         if (tplName.isNotBlank()) {
-                            val blocks = if (dayBlocks.isNotEmpty()) {
-                                dayBlocks.map { TemplateTimeBlockItem(it.title, it.category, it.startMinutes, it.endMinutes) }
+                            val blocks = if (timedTasks.isNotEmpty()) {
+                                timedTasks.mapNotNull { t ->
+                                    val s = t.startTimeMinutes ?: return@mapNotNull null
+                                    TemplateTimeBlockItem(t.name, t.category, s, (s + t.durationMinutes).coerceAtMost(1440))
+                                }
                             } else {
                                 listOf(TemplateTimeBlockItem("${tplName.trim()} Block", "Deep Work", 9 * 60, 10 * 60 + 30))
                             }

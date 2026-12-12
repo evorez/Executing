@@ -154,6 +154,7 @@ private class ParsedHabitSchedule(
         }
 
         return when (habit.scheduleType) {
+            ScheduleType.ONCE -> date == effectiveStart
             ScheduleType.DAILY -> true
             ScheduleType.SELECTED_WEEKDAYS -> HabitScheduleEngine.isDayInMask(habit.scheduleDaysMask, date.dayOfWeek)
             ScheduleType.WEEKLY_FREQUENCY -> true

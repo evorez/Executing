@@ -20,12 +20,20 @@ enum class HabitType {
 
 @Serializable
 enum class ScheduleType {
+    ONCE,
     DAILY,
     SELECTED_WEEKDAYS,
     WEEKLY_FREQUENCY,
     MONTHLY_FREQUENCY,
     EVERY_N_DAYS,
     CUSTOM
+}
+
+@Serializable
+enum class ReminderMode {
+    NONE,
+    NOTIFICATION,
+    ALARM
 }
 
 @Serializable

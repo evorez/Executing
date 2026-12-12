@@ -1,24 +1,36 @@
 package com.evorez.executing
 
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
-import com.google.common.truth.Truth.assertThat
 import com.evorez.executing.data.backup.BackupManager
 import com.evorez.executing.data.backup.BackupValidationResult
 import com.evorez.executing.data.backup.CsvExporter
+import com.evorez.executing.data.db.DatabaseMigrations
 import com.evorez.executing.data.db.ExecutingDatabase
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.RoutineEntity
 import com.evorez.executing.data.preferences.PreferencesRepository
 import com.evorez.executing.data.repository.ExecutingRepository
 import com.evorez.executing.data.templates.BuiltInTemplates
+import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.OverlapDetector
+import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.ScheduleType
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
@@ -78,7 +90,7 @@ class ExecutingDatabaseAndBackupTest {
     }
 
     @Test
-    fun `applying template day blocks twice does not duplicate planner blocks`() = runTest {
+    fun `applying template day blocks twice creates unified timed tasks without duplicates`() = runTest {
         val todayIso = LocalDate.now().toString()
         val template = BuiltInTemplates.ALL.first { it.timeBlocks.isNotEmpty() }
 
@@ -88,7 +100,170 @@ class ExecutingDatabaseAndBackupTest {
         val secondAdded = repo.applyTemplateDayBlocks(template, todayIso)
         assertThat(secondAdded).isEqualTo(0)
 
-        val blocks = db.plannerBlockDao().getBlocksForDate(todayIso)
-        assertThat(blocks).hasSize(template.timeBlocks.size)
+        val timedTasks = db.habitDao().getActiveHabits().filter {
+            it.startTimeMinutes != null && it.startDateIso == todayIso
+        }
+        assertThat(timedTasks).hasSize(template.timeBlocks.size)
+        assertThat(timedTasks.all { it.scheduleType == ScheduleType.ONCE }).isTrue()
+    }
+
+    @Test
+    fun `once schedule matches only startDateIso and timed overlap detector finds conflicts`() {
+        val today = LocalDate.of(2026, 12, 11)
+        val onceTask = HabitEntity(
+            id = 1L,
+            name = "Dentist",
+            scheduleType = ScheduleType.ONCE,
+            startDateIso = "2026-12-11",
+            startTimeMinutes = 540,
+            durationMinutes = 60
+        )
+        assertThat(HabitScheduleEngine.isScheduledOn(onceTask, today)).isTrue()
+        assertThat(HabitScheduleEngine.isScheduledOn(onceTask, today.minusDays(1))).isFalse()
+        assertThat(HabitScheduleEngine.isScheduledOn(onceTask, today.plusDays(1))).isFalse()
+
+        val overlappingTask = onceTask.copy(id = 2L, name = "Standup", startTimeMinutes = 570, durationMinutes = 30)
+        val overlaps = OverlapDetector.detectTimedTaskOverlaps(listOf(onceTask, overlappingTask))
+        assertThat(overlaps).hasSize(1)
+        assertThat(overlaps.first().overlapMinutes).isEqualTo(30)
+    }
+
+    @Test
+    fun `migration 1 to 2 preserves habits, reminders, planner blocks, tasks, and completion logs`() = runTest {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbFile = File(ctx.cacheDir, "migration_test_${System.currentTimeMillis()}.db")
+        if (dbFile.exists()) dbFile.delete()
+
+        val callback = object : SupportSQLiteOpenHelper.Callback(1) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `goals` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `horizon` TEXT NOT NULL, `targetDateIso` TEXT, `targetValue` REAL, `currentValue` REAL NOT NULL, `unit` TEXT NOT NULL, `notes` TEXT NOT NULL, `isCompleted` INTEGER NOT NULL, `completedAtMillis` INTEGER, `isArchived` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_goals_isCompleted` ON `goals` (`isCompleted`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_goals_isArchived` ON `goals` (`isArchived`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `milestones` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `goalId` INTEGER NOT NULL, `title` TEXT NOT NULL, `isCompleted` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, FOREIGN KEY(`goalId`) REFERENCES `goals`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_milestones_goalId` ON `milestones` (`goalId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `habits` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `category` TEXT NOT NULL, `iconKey` TEXT NOT NULL, `colorKey` TEXT NOT NULL, `type` TEXT NOT NULL, `targetValue` REAL NOT NULL, `unit` TEXT NOT NULL, `scheduleType` TEXT NOT NULL, `scheduleDaysMask` INTEGER NOT NULL, `restDaysMask` INTEGER NOT NULL, `frequencyTarget` INTEGER NOT NULL, `intervalDays` INTEGER NOT NULL, `customDatesCsv` TEXT NOT NULL, `startDateIso` TEXT NOT NULL, `endDateIso` TEXT, `reminderEnabled` INTEGER NOT NULL, `reminderTimeMinutes` INTEGER, `notes` TEXT NOT NULL, `linkedGoalId` INTEGER, `sortOrder` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, FOREIGN KEY(`linkedGoalId`) REFERENCES `goals`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_habits_linkedGoalId` ON `habits` (`linkedGoalId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_habits_isArchived` ON `habits` (`isArchived`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_habits_sortOrder` ON `habits` (`sortOrder`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `habit_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `habitId` INTEGER NOT NULL, `dateIso` TEXT NOT NULL, `state` TEXT NOT NULL, `recordedValue` REAL NOT NULL, `note` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_habit_logs_habitId_dateIso` ON `habit_logs` (`habitId`, `dateIso`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_habit_logs_dateIso` ON `habit_logs` (`dateIso`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `routines` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `scheduleDaysMask` INTEGER NOT NULL, `preferredTimeMinutes` INTEGER, `sequentialExecution` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `routine_habit_cross_ref` (`routineId` INTEGER NOT NULL, `habitId` INTEGER NOT NULL, `orderIndex` INTEGER NOT NULL, PRIMARY KEY(`routineId`, `habitId`), FOREIGN KEY(`routineId`) REFERENCES `routines`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_routine_habit_cross_ref_habitId` ON `routine_habit_cross_ref` (`habitId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `tasks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `notes` TEXT NOT NULL, `dateIso` TEXT NOT NULL, `isTopThree` INTEGER NOT NULL, `priorityOrder` INTEGER NOT NULL, `deadlineIso` TEXT, `isCompleted` INTEGER NOT NULL, `completedAtMillis` INTEGER, `linkedHabitId` INTEGER, `linkedGoalId` INTEGER, `createdAtMillis` INTEGER NOT NULL, FOREIGN KEY(`linkedHabitId`) REFERENCES `habits`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL, FOREIGN KEY(`linkedGoalId`) REFERENCES `goals`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_dateIso` ON `tasks` (`dateIso`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_isTopThree` ON `tasks` (`isTopThree`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_linkedHabitId` ON `tasks` (`linkedHabitId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_linkedGoalId` ON `tasks` (`linkedGoalId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `planner_blocks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `category` TEXT NOT NULL, `notes` TEXT NOT NULL, `dateIso` TEXT NOT NULL, `startMinutes` INTEGER NOT NULL, `endMinutes` INTEGER NOT NULL, `reminderEnabled` INTEGER NOT NULL, `reminderOffsetMinutes` INTEGER NOT NULL, `recurrenceMask` INTEGER NOT NULL, `linkedHabitId` INTEGER, `linkedTaskId` INTEGER, `linkedGoalId` INTEGER, `isCompleted` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_planner_blocks_dateIso` ON `planner_blocks` (`dateIso`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_planner_blocks_startMinutes` ON `planner_blocks` (`startMinutes`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `journal_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dateIso` TEXT NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `style` TEXT NOT NULL, `tagsCsv` TEXT NOT NULL, `moodLevel` INTEGER, `promptUsed` TEXT, `isDailyDebrief` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_journal_entries_dateIso` ON `journal_entries` (`dateIso`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_journal_entries_isDailyDebrief` ON `journal_entries` (`isDailyDebrief`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `personal_trackers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `key` TEXT NOT NULL, `name` TEXT NOT NULL, `unit` TEXT NOT NULL, `dailyTarget` REAL, `minScale` REAL NOT NULL, `maxScale` REAL NOT NULL, `step` REAL NOT NULL, `isBuiltIn` INTEGER NOT NULL, `isEnabled` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_personal_trackers_key` ON `personal_trackers` (`key`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `tracker_logs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `trackerId` INTEGER NOT NULL, `dateIso` TEXT NOT NULL, `value` REAL NOT NULL, `note` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, FOREIGN KEY(`trackerId`) REFERENCES `personal_trackers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_tracker_logs_trackerId_dateIso` ON `tracker_logs` (`trackerId`, `dateIso`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tracker_logs_dateIso` ON `tracker_logs` (`dateIso`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `focus_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dateIso` TEXT NOT NULL, `mode` TEXT NOT NULL, `phase` TEXT NOT NULL, `plannedSeconds` INTEGER NOT NULL, `actualSeconds` INTEGER NOT NULL, `completed` INTEGER NOT NULL, `linkedHabitId` INTEGER, `linkedTaskId` INTEGER, `linkedBlockId` INTEGER, `linkedGoalId` INTEGER, `label` TEXT NOT NULL, `startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_focus_sessions_dateIso` ON `focus_sessions` (`dateIso`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `custom_templates` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `category` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `review_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `periodKey` TEXT NOT NULL, `startDateIso` TEXT NOT NULL, `endDateIso` TEXT NOT NULL, `completionRatePercent` INTEGER NOT NULL, `executionScore` INTEGER NOT NULL, `winsText` TEXT NOT NULL, `missesText` TEXT NOT NULL, `lessonsText` TEXT NOT NULL, `nextPrioritiesText` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_review_records_periodKey` ON `review_records` (`periodKey`)")
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(ctx)
+                .name(dbFile.absolutePath)
+                .callback(callback)
+                .build()
+        )
+        helper.writableDatabase.use { v1Db ->
+            v1Db.insert("habits", SQLiteDatabase.CONFLICT_ABORT, ContentValues().apply {
+                put("id", 1L)
+                put("name", "Morning Run")
+                put("description", "")
+                put("category", "Fitness")
+                put("iconKey", "check")
+                put("colorKey", "ACCENT")
+                put("type", "BOOLEAN")
+                put("targetValue", 1.0)
+                put("unit", "")
+                put("scheduleType", "DAILY")
+                put("scheduleDaysMask", 127)
+                put("restDaysMask", 0)
+                put("frequencyTarget", 1)
+                put("intervalDays", 2)
+                put("customDatesCsv", "")
+                put("startDateIso", "2026-12-01")
+                put("reminderEnabled", 1)
+                put("reminderTimeMinutes", 420)
+                put("notes", "")
+                put("sortOrder", 0)
+                put("isArchived", 0)
+                put("createdAtMillis", 1000L)
+            })
+            v1Db.insert("planner_blocks", SQLiteDatabase.CONFLICT_ABORT, ContentValues().apply {
+                put("title", "Architecture Review")
+                put("category", "Deep Work")
+                put("notes", "")
+                put("dateIso", "2026-12-11")
+                put("startMinutes", 600)
+                put("endMinutes", 660)
+                put("reminderEnabled", 1)
+                put("reminderOffsetMinutes", 10)
+                put("recurrenceMask", 0)
+                put("isCompleted", 1)
+                put("createdAtMillis", 2000L)
+            })
+            v1Db.insert("tasks", SQLiteDatabase.CONFLICT_ABORT, ContentValues().apply {
+                put("title", "Ship Phase 2")
+                put("notes", "Check alarms")
+                put("dateIso", "2026-12-11")
+                put("isTopThree", 1)
+                put("priorityOrder", 0)
+                put("isCompleted", 1)
+                put("completedAtMillis", 3000L)
+                put("createdAtMillis", 2500L)
+            })
+        }
+        helper.close()
+
+        val migratedDb = Room.databaseBuilder(ctx, ExecutingDatabase::class.java, dbFile.absolutePath)
+            .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val habits = migratedDb.habitDao().getAllHabits()
+            assertThat(habits).hasSize(3)
+
+            val runHabit = habits.first { it.name == "Morning Run" }
+            assertThat(runHabit.startTimeMinutes).isEqualTo(420)
+            assertThat(runHabit.reminderMode).isEqualTo(ReminderMode.NOTIFICATION)
+
+            val migratedBlock = habits.first { it.name == "Architecture Review" }
+            assertThat(migratedBlock.scheduleType).isEqualTo(ScheduleType.ONCE)
+            assertThat(migratedBlock.startTimeMinutes).isEqualTo(600)
+            assertThat(migratedBlock.durationMinutes).isEqualTo(60)
+            assertThat(migratedBlock.reminderMode).isEqualTo(ReminderMode.NOTIFICATION)
+
+            val migratedTask = habits.first { it.name == "Ship Phase 2" }
+            assertThat(migratedTask.scheduleType).isEqualTo(ScheduleType.ONCE)
+            assertThat(migratedTask.isTopThree).isTrue()
+            assertThat(migratedTask.startTimeMinutes).isNull()
+
+            val logs = migratedDb.habitLogDao().getAllLogs()
+            assertThat(logs.count { it.state == HabitDayState.COMPLETED }).isEqualTo(2)
+            assertThat(migratedDb.plannerBlockDao().getAllBlocks()).isEmpty()
+            assertThat(migratedDb.taskDao().getAllTasks()).isEmpty()
+        } finally {
+            migratedDb.close()
+            dbFile.delete()
+        }
     }
 }

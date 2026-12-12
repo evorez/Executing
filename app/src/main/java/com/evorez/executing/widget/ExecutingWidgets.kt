@@ -250,9 +250,22 @@ class TopPrioritiesWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val db = ExecutingDatabase.getInstance(context)
         val prefs = PreferencesRepository(context).getSnapshot()
-        val todayIso = LocalDate.now().toString()
-        val top3 = db.taskDao().getTasksForDate(todayIso).filter { it.isTopThree }.take(3)
-        val nextBlock = db.plannerBlockDao().getBlocksForDate(todayIso).firstOrNull { !it.isCompleted }
+        val today = LocalDate.now()
+        val todayIso = today.toString()
+        val nowMinutes = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+        val activeHabits = db.habitDao().getActiveHabits()
+            .filter { HabitScheduleEngine.isScheduledOn(it, today) }
+        val completedIds = db.habitLogDao().getLogsForDate(todayIso)
+            .filter { it.state == HabitDayState.COMPLETED }
+            .map { it.habitId }
+            .toSet()
+        val top3 = activeHabits.filter { it.isTopThree }.take(3)
+        val nextTimed = activeHabits
+            .filter {
+                val s = it.startTimeMinutes ?: return@filter false
+                it.id !in completedIds && (s + it.durationMinutes) >= nowMinutes
+            }
+            .minByOrNull { it.startTimeMinutes!! }
         val openIntent = Intent(context, MainActivity::class.java)
 
         provideContent {
@@ -271,32 +284,33 @@ class TopPrioritiesWidget : GlanceAppWidget() {
                 Spacer(modifier = GlanceModifier.height(6.dp))
                 if (prefs.hideSensitiveWidgets) {
                     Text(
-                        text = "${top3.count { it.isCompleted }}/${top3.size} priorities complete",
+                        text = "${top3.count { it.id in completedIds }}/${top3.size} priorities complete",
                         style = TextStyle(color = WidgetTextPrimary, fontSize = 13.sp)
                     )
                 } else if (top3.isEmpty()) {
                     Text(
-                        text = "No priorities locked for today.",
+                        text = "No priorities starred for today.",
                         style = TextStyle(color = WidgetTextMuted, fontSize = 12.sp)
                     )
                 } else {
                     top3.forEach { t ->
+                        val isDone = t.id in completedIds
                         Text(
-                            text = "${if (t.isCompleted) "✓" else "·"} ${t.title}",
+                            text = "${if (isDone) "✓" else "·"} ${t.name}",
                             style = TextStyle(
-                                color = if (t.isCompleted) WidgetTextMuted else WidgetTextPrimary,
+                                color = if (isDone) WidgetTextMuted else WidgetTextPrimary,
                                 fontSize = 12.sp
                             ),
                             maxLines = 1
                         )
                     }
                 }
-                if (nextBlock != null && !prefs.hideSensitiveWidgets) {
+                if (nextTimed != null && nextTimed.startTimeMinutes != null && !prefs.hideSensitiveWidgets) {
                     Spacer(modifier = GlanceModifier.height(6.dp))
-                    val hh = nextBlock.startMinutes / 60
-                    val mm = nextBlock.startMinutes % 60
+                    val hh = nextTimed.startTimeMinutes / 60
+                    val mm = nextTimed.startTimeMinutes % 60
                     Text(
-                        text = "Next: %02d:%02d ${nextBlock.title}".format(hh, mm),
+                        text = "Next: %02d:%02d ${nextTimed.name}".format(hh, mm),
                         style = TextStyle(color = WidgetTextMuted, fontSize = 11.sp),
                         maxLines = 1
                     )

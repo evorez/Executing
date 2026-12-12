@@ -1,17 +1,22 @@
 package com.evorez.executing.platform.notifications
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 
 object NotificationChannels {
     const val HABITS_CHANNEL_ID = "executing_habits"
     const val PLANNER_CHANNEL_ID = "executing_planner"
+    const val ALARM_CHANNEL_ID = "executing_alarms_v2"
     const val FOCUS_CHANNEL_ID = "executing_focus"
     const val REVIEWS_CHANNEL_ID = "executing_reviews"
 
@@ -21,17 +26,27 @@ object NotificationChannels {
         val channels = listOf(
             NotificationChannel(
                 HABITS_CHANNEL_ID,
-                "Habit Reminders",
+                "Task Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Scheduled reminders for your daily habits"
+                description = "Scheduled notification reminders for your recurring tasks"
             },
             NotificationChannel(
                 PLANNER_CHANNEL_ID,
-                "Planner & Schedule",
+                "Scheduled Tasks & Planning",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Reminders for scheduled time blocks and morning planning"
+                description = "Reminders for one-time scheduled tasks and morning planning"
+            },
+            NotificationChannel(
+                ALARM_CHANNEL_ID,
+                "Task Alarms",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Full-screen ringing alarms for timed tasks"
+                setSound(null, null) // Audio played directly on USAGE_ALARM stream by AlarmRingingService
+                enableVibration(false)
+                setBypassDnd(true)
             },
             NotificationChannel(
                 FOCUS_CHANNEL_ID,
@@ -65,5 +80,57 @@ object NotificationChannels {
     fun hasNotificationPermission(context: Context): Boolean {
         return hasPostNotificationsPermission(context) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return runCatching { alarmManager.canScheduleExactAlarms() }.getOrDefault(false)
+    }
+
+    fun canUseFullScreenIntent(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        return runCatching { manager.canUseFullScreenIntent() }.getOrDefault(false)
+    }
+
+    fun openExactAlarmSettings(context: Context) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }.onFailure {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(fallback) }
+        }
+    }
+
+    fun openFullScreenIntentSettings(context: Context) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }.onFailure {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(fallback) }
+        }
     }
 }

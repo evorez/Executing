@@ -93,6 +93,7 @@ import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -129,7 +130,8 @@ fun HabitsScreen(
     onReorderHabits: (List<Long>) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onOpenRoutines: () -> Unit,
-    onOpenTemplates: () -> Unit
+    onOpenTemplates: () -> Unit,
+    onEnsureRemindersEnabled: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -1224,13 +1226,14 @@ fun HabitsScreen(
     }
 
     if (showCreateSheet || editingHabit != null) {
-        HabitEditorSheet(
+        TaskEditorSheet(
             initial = editingHabit,
             goals = goals,
             onDismiss = {
                 showCreateSheet = false
                 editingHabit = null
             },
+            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
             onSave = { saved ->
                 haptics.saveSuccess()
                 onSaveHabit(saved)
@@ -1266,173 +1269,6 @@ fun HabitsScreen(
             },
             onDismiss = { deleteConfirmHabit = null }
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun HabitEditorSheet(
-    initial: HabitEntity?,
-    goals: List<GoalWithMilestones>,
-    onDismiss: () -> Unit,
-    onSave: (HabitEntity) -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
-    var description by remember(initial) { mutableStateOf(initial?.description.orEmpty()) }
-    var category by remember(initial) { mutableStateOf(initial?.category ?: "Discipline") }
-    var type by remember(initial) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
-    var targetStr by remember(initial) { mutableStateOf(initial?.targetValue?.toInt()?.toString() ?: "1") }
-    var unit by remember(initial) { mutableStateOf(initial?.unit.orEmpty()) }
-    var scheduleType by remember(initial) { mutableStateOf(initial?.scheduleType ?: ScheduleType.DAILY) }
-    var linkedGoalId by remember(initial) { mutableStateOf(initial?.linkedGoalId) }
-
-    val selectedDays = remember(initial) {
-        mutableStateListOf<DayOfWeek>().apply {
-            val mask = initial?.scheduleDaysMask ?: 0b1111111
-            DayOfWeek.entries.forEachIndexed { idx, dow ->
-                if ((mask and (1 shl idx)) != 0) add(dow)
-            }
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfaceElevated,
-        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = if (initial == null) "New Task" else "Edit Task",
-                style = MaterialTheme.typography.headlineSmall,
-                color = colors.textPrimary
-            )
-
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Task Name") },
-                singleLine = true,
-                shape = RoundedCornerShape(ExecutingRadii.sm),
-                colors = executingTextFieldColors(),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
-                label = { Text("Cue or Minimum Target (optional)") },
-                shape = RoundedCornerShape(ExecutingRadii.sm),
-                colors = executingTextFieldColors(),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Text("CATEGORY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Discipline", "Health", "Focus", "Study", "Fitness", "Mindfulness", "Planning").forEach { cat ->
-                    ExecutingPillChip(cat, category == cat, { category = cat })
-                }
-            }
-
-            Text("TRACKING TYPE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ExecutingPillChip("Checkoff", type == HabitType.BOOLEAN, { type = HabitType.BOOLEAN })
-                ExecutingPillChip("Numeric", type == HabitType.NUMERICAL, { type = HabitType.NUMERICAL })
-                ExecutingPillChip("Duration", type == HabitType.DURATION, { type = HabitType.DURATION; if (unit.isBlank()) unit = "min" })
-                ExecutingPillChip("Avoidance", type == HabitType.AVOIDANCE, { type = HabitType.AVOIDANCE })
-            }
-
-            if (type == HabitType.NUMERICAL || type == HabitType.DURATION) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = targetStr,
-                        onValueChange = { targetStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("Target") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(ExecutingRadii.sm),
-                        colors = executingTextFieldColors(),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = unit,
-                        onValueChange = { unit = it },
-                        label = { Text("Unit (min, pages, L)") },
-                        shape = RoundedCornerShape(ExecutingRadii.sm),
-                        colors = executingTextFieldColors(),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            Text("SCHEDULE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ExecutingPillChip("Daily", scheduleType == ScheduleType.DAILY, { scheduleType = ScheduleType.DAILY })
-                ExecutingPillChip("Weekdays", scheduleType == ScheduleType.SELECTED_WEEKDAYS, { scheduleType = ScheduleType.SELECTED_WEEKDAYS })
-                ExecutingPillChip("X / Week", scheduleType == ScheduleType.WEEKLY_FREQUENCY, { scheduleType = ScheduleType.WEEKLY_FREQUENCY })
-            }
-
-            if (scheduleType == ScheduleType.SELECTED_WEEKDAYS) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DayOfWeek.entries.forEach { dow ->
-                        val active = dow in selectedDays
-                        ExecutingPillChip(
-                            label = dow.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                            selected = active,
-                            onClick = { if (active && selectedDays.size > 1) selectedDays.remove(dow) else if (!active) selectedDays.add(dow) }
-                        )
-                    }
-                }
-            }
-
-            if (goals.isNotEmpty()) {
-                Text("LINK TO GOAL", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExecutingPillChip("None", linkedGoalId == null, { linkedGoalId = null })
-                    goals.forEach { g ->
-                        ExecutingPillChip(g.goal.title, linkedGoalId == g.goal.id, { linkedGoalId = g.goal.id })
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-            Button(
-                onClick = {
-                    if (name.isNotBlank()) {
-                        var mask = 0
-                        DayOfWeek.entries.forEachIndexed { idx, dow ->
-                            if (dow in selectedDays) mask = mask or (1 shl idx)
-                        }
-                        val target = targetStr.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                        onSave(
-                            (initial ?: HabitEntity(name = name.trim(), startDateIso = LocalDate.now().toString())).copy(
-                                name = name.trim(),
-                                description = description.trim(),
-                                category = category,
-                                type = type,
-                                targetValue = target,
-                                unit = unit.trim(),
-                                scheduleType = scheduleType,
-                                scheduleDaysMask = if (mask == 0) 0b1111111 else mask,
-                                linkedGoalId = linkedGoalId
-                            )
-                        )
-                    }
-                },
-                enabled = name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-            ) {
-                Text(if (initial == null) "Create Task" else "Save Changes")
-            }
-            Spacer(modifier = Modifier.height(18.dp))
-        }
     }
 }
 

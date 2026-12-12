@@ -22,6 +22,8 @@ import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.JournalStyle
+import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.ScheduleType
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -49,12 +51,32 @@ class ExecutingRepository(private val db: ExecutingDatabase) {
     fun observeAllLogs(): Flow<List<HabitLogEntity>> = habitLogDao.observeAllLogs()
 
     suspend fun saveHabit(habit: HabitEntity): Long {
-        return if (habit.id == 0L) {
+        val normalizedReminder = habit.copy(
+            reminderEnabled = habit.reminderMode != ReminderMode.NONE && habit.startTimeMinutes != null,
+            reminderTimeMinutes = if (habit.reminderMode != ReminderMode.NONE) habit.startTimeMinutes else null,
+            durationMinutes = habit.durationMinutes.coerceIn(5, 720)
+        )
+        return if (normalizedReminder.id == 0L) {
             val nextOrder = habitDao.getActiveHabits().size
-            habitDao.insert(habit.copy(sortOrder = nextOrder))
+            habitDao.insert(normalizedReminder.copy(sortOrder = nextOrder))
         } else {
-            habitDao.update(habit)
-            habit.id
+            habitDao.update(normalizedReminder)
+            normalizedReminder.id
+        }
+    }
+
+    suspend fun toggleHabitTopThree(habit: HabitEntity) {
+        habitDao.update(habit.copy(isTopThree = !habit.isTopThree))
+    }
+
+    suspend fun rolloverOnceTasks(taskIds: List<Long>, targetDateIso: String) {
+        db.withTransaction {
+            taskIds.forEach { id ->
+                val h = habitDao.getHabit(id) ?: return@forEach
+                if (h.scheduleType == ScheduleType.ONCE) {
+                    habitDao.update(h.copy(startDateIso = targetDateIso))
+                }
+            }
         }
     }
 
@@ -432,21 +454,24 @@ class ExecutingRepository(private val db: ExecutingDatabase) {
                     }
                 }
 
-            val existingBlocks = plannerDao.getBlocksForDate(targetDateIso)
-                .map { blockDedupKey(it.title, it.startMinutes) }
+            val existingTimedKeys = habitDao.getActiveHabits()
+                .filter { it.startTimeMinutes != null && HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
+                .map { blockDedupKey(it.name, it.startTimeMinutes!!) }
                 .toMutableSet()
             template.timeBlocks
                 .filter { it.title in selectedBlockTitles }
                 .forEach { b ->
                     val key = blockDedupKey(b.title, b.startMinutes)
-                    if (existingBlocks.add(key)) {
-                        plannerDao.insert(
-                            PlannerBlockEntity(
-                                title = b.title,
+                    if (existingTimedKeys.add(key)) {
+                        habitDao.insert(
+                            HabitEntity(
+                                name = b.title,
                                 category = b.category,
-                                dateIso = targetDateIso,
-                                startMinutes = b.startMinutes,
-                                endMinutes = b.endMinutes
+                                scheduleType = ScheduleType.ONCE,
+                                startDateIso = targetDateIso,
+                                startTimeMinutes = b.startMinutes,
+                                durationMinutes = (b.endMinutes - b.startMinutes).coerceAtLeast(15),
+                                sortOrder = order++
                             )
                         )
                         importedCount++
@@ -473,20 +498,25 @@ class ExecutingRepository(private val db: ExecutingDatabase) {
         targetDateIso: String
     ): Int {
         return db.withTransaction {
-            val existingBlocks = plannerDao.getBlocksForDate(targetDateIso)
-                .map { blockDedupKey(it.title, it.startMinutes) }
+            val activeHabits = habitDao.getActiveHabits()
+            var order = activeHabits.size
+            val existingTimedKeys = activeHabits
+                .filter { it.startTimeMinutes != null && HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
+                .map { blockDedupKey(it.name, it.startTimeMinutes!!) }
                 .toMutableSet()
             var addedCount = 0
             template.timeBlocks.forEach { b ->
                 val key = blockDedupKey(b.title, b.startMinutes)
-                if (existingBlocks.add(key)) {
-                    plannerDao.insert(
-                        PlannerBlockEntity(
-                            title = b.title,
+                if (existingTimedKeys.add(key)) {
+                    habitDao.insert(
+                        HabitEntity(
+                            name = b.title,
                             category = b.category,
-                            dateIso = targetDateIso,
-                            startMinutes = b.startMinutes,
-                            endMinutes = b.endMinutes
+                            scheduleType = ScheduleType.ONCE,
+                            startDateIso = targetDateIso,
+                            startTimeMinutes = b.startMinutes,
+                            durationMinutes = (b.endMinutes - b.startMinutes).coerceAtLeast(15),
+                            sortOrder = order++
                         )
                     )
                     addedCount++

@@ -24,6 +24,8 @@ import com.evorez.executing.data.preferences.PreferencesRepository
 import com.evorez.executing.data.repository.ExecutingRepository
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.ScheduleType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,20 +37,24 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
- * Schedules habit, planner, debrief, morning planning, and weekly review notifications
- * using non-exact AlarmManager windows + WorkManager daily sync without requesting
- * intrusive exact-alarm privileges. Respects quiet hours & notification privacy.
+ * Schedules unified task notifications & full-screen alarms, plus morning planning,
+ * daily debrief, and weekly review prompts. Respects Quiet Hours, notification privacy,
+ * exact alarm & full-screen intent capabilities, and reschedules after reboot/timezone/package upgrade.
  */
 object ReminderScheduler {
     private const val WORK_SYNC_NAME = "executing_daily_reminder_sync"
+    private const val PREFS_SCHEDULED = "executing_scheduled_alarms"
+    private const val KEY_ACTIVE_CODES = "active_request_codes"
 
     const val EXTRA_TYPE = "extra_reminder_type"
     const val EXTRA_ENTITY_ID = "extra_entity_id"
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_BODY = "extra_body"
+    const val EXTRA_TIME_LABEL = "extra_time_label"
+    const val EXTRA_DATE_ISO = "extra_date_iso"
 
     const val TYPE_HABIT = "habit"
-    const val TYPE_PLANNER = "planner"
+    const val TYPE_ALARM = "alarm"
     const val TYPE_DEBRIEF = "debrief"
     const val TYPE_MORNING = "morning"
     const val TYPE_WEEKLY = "weekly"
@@ -59,54 +65,91 @@ object ReminderScheduler {
         val db = ExecutingDatabase.getInstance(context)
 
         runCatching { cancelAllScheduledAlarms(context) }
-        if (!prefs.notificationsEnabled || !NotificationChannels.hasNotificationPermission(context)) {
+        if (!prefs.notificationsEnabled) {
             runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK_SYNC_NAME) }
             return
         }
 
+        val hasNotifPerm = NotificationChannels.hasNotificationPermission(context)
         val now = LocalDateTime.now()
+        val today = now.toLocalDate()
+        val scheduledCodes = mutableSetOf<Int>()
 
-        if (prefs.habitRemindersEnabled) {
-            runCatching {
-                db.habitDao().getHabitsWithReminders().forEach { habit ->
-                    val mins = habit.reminderTimeMinutes ?: return@forEach
-                    scheduleNextDaily(
-                        context = context,
-                        requestCode = (100_000 + habit.id).toInt(),
-                        timeMinutes = mins,
-                        type = TYPE_HABIT,
-                        entityId = habit.id,
-                        title = habit.name,
-                        body = "Scheduled for today — stay consistent.",
-                        now = now
-                    )
+        runCatching {
+            val allLogsByHabit = db.habitLogDao().getAllLogs().groupBy { it.habitId }
+            db.habitDao().getHabitsWithReminders().forEach { habit ->
+                val mode = when {
+                    habit.reminderMode != ReminderMode.NONE -> habit.reminderMode
+                    habit.reminderEnabled -> ReminderMode.NOTIFICATION
+                    else -> ReminderMode.NONE
                 }
-            }
-        }
+                if (mode == ReminderMode.NONE) return@forEach
 
-        if (prefs.plannerRemindersEnabled) {
-            runCatching {
-                val todayIso = LocalDate.now().toString()
-                db.plannerBlockDao().getUpcomingReminderBlocks(todayIso).forEach { block ->
-                    val triggerMin = (block.startMinutes - block.reminderOffsetMinutes).coerceIn(0, 1439)
-                    val blockDate = runCatching { LocalDate.parse(block.dateIso) }.getOrNull() ?: return@forEach
-                    val triggerDt = LocalDateTime.of(blockDate, LocalTime.of(triggerMin / 60, triggerMin % 60))
-                    if (triggerDt.isAfter(now)) {
-                        scheduleAt(
+                val enabledForType = if (habit.scheduleType == ScheduleType.ONCE) {
+                    prefs.plannerRemindersEnabled
+                } else {
+                    prefs.habitRemindersEnabled
+                }
+                if (!enabledForType) return@forEach
+
+                if (mode == ReminderMode.NOTIFICATION && !hasNotifPerm) return@forEach
+
+                val mins = (habit.startTimeMinutes ?: habit.reminderTimeMinutes)?.coerceIn(0, 1439) ?: return@forEach
+                val triggerTime = LocalTime.of(mins / 60, mins % 60)
+                val habitLogs = allLogsByHabit[habit.id].orEmpty().associateBy { it.dateIso }
+
+                var nextTrigger: LocalDateTime? = null
+                var nextDate: LocalDate? = null
+                val maxDays = if (habit.scheduleType == ScheduleType.ONCE) 365 else 60
+                for (offset in 0..maxDays) {
+                    val candidateDate = today.plusDays(offset.toLong())
+                    if (!HabitScheduleEngine.isScheduledOn(habit, candidateDate)) continue
+                    val candidateDt = LocalDateTime.of(candidateDate, triggerTime)
+                    if (!candidateDt.isAfter(now)) continue
+
+                    val log = habitLogs[candidateDate.toString()]
+                    val state = HabitScheduleEngine.resolveDayState(habit, candidateDate, log, today)
+                    if (state == HabitDayState.COMPLETED || state == HabitDayState.INTENTIONALLY_SKIPPED) {
+                        continue
+                    }
+
+                    nextTrigger = candidateDt
+                    nextDate = candidateDate
+                    break
+                }
+
+                if (nextTrigger != null && nextDate != null) {
+                    val triggerMs = nextTrigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    val code = (100_000 + habit.id).toInt()
+                    val timeLabel = "%02d:%02d".format(mins / 60, mins % 60)
+                    if (mode == ReminderMode.ALARM) {
+                        scheduleAlarmClock(
                             context = context,
-                            requestCode = (200_000 + block.id).toInt(),
-                            triggerAtMillis = triggerDt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                            type = TYPE_PLANNER,
-                            entityId = block.id,
-                            title = block.title,
-                            body = "Time block starts in ${block.reminderOffsetMinutes} min."
+                            requestCode = code,
+                            triggerAtMillis = triggerMs,
+                            habitId = habit.id,
+                            title = habit.name,
+                            timeLabel = timeLabel,
+                            dateIso = nextDate.toString()
+                        )
+                    } else {
+                        scheduleNotificationAt(
+                            context = context,
+                            requestCode = code,
+                            triggerAtMillis = triggerMs,
+                            type = TYPE_HABIT,
+                            entityId = habit.id,
+                            title = habit.name,
+                            body = "Scheduled at $timeLabel — time to execute.",
+                            dateIso = nextDate.toString()
                         )
                     }
+                    scheduledCodes += code
                 }
             }
         }
 
-        if (prefs.dailyDebriefReminderEnabled) {
+        if (hasNotifPerm && prefs.dailyDebriefReminderEnabled) {
             runCatching {
                 scheduleNextDaily(
                     context = context,
@@ -118,10 +161,11 @@ object ReminderScheduler {
                     body = "Take 2 minutes to capture what went well today.",
                     now = now
                 )
+                scheduledCodes += 300_001
             }
         }
 
-        if (prefs.morningPlanningReminderEnabled) {
+        if (hasNotifPerm && prefs.morningPlanningReminderEnabled) {
             runCatching {
                 scheduleNextDaily(
                     context = context,
@@ -133,10 +177,11 @@ object ReminderScheduler {
                     body = "A fresh page. Set your priorities for today.",
                     now = now
                 )
+                scheduledCodes += 300_002
             }
         }
 
-        if (prefs.weeklyReviewReminderEnabled) {
+        if (hasNotifPerm && prefs.weeklyReviewReminderEnabled) {
             runCatching {
                 scheduleNextWeekly(
                     context = context,
@@ -145,8 +190,11 @@ object ReminderScheduler {
                     timeMinutes = prefs.weeklyReviewTimeMinutes,
                     now = now
                 )
+                scheduledCodes += 300_003
             }
         }
+
+        saveScheduledCodes(context, scheduledCodes)
 
         runCatching {
             val syncRequest = PeriodicWorkRequestBuilder<ReminderSyncWorker>(12, TimeUnit.HOURS).build()
@@ -171,14 +219,15 @@ object ReminderScheduler {
         val safeMin = timeMinutes.coerceIn(0, 1439)
         var target = LocalDateTime.of(now.toLocalDate(), LocalTime.of(safeMin / 60, safeMin % 60))
         if (!target.isAfter(now)) target = target.plusDays(1)
-        scheduleAt(
+        scheduleNotificationAt(
             context = context,
             requestCode = requestCode,
             triggerAtMillis = target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
             type = type,
             entityId = entityId,
             title = title,
-            body = body
+            body = body,
+            dateIso = target.toLocalDate().toString()
         )
     }
 
@@ -194,14 +243,15 @@ object ReminderScheduler {
         while (target.dayOfWeek.value != dayOfWeekValue || !target.isAfter(now)) {
             target = target.plusDays(1)
         }
-        scheduleAt(
+        scheduleNotificationAt(
             context = context,
             requestCode = requestCode,
             triggerAtMillis = target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
             type = TYPE_WEEKLY,
             entityId = -1L,
             title = "Weekly Execution Review",
-            body = "Review this week's consistency and set next week's priorities."
+            body = "Review this week's consistency and set next week's priorities.",
+            dateIso = target.toLocalDate().toString()
         )
     }
 
@@ -215,24 +265,103 @@ object ReminderScheduler {
         delayMinutes: Long = 15
     ) {
         val triggerMs = System.currentTimeMillis() + Duration.ofMinutes(delayMinutes).toMillis()
-        scheduleAt(context, requestCode, triggerMs, type, entityId, title, body)
+        scheduleNotificationAt(
+            context = context,
+            requestCode = requestCode,
+            triggerAtMillis = triggerMs,
+            type = type,
+            entityId = entityId,
+            title = title,
+            body = body,
+            dateIso = LocalDate.now().toString()
+        )
     }
 
-    private fun scheduleAt(
+    fun scheduleAlarmSnooze(
+        context: Context,
+        habitId: Long,
+        title: String,
+        timeLabel: String,
+        dateIso: String,
+        delayMinutes: Long = 10
+    ) {
+        val triggerMs = System.currentTimeMillis() + Duration.ofMinutes(delayMinutes).toMillis()
+        val code = (700_000 + habitId.coerceAtLeast(1L)).toInt()
+        scheduleAlarmClock(
+            context = context,
+            requestCode = code,
+            triggerAtMillis = triggerMs,
+            habitId = habitId,
+            title = title,
+            timeLabel = timeLabel,
+            dateIso = dateIso
+        )
+    }
+
+    private fun scheduleAlarmClock(
+        context: Context,
+        requestCode: Int,
+        triggerAtMillis: Long,
+        habitId: Long,
+        title: String,
+        timeLabel: String,
+        dateIso: String
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val receiverIntent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(EXTRA_TYPE, TYPE_ALARM)
+            putExtra(EXTRA_ENTITY_ID, habitId)
+            putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_TIME_LABEL, timeLabel)
+            putExtra(EXTRA_DATE_ISO, dateIso)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            receiverIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val showIntent = Intent(context, AlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
+            putExtra(AlarmRingingService.EXTRA_TITLE, title)
+            putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
+            putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
+        }
+        val showPi = PendingIntent.getActivity(
+            context,
+            requestCode + 10_000_000,
+            showIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        runCatching {
+            if (NotificationChannels.canScheduleExactAlarms(context)) {
+                alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAtMillis, showPi), pi)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }
+        }
+    }
+
+    private fun scheduleNotificationAt(
         context: Context,
         requestCode: Int,
         triggerAtMillis: Long,
         type: String,
         entityId: Long,
         title: String,
-        body: String
+        body: String,
+        dateIso: String
     ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, ReminderReceiver::class.java).apply {
             putExtra(EXTRA_TYPE, type)
             putExtra(EXTRA_ENTITY_ID, entityId)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_BODY, body)
+            putExtra(EXTRA_DATE_ISO, dateIso)
         }
         val pi = PendingIntent.getBroadcast(
             context,
@@ -240,15 +369,22 @@ object ReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        // Use standard battery-friendly setAndAllowWhileIdle without demanding exact-alarm privileges
         runCatching {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            if (NotificationChannels.canScheduleExactAlarms(context)) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }
         }
     }
 
     private fun cancelAllScheduledAlarms(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        listOf(300_001, 300_002, 300_003).forEach { code ->
+        val prefs = context.getSharedPreferences(PREFS_SCHEDULED, Context.MODE_PRIVATE)
+        val storedCodes = prefs.getStringSet(KEY_ACTIVE_CODES, emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            .orEmpty()
+        (storedCodes + listOf(300_001, 300_002, 300_003)).distinct().forEach { code ->
             runCatching {
                 val pi = PendingIntent.getBroadcast(
                     context,
@@ -259,6 +395,13 @@ object ReminderScheduler {
                 if (pi != null) alarmManager.cancel(pi)
             }
         }
+    }
+
+    private fun saveScheduledCodes(context: Context, codes: Set<Int>) {
+        context.getSharedPreferences(PREFS_SCHEDULED, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_ACTIVE_CODES, codes.map { it.toString() }.toSet())
+            .apply()
     }
 
     fun isInsideQuietHours(settings: AppSettings, nowMinutes: Int = LocalTime.now().let { it.hour * 60 + it.minute }): Boolean {
@@ -289,15 +432,49 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val settings = PreferencesRepository(context).getSnapshot()
-                if (!settings.notificationsEnabled || !NotificationChannels.hasNotificationPermission(context)) return@launch
-                if (ReminderScheduler.isInsideQuietHours(settings)) return@launch
+                if (!settings.notificationsEnabled) return@launch
 
                 val type = intent.getStringExtra(ReminderScheduler.EXTRA_TYPE) ?: return@launch
                 val entityId = intent.getLongExtra(ReminderScheduler.EXTRA_ENTITY_ID, -1L)
                 val rawTitle = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE) ?: "EXECUTING"
                 val rawBody = intent.getStringExtra(ReminderScheduler.EXTRA_BODY) ?: "Time to execute."
+                val timeLabel = intent.getStringExtra(ReminderScheduler.EXTRA_TIME_LABEL).orEmpty()
+                val dateIso = intent.getStringExtra(ReminderScheduler.EXTRA_DATE_ISO) ?: LocalDate.now().toString()
 
-                // Skip habit reminder if already completed or unscheduled today
+                if (type == ReminderScheduler.TYPE_ALARM) {
+                    if (entityId > 0) {
+                        val db = ExecutingDatabase.getInstance(context)
+                        val habit = db.habitDao().getHabit(entityId)
+                        if (habit == null || habit.isArchived) {
+                            ReminderScheduler.rescheduleAll(context)
+                            return@launch
+                        }
+                        val targetDate = runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now())
+                        val log = db.habitLogDao().getLog(entityId, targetDate.toString())
+                        val state = HabitScheduleEngine.resolveDayState(habit, targetDate, log, LocalDate.now())
+                        if (state == HabitDayState.COMPLETED || state == HabitDayState.INTENTIONALLY_SKIPPED) {
+                            ReminderScheduler.rescheduleAll(context)
+                            return@launch
+                        }
+                    }
+
+                    val serviceIntent = AlarmRingingService.startAlarmIntent(
+                        context = context,
+                        habitId = entityId,
+                        title = rawTitle,
+                        timeLabel = timeLabel,
+                        dateIso = dateIso
+                    )
+                    runCatching {
+                        ContextCompat.startForegroundService(context, serviceIntent)
+                    }
+                    ReminderScheduler.rescheduleAll(context)
+                    return@launch
+                }
+
+                if (!NotificationChannels.hasNotificationPermission(context)) return@launch
+                if (ReminderScheduler.isInsideQuietHours(settings)) return@launch
+
                 if (type == ReminderScheduler.TYPE_HABIT && entityId > 0) {
                     val db = ExecutingDatabase.getInstance(context)
                     val habit = db.habitDao().getHabit(entityId) ?: return@launch
@@ -312,7 +489,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val channelId = when (type) {
                     ReminderScheduler.TYPE_HABIT -> NotificationChannels.HABITS_CHANNEL_ID
-                    ReminderScheduler.TYPE_PLANNER, ReminderScheduler.TYPE_MORNING -> NotificationChannels.PLANNER_CHANNEL_ID
+                    ReminderScheduler.TYPE_MORNING -> NotificationChannels.PLANNER_CHANNEL_ID
                     else -> NotificationChannels.REVIEWS_CHANNEL_ID
                 }
 

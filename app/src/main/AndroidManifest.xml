@@ -5,6 +5,11 @@
     <!-- Requested only when user explicitly enables reminders or focus notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Exact and full-screen task alarms -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- Reschedule user-configured reminders after device reboot or time/timezone updates -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -49,6 +54,25 @@
                 android:value="User-initiated distraction-free focus countdown and stopwatch timer" />
         </service>
 
+        <!-- Full-screen Task Alarm Service & Activity -->
+        <service
+            android:name=".platform.notifications.AlarmRingingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-scheduled task alarm ringing with snooze, stop, and mark-done controls" />
+        </service>
+
+        <activity
+            android:name=".platform.notifications.AlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.Executing"
+            android:turnScreenOn="true" />
+
         <!-- Reminder & Notification Receivers (non-exported internal or system broadcast filtered) -->
         <receiver
             android:name=".platform.notifications.ReminderReceiver"
@@ -63,8 +87,11 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
