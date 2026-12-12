@@ -235,6 +235,7 @@ class ExecutionScoreAndAnalyticsTest {
             tasksForDate = emptyList(),
             journalEntriesForDate = emptyList(),
             trackerLogsForDate = emptyList(),
+            weights = ExecutionScoreWeights(50, 30, 20),
             today = today
         )
         assertEquals(summary.ratePercent, score.habitScore)
