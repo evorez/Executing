@@ -45,9 +45,12 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
+      # `continue-on-error` keeps the APK publishable, but the step's own conclusion must still
+      # tell the truth about lint. Masking it with `|| true` reported success for a lint run
+      # nobody had looked at.
       - name: Android Lint (report only, never blocks the APK)
         continue-on-error: true
-        run: ./gradlew --no-daemon lintDebug || true
+        run: ./gradlew --no-daemon lintDebug
 
       - name: Surface build and test failures as annotations
         if: always()
