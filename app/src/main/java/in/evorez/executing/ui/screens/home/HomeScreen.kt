@@ -5,8 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,6 +55,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +86,7 @@ import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.executingTopSafePadding
@@ -346,28 +350,45 @@ fun HomeScreen(
                 }
             }
 
-            // 4. Weekly Focus Card
+            // 4. Weekly Focus (clean borderless callout)
             item(key = "weekly_focus") {
-                ExecutingCard(onClick = onOpenWeeklyReview) {
-                    Text("WEEKLY FOCUS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(ExecutingRadii.sm))
+                        .clickable(onClick = onOpenWeeklyReview)
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(12.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(colors.accent)
+                        )
+                        Text("WEEKLY FOCUS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text("Review →", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
                     Text(
                         text = weeklyFocusText ?: "Set one line to steer the week.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textPrimary
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Open weekly review",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.accent
-                    )
+                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 12.dp))
                 }
             }
 
-            // 5. Top 3 Card
-            item(key = "top_3") {
-                ExecutingCard {
+            // 5. Top 3 & Next Up (clean borderless hierarchy)
+            item(key = "top_3_and_next_up") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -393,7 +414,6 @@ fun HomeScreen(
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                     if (topThreeTasks.isEmpty()) {
                         Text(
                             text = "Name the three tasks that would make today count.",
@@ -432,30 +452,36 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
-            }
 
-            // 6. Next Up Card
-            item(key = "next_up") {
-                ExecutingCard(onClick = onOpenPlanner) {
-                    Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    if (nextBlock != null) {
-                        Text(
-                            text = "${nextBlock.title} · %02d:%02d – %02d:%02d".format(
-                                nextBlock.startMinutes / 60, nextBlock.startMinutes % 60,
-                                nextBlock.endMinutes / 60, nextBlock.endMinutes % 60
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.textPrimary
-                        )
-                    } else {
-                        Text(
-                            text = "No time blocks left today. Open Plan to schedule focus.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
+                    ExecutingHairlineDivider()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(ExecutingRadii.sm))
+                            .clickable(onClick = onOpenPlanner)
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Spacer(modifier = Modifier.height(3.dp))
+                        if (nextBlock != null) {
+                            Text(
+                                text = "${nextBlock.title} · %02d:%02d – %02d:%02d".format(
+                                    nextBlock.startMinutes / 60, nextBlock.startMinutes % 60,
+                                    nextBlock.endMinutes / 60, nextBlock.endMinutes % 60
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary
+                            )
+                        } else {
+                            Text(
+                                text = "No time blocks left today. Open Plan to schedule focus.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
                     }
+                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
@@ -607,12 +633,12 @@ fun HomeScreen(
                 }
             }
 
-            // 8. Mood Today (5 Emoji Pills matching Image 2)
+            // 8. Mood Today (clean borderless section)
             item(key = "mood_today") {
-                ExecutingCard {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                     Text("Mood today", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                     Text("Tap one to log today's mood.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     val moods = listOf(5 to "😄", 4 to "🙂", 3 to "😐", 2 to "🙁", 1 to "😞")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -623,9 +649,9 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .height(46.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) colors.accentSoft else colors.surfaceElevated)
+                                    .background(if (selected) colors.accentSoft else colors.surfaceRecessed)
                                     .border(
                                         width = if (selected) ExecutingBorders.focused else ExecutingBorders.hairline,
                                         color = if (selected) colors.accent else colors.borderSubtle,
@@ -641,15 +667,22 @@ fun HomeScreen(
                             }
                         }
                     }
+                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 14.dp))
                 }
             }
 
-            // 9. Quote Card
+            // 9. Quote (clean borderless editorial quote)
             item(key = "quote") {
-                ExecutingCard(onClick = {
-                    haptics.buttonPress()
-                    showQuoteDialog = true
-                }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(ExecutingRadii.sm))
+                        .clickable {
+                            haptics.buttonPress()
+                            showQuoteDialog = true
+                        }
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                ) {
                     Text("QUOTE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     val lines = settings.userMantra.trim().lines()
@@ -681,18 +714,22 @@ fun HomeScreen(
                         },
                         style = MaterialTheme.typography.titleMedium
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Tap to edit your quote",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )
+                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 14.dp))
                 }
             }
 
-            // 10. Quick Actions Row
+            // 10. Quick Actions Row (clean borderless icon actions)
             item(key = "quick_actions") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             modifier = Modifier
@@ -705,74 +742,162 @@ fun HomeScreen(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         QuickActionSquare("Add task", Icons.Outlined.Add, onOpenHabitCreator, Modifier.weight(1f))
                         QuickActionSquare("Insights", Icons.Outlined.Analytics, onOpenStats, Modifier.weight(1f))
                         QuickActionSquare("Plan day", Icons.Outlined.CalendarMonth, onOpenPlanner, Modifier.weight(1f))
                         QuickActionSquare("Debrief", Icons.Outlined.DarkMode, onOpenDebrief, Modifier.weight(1f))
                     }
+                    ExecutingHairlineDivider()
                 }
             }
 
-            // 11. 3-Stat Row (Streak, This Month %, Goals)
+            // 11. 3-Stat Row (clean 3-column metric strip separated by vertical hairlines)
             item(key = "three_stats") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MiniStatTile(Icons.Outlined.LocalFireDepartment, "$bestStreak", "Day Streak", onOpenStats, Modifier.weight(1f))
-                    MiniStatTile(Icons.Outlined.EventAvailable, "$monthRate%", "This Month %", onOpenStats, Modifier.weight(1f))
-                    MiniStatTile(Icons.Outlined.TrackChanges, "${goals.size}", "Goals", onOpenGoals, Modifier.weight(1f))
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MiniStatTile(Icons.Outlined.LocalFireDepartment, "$bestStreak", "Day Streak", onOpenStats, Modifier.weight(1f))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(42.dp).background(colors.borderSubtle))
+                        MiniStatTile(Icons.Outlined.EventAvailable, "$monthRate%", "This Month %", onOpenStats, Modifier.weight(1f))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(42.dp).background(colors.borderSubtle))
+                        MiniStatTile(Icons.Outlined.TrackChanges, "${goals.size}", "Goals", onOpenGoals, Modifier.weight(1f))
+                    }
+                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 8.dp))
                 }
             }
 
-            // 12. 12-Week Heatmap Card
+            // 12. 12-Week Heatmap Card (full-width responsive cells, weekday labels, legend, tap-to-inspect)
             item(key = "heatmap_12w") {
-                ExecutingCard(onClick = onOpenStats) {
-                    Text("12-WEEK HEATMAP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    val cols = (heatmap12Weeks.size + 6) / 7
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(78.dp)
+                var inspectedIdx by remember { mutableStateOf<Int?>(null) }
+                ExecutingCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val cell = 9.dp.toPx()
-                        val gap = 3.dp.toPx()
-                        val totalW = cols * (cell + gap) - gap
-                        val startX = ((size.width - totalW) / 2f).coerceAtLeast(0f)
-                        heatmap12Weeks.forEachIndexed { idx, c ->
-                            val col = idx / 7
-                            val row = idx % 7
-                            val fill = when {
-                                c.scheduledCount == 0 || c.intensity <= 0f -> colors.surfaceMuted
-                                c.intensity < 0.4f -> colors.accent.copy(alpha = 0.34f)
-                                c.intensity < 0.75f -> colors.accent.copy(alpha = 0.68f)
-                                else -> colors.accent
+                        Text("12-WEEK HEATMAP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(
+                            text = "Full Insights →",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent,
+                            modifier = Modifier.clickable(onClick = onOpenStats)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val cols = ((heatmap12Weeks.size + 6) / 7).coerceAtLeast(1)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(end = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            listOf("M", "", "W", "", "F", "", "S").forEach { lbl ->
+                                Text(
+                                    text = lbl,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary,
+                                    modifier = Modifier.height(12.dp)
+                                )
                             }
-                            drawRoundRect(
-                                color = fill,
-                                topLeft = Offset(startX + col * (cell + gap), row * (cell + gap)),
-                                size = Size(cell, cell),
-                                cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
-                            )
+                        }
+                        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+                            val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 3.dp.toPx() }
+                            val availPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
+                            val cellPx = ((availPx - gapPx * (cols - 1)) / cols).coerceAtLeast(6f)
+                            val canvasHeightDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                (cellPx * 7 + gapPx * 6).toDp()
+                            }
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(canvasHeightDp)
+                                    .pointerInput(heatmap12Weeks) {
+                                        detectTapGestures { offset ->
+                                            val step = cellPx + gapPx
+                                            val col = (offset.x / step).toInt().coerceIn(0, cols - 1)
+                                            val row = (offset.y / step).toInt().coerceIn(0, 6)
+                                            val idx = col * 7 + row
+                                            if (idx in heatmap12Weeks.indices) {
+                                                haptics.calendarSelect()
+                                                inspectedIdx = if (inspectedIdx == idx) null else idx
+                                            }
+                                        }
+                                    }
+                            ) {
+                                heatmap12Weeks.forEachIndexed { idx, c ->
+                                    val col = idx / 7
+                                    val row = idx % 7
+                                    val fill = when {
+                                        c.scheduledCount == 0 -> colors.surfaceRecessed
+                                        c.intensity <= 0f -> colors.dangerSoft
+                                        c.intensity < 0.4f -> colors.accent.copy(alpha = 0.35f)
+                                        c.intensity < 0.75f -> colors.accent.copy(alpha = 0.68f)
+                                        else -> colors.accent
+                                    }
+                                    val topLeft = Offset(col * (cellPx + gapPx), row * (cellPx + gapPx))
+                                    drawRoundRect(
+                                        color = fill,
+                                        topLeft = topLeft,
+                                        size = Size(cellPx, cellPx),
+                                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                    )
+                                    if (inspectedIdx == idx) {
+                                        drawRoundRect(
+                                            color = colors.textPrimary,
+                                            topLeft = topLeft,
+                                            size = Size(cellPx, cellPx),
+                                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                                            style = Stroke(width = 1.5.dp.toPx())
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    val fmt = remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy") }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    val fmt = remember { DateTimeFormatter.ofPattern("d MMM") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(today.minusDays(83).format(fmt), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Rest", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors.surfaceRecessed))
+                            Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors.dangerSoft))
+                            Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors.accent.copy(alpha = 0.4f)))
+                            Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors.accent))
+                            Text("100%", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        }
                         Text(today.format(fmt), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    }
+                    inspectedIdx?.let { idx ->
+                        heatmap12Weeks.getOrNull(idx)?.let { c ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            val desc = if (c.scheduledCount == 0) "No tasks scheduled"
+                            else "${c.completedCount}/${c.scheduledCount} done (${(c.intensity * 100).toInt()}%)"
+                            Text(
+                                text = "${c.date.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))} · $desc",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = colors.accent
+                            )
+                        }
                     }
                 }
             }
 
-            // 13. Seven Days Row
+            // 13. Seven Days Row (clean borderless strip)
             item(key = "seven_days") {
-                ExecutingCard {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
                     Text("SEVEN DAYS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -868,14 +993,20 @@ private fun QuickActionSquare(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(ExecutingRadii.md))
-            .background(colors.surface)
-            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.md))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 6.dp),
+            .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(colors.accentSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+        }
         Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, maxLines = 1)
     }
 }
@@ -892,11 +1023,10 @@ private fun MiniStatTile(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(ExecutingRadii.md))
-            .background(colors.surface)
-            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.md))
             .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
         Text(

@@ -5,9 +5,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -70,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -445,7 +448,16 @@ fun HabitsScreen(
                     ExecutingCard(elevated = true, customPadding = PaddingValues(16.dp)) {
                         val periodTitle = remember(gridPeriod, gridAnchorDate, today) {
                             when (gridPeriod) {
-                                UnifiedGridPeriod.DAILY, UnifiedGridPeriod.WEEKLY -> {
+                                UnifiedGridPeriod.DAILY -> {
+                                    val prefix = when (gridAnchorDate) {
+                                        today -> "Today · "
+                                        today.minusDays(1) -> "Yesterday · "
+                                        today.plusDays(1) -> "Tomorrow · "
+                                        else -> ""
+                                    }
+                                    prefix + gridAnchorDate.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))
+                                }
+                                UnifiedGridPeriod.WEEKLY -> {
                                     val start = gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
                                     val end = start.plusDays(6)
                                     val fmt = DateTimeFormatter.ofPattern("MMM d")
@@ -481,12 +493,13 @@ fun HabitsScreen(
                                     onClick = {
                                         haptics.buttonPress()
                                         gridAnchorDate = when (gridPeriod) {
-                                            UnifiedGridPeriod.DAILY, UnifiedGridPeriod.WEEKLY -> gridAnchorDate.minusWeeks(1)
+                                            UnifiedGridPeriod.DAILY -> gridAnchorDate.minusDays(1)
+                                            UnifiedGridPeriod.WEEKLY -> gridAnchorDate.minusWeeks(1)
                                             UnifiedGridPeriod.MONTHLY -> gridAnchorDate.minusMonths(1)
                                             UnifiedGridPeriod.YEARLY -> gridAnchorDate.minusYears(1)
                                         }
                                     },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous period", tint = colors.textPrimary)
                                 }
@@ -494,12 +507,13 @@ fun HabitsScreen(
                                     onClick = {
                                         haptics.buttonPress()
                                         gridAnchorDate = when (gridPeriod) {
-                                            UnifiedGridPeriod.DAILY, UnifiedGridPeriod.WEEKLY -> gridAnchorDate.plusWeeks(1)
+                                            UnifiedGridPeriod.DAILY -> gridAnchorDate.plusDays(1)
+                                            UnifiedGridPeriod.WEEKLY -> gridAnchorDate.plusWeeks(1)
                                             UnifiedGridPeriod.MONTHLY -> gridAnchorDate.plusMonths(1)
                                             UnifiedGridPeriod.YEARLY -> gridAnchorDate.plusYears(1)
                                         }
                                     },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next period", tint = colors.textPrimary)
                                 }
@@ -522,30 +536,364 @@ fun HabitsScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         when (gridPeriod) {
-                            UnifiedGridPeriod.DAILY, UnifiedGridPeriod.MONTHLY -> {
-                                val dates = remember(gridPeriod, gridAnchorDate) {
-                                    if (gridPeriod == UnifiedGridPeriod.DAILY) {
-                                        val start = gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
-                                        (0..6).map { start.plusDays(it.toLong()) }
-                                    } else {
-                                        val ym = YearMonth.from(gridAnchorDate)
-                                        (1..ym.lengthOfMonth()).map { ym.atDay(it) }
+                            UnifiedGridPeriod.DAILY -> {
+                                val anchorIso = gridAnchorDate.toString()
+                                val isFuture = gridAnchorDate.isAfter(today)
+                                val dayHabits = remember(activeHabits, archivedHabits, logsByHabit, gridAnchorDate) {
+                                    val activeSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, gridAnchorDate) }
+                                    val archivedLogged = archivedHabits.filter { h ->
+                                        logsByHabit[h.id].orEmpty().any { it.dateIso == anchorIso }
+                                    }
+                                    activeSched + archivedLogged
+                                }
+                                val dayDone = dayHabits.count { h ->
+                                    val log = logsByHabit[h.id].orEmpty().firstOrNull { it.dateIso == anchorIso }
+                                    HabitScheduleEngine.resolveDayState(h, gridAnchorDate, log, today) == HabitDayState.COMPLETED
+                                }
+                                val daySkipped = dayHabits.count { h ->
+                                    val log = logsByHabit[h.id].orEmpty().firstOrNull { it.dateIso == anchorIso }
+                                    HabitScheduleEngine.resolveDayState(h, gridAnchorDate, log, today) == HabitDayState.INTENTIONALLY_SKIPPED
+                                }
+                                val effectiveSched = (dayHabits.size - daySkipped).coerceAtLeast(0)
+                                val dayPct = if (effectiveSched == 0 || isFuture) null else (dayDone * 100) / effectiveSched
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = if (isFuture) "SCHEDULED FOR DAY" else "DAY EXECUTION",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textTertiary
+                                        )
+                                        Text(
+                                            text = if (dayHabits.isEmpty()) "No tasks scheduled"
+                                            else "$dayDone of $effectiveSched completed${if (daySkipped > 0) " · $daySkipped skipped" else ""}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                    Text(
+                                        text = dayPct?.let { "$it%" } ?: if (isFuture) "${dayHabits.size}" else "—",
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                                        color = colors.accent
+                                    )
+                                }
+                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+
+                                if (dayHabits.isEmpty()) {
+                                    Text(
+                                        text = "No activities scheduled on this date. Use < or > above to browse other days.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        dayHabits.forEach { task ->
+                                            val log = logsByHabit[task.id].orEmpty().firstOrNull { it.dateIso == anchorIso }
+                                            val st = HabitScheduleEngine.resolveDayState(task, gridAnchorDate, log, today)
+                                            val done = st == HabitDayState.COMPLETED
+                                            val partial = st == HabitDayState.PARTIALLY_COMPLETED
+                                            val skipped = st == HabitDayState.INTENTIONALLY_SKIPPED
+                                            val missed = st == HabitDayState.MISSED && !isFuture
+
+                                            val statusSymbol = when {
+                                                done -> "✓"
+                                                partial -> "◐"
+                                                skipped -> "–"
+                                                missed -> "×"
+                                                else -> "○"
+                                            }
+                                            val statusLabel = when {
+                                                done -> "Done"
+                                                partial -> "Partial"
+                                                skipped -> "Skipped"
+                                                missed -> "Missed"
+                                                isFuture -> "Scheduled"
+                                                else -> "Pending"
+                                            }
+                                            val statusColor = when {
+                                                done -> colors.success
+                                                partial -> colors.accent
+                                                skipped -> colors.skipped
+                                                missed -> colors.danger
+                                                else -> colors.textTertiary
+                                            }
+
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(colors.surfaceRecessed)
+                                                    .border(
+                                                        ExecutingBorders.hairline,
+                                                        if (done) colors.accentBorder else colors.borderSubtle,
+                                                        RoundedCornerShape(12.dp)
+                                                    )
+                                                    .clickable { onOpenHabitDetail(task.id) }
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            when {
+                                                                done -> colors.accent
+                                                                partial -> colors.accentSoft
+                                                                missed -> colors.dangerSoft
+                                                                else -> colors.surfaceElevated
+                                                            }
+                                                        )
+                                                        .border(ExecutingBorders.standard, statusColor, CircleShape)
+                                                        .clickable(enabled = !isFuture) {
+                                                            if (task.type == HabitType.NUMERICAL && !done) {
+                                                                haptics.buttonPress()
+                                                                numericDialogDateIso = anchorIso
+                                                                numericDialogHabit = task
+                                                            } else {
+                                                                haptics.habitCheck(!done)
+                                                                onToggleHabitOnDate(task, anchorIso)
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (done) {
+                                                        Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(16.dp))
+                                                    } else {
+                                                        Text(statusSymbol, style = MaterialTheme.typography.labelLarge, color = statusColor)
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = task.name,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = colors.textPrimary,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val meta = buildList {
+                                                        add(statusLabel)
+                                                        if (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) {
+                                                            val recorded = log?.recordedValue ?: 0.0
+                                                            add("${recorded.toInt()}/${task.targetValue.toInt()} ${task.unit}".trim())
+                                                        } else {
+                                                            add(task.category)
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = meta.joinToString(" · "),
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                        color = statusColor
+                                                    )
+                                                }
+                                                if (!isFuture && !done && !skipped) {
+                                                    Text(
+                                                        text = "Skip",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colors.textSecondary,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .clickable {
+                                                                haptics.buttonPress()
+                                                                onSetExplicitState(task, anchorIso, HabitDayState.INTENTIONALLY_SKIPPED)
+                                                            }
+                                                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
+                            }
+
+                            UnifiedGridPeriod.WEEKLY -> {
+                                val weekStart = remember(gridAnchorDate) {
+                                    gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
+                                }
+                                val days = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
+                                val weekRate = remember(activeHabits, allLogs, weekStart, today) {
+                                    AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, weekStart, weekStart.plusDays(6), today)
+                                }
+                                val nameColW = 132.dp
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text("7-DAY MATRIX", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                        Text("Tap any cell to toggle or log", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    }
+                                    Text(
+                                        text = weekRate?.let { "$it%" } ?: "—",
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                                        color = colors.accent
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                GridLegendRow()
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                // Sticky Header Row (Task + 7 weekday columns filling width cleanly)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colors.surfaceRecessed)
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "TASK",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textTertiary,
+                                        modifier = Modifier.width(nameColW).padding(start = 4.dp)
+                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        days.forEach { d ->
+                                            val isToday = d == today
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (isToday) colors.accentSoft else colors.surfaceRecessed)
+                                                    .padding(vertical = 2.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Text(
+                                                    text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (isToday) colors.accent else colors.textTertiary
+                                                )
+                                                Text(
+                                                    text = "${d.dayOfMonth}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFeatureSettings = "tnum",
+                                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    color = if (isToday) colors.accent else colors.textPrimary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                                activeHabits.forEachIndexed { rIdx, task ->
+                                    if (rIdx > 0) Spacer(modifier = Modifier.height(8.dp))
+                                    val logsMap = remember(logsByHabit[task.id]) {
+                                        logsByHabit[task.id].orEmpty().associateBy { it.dateIso }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = task.name,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .width(nameColW)
+                                                .clickable { onOpenHabitDetail(task.id) }
+                                                .padding(end = 8.dp)
+                                        )
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            days.forEach { d ->
+                                                val dIso = d.toString()
+                                                val isFuture = d.isAfter(today)
+                                                val st = HabitScheduleEngine.resolveDayState(task, d, logsMap[dIso], today)
+                                                val bg = when (st) {
+                                                    HabitDayState.COMPLETED -> colors.accent
+                                                    HabitDayState.PARTIALLY_COMPLETED -> colors.accentSoft
+                                                    HabitDayState.MISSED -> colors.dangerSoft
+                                                    HabitDayState.INTENTIONALLY_SKIPPED -> colors.surfaceMuted
+                                                    HabitDayState.PENDING -> colors.surfaceRecessed
+                                                    HabitDayState.NOT_SCHEDULED -> colors.background
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(34.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(bg)
+                                                        .border(
+                                                            width = if (d == today) ExecutingBorders.standard else ExecutingBorders.hairline,
+                                                            color = if (d == today) colors.accentBorder else colors.borderSubtle,
+                                                            shape = RoundedCornerShape(8.dp)
+                                                        )
+                                                        .clickable(enabled = st != HabitDayState.NOT_SCHEDULED && !isFuture) {
+                                                            if (task.type == HabitType.NUMERICAL && st != HabitDayState.COMPLETED) {
+                                                                haptics.buttonPress()
+                                                                numericDialogDateIso = dIso
+                                                                numericDialogHabit = task
+                                                            } else {
+                                                                haptics.habitCheck(st != HabitDayState.COMPLETED)
+                                                                onToggleHabitOnDate(task, dIso)
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    when (st) {
+                                                        HabitDayState.COMPLETED -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(15.dp))
+                                                        HabitDayState.PARTIALLY_COMPLETED -> Text("◐", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                                                        HabitDayState.MISSED -> Text("×", style = MaterialTheme.typography.labelMedium, color = colors.danger)
+                                                        HabitDayState.INTENTIONALLY_SKIPPED -> Text("–", style = MaterialTheme.typography.labelMedium, color = colors.skipped)
+                                                        HabitDayState.PENDING -> Text("○", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                                        HabitDayState.NOT_SCHEDULED -> Text("·", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary.copy(alpha = 0.4f))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            UnifiedGridPeriod.MONTHLY -> {
+                                val ym = remember(gridAnchorDate) { YearMonth.from(gridAnchorDate) }
+                                val dates = remember(ym) { (1..ym.lengthOfMonth()).map { ym.atDay(it) } }
+                                val monthRate = remember(activeHabits, allLogs, ym, today) {
+                                    val s = ym.atDay(1)
+                                    val e = minOf(ym.atEndOfMonth(), today)
+                                    if (s.isAfter(today)) null else AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, s, e, today)
+                                }
                                 val hScroll = rememberScrollState()
-                                val nameColW = 118.dp
+                                val nameColW = 136.dp
                                 val cellSize = 34.dp
 
-                                // Symbolic legend
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("✓ Done", style = MaterialTheme.typography.labelSmall, color = colors.success)
-                                    Text("◐ Part", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                                    Text("– Skip", style = MaterialTheme.typography.labelSmall, color = colors.skipped)
-                                    Text("✕ Miss", style = MaterialTheme.typography.labelSmall, color = colors.danger)
+                                    Column {
+                                        Text("FULL MONTH MATRIX", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                        Text("${ym.lengthOfMonth()} days · Scroll horizontally to edit", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    }
+                                    Text(
+                                        text = monthRate?.let { "$it%" } ?: "—",
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                                        color = colors.accent
+                                    )
                                 }
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                GridLegendRow()
+                                Spacer(modifier = Modifier.height(8.dp))
 
                                 // Sticky header row with synchronized horizontal scroll
                                 Row(
@@ -604,7 +952,7 @@ fun HabitsScreen(
                                             text = task.name,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.textPrimary,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier
                                                 .width(nameColW)
@@ -650,7 +998,7 @@ fun HabitsScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     when (st) {
-                                                        HabitDayState.COMPLETED -> Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
+                                                        HabitDayState.COMPLETED -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(16.dp))
                                                         HabitDayState.PARTIALLY_COMPLETED -> Text("◐", style = MaterialTheme.typography.labelMedium, color = colors.accent)
                                                         HabitDayState.MISSED -> Text("×", style = MaterialTheme.typography.labelMedium, color = colors.danger)
                                                         HabitDayState.INTENTIONALLY_SKIPPED -> Text("–", style = MaterialTheme.typography.labelMedium, color = colors.skipped)
@@ -664,82 +1012,13 @@ fun HabitsScreen(
                                 }
                             }
 
-                            UnifiedGridPeriod.WEEKLY -> {
-                                val weekStart = remember(gridAnchorDate) {
-                                    gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
-                                }
-                                val days = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
-                                val weekRate = remember(activeHabits, allLogs, weekStart, today) {
-                                    AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, weekStart, weekStart.plusDays(6), today) ?: 0
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("WEEKLY EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                    Text(
-                                        text = "$weekRate%",
-                                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
-                                        color = colors.accent
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Canvas(modifier = Modifier.fillMaxWidth().height(92.dp)) {
-                                    val gap = 10.dp.toPx()
-                                    val barW = (size.width - gap * 6) / 7f
-                                    days.forEachIndexed { idx, d ->
-                                        val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-                                        val done = sched.count { h ->
-                                            val l = logsByHabit[h.id]?.firstOrNull { it.dateIso == d.toString() }
-                                            HabitScheduleEngine.resolveDayState(h, d, l, today) == HabitDayState.COMPLETED
-                                        }
-                                        val frac = if (sched.isEmpty()) 0.08f else (done.toFloat() / sched.size).coerceIn(0.08f, 1f)
-                                        val h = size.height * frac
-                                        drawRoundRect(
-                                            color = if (done == 0) colors.surfaceMuted else colors.accent,
-                                            topLeft = Offset(idx * (barW + gap), size.height - h),
-                                            size = Size(barW, h),
-                                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    days.forEach { d ->
-                                        Text(
-                                            text = d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (d == today) colors.accent else colors.textTertiary
-                                        )
-                                    }
-                                }
-                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    activeHabits.forEach { h ->
-                                        val hLogs = logsByHabit[h.id].orEmpty().associateBy { it.dateIso }
-                                        val sched = days.count { HabitScheduleEngine.isScheduledOn(h, it) && !it.isAfter(today) }
-                                        val done = days.count { d ->
-                                            !d.isAfter(today) && HabitScheduleEngine.resolveDayState(h, d, hLogs[d.toString()], today) == HabitDayState.COMPLETED
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(h.name, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                            Text("$done/$sched", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
-                                        }
-                                    }
-                                }
-                            }
-
                             UnifiedGridPeriod.YEARLY -> {
                                 val year = gridAnchorDate.year
                                 val yearStart = LocalDate.of(year, 1, 1)
                                 val yearEnd = minOf(LocalDate.of(year, 12, 31), today)
                                 val yearRate = remember(activeHabits, allLogs, year, today) {
-                                    if (yearStart.isAfter(today)) 0
-                                    else AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, yearStart, yearEnd, today) ?: 0
+                                    if (yearStart.isAfter(today)) null
+                                    else AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, yearStart, yearEnd, today)
                                 }
                                 val monthlyRates = remember(activeHabits, allLogs, year, today) {
                                     (1..12).map { m ->
@@ -750,16 +1029,18 @@ fun HabitsScreen(
                                         ym to rate
                                     }
                                 }
-                                val totalYearCompleted = remember(activeHabits, allLogs, year) {
+                                val totalYearCompleted = remember(allLogs, year) {
                                     val prefix = "$year-"
                                     allLogs.count { it.dateIso.startsWith(prefix) && it.state == HabitDayState.COMPLETED }
                                 }
                                 val yearCells = remember(activeHabits, allLogs, year, today) {
                                     val end = if (year == today.year) today else LocalDate.of(year, 12, 31)
                                     val daysInYear = if (end.isBefore(yearStart)) 0 else java.time.temporal.ChronoUnit.DAYS.between(yearStart, end).toInt()
-                                    if (daysInYear <= 0) emptyList()
+                                    if (daysInYear < 0 || yearStart.isAfter(today)) emptyList()
                                     else AnalyticsCalculator.buildAnnualHeatmap(activeHabits, allLogs, end, daysBack = daysInYear)
                                 }
+                                var inspectedYearCell by remember(year) { mutableStateOf<Int?>(null) }
+                                var inspectedMonthIdx by remember(year) { mutableStateOf<Int?>(null) }
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -771,57 +1052,116 @@ fun HabitsScreen(
                                         Text("$totalYearCompleted check-ins logged", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                     }
                                     Text(
-                                        text = "$yearRate%",
+                                        text = yearRate?.let { "$it%" } ?: "—",
                                         style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                                         color = colors.accent
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
 
-                                // Compact 52-week contribution heatmap (scrollable, zero 365-column table bloat)
+                                // Compact 52-week contribution heatmap (responsive full-width, tap-to-inspect)
                                 if (yearCells.isNotEmpty()) {
-                                    val cols = (yearCells.size + 6) / 7
-                                    val cellPx = 10.dp
-                                    val gapPx = 3.dp
-                                    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                                    val cols = ((yearCells.size + 6) / 7).coerceAtLeast(1)
+                                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                        val gapPx = with(androidx.compose.ui.platform.LocalDensity.current) { 2.5.dp.toPx() }
+                                        val availPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
+                                        val cellPx = ((availPx - gapPx * (cols - 1)) / cols).coerceAtLeast(4f)
+                                        val canvasHeightDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                            (cellPx * 7 + gapPx * 6).toDp()
+                                        }
                                         Canvas(
                                             modifier = Modifier
-                                                .width((cellPx + gapPx) * cols)
-                                                .height((cellPx + gapPx) * 7)
+                                                .fillMaxWidth()
+                                                .height(canvasHeightDp)
+                                                .pointerInput(yearCells) {
+                                                    detectTapGestures { offset ->
+                                                        val cStep = cellPx + gapPx
+                                                        val col = (offset.x / cStep).toInt().coerceIn(0, cols - 1)
+                                                        val row = (offset.y / cStep).toInt().coerceIn(0, 6)
+                                                        val idx = col * 7 + row
+                                                        if (idx in yearCells.indices) {
+                                                            haptics.calendarSelect()
+                                                            inspectedYearCell = if (inspectedYearCell == idx) null else idx
+                                                        }
+                                                    }
+                                                }
                                         ) {
-                                            val c = cellPx.toPx()
-                                            val g = gapPx.toPx()
                                             yearCells.forEachIndexed { idx, cell ->
                                                 val col = idx / 7
                                                 val row = idx % 7
                                                 val fill = when {
-                                                    cell.scheduledCount == 0 || cell.intensity <= 0f -> colors.surfaceMuted
+                                                    cell.scheduledCount == 0 -> colors.surfaceRecessed
+                                                    cell.intensity <= 0f -> colors.dangerSoft
                                                     cell.intensity < 0.4f -> colors.accent.copy(alpha = 0.35f)
                                                     cell.intensity < 0.75f -> colors.accent.copy(alpha = 0.68f)
                                                     else -> colors.accent
                                                 }
                                                 drawRoundRect(
                                                     color = fill,
-                                                    topLeft = Offset(col * (c + g), row * (c + g)),
-                                                    size = Size(c, c),
-                                                    cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                                                    topLeft = Offset(col * (cellPx + gapPx), row * (cellPx + gapPx)),
+                                                    size = Size(cellPx, cellPx),
+                                                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                                                 )
+                                                if (inspectedYearCell == idx) {
+                                                    drawRoundRect(
+                                                        color = colors.textPrimary,
+                                                        topLeft = Offset(col * (cellPx + gapPx), row * (cellPx + gapPx)),
+                                                        size = Size(cellPx, cellPx),
+                                                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                                                    )
+                                                }
                                             }
                                         }
                                     }
+                                    inspectedYearCell?.let { idx ->
+                                        yearCells.getOrNull(idx)?.let { cell ->
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            val desc = if (cell.scheduledCount == 0) "No tasks scheduled"
+                                            else "${cell.completedCount}/${cell.scheduledCount} done (${(cell.intensity * 100).toInt()}%)"
+                                            Text(
+                                                text = "${cell.date.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))} · $desc",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = colors.accent
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Text(
+                                        text = "No elapsed dates in $year yet.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
                                 }
 
                                 Spacer(modifier = Modifier.height(12.dp))
-                                Text("MONTHLY BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text("MONTHLY BREAKDOWN (TAP MONTH TO INSPECT OR OPEN)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(74.dp)
+                                        .pointerInput(monthlyRates) {
+                                            detectTapGestures { offset ->
+                                                val step = size.width / 12f
+                                                val idx = (offset.x / step).toInt().coerceIn(0, 11)
+                                                haptics.calendarSelect()
+                                                inspectedMonthIdx = if (inspectedMonthIdx == idx) null else idx
+                                            }
+                                        }
+                                ) {
                                     val gap = 6.dp.toPx()
                                     val barW = (size.width - gap * 11) / 12f
                                     monthlyRates.forEachIndexed { idx, (_, rate) ->
                                         val frac = ((rate ?: 0) / 100f).coerceIn(0.08f, 1f)
                                         val h = size.height * frac
+                                        val selected = inspectedMonthIdx == idx
                                         drawRoundRect(
-                                            color = if (rate == null || rate == 0) colors.surfaceMuted else colors.accent,
+                                            color = when {
+                                                selected -> colors.textPrimary
+                                                rate == null || rate == 0 -> colors.surfaceMuted
+                                                else -> colors.accent
+                                            },
                                             topLeft = Offset(idx * (barW + gap), size.height - h),
                                             size = Size(barW, h),
                                             cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
@@ -830,11 +1170,44 @@ fun HabitsScreen(
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    monthlyRates.forEach { (ym, _) ->
+                                    monthlyRates.forEachIndexed { idx, (ym, _) ->
                                         Text(
                                             text = ym.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = colors.textTertiary
+                                            color = if (inspectedMonthIdx == idx) colors.accent else colors.textTertiary,
+                                            modifier = Modifier.clickable {
+                                                haptics.calendarSelect()
+                                                inspectedMonthIdx = if (inspectedMonthIdx == idx) null else idx
+                                            }
+                                        )
+                                    }
+                                }
+                                inspectedMonthIdx?.let { idx ->
+                                    val (ym, rate) = monthlyRates[idx]
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(colors.surfaceRecessed)
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${ym.format(DateTimeFormatter.ofPattern("MMMM yyyy"))}: ${rate?.let { "$it%" } ?: "No data"}",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = "Open Month →",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colors.accent,
+                                            modifier = Modifier.clickable {
+                                                haptics.segmentSwitch()
+                                                gridAnchorDate = ym.atDay(1)
+                                                gridPeriod = UnifiedGridPeriod.MONTHLY
+                                            }
                                         )
                                     }
                                 }
@@ -1100,4 +1473,18 @@ fun NumericHabitLogDialog(
             TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) }
         }
     )
+}
+
+@Composable
+private fun GridLegendRow() {
+    val colors = ExecutingTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("✓ Done", style = MaterialTheme.typography.labelSmall, color = colors.success)
+        Text("◐ Part", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+        Text("– Skip", style = MaterialTheme.typography.labelSmall, color = colors.skipped)
+        Text("× Miss", style = MaterialTheme.typography.labelSmall, color = colors.danger)
+    }
 }
