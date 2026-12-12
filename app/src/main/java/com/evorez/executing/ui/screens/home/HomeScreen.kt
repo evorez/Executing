@@ -425,7 +425,7 @@ fun HomeScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             topThreeTasks.forEachIndexed { idx, task ->
-                                val isDone = logsToday[task.id]?.state == HabitDayState.COMPLETED
+                                val isDone = todayLogsMap[task.id]?.state == HabitDayState.COMPLETED
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
