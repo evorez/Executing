@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.executing.app"
+    namespace = "Com.Evorez.executing"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.executing.app"
+        applicationId = "Com.Evorez.executing"
         minSdk = 26
         targetSdk = 34
         versionCode = 20

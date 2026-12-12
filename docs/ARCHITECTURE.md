@@ -4,9 +4,9 @@
 
 | Layer | Package | Owns |
 |-------|---------|------|
-| Data | `com.executing.app.data` | Room entities/DAO, repositories, DataStore settings, backup codec |
-| Domain | `com.executing.app.core` | Pure Kotlin: dates, habit math, score, discipline, report text, JSON |
-| UI | `com.executing.app.ui.*` | Compose screens, components, theme tokens, motion |
+| Data | `Com.Evorez.executing.data` | Room entities/DAO, repositories, DataStore settings, backup codec |
+| Domain | `Com.Evorez.executing.core` | Pure Kotlin: dates, habit math, score, discipline, report text, JSON |
+| UI | `Com.Evorez.executing.ui.*` | Compose screens, components, theme tokens, motion |
 | Platform | `reminders`, `security`, `widget` | Alarm broadcasts, PIN hashing, Glance widget |
 
 ## Rules
