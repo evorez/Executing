@@ -56,4 +56,37 @@ class StreakCalculatorTest {
         assertThat(summary.totalScheduled).isEqualTo(5)
         assertThat(summary.completionRatePercent).isEqualTo(80)
     }
+
+    @Test
+    fun `backdated ticks before startDateIso count toward streak and completion rate`() {
+        val today = LocalDate.parse("2026-12-12")
+        val habit = HabitEntity(id = 2, name = "Read", startDateIso = "2026-12-12")
+        val logs = listOf(
+            HabitLogEntity(habitId = 2, dateIso = "2026-12-10", state = HabitDayState.COMPLETED, recordedValue = 1.0),
+            HabitLogEntity(habitId = 2, dateIso = "2026-12-11", state = HabitDayState.COMPLETED, recordedValue = 1.0),
+            HabitLogEntity(habitId = 2, dateIso = "2026-12-12", state = HabitDayState.COMPLETED, recordedValue = 1.0)
+        )
+        val summary = StreakCalculator.calculate(habit, logs, today)
+        assertThat(summary.currentStreak).isEqualTo(3)
+        assertThat(summary.longestStreak).isEqualTo(3)
+        assertThat(summary.totalCompleted).isEqualTo(3)
+        assertThat(summary.totalScheduled).isEqualTo(3)
+        assertThat(summary.completionRatePercent).isEqualTo(100)
+    }
+
+    @Test
+    fun `gap in backdated ticks before startDateIso breaks streak`() {
+        val today = LocalDate.parse("2026-12-12")
+        val habit = HabitEntity(id = 3, name = "Write", startDateIso = "2026-12-12")
+        val logs = listOf(
+            HabitLogEntity(habitId = 3, dateIso = "2026-12-09", state = HabitDayState.COMPLETED, recordedValue = 1.0),
+            // Dec 10 unticked gap
+            HabitLogEntity(habitId = 3, dateIso = "2026-12-11", state = HabitDayState.COMPLETED, recordedValue = 1.0),
+            HabitLogEntity(habitId = 3, dateIso = "2026-12-12", state = HabitDayState.COMPLETED, recordedValue = 1.0)
+        )
+        val summary = StreakCalculator.calculate(habit, logs, today)
+        assertThat(summary.currentStreak).isEqualTo(2)
+        assertThat(summary.longestStreak).isEqualTo(2)
+        assertThat(summary.totalCompleted).isEqualTo(3)
+    }
 }

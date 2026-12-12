@@ -710,6 +710,8 @@ fun CalendarScreen(
                                 val badgeText = when {
                                     selectedDay == null -> "Loading…"
                                     isFutureDate -> "$selHabitsSize scheduled"
+                                    selEffectiveScheduled == 0 && scoreBreakdown?.totalScore == null -> "No data"
+                                    selEffectiveScheduled == 0 -> "Score ${scoreBreakdown?.totalScore}"
                                     else -> {
                                         val scoreTxt = scoreBreakdown?.totalScore?.let { " · Score $it" } ?: ""
                                         "$selRate% · $selDone/$selEffectiveScheduled$scoreTxt"

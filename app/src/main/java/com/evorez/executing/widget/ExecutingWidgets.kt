@@ -207,7 +207,7 @@ class DailyProgressWidget : GlanceAppWidget() {
         val todaySummary = AnalyticsCalculator.completionSummaryForRange(habits, logsTodayList, today, today, today)
         val completed = todaySummary.completedCount
         val scheduledCount = todaySummary.scheduledCount
-        val pct = todaySummary.ratePercent ?: 0
+        val pct = todaySummary.ratePercent
         val allLogs = db.habitLogDao().getAllLogs().groupBy { it.habitId }
         val topStreak = habits.maxOfOrNull {
             StreakCalculator.calculate(it, allLogs[it.id].orEmpty(), today).currentStreak
@@ -230,11 +230,11 @@ class DailyProgressWidget : GlanceAppWidget() {
                 )
                 Spacer(modifier = GlanceModifier.height(4.dp))
                 Text(
-                    text = "$pct%",
+                    text = pct?.let { "$it%" } ?: "—",
                     style = TextStyle(color = WidgetTextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 )
                 Text(
-                    text = "$completed/$scheduledCount habits · ${topStreak}d streak",
+                    text = if (scheduledCount == 0) "No tasks today · ${topStreak}d streak" else "$completed/$scheduledCount tasks · ${topStreak}d streak",
                     style = TextStyle(color = WidgetTextMuted, fontSize = 12.sp)
                 )
             }

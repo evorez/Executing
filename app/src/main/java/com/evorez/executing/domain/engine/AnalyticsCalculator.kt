@@ -42,56 +42,14 @@ object AnalyticsCalculator {
         startDate: LocalDate,
         endDate: LocalDate,
         today: LocalDate = LocalDate.now()
-    ): CompletionSummary {
-        if (habits.isEmpty() || startDate.isAfter(endDate)) {
-            return CompletionSummary(0, 0, 0, 0.0, null, 0f)
-        }
-        val logsByKey = logs.associateBy { it.habitId to it.dateIso }
-        var scheduled = 0
-        var completed = 0
-        var skipped = 0
-        var completedPoints = 0.0
-        var d = startDate
-        while (!d.isAfter(endDate) && !d.isAfter(today)) {
-            val iso = d.toString()
-            habits.forEach { habit ->
-                val log = logsByKey[habit.id to iso]
-                if (!habit.isArchived || log != null) {
-                    val state = HabitScheduleEngine.resolveDayState(habit, d, log, today)
-                    when (state) {
-                        HabitDayState.COMPLETED -> {
-                            scheduled++
-                            completed++
-                            completedPoints += 1.0
-                        }
-                        HabitDayState.PARTIALLY_COMPLETED -> {
-                            scheduled++
-                            completedPoints += HabitScheduleEngine.progressFraction(habit, log).toDouble().coerceIn(0.1, 0.99)
-                        }
-                        HabitDayState.MISSED,
-                        HabitDayState.PENDING -> scheduled++
-                        HabitDayState.INTENTIONALLY_SKIPPED -> skipped++
-                        HabitDayState.NOT_SCHEDULED -> Unit
-                    }
-                }
-            }
-            d = d.plusDays(1)
-        }
-        val ratePercent = if (scheduled == 0) {
-            null
-        } else {
-            ((completedPoints * 100.0) / scheduled).roundToInt().coerceIn(0, 100)
-        }
-        val fraction = if (scheduled == 0) 0f else (completedPoints / scheduled).toFloat().coerceIn(0f, 1f)
-        return CompletionSummary(
-            completedCount = completed,
-            scheduledCount = scheduled,
-            skippedCount = skipped,
-            earnedPoints = completedPoints,
-            ratePercent = ratePercent,
-            fraction = fraction
-        )
-    }
+    ): CompletionSummary = ExecutionStatsCalculator.summarizeRange(
+        habits = habits,
+        logs = logs,
+        startDate = startDate,
+        endDate = endDate,
+        today = today,
+        includePendingAsScheduled = true
+    )
 
     fun completionRateForRange(
         habits: List<HabitEntity>,
@@ -112,38 +70,26 @@ object AnalyticsCalculator {
         val result = ArrayList<HeatmapDayCell>(daysBack + 1)
         var d = startDate
         while (!d.isAfter(endDate)) {
-            val iso = d.toString()
-            val dayLogs = logsByDate[iso].orEmpty().associateBy { it.habitId }
-            var completed = 0
-            var progressPoints = 0f
-            var scheduled = 0
-            habits.forEach { habit ->
-                val log = dayLogs[habit.id]
-                if (!habit.isArchived || log != null) {
-                    val state = HabitScheduleEngine.resolveDayState(habit, d, log, endDate)
-                    when (state) {
-                        HabitDayState.COMPLETED -> {
-                            scheduled++
-                            completed++
-                            progressPoints += 1f
-                        }
-                        HabitDayState.PARTIALLY_COMPLETED -> {
-                            scheduled++
-                            progressPoints += HabitScheduleEngine.progressFraction(habit, log).coerceIn(0.1f, 0.99f)
-                        }
-                        HabitDayState.MISSED,
-                        HabitDayState.PENDING -> scheduled++
-                        HabitDayState.INTENTIONALLY_SKIPPED,
-                        HabitDayState.NOT_SCHEDULED -> Unit
-                    }
-                }
-            }
-            val intensity = if (scheduled == 0) 0f else (progressPoints / scheduled).coerceIn(0f, 1f)
-            result += HeatmapDayCell(d, completed, scheduled, intensity)
+            val summary = summarizeDayForHeatmap(habits, logsByDate[d.toString()].orEmpty(), d, endDate)
+            result += HeatmapDayCell(d, summary.completedCount, summary.scheduledCount, summary.fraction)
             d = d.plusDays(1)
         }
         return result
     }
+
+    private fun summarizeDayForHeatmap(
+        habits: List<HabitEntity>,
+        dayLogs: List<HabitLogEntity>,
+        date: LocalDate,
+        today: LocalDate
+    ): CompletionSummary = ExecutionStatsCalculator.summarizeRange(
+        habits = habits,
+        logs = dayLogs,
+        startDate = date,
+        endDate = date,
+        today = today,
+        includePendingAsScheduled = true
+    )
 
     fun compareWeekly(
         habits: List<HabitEntity>,

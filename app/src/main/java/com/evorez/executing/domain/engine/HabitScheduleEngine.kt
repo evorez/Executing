@@ -56,10 +56,11 @@ object HabitScheduleEngine {
     ): HabitDayState {
         val scheduled = isScheduledOn(habit, date)
         if (!scheduled) {
-            return if (log != null && log.state == HabitDayState.COMPLETED) {
-                HabitDayState.COMPLETED
-            } else {
-                HabitDayState.NOT_SCHEDULED
+            return when (log?.state) {
+                HabitDayState.COMPLETED -> HabitDayState.COMPLETED
+                HabitDayState.PARTIALLY_COMPLETED -> HabitDayState.PARTIALLY_COMPLETED
+                HabitDayState.INTENTIONALLY_SKIPPED -> HabitDayState.INTENTIONALLY_SKIPPED
+                else -> HabitDayState.NOT_SCHEDULED
             }
         }
 

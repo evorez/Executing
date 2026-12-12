@@ -79,6 +79,7 @@ import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.engine.AnalyticsCalculator
+import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.model.HabitDayState
@@ -142,13 +143,14 @@ fun HomeScreen(
     val scheduledToday = remember(activeHabits, today) {
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
     }
-    val todaySummary = remember(activeHabits, allLogs, today) {
-        AnalyticsCalculator.completionSummaryForRange(activeHabits, allLogs, today, today, today)
+    val todayUnifiedStats = remember(activeHabits, allLogs, today) {
+        ExecutionStatsCalculator.computeStats(activeHabits, allLogs, today, today, today = today)
     }
+    val todaySummary = todayUnifiedStats.completionSummary
     val completedToday = todaySummary.completedCount
     val effectiveScheduledToday = todaySummary.scheduledCount
     val completionFraction = todaySummary.fraction
-    val todayRatePercent = todaySummary.ratePercent ?: 0
+    val todayRatePercent = todaySummary.ratePercent
 
     val topThreeTasks = remember(allTasks, todayIso) {
         allTasks.filter { it.dateIso == todayIso && it.isTopThree }.take(3)
@@ -159,14 +161,12 @@ fun HomeScreen(
             .minByOrNull { it.startMinutes }
     }
 
-    val bestStreak = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak
-        } ?: 0
+    val bestStreak = remember(todayUnifiedStats) {
+        todayUnifiedStats.habitStats.values.maxOfOrNull { it.currentStreak } ?: 0
     }
 
     val monthRate = remember(activeHabits, allLogs, today) {
-        AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, today.withDayOfMonth(1), today, today) ?: 0
+        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.withDayOfMonth(1), today, today).ratePercent
     }
 
     val weekKey = "${today.year}-W${today.get(WeekFields.ISO.weekOfWeekBasedYear())}"
@@ -328,18 +328,19 @@ fun HomeScreen(
                     ) {
                         ExecutingProgressRing(
                             progress = completionFraction,
-                            centerLabel = "$todayRatePercent%",
+                            centerLabel = todayRatePercent?.let { "$it%" } ?: "—",
+                            centerSubLabel = if (todayRatePercent == null) "No data" else null,
                             size = 86.dp,
                             strokeWidth = 6.dp
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "$completedToday / $effectiveScheduledToday",
+                                text = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
                                 style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textPrimary
                             )
                             Text(
-                                text = "tasks completed today",
+                                text = if (effectiveScheduledToday == 0) "no tasks scheduled today" else "tasks completed today",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -683,7 +684,8 @@ fun HomeScreen(
                 ) {
                     Text("QUOTE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
-                    val lines = settings.userMantra.trim().lines()
+                    val quoteText = settings.userMantra.trim()
+                    val lines = quoteText.lines().map { it.trim() }.filter { it.isNotEmpty() }
                     val firstPart = lines.dropLast(1).joinToString(" ")
                     val lastLine = lines.lastOrNull().orEmpty()
                     if (firstPart.isNotBlank()) {
@@ -697,21 +699,28 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                     }
-                    Text(
-                        text = buildAnnotatedString {
-                            val words = lastLine.split(" ")
-                            if (words.size >= 2) {
-                                append(words.dropLast(2).joinToString(" "))
-                                if (words.size > 2) append(" ")
-                                withStyle(SpanStyle(color = colors.accent)) {
-                                    append(words.takeLast(2).joinToString(" "))
+                    if (lastLine.isNotBlank()) {
+                        Text(
+                            text = buildAnnotatedString {
+                                val words = lastLine.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                                if (words.size >= 3) {
+                                    withStyle(SpanStyle(color = colors.textPrimary)) {
+                                        append(words.dropLast(2).joinToString(" "))
+                                        append(" ")
+                                    }
+                                    withStyle(SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)) {
+                                        append(words.takeLast(2).joinToString(" "))
+                                    }
+                                } else {
+                                    withStyle(SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)) {
+                                        append(lastLine)
+                                    }
                                 }
-                            } else {
-                                withStyle(SpanStyle(color = colors.accent)) { append(lastLine) }
-                            }
-                        },
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                            },
+                            color = colors.textPrimary,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Tap to edit your quote",
@@ -760,7 +769,7 @@ fun HomeScreen(
                     ) {
                         MiniStatTile(Icons.Outlined.LocalFireDepartment, "$bestStreak", "Day Streak", onOpenStats, Modifier.weight(1f))
                         Box(modifier = Modifier.width(ExecutingBorders.hairline).height(42.dp).background(colors.borderSubtle))
-                        MiniStatTile(Icons.Outlined.EventAvailable, "$monthRate%", "This Month %", onOpenStats, Modifier.weight(1f))
+                        MiniStatTile(Icons.Outlined.EventAvailable, monthRate?.let { "$it%" } ?: "—", "This Month %", onOpenStats, Modifier.weight(1f))
                         Box(modifier = Modifier.width(ExecutingBorders.hairline).height(42.dp).background(colors.borderSubtle))
                         MiniStatTile(Icons.Outlined.TrackChanges, "${goals.size}", "Goals", onOpenGoals, Modifier.weight(1f))
                     }
