@@ -210,9 +210,9 @@ class ExecutionScoreAndAnalyticsTest {
     fun completionSummaryForRange_excludesSkippedTasks_consistentlyWithExecutionScore() {
         val today = LocalDate.of(2026, 12, 11)
         val habits = listOf(
-            habit(1L),
-            habit(2L),
-            habit(3L, type = HabitType.NUMERICAL, target = 4.0)
+            habit(1L, startDateIso = today.toString()),
+            habit(2L, startDateIso = today.toString()),
+            habit(3L, type = HabitType.NUMERICAL, target = 4.0, startDateIso = today.toString())
         )
         val logs = listOf(
             HabitLogEntity(habitId = 1L, dateIso = today.toString(), state = HabitDayState.COMPLETED),
@@ -227,6 +227,17 @@ class ExecutionScoreAndAnalyticsTest {
         // (1.0 + 0.5) / 2 = 75%
         assertEquals(75, summary.ratePercent)
         assertEquals(0.75f, summary.fraction, 0.001f)
+
+        val score = ExecutionScoreCalculator.calculateForDate(
+            date = today,
+            habits = habits,
+            logsForDate = logs,
+            tasksForDate = emptyList(),
+            journalEntriesForDate = emptyList(),
+            trackerLogsForDate = emptyList(),
+            today = today
+        )
+        assertEquals(summary.ratePercent, score.habitScore)
 
         val partialHabitStreak = StreakCalculator.calculate(
             habits[2],
