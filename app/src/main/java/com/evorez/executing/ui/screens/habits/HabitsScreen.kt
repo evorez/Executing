@@ -64,9 +64,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -156,13 +156,9 @@ fun HabitsScreen(
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val sourceList = if (showArchived) archivedHabits else activeHabits
-    val habitStatsById by produceState(
-        initialValue = emptyMap<Long, HabitStatsSummary>(),
-        key1 = sourceList,
-        key2 = allLogs,
-        key3 = today
-    ) {
-        value = withContext(Dispatchers.Default) {
+    var habitStatsById by remember { mutableStateOf<Map<Long, HabitStatsSummary>>(emptyMap()) }
+    LaunchedEffect(sourceList, allLogs, today) {
+        habitStatsById = withContext(Dispatchers.Default) {
             ExecutionStatsCalculator.computeStats(sourceList, allLogs, today, today, today = today).habitStats
         }
     }

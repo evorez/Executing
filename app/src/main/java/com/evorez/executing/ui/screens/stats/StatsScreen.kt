@@ -40,10 +40,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -197,26 +197,38 @@ fun StatsScreen(
         )
     }
 
-    val snapshotState = produceState(
-        initialValue = StatsComputedSnapshot(
-            periodScore = emptyScore,
-            previousPeriodScore = emptyScore,
-            topStreak = 0,
-            bestStreak365 = 0,
-            heatmap12Weeks = emptyList(),
-            eightWeekTrend = emptyList(),
-            disciplineDaysThisMonth = 0,
-            taskRates = emptyMap(),
-            yearRate = null,
-            monthlyRates = emptyList(),
-            totalYearCompleted = 0,
-            yearCells = emptyList()
-        ),
-        key1 = Triple(periodTab, rangeStart, rangeEnd),
-        key2 = Triple(allHabits, allLogs, activeHabits),
-        key3 = Triple(allTasks, journalEntries, Pair(trackerLogs, settings.scoreWeights))
+    var snapshot by remember {
+        mutableStateOf(
+            StatsComputedSnapshot(
+                periodScore = emptyScore,
+                previousPeriodScore = emptyScore,
+                topStreak = 0,
+                bestStreak365 = 0,
+                heatmap12Weeks = emptyList(),
+                eightWeekTrend = emptyList(),
+                disciplineDaysThisMonth = 0,
+                taskRates = emptyMap(),
+                yearRate = null,
+                monthlyRates = emptyList(),
+                totalYearCompleted = 0,
+                yearCells = emptyList()
+            )
+        )
+    }
+
+    LaunchedEffect(
+        periodTab,
+        rangeStart,
+        rangeEnd,
+        allHabits,
+        allLogs,
+        activeHabits,
+        allTasks,
+        journalEntries,
+        trackerLogs,
+        settings.scoreWeights
     ) {
-        val computed = withContext(Dispatchers.Default) {
+        snapshot = withContext(Dispatchers.Default) {
             val periodScore = ExecutionScoreCalculator.calculateForRange(
                 startDate = rangeStart,
                 endDate = rangeEnd,
@@ -313,10 +325,8 @@ fun StatsScreen(
                 yearCells = yearCells
             )
         }
-        value = computed
     }
 
-    val snapshot = snapshotState.value
     val periodScore = snapshot.periodScore
     val previousPeriodScore = snapshot.previousPeriodScore
     val avgScore = periodScore.totalScore
