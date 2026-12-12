@@ -977,6 +977,226 @@ private fun SelectionCapsule(
     )
 }
 
+/**
+ * The tab icons and labels. This is the front-most navigation layer.
+ *
+ * Gestures are resolved here, once, for the whole bar: the pointer is tracked continuously
+ * from the first frame past touch slop, and every move is forwarded to the controller as it
+ * arrives. Nothing about the drag is buffered until the gesture ends, and no pointer event
+ * restarts an animation.
+ */
+@Composable
+private fun GlassPillContent(
+    destinations: List<EvoDestination>,
+    count: Int,
+    safeSelected: Int,
+    /** False while Settings is open: no tab is lit and the capsule stays hidden. */
+    highlight: Boolean,
+    controller: NavController,
+    metrics: NavMetrics,
+    reducedMotion: Boolean,
+    textColor: Color,
+    mutedColor: Color,
+    onSelect: (Int) -> Unit,
+    labels: Boolean,
+    haptics: Boolean,
+) {
+    // pointerInput keeps its block across recompositions, so the handlers must be read through
+    // updated state: a stale capture would navigate with a stale selected tab.
+    val selectedState = rememberUpdatedState(safeSelected)
+    val hapticsState = rememberUpdatedState(haptics)
+    val labelsState = rememberUpdatedState(labels)
+    val hapticFeedback = LocalHapticFeedback.current
+    val reducedMotionState = rememberUpdatedState(reducedMotion)
+    val selectState = rememberUpdatedState(onSelect)
+    // The handler must keep the same identity for the life of the bar: Compose compares a
+    // pointerInput node by its lambda, so a lambda recreated on recomposition tears the node
+    // down, and with it any gesture in flight.
+    val gestureHandler = remember(controller, metrics) {
+        val block: suspend PointerInputScope.() -> Unit = {
+            awaitEachGesture {
+                // A system cancel (shade pulled, window focus lost) delivers no pointer event at
+                // all: Compose cancels this coroutine instead. The gesture must still unwind, or
+                // the capsule would stay under a finger that is already gone.
+                var finished = false
+                var dragging = false
+                try {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    val downX = down.position.x
+                    val downY = down.position.y
+                    val slop = viewConfiguration.touchSlop
+                    val pointerId = down.id
+                    // Claim the stream from the first touch so nothing above the bar - a scroll,
+                    // a pager - can take the gesture away from the finger.
+                    down.consume()
+                    controller.press(metrics, downX, selectedState.value, reducedMotionState.value)
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == pointerId }
+                            ?: event.changes.firstOrNull()
+                            ?: break
+                        if (change.isConsumed) {
+                            // Someone else took the pointer: unwind without committing anything.
+                            finished = true
+                            if (dragging) {
+                                controller.cancel(metrics, selectedState.value, reducedMotionState.value)
+                            } else {
+                                controller.endPress(reducedMotionState.value)
+                            }
+                            break
+                        }
+                        if (!change.pressed) {
+                            change.consume()
+                            finished = true
+                            if (dragging) {
+                                // The release is claimed too, so no tab click fires underneath a
+                                // drag that happens to end on it. Navigation commits here, once.
+                                val from = selectedState.value
+                                val target = controller.release(metrics, change.position.x, reducedMotionState.value)
+                                if (target != from) {
+                                    if (hapticsState.value) {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    selectState.value(target)
+                                }
+                            } else {
+                                // A tap. Navigation commits here, once, on the release: there is
+                                // no second click path that could commit it again. Tapping a tab
+                                // while Settings is open leaves Settings for that tab.
+                                val from = selectedState.value
+                                val target = controller.indexAt(metrics, change.position.x)
+                                controller.tap(metrics, from, target, reducedMotionState.value)
+                                if (target != from && hapticsState.value) {
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                selectState.value(target)
+                            }
+                            break
+                        }
+                        if (!dragging) {
+                            val dx = change.position.x - downX
+                            val dy = change.position.y - downY
+                            if (abs(dx) >= slop && abs(dx) >= abs(dy)) {
+                                dragging = true
+                                change.consume()
+                                controller.dragStart(metrics, change.position.x, change.uptimeMillis)
+                            }
+                        } else {
+                            change.consume()
+                            controller.dragTo(metrics, change.position.x, change.uptimeMillis)
+                        }
+                    }
+                } finally {
+                    if (!finished) {
+                        if (dragging) {
+                            controller.cancel(metrics, selectedState.value, reducedMotionState.value)
+                        } else {
+                            controller.endPress(reducedMotionState.value)
+                        }
+                    }
+                }
+            }
+        }
+        block
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            // One handler, at the bar level, for the whole bar: it owns the pointer from the
+            // first down, so no tab child can consume a drag, and a tap commits here too. The
+            // handler sits outside the padding so the glass margin is draggable as well, and it
+            // resolves in the Initial pass, before the tab semantics, so a drag that ends on a
+            // tab cannot also fire that tab's click. Exactly one commit happens, on release.
+            .pointerInput(count, gestureHandler)
+            .padding(GlassNavPaddingDp.dp),
+    ) {
+        Row(
+            Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            destinations.forEachIndexed { index, destination ->
+                GlassTab(
+                    index = index,
+                    destination = destination,
+                    selected = highlight && index == safeSelected,
+                    textColor = textColor,
+                    mutedColor = mutedColor,
+                    onSelect = onSelect,
+                    labels = labelsState.value,
+                    // The weight belongs to the row, so it is handed in from the row's scope.
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** One tab. The capsule is the selection indicator, so the tab itself paints none. */
+@Composable
+private fun GlassTab(
+    index: Int,
+    destination: EvoDestination,
+    selected: Boolean,
+    textColor: Color,
+    mutedColor: Color,
+    onSelect: (Int) -> Unit,
+    labels: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // Each tab owns its interaction source so `selectable` can stay pressable while drawing
+    // nothing: the Material indication (ripple plus its focus/hover state layer) is a flat grey
+    // capsule clipped to this tab, i.e. a second selection surface stacked over the glass.
+    val tabInteraction = remember { MutableInteractionSource() }
+    val tint = if (selected) textColor else mutedColor
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(CircleShape)
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                // Pointer taps never reach this: the bar's own gesture handler consumes the
+                // release and commits once. The action stays for accessibility services.
+                onClick = { onSelect(index) },
+                interactionSource = tabInteraction,
+                indication = null,
+            )
+            .evoGeometry("evo-nav-$index")
+            .semantics { contentDescription = destination.label },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            destination.icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(24.dp),
+        )
+        if (labels) {
+            Text(
+                destination.label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+                onTextLayout = { result ->
+                    Com.Evorez.executing.ui.components.EvoGeometry.flag(
+                        "evo-nav-$index",
+                        "truncated",
+                        result.hasVisualOverflow,
+                    )
+                },
+            )
+        }
+    }
+}
+
 /** Remembers what the blurred pill sample was last recorded from, so redraws skip the work. */
 private class PillCropCache {
     var generation = -1
