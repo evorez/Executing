@@ -142,6 +142,9 @@ fun ExecutingRoot(
         // the caller's modifier without forcing an extra fill pass here.
         GlassBackdropHost(
             modifier = Modifier.fillMaxSize(),
+            // One decision, shared with the bar: if the material does not sample, the page is
+            // never recorded, so the lightweight materials cost nothing.
+            sampling = navSamplingEnabled(visual.navStyle, visual.navQuality),
             floating = {
                 if (showBottomNav) {
                     EvoBottomNavigation(

@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -56,8 +57,10 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -135,21 +138,25 @@ private const val CENTRE_STIFFNESS = 900f
 private const val CENTRE_DAMPING = 0.92f
 
 /**
- * The content behind the floating navigation. The glass only ever samples a small band of the
- * page, so the recorded layer is cropped to that region instead of holding the whole screen.
- * The page itself is always painted directly; the layer is a sampling source, never a
- * display path.
+ * The content behind the floating navigation. The page is recorded into a layer that
+ * composition owns, and the glass samples that layer; the page itself is always painted
+ * directly, so the layer is a sampling source and never a display path.
  */
 internal class GlassBackdrop {
+    /**
+     * Owned by `rememberGraphicsLayer()` in [GlassBackdropHost]. It must survive across
+     * frames: a layer taken from the draw-scope pool is only valid for the draw that obtained
+     * it, and holding one is how a glass bar silently ends up sampling nothing.
+     */
     var layer: GraphicsLayer? = null
 
     /** Where the page's own top-left sits in root space. Written on layout only. */
     var pageOrigin: Offset = Offset.Zero
 
     /**
-     * Where the recorded sample's top-left sits in root space. Derived from [pageOrigin] and
-     * the crop offset on every record; it must never be accumulated, or the glass samples a
-     * band that walks up the screen a little further on every frame.
+     * Where the recorded band's top-left sits in root space. Derived from [pageOrigin] and the
+     * crop offset on every record; it must never be accumulated, or the glass samples a band
+     * that walks up the screen a little further on every frame.
      */
     var originInRoot: Offset = Offset.Zero
 
@@ -159,7 +166,7 @@ internal class GlassBackdrop {
 
     /**
      * Bumped whenever [layer] is re-recorded. It is snapshot state so the glass that samples
-     * the layer redraws (and re-records its own crop) when the page behind it changes.
+     * the layer redraws when the page behind it changes.
      */
     var generation: Int
         get() = generationState.value
@@ -172,81 +179,81 @@ internal class GlassBackdrop {
     }
 }
 
-private val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
+/**
+ * Whether the glass samples the page at all. One decision, shared by the host that records and
+ * the bar that composites, so the two can never disagree about whether the layer is live.
+ */
+internal fun navSamplingEnabled(style: String, quality: String, lowRam: Boolean = false): Boolean =
+    NavStyle.normalize(style) == NavStyle.LIQUID_GLASS &&
+        when (NavQuality.normalize(quality)) {
+            NavQuality.LOW -> false
+            NavQuality.HIGH -> true
+            else -> !lowRam
+        }
+
+/** The recorded page the floating glass samples. Null outside a [GlassBackdropHost]. */
+internal val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
 /**
  * Records page content into [GlassBackdrop] and places the floating navigation above it. The
  * navigation is deliberately outside the recorder so blur can never feed back into itself.
+ *
+ * [sampling] is a material decision, not a platform one: when it is on, the page *is* recorded
+ * and the glass *does* composite it, on every canvas. Only the frost needs hardware, because
+ * `RenderEffect` does. Gating the sample itself behind hardware acceleration is what made this
+ * bar look dead in every automated test while looking fine nowhere else.
  */
 @Composable
 internal fun GlassBackdropHost(
     modifier: Modifier = Modifier,
+    sampling: Boolean = true,
     floating: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
     content: @Composable () -> Unit,
 ) {
     val backdrop = remember { GlassBackdrop() }
+    val pageLayer = rememberGraphicsLayer()
     val ground = LocalExecutingTokens.current.background
     val groundState = rememberUpdatedState(ground)
+    backdrop.layer = pageLayer
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { backdrop.pageOrigin = it.positionInRoot() }
-                .drawWithCache {
-                    val slot = object {
-                        var layer: GraphicsLayer? = null
-                    }
-                    onDrawWithContent {
-                        // Always paint the page directly. A recorded GraphicsLayer is only a
-                        // sampling source for the glass; hardware drivers and Robolectric can
-                        // both hand back an empty display list, which must never blank the app.
-                        drawContent()
-                        val native = drawContext.canvas.nativeCanvas
-                        if (Build.VERSION.SDK_INT >= 31 && native.isHardwareAccelerated) {
-                            // Crop the sampling layer to the band the glass actually reads.
-                            // Everything outside it would be recorded and never sampled.
-                            val region = backdrop.region
-                            val pageX = backdrop.pageOrigin.x
-                            val pageY = backdrop.pageOrigin.y
-                            val left = region?.left?.let { (it - pageX).coerceIn(0f, size.width) } ?: 0f
-                            val top = region?.top?.let { (it - pageY).coerceIn(0f, size.height) } ?: 0f
-                            val right = region?.right?.let { (it - pageX).coerceIn(left, size.width) }
-                                ?: size.width
-                            val bottom = region?.bottom?.let { (it - pageY).coerceIn(top, size.height) }
-                                ?: size.height
-                            val width = (right - left).roundToInt()
-                            val height = (bottom - top).roundToInt()
-                            if (width > 0 && height > 0) {
-                                val layer = slot.layer ?: obtainGraphicsLayer().also { slot.layer = it }
-                                val recorded = runCatching {
-                                    layer.record(
-                                        density = this,
-                                        layoutDirection = layoutDirection,
-                                        size = IntSize(width, height),
-                                    ) {
-                                        drawContext.canvas.save()
-                                        drawContext.canvas.translate(-left, -top)
-                                        drawRect(groundState.value)
-                                        this@onDrawWithContent.drawContent()
-                                        drawContext.canvas.restore()
-                                    }
+                .drawWithContent {
+                    // Record first, then paint. The page is drawn twice on purpose: once into
+                    // the sampling layer, once to the screen.
+                    if (sampling) {
+                        val region = backdrop.region
+                        val pageX = backdrop.pageOrigin.x
+                        val pageY = backdrop.pageOrigin.y
+                        val left = region?.left?.let { (it - pageX).coerceIn(0f, size.width) } ?: 0f
+                        val top = region?.top?.let { (it - pageY).coerceIn(0f, size.height) } ?: 0f
+                        val right = region?.right?.let { (it - pageX).coerceIn(left, size.width) }
+                            ?: size.width
+                        val bottom = region?.bottom?.let { (it - pageY).coerceIn(top, size.height) }
+                            ?: size.height
+                        val width = (right - left).roundToInt()
+                        val height = (bottom - top).roundToInt()
+                        if (width > 0 && height > 0) {
+                            pageLayer.record(
+                                density = this,
+                                layoutDirection = layoutDirection,
+                                size = IntSize(width, height),
+                            ) {
+                                // Shift the page so the band the glass reads starts at the
+                                // layer's origin; the layer clips everything else away.
+                                translate(-left, -top) {
+                                    drawRect(groundState.value)
+                                    this@drawWithContent.drawContent()
                                 }
-                                if (recorded.isSuccess) {
-                                    backdrop.layer = layer
-                                    // Absolute, never incremental: an accumulating origin would
-                                    // slide the sampled band off the page over time.
-                                    backdrop.originInRoot = backdrop.pageOrigin + Offset(left, top)
-                                    backdrop.bumpGeneration()
-                                } else {
-                                    backdrop.layer = null
-                                }
-                            } else {
-                                backdrop.layer = null
                             }
-                        } else {
-                            backdrop.layer = null
+                            // Absolute, never incremental.
+                            backdrop.originInRoot = backdrop.pageOrigin + Offset(left, top)
+                            backdrop.bumpGeneration()
                         }
                     }
+                    drawContent()
                 },
         ) {
             content()
@@ -641,13 +648,9 @@ internal fun GlassNavigation(
             context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
         }.getOrDefault(false)
     }
-    val blurEnabled = material == NavStyle.LIQUID_GLASS &&
-        Build.VERSION.SDK_INT >= 31 &&
-        when (NavQuality.normalize(quality)) {
-            NavQuality.LOW -> false
-            NavQuality.HIGH -> true
-            else -> !lowRam
-        }
+    // A material decision, not a platform one. The sample is composited on every canvas; only
+    // the frost is gated on RenderEffect support inside the drawing code.
+    val sampling = navSamplingEnabled(style, quality, lowRam)
     val intensity = glassIntensity.coerceIn(0.2f, 1.6f)
     controller.motionScale = animationIntensity.coerceIn(0.4f, 1.8f)
     val count = destinations.size.coerceAtLeast(1)
@@ -724,7 +727,7 @@ internal fun GlassNavigation(
                     backdrop = backdrop,
                     pillBounds = pillBounds.value,
                     material = material,
-                    blurEnabled = blurEnabled,
+                    blurEnabled = sampling,
                     intensity = intensity,
                     surface = tokens.surface,
                 )
@@ -738,7 +741,7 @@ internal fun GlassNavigation(
                 isDark = tokens.isDark,
                 backdrop = backdrop,
                 pillBounds = pillBounds.value,
-                blurEnabled = blurEnabled,
+                blurEnabled = sampling,
                 intensity = intensity,
             )
 
@@ -779,14 +782,10 @@ private fun GlassPill(
     val density = LocalDensity.current.density
     val darkState = rememberUpdatedState(isDark)
     val pillBoundsState = rememberUpdatedState(pillBounds)
-    // The blurred backdrop sample only has to be re-recorded when the page behind it changes
-    // or the pill is resized; dragging never touches it.
-    val cropCache = remember { PillCropCache() }
     Box(
         Modifier
             .fillMaxSize()
             .drawWithCache {
-                val cropLayer = obtainGraphicsLayer()
                 val path = Path().apply {
                     addRoundRect(
                         RoundRect(
@@ -809,8 +808,14 @@ private fun GlassPill(
                 )
                 onDrawWithContent {
                     val native = drawContext.canvas.nativeCanvas
-                    val hardware = native.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31 &&
-                        effect != null && blurEnabled
+                    // Only the frost is platform-gated. The sample itself is composited on every
+                    // canvas, so the material is real wherever it is drawn, and so a test can
+                    // actually see it.
+                    val frost = if (native.isHardwareAccelerated && Build.VERSION.SDK_INT >= 31) {
+                        effect
+                    } else {
+                        null
+                    }
                     clipPath(path) {
                         when (material) {
                             NavStyle.CLASSIC -> drawRect(color = surface)
@@ -822,14 +827,32 @@ private fun GlassPill(
                                 },
                             )
                             else -> {
-                                this@onDrawWithContent.drawPillBackdrop(
-                                    backdrop = backdrop,
-                                    bounds = pillBoundsState.value,
-                                    effect = if (hardware) effect else null,
-                                    crop = cropLayer,
-                                    isDark = darkState.value,
-                                    cache = cropCache,
-                                )
+                                if (blurEnabled) {
+                                    this@onDrawWithContent.drawGlassSample(
+                                        backdrop = backdrop,
+                                        bounds = pillBoundsState.value,
+                                        effect = frost,
+                                    )
+                                } else {
+                                    // No sample on this material or quality: still a lit panel,
+                                    // never a dead flat slab.
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            listOf(
+                                                if (darkState.value) {
+                                                    Color.White.copy(alpha = 0.16f)
+                                                } else {
+                                                    Color.White.copy(alpha = 0.55f)
+                                                },
+                                                if (darkState.value) {
+                                                    Color.White.copy(alpha = 0.04f)
+                                                } else {
+                                                    Color.White.copy(alpha = 0.22f)
+                                                },
+                                            ),
+                                        ),
+                                    )
+                                }
                                 drawRect(brush = grain, alpha = GlassNavNoiseAlpha * intensity)
                                 // A whisper of tint scaled by the glass-intensity setting.
                                 drawRect(
@@ -882,15 +905,11 @@ private fun SelectionCapsule(
     val darkState = rememberUpdatedState(isDark)
     val backdropState = rememberUpdatedState(backdrop)
     val boundsState = rememberUpdatedState(pillBounds)
-    val lensCropCache = remember { PillCropCache() }
     Box(
         Modifier
             .fillMaxSize()
             .evoGeometry("evo-nav-indicator")
             .drawWithCache {
-                // Created in the draw cache, exactly like the container's own sample layer:
-                // the layer is a draw-phase resource, not composition state.
-                val cropLayer = obtainGraphicsLayer()
                 val lensEffect = if (Build.VERSION.SDK_INT >= 31) {
                     pillEffect(density, intensity * LensBlurShare)
                 } else {
@@ -917,11 +936,19 @@ private fun SelectionCapsule(
                     val path = Path().apply {
                         addRoundRect(RoundRect(left, top, left + width, top + height, radius, radius))
                     }
-                    // A sample needs a hardware canvas; anything else would turn the lens into
-                    // a flat block, so it falls back to plain glass instead.
-                    val canSample = blurEnabled && Build.VERSION.SDK_INT >= 31 &&
-                        drawContext.canvas.nativeCanvas.isHardwareAccelerated &&
-                        backdropState.value?.layer != null && boundsState.value != null
+                    // The lens shares the container's sample and only lightens the frost, so
+                    // it is the same glass rather than a second surface. Only the frost is
+                    // platform-gated; the sample itself composites everywhere.
+                    val canSample = blurEnabled &&
+                        backdropState.value?.layer != null &&
+                        boundsState.value != null
+                    val lensFrost = if (Build.VERSION.SDK_INT >= 31 &&
+                        drawContext.canvas.nativeCanvas.isHardwareAccelerated
+                    ) {
+                        lensEffect
+                    } else {
+                        null
+                    }
                     clipPath(path) {
                         if (canSample) {
                             withTransform({
@@ -931,14 +958,10 @@ private fun SelectionCapsule(
                                     pivot = Offset(left + width / 2f, top + height / 2f),
                                 )
                             }) {
-                                this@onDrawWithContent.drawPillBackdrop(
+                                this@onDrawWithContent.drawGlassSample(
                                     backdrop = backdropState.value,
                                     bounds = boundsState.value,
-                                    effect = lensEffect,
-                                    crop = cropLayer,
-                                    isDark = dark,
-                                    cache = lensCropCache,
-                                    tint = false,
+                                    effect = lensFrost,
                                 )
                             }
                         } else {
@@ -1197,59 +1220,29 @@ private fun GlassTab(
     }
 }
 
-/** Remembers what the blurred pill sample was last recorded from, so redraws skip the work. */
-private class PillCropCache {
-    var generation = -1
-    var width = -1
-    var height = -1
-}
-
-private fun ContentDrawScope.drawPillBackdrop(
+/**
+ * Composites the recorded page band into the shape that is currently clipped.
+ *
+ * The band's top-left is placed at this node's top-left in root space, so what the shape shows
+ * is exactly what is behind it. The caller owns the clip, so the same helper serves the
+ * container and the lens.
+ */
+internal fun ContentDrawScope.drawGlassSample(
     backdrop: GlassBackdrop?,
     bounds: Rect?,
     effect: androidx.compose.ui.graphics.RenderEffect?,
-    crop: GraphicsLayer,
-    isDark: Boolean,
-    cache: PillCropCache,
-    tint: Boolean = true,
 ) {
     val recorder = backdrop ?: return
-    val source = recorder.layer
-    if (source == null || bounds == null || bounds.width <= 0f || bounds.height <= 0f) {
-        // No recorded page to sample (API 26-30, software rendering): draw nothing. The
-        // hairline border is what keeps the edge visible.
-        return
-    }
-    val generation = recorder.generation
-    crop.renderEffect = effect
-    val width = size.width.roundToInt()
-    val height = size.height.roundToInt()
-    if (cache.generation != generation || cache.width != width || cache.height != height) {
-        val recorded = runCatching {
-            crop.record(
-                density = this,
-                layoutDirection = layoutDirection,
-                size = IntSize(width, height),
-            ) {
-                drawContext.canvas.save()
-                drawContext.canvas.translate(
-                    -(bounds.left - recorder.originInRoot.x),
-                    -(bounds.top - recorder.originInRoot.y),
-                )
-                drawLayer(source)
-                drawContext.canvas.restore()
-            }
-        }
-        cache.generation = if (recorded.isSuccess) generation else -1
-        cache.width = width
-        cache.height = height
-        if (recorded.isFailure) {
-            return
-        }
-    }
-    drawLayer(crop)
-    if (tint) {
-        drawRect(Color(if (isDark) GlassNavTintDark else GlassNavTintLight))
+    val source = recorder.layer ?: return
+    if (bounds == null) return
+    // The effect belongs to the layer, and a null effect is a valid request: it means
+    // "show the page sample without frosting it".
+    source.renderEffect = effect
+    translate(
+        recorder.originInRoot.x - bounds.left,
+        recorder.originInRoot.y - bounds.top,
+    ) {
+        drawLayer(source)
     }
 }
 
