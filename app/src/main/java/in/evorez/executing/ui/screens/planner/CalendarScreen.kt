@@ -40,6 +40,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,9 +66,11 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.model.ExecutionScoreBreakdown
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -77,9 +81,319 @@ import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
+@Immutable
+private data class CalendarDayCellData(
+    val dayNum: Int,
+    val date: LocalDate,
+    val iso: String,
+    val scheduledCount: Int,
+    val doneCount: Int,
+    val missedCount: Int,
+    val hasTasksOrBlocks: Boolean,
+    val hasExtraRecords: Boolean
+)
+
+@Immutable
+private data class CalendarHabitItemState(
+    val habit: HabitEntity,
+    val log: HabitLogEntity?,
+    val displayState: HabitDayState
+)
+
+@Immutable
+private data class CalendarSelectedDayData(
+    val selectedDate: LocalDate,
+    val selIso: String,
+    val isFutureDate: Boolean,
+    val selHabits: List<CalendarHabitItemState>,
+    val selDone: Int,
+    val selPartial: Int,
+    val selSkipped: Int,
+    val selMissed: Int,
+    val selPending: Int,
+    val selRate: Int,
+    val selTasks: List<TaskEntity>,
+    val selBlocks: List<PlannerBlockEntity>,
+    val selJournals: List<JournalEntryEntity>,
+    val selTrackerLogsById: Map<Long, TrackerLogEntity>,
+    val selFocus: List<FocusSessionEntity>,
+    val enabledTrackers: List<PersonalTrackerEntity>,
+    val scoreBreakdown: ExecutionScoreBreakdown
+)
+
+@Immutable
+private data class CalendarPreparedData(
+    val month: YearMonth,
+    val cellsByDay: Map<Int, CalendarDayCellData>,
+    val selectedDay: CalendarSelectedDayData
+)
+
+private class ParsedHabitSchedule(
+    val habit: HabitEntity,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val customDates: Set<String>
+) {
+    fun isScheduledOn(date: LocalDate, iso: String): Boolean {
+        val effectiveStart = startDate ?: date
+        if (date.isBefore(effectiveStart)) return false
+        if (endDate != null && date.isAfter(endDate)) return false
+
+        if (habit.scheduleType != ScheduleType.CUSTOM &&
+            HabitScheduleEngine.isDayInMask(habit.restDaysMask, date.dayOfWeek)
+        ) {
+            return false
+        }
+
+        return when (habit.scheduleType) {
+            ScheduleType.DAILY -> true
+            ScheduleType.SELECTED_WEEKDAYS -> HabitScheduleEngine.isDayInMask(habit.scheduleDaysMask, date.dayOfWeek)
+            ScheduleType.WEEKLY_FREQUENCY -> true
+            ScheduleType.MONTHLY_FREQUENCY -> true
+            ScheduleType.EVERY_N_DAYS -> {
+                val interval = habit.intervalDays.coerceAtLeast(1)
+                val diff = ChronoUnit.DAYS.between(effectiveStart, date)
+                diff >= 0 && (diff % interval == 0L)
+            }
+            ScheduleType.CUSTOM -> iso in customDates
+        }
+    }
+
+    fun resolveDayState(
+        date: LocalDate,
+        iso: String,
+        log: HabitLogEntity?,
+        today: LocalDate
+    ): HabitDayState {
+        if (!isScheduledOn(date, iso)) {
+            return if (log != null && log.state == HabitDayState.COMPLETED) {
+                HabitDayState.COMPLETED
+            } else {
+                HabitDayState.NOT_SCHEDULED
+            }
+        }
+        if (log != null) {
+            return when (log.state) {
+                HabitDayState.INTENTIONALLY_SKIPPED -> HabitDayState.INTENTIONALLY_SKIPPED
+                HabitDayState.COMPLETED -> HabitDayState.COMPLETED
+                HabitDayState.PARTIALLY_COMPLETED -> HabitDayState.PARTIALLY_COMPLETED
+                HabitDayState.MISSED -> HabitDayState.MISSED
+                HabitDayState.PENDING -> if (date.isBefore(today)) HabitDayState.MISSED else HabitDayState.PENDING
+                HabitDayState.NOT_SCHEDULED -> HabitDayState.NOT_SCHEDULED
+            }
+        }
+        return if (date.isBefore(today)) HabitDayState.MISSED else HabitDayState.PENDING
+    }
+}
+
+private fun prepareCalendarData(
+    month: YearMonth,
+    selectedDate: LocalDate,
+    today: LocalDate,
+    habits: List<HabitEntity>,
+    logs: List<HabitLogEntity>,
+    tasks: List<TaskEntity>,
+    blocks: List<PlannerBlockEntity>,
+    journalEntries: List<JournalEntryEntity>,
+    trackers: List<PersonalTrackerEntity>,
+    trackerLogs: List<TrackerLogEntity>,
+    focusSessions: List<FocusSessionEntity>,
+    scoreWeights: ExecutionScoreWeights
+): CalendarPreparedData {
+    val monthPrefix = month.toString() // e.g. "2026-12"
+    val selIso = selectedDate.toString()
+
+    // Single-pass filtering scoped strictly to the visible month and selected date
+    val logsByDate = HashMap<String, MutableList<HabitLogEntity>>(36)
+    for (log in logs) {
+        val d = log.dateIso
+        if (d.startsWith(monthPrefix) || d == selIso) {
+            logsByDate.getOrPut(d) { ArrayList() }.add(log)
+        }
+    }
+
+    val tasksByDate = HashMap<String, MutableList<TaskEntity>>(36)
+    for (t in tasks) {
+        val d = t.dateIso
+        if (d.startsWith(monthPrefix) || d == selIso) {
+            tasksByDate.getOrPut(d) { ArrayList() }.add(t)
+        }
+    }
+
+    val blocksByDate = HashMap<String, MutableList<PlannerBlockEntity>>(36)
+    for (b in blocks) {
+        val d = b.dateIso
+        if (d.startsWith(monthPrefix) || d == selIso) {
+            blocksByDate.getOrPut(d) { ArrayList() }.add(b)
+        }
+    }
+
+    val journalByDate = HashMap<String, MutableList<JournalEntryEntity>>(36)
+    for (j in journalEntries) {
+        val d = j.dateIso
+        if (d.startsWith(monthPrefix) || d == selIso) {
+            journalByDate.getOrPut(d) { ArrayList() }.add(j)
+        }
+    }
+
+    val trackerLogsByDate = HashMap<String, MutableList<TrackerLogEntity>>(36)
+    for (tl in trackerLogs) {
+        val d = tl.dateIso
+        if (d.startsWith(monthPrefix) || d == selIso) {
+            trackerLogsByDate.getOrPut(d) { ArrayList() }.add(tl)
+        }
+    }
+
+    val focusByDate = HashMap<String, MutableList<FocusSessionEntity>>(36)
+    for (f in focusSessions) {
+        val d = f.dateIso
+        if (d.startsWith(monthPrefix) || d == selIso) {
+            focusByDate.getOrPut(d) { ArrayList() }.add(f)
+        }
+    }
+
+    // Parse habit dates once instead of 42x per habit
+    val parsedHabits = habits.map { h ->
+        ParsedHabitSchedule(
+            habit = h,
+            startDate = runCatching { LocalDate.parse(h.startDateIso) }.getOrNull(),
+            endDate = h.endDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            customDates = if (h.scheduleType == ScheduleType.CUSTOM && h.customDatesCsv.isNotBlank()) {
+                h.customDatesCsv.split(",").mapTo(HashSet()) { it.trim() }
+            } else {
+                emptySet()
+            }
+        )
+    }
+
+    val daysInMonth = month.lengthOfMonth()
+    val cellsByDay = HashMap<Int, CalendarDayCellData>(daysInMonth)
+    for (dayNum in 1..daysInMonth) {
+        val date = month.atDay(dayNum)
+        val iso = date.toString()
+        val dLogs = logsByDate[iso].orEmpty()
+        val dLogMap = if (dLogs.isEmpty()) emptyMap() else dLogs.associateBy { it.habitId }
+        val isAfterToday = date.isAfter(today)
+
+        var scheduledCount = 0
+        var doneCount = 0
+        var missedCount = 0
+
+        for (ph in parsedHabits) {
+            val h = ph.habit
+            val log = dLogMap[h.id]
+            if ((!h.isArchived || log != null) && ph.isScheduledOn(date, iso)) {
+                scheduledCount++
+                val state = ph.resolveDayState(date, iso, log, today)
+                if (state == HabitDayState.COMPLETED) {
+                    doneCount++
+                } else if (!isAfterToday && state == HabitDayState.MISSED) {
+                    missedCount++
+                }
+            }
+        }
+
+        val hasTasksOrBlocks = !tasksByDate[iso].isNullOrEmpty() || !blocksByDate[iso].isNullOrEmpty()
+        val hasExtraRecords = !journalByDate[iso].isNullOrEmpty() ||
+            !trackerLogsByDate[iso].isNullOrEmpty() ||
+            !focusByDate[iso].isNullOrEmpty()
+
+        cellsByDay[dayNum] = CalendarDayCellData(
+            dayNum = dayNum,
+            date = date,
+            iso = iso,
+            scheduledCount = scheduledCount,
+            doneCount = doneCount,
+            missedCount = missedCount,
+            hasTasksOrBlocks = hasTasksOrBlocks,
+            hasExtraRecords = hasExtraRecords
+        )
+    }
+
+    // Selected date details
+    val isFutureDate = selectedDate.isAfter(today)
+    val selLogs = logsByDate[selIso].orEmpty()
+    val selLogMap = if (selLogs.isEmpty()) emptyMap() else selLogs.associateBy { it.habitId }
+    val selTasks = tasksByDate[selIso].orEmpty()
+    val selBlocks = blocksByDate[selIso].orEmpty().sortedBy { it.startMinutes }
+    val selJournals = journalByDate[selIso].orEmpty()
+    val selTrackerLogs = trackerLogsByDate[selIso].orEmpty()
+    val selTrackerLogMap = if (selTrackerLogs.isEmpty()) emptyMap() else selTrackerLogs.associateBy { it.trackerId }
+    val selFocus = focusByDate[selIso].orEmpty()
+    val enabledTrackers = trackers.filter { it.isEnabled }.sortedBy { it.sortOrder }
+
+    val selHabitStates = ArrayList<CalendarHabitItemState>()
+    var selDone = 0
+    var selPartial = 0
+    var selSkipped = 0
+    var selMissed = 0
+    var selPending = 0
+
+    for (ph in parsedHabits) {
+        val h = ph.habit
+        val log = selLogMap[h.id]
+        if ((!h.isArchived || log != null) && ph.isScheduledOn(selectedDate, selIso)) {
+            val rawState = ph.resolveDayState(selectedDate, selIso, log, today)
+            val displayState = if (isFutureDate && rawState == HabitDayState.MISSED) {
+                HabitDayState.PENDING
+            } else {
+                rawState
+            }
+            selHabitStates.add(CalendarHabitItemState(habit = h, log = log, displayState = displayState))
+            when (rawState) {
+                HabitDayState.COMPLETED -> selDone++
+                HabitDayState.PARTIALLY_COMPLETED -> selPartial++
+                HabitDayState.INTENTIONALLY_SKIPPED -> selSkipped++
+                HabitDayState.MISSED -> if (!isFutureDate) selMissed++
+                HabitDayState.PENDING -> selPending++
+                HabitDayState.NOT_SCHEDULED -> Unit
+            }
+        }
+    }
+
+    val selRate = if (selHabitStates.isEmpty()) 0 else (selDone * 100) / selHabitStates.size
+    val scoreBreakdown = ExecutionScoreCalculator.calculateForDate(
+        date = selectedDate,
+        habits = habits,
+        logsForDate = selLogs,
+        tasksForDate = selTasks,
+        journalEntriesForDate = selJournals,
+        trackerLogsForDate = selTrackerLogs,
+        weights = scoreWeights,
+        today = today
+    )
+
+    return CalendarPreparedData(
+        month = month,
+        cellsByDay = cellsByDay,
+        selectedDay = CalendarSelectedDayData(
+            selectedDate = selectedDate,
+            selIso = selIso,
+            isFutureDate = isFutureDate,
+            selHabits = selHabitStates,
+            selDone = selDone,
+            selPartial = selPartial,
+            selSkipped = selSkipped,
+            selMissed = selMissed,
+            selPending = selPending,
+            selRate = selRate,
+            selTasks = selTasks,
+            selBlocks = selBlocks,
+            selJournals = selJournals,
+            selTrackerLogsById = selTrackerLogMap,
+            selFocus = selFocus,
+            enabledTrackers = enabledTrackers,
+            scoreBreakdown = scoreBreakdown
+        )
+    )
+}
 
 @Composable
 fun CalendarScreen(
@@ -111,13 +425,45 @@ fun CalendarScreen(
     var numericHabitEdit by remember { mutableStateOf<HabitEntity?>(null) }
     var trackerEdit by remember { mutableStateOf<PersonalTrackerEntity?>(null) }
 
-    val logsByDate = remember(logs) { logs.groupBy { it.dateIso } }
-    val tasksByDate = remember(tasks) { tasks.groupBy { it.dateIso } }
-    val blocksByDate = remember(blocks) { blocks.groupBy { it.dateIso } }
-    val journalByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
-    val trackerLogsByDate = remember(trackerLogs) { trackerLogs.groupBy { it.dateIso } }
-    val focusByDate = remember(focusSessions) { focusSessions.groupBy { it.dateIso } }
-    val enabledTrackers = remember(trackers) { trackers.filter { it.isEnabled }.sortedBy { it.sortOrder } }
+    var preparedData by remember { mutableStateOf<CalendarPreparedData?>(null) }
+
+    // Heavy grouping, schedule evaluation, and execution score math run strictly off the main thread
+    LaunchedEffect(
+        currentMonth,
+        selectedDate,
+        habits,
+        logs,
+        tasks,
+        blocks,
+        journalEntries,
+        trackers,
+        trackerLogs,
+        focusSessions,
+        scoreWeights
+    ) {
+        val result = withContext(Dispatchers.Default) {
+            prepareCalendarData(
+                month = currentMonth,
+                selectedDate = selectedDate,
+                today = today,
+                habits = habits,
+                logs = logs,
+                tasks = tasks,
+                blocks = blocks,
+                journalEntries = journalEntries,
+                trackers = trackers,
+                trackerLogs = trackerLogs,
+                focusSessions = focusSessions,
+                scoreWeights = scoreWeights
+            )
+        }
+        preparedData = result
+    }
+
+    val selIso = selectedDate.toString()
+    val isFutureDate = selectedDate.isAfter(today)
+    val monthCells = if (preparedData?.month == currentMonth) preparedData?.cellsByDay else null
+    val selectedDay = if (preparedData?.selectedDay?.selectedDate == selectedDate) preparedData?.selectedDay else null
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -164,57 +510,12 @@ fun CalendarScreen(
         val totalSlots = leadingBlanks + daysInMonth
         val rows = (totalSlots + 6) / 7
 
-        val selIso = selectedDate.toString()
-        val isFutureDate = selectedDate.isAfter(today)
-        val selLogs = logsByDate[selIso].orEmpty()
-        val selLogMap = remember(selLogs) { selLogs.associateBy { it.habitId } }
-        val selTasks = tasksByDate[selIso].orEmpty()
-        val selBlocks = blocksByDate[selIso].orEmpty().sortedBy { it.startMinutes }
-        val selJournals = journalByDate[selIso].orEmpty()
-        val selTrackerLogs = trackerLogsByDate[selIso].orEmpty().associateBy { it.trackerId }
-        val selFocus = focusByDate[selIso].orEmpty()
-
-        val selHabits = remember(habits, selLogMap, selectedDate) {
-            habits.filter { (!it.isArchived || selLogMap.containsKey(it.id)) && HabitScheduleEngine.isScheduledOn(it, selectedDate) }
-        }
-        val selDone = selHabits.count { h ->
-            HabitScheduleEngine.resolveDayState(h, selectedDate, selLogMap[h.id], today) == HabitDayState.COMPLETED
-        }
-        val selPartial = selHabits.count { h ->
-            HabitScheduleEngine.resolveDayState(h, selectedDate, selLogMap[h.id], today) == HabitDayState.PARTIALLY_COMPLETED
-        }
-        val selSkipped = selHabits.count { h ->
-            HabitScheduleEngine.resolveDayState(h, selectedDate, selLogMap[h.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
-        }
-        val selMissed = if (isFutureDate) 0 else selHabits.count { h ->
-            HabitScheduleEngine.resolveDayState(h, selectedDate, selLogMap[h.id], today) == HabitDayState.MISSED
-        }
-        val selPending = selHabits.count { h ->
-            HabitScheduleEngine.resolveDayState(h, selectedDate, selLogMap[h.id], today) == HabitDayState.PENDING
-        }
-        val selRate = if (selHabits.isEmpty()) 0 else (selDone * 100) / selHabits.size
-
-        val scoreBreakdown = remember(
-            selectedDate, habits, selLogs, selTasks, selJournals, selTrackerLogs, scoreWeights, today
-        ) {
-            ExecutionScoreCalculator.calculateForDate(
-                date = selectedDate,
-                habits = habits,
-                logsForDate = selLogs,
-                tasksForDate = selTasks,
-                journalEntriesForDate = selJournals,
-                trackerLogsForDate = selTrackerLogs.values.toList(),
-                weights = scoreWeights,
-                today = today
-            )
-        }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Month Grid
+            // Month Grid — renders immediately on frame 1; data dots/fills bind once background calculation finishes
             item(key = "month_grid") {
                 Column {
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -237,31 +538,22 @@ fun CalendarScreen(
                                     val dayNum = slot - leadingBlanks + 1
                                     if (dayNum in 1..daysInMonth) {
                                         val date = currentMonth.atDay(dayNum)
-                                        val iso = date.toString()
-                                        val dLogs = logsByDate[iso].orEmpty()
-                                        val dLogMap = dLogs.associateBy { it.habitId }
-                                        val dTasks = tasksByDate[iso].orEmpty()
-                                        val dBlocks = blocksByDate[iso].orEmpty()
-                                        val hasExtraRecords = journalByDate[iso].orEmpty().isNotEmpty() ||
-                                            trackerLogsByDate[iso].orEmpty().isNotEmpty() ||
-                                            focusByDate[iso].orEmpty().isNotEmpty()
+                                        val cell = monthCells?.get(dayNum)
+                                        val schedCount = cell?.scheduledCount ?: 0
+                                        val done = cell?.doneCount ?: 0
+                                        val missed = cell?.missedCount ?: 0
+                                        val hasTasksOrBlocks = cell?.hasTasksOrBlocks ?: false
+                                        val hasExtraRecords = cell?.hasExtraRecords ?: false
 
-                                        val sched = habits.filter { (!it.isArchived || dLogMap.containsKey(it.id)) && HabitScheduleEngine.isScheduledOn(it, date) }
-                                        val done = sched.count { h ->
-                                            HabitScheduleEngine.resolveDayState(h, date, dLogMap[h.id], today) == HabitDayState.COMPLETED
-                                        }
-                                        val missed = if (date.isAfter(today)) 0 else sched.count { h ->
-                                            HabitScheduleEngine.resolveDayState(h, date, dLogMap[h.id], today) == HabitDayState.MISSED
-                                        }
                                         val isSel = date == selectedDate
                                         val isToday = date == today
 
                                         val cellFill = when {
                                             isSel -> colors.accent
-                                            sched.isNotEmpty() && done == sched.size -> colors.successSoft
+                                            schedCount > 0 && done == schedCount -> colors.successSoft
                                             done > 0 -> colors.accentSoft
                                             missed > 0 && date.isBefore(today) -> colors.dangerSoft
-                                            dTasks.isNotEmpty() || dBlocks.isNotEmpty() || hasExtraRecords -> colors.warningSoft
+                                            hasTasksOrBlocks || hasExtraRecords -> colors.warningSoft
                                             else -> colors.surface
                                         }
                                         val cellTextColor = when {
@@ -310,7 +602,7 @@ fun CalendarScreen(
                                                                 .background(if (isSel) colors.onAccent else colors.success)
                                                         )
                                                     }
-                                                    if (dTasks.isNotEmpty() || dBlocks.isNotEmpty()) {
+                                                    if (hasTasksOrBlocks) {
                                                         Box(
                                                             modifier = Modifier
                                                                 .size(4.5.dp)
@@ -361,6 +653,19 @@ fun CalendarScreen(
                     isFutureDate -> "UPCOMING"
                     else -> "HISTORY"
                 }
+                val selHabitsSize = selectedDay?.selHabits?.size ?: 0
+                val selDone = selectedDay?.selDone ?: 0
+                val selPartial = selectedDay?.selPartial ?: 0
+                val selSkipped = selectedDay?.selSkipped ?: 0
+                val selMissed = selectedDay?.selMissed ?: 0
+                val selPending = selectedDay?.selPending ?: 0
+                val selRate = selectedDay?.selRate ?: 0
+                val scoreBreakdown = selectedDay?.scoreBreakdown
+                val selFocus = selectedDay?.selFocus.orEmpty()
+                val selTrackerLogsSize = selectedDay?.selTrackerLogsById?.size ?: 0
+                val selJournalsSize = selectedDay?.selJournals?.size ?: 0
+                val selPlanCount = (selectedDay?.selTasks?.size ?: 0) + (selectedDay?.selBlocks?.size ?: 0)
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = shape,
@@ -394,11 +699,13 @@ fun CalendarScreen(
                                     .background(colors.accent)
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
-                                val badgeText = if (isFutureDate) {
-                                    "${selHabits.size} scheduled"
-                                } else {
-                                    val scoreTxt = scoreBreakdown.totalScore?.let { " · Score $it" } ?: ""
-                                    "$selRate% · $selDone/${selHabits.size}$scoreTxt"
+                                val badgeText = when {
+                                    selectedDay == null -> "Loading…"
+                                    isFutureDate -> "$selHabitsSize scheduled"
+                                    else -> {
+                                        val scoreTxt = scoreBreakdown?.totalScore?.let { " · Score $it" } ?: ""
+                                        "$selRate% · $selDone/$selHabitsSize$scoreTxt"
+                                    }
                                 }
                                 Text(
                                     text = badgeText,
@@ -414,14 +721,14 @@ fun CalendarScreen(
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            OverviewPill("Completed", "$selDone", colors.success)
+                            OverviewPill("Completed", if (selectedDay == null) "—" else "$selDone", colors.success)
                             OverviewPill(
                                 label = if (isFutureDate) "Scheduled" else "Pending",
-                                value = "${if (isFutureDate) selHabits.size else selPending + selPartial}",
+                                value = if (selectedDay == null) "—" else "${if (isFutureDate) selHabitsSize else selPending + selPartial}",
                                 color = colors.textPrimary
                             )
-                            OverviewPill("Skipped", "$selSkipped", colors.skipped)
-                            OverviewPill("Missed", "$selMissed", if (isFutureDate) colors.textTertiary else colors.danger)
+                            OverviewPill("Skipped", if (selectedDay == null) "—" else "$selSkipped", colors.skipped)
+                            OverviewPill("Missed", if (selectedDay == null) "—" else "$selMissed", if (isFutureDate) colors.textTertiary else colors.danger)
                         }
 
                         Row(
@@ -433,12 +740,12 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Focus ${selFocus.sumOf { it.elapsedSeconds } / 60}m · Trackers ${selTrackerLogs.size} · Notes ${selJournals.size}",
+                                text = "Focus ${selFocus.sumOf { it.elapsedSeconds } / 60}m · Trackers $selTrackerLogsSize · Notes $selJournalsSize",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textSecondary
                             )
                             Text(
-                                text = "Plan ${selTasks.size + selBlocks.size}",
+                                text = "Plan $selPlanCount",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.accent
                             )
@@ -449,6 +756,7 @@ fun CalendarScreen(
 
             // 2. Tasks / Habits Section
             item(key = "day_tasks") {
+                val selHabitItems = selectedDay?.selHabits.orEmpty()
                 ExecutingCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -456,12 +764,18 @@ fun CalendarScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("TASKS & HABITS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        if (!isFutureDate && selHabits.isNotEmpty()) {
+                        if (!isFutureDate && selHabitItems.isNotEmpty()) {
                             Text("Tap to edit record", style = MaterialTheme.typography.labelSmall, color = colors.accent)
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    if (selHabits.isEmpty()) {
+                    if (selectedDay == null) {
+                        Text(
+                            text = "Loading scheduled tasks…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textTertiary
+                        )
+                    } else if (selHabitItems.isEmpty()) {
                         Text(
                             text = "No tasks scheduled for this date.",
                             style = MaterialTheme.typography.bodySmall,
@@ -469,14 +783,10 @@ fun CalendarScreen(
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            selHabits.forEach { h ->
-                                val log = selLogMap[h.id]
-                                val rawState = HabitScheduleEngine.resolveDayState(h, selectedDate, log, today)
-                                val displayState = if (isFutureDate && rawState == HabitDayState.MISSED) {
-                                    HabitDayState.PENDING
-                                } else {
-                                    rawState
-                                }
+                            selHabitItems.forEach { item ->
+                                val h = item.habit
+                                val log = item.log
+                                val displayState = item.displayState
                                 val stateLabel = when (displayState) {
                                     HabitDayState.COMPLETED -> "Completed"
                                     HabitDayState.PARTIALLY_COMPLETED -> "Partial"
@@ -567,12 +877,17 @@ fun CalendarScreen(
 
             // 3. Daily Plan, Priorities, Time Blocks & Focus Sessions
             item(key = "day_plan_and_focus") {
+                val selTasks = selectedDay?.selTasks.orEmpty()
+                val selBlocks = selectedDay?.selBlocks.orEmpty()
+                val selFocus = selectedDay?.selFocus.orEmpty()
                 val top3 = selTasks.filter { it.isTopThree }
                 val generalTasks = selTasks.filter { !it.isTopThree }
                 ExecutingCard {
                     Text("DAILY PLAN & FOCUS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(10.dp))
-                    if (selTasks.isEmpty() && selBlocks.isEmpty() && selFocus.isEmpty()) {
+                    if (selectedDay == null) {
+                        Text("Loading daily plan…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                    } else if (selTasks.isEmpty() && selBlocks.isEmpty() && selFocus.isEmpty()) {
                         Text(
                             text = if (isFutureDate) "No priorities or time blocks scheduled for this upcoming date yet."
                             else "No priorities, time blocks, or focus sessions recorded on this date.",
@@ -671,12 +986,16 @@ fun CalendarScreen(
                 }
             }
 
-            // 4. Personal Trackers (explicit recorded vs not recorded — NEVER zero)
+            // 4. Personal Trackers
             item(key = "day_trackers") {
+                val enabledTrackers = selectedDay?.enabledTrackers.orEmpty()
+                val selTrackerLogs = selectedDay?.selTrackerLogsById.orEmpty()
                 ExecutingCard {
                     Text("PERSONAL TRACKER", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(10.dp))
-                    if (enabledTrackers.isEmpty()) {
+                    if (selectedDay == null) {
+                        Text("Loading trackers…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                    } else if (enabledTrackers.isEmpty()) {
                         Text("No trackers enabled.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -736,6 +1055,7 @@ fun CalendarScreen(
 
             // 5. Journal & Daily Debrief (respecting App Lock privacy)
             item(key = "day_journal") {
+                val selJournals = selectedDay?.selJournals.orEmpty()
                 ExecutingCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -757,7 +1077,9 @@ fun CalendarScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    if (selJournals.isEmpty()) {
+                    if (selectedDay == null) {
+                        Text("Loading journal entries…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                    } else if (selJournals.isEmpty()) {
                         Text("No journal or debrief entries recorded on this date.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else if (appLockEnabled) {
                         Row(
@@ -804,8 +1126,7 @@ fun CalendarScreen(
     }
 
     numericHabitEdit?.let { habit ->
-        val selIso = selectedDate.toString()
-        val cur = logsByDate[selIso].orEmpty().firstOrNull { it.habitId == habit.id }?.recordedValue ?: 0.0
+        val cur = selectedDay?.selHabits?.firstOrNull { it.habit.id == habit.id }?.log?.recordedValue ?: 0.0
         NumericHabitLogDialog(
             habit = habit,
             currentValue = cur,
@@ -819,8 +1140,7 @@ fun CalendarScreen(
     }
 
     trackerEdit?.let { tracker ->
-        val selIso = selectedDate.toString()
-        val cur = trackerLogsByDate[selIso].orEmpty().firstOrNull { it.trackerId == tracker.id }?.value
+        val cur = selectedDay?.selTrackerLogsById?.get(tracker.id)?.value
         var draft by remember(tracker.id, selIso) { mutableStateOf(cur?.toString() ?: "") }
         AlertDialog(
             onDismissRequest = { trackerEdit = null },

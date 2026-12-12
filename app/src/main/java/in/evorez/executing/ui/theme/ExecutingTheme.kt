@@ -22,6 +22,8 @@ val LocalAppSettings = staticCompositionLocalOf<AppSettings> {
     AppSettings()
 }
 
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
 object ExecutingTheme {
     val colors: ExecutingColors
         @Composable
@@ -32,6 +34,11 @@ object ExecutingTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalAppSettings.current
+
+    val reduceMotion: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalReduceMotion.current
 }
 
 @Composable
@@ -40,6 +47,8 @@ fun ExecutingTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
+    val systemAnimationsDisabled = rememberSystemAnimationsDisabled()
+    val effectiveReduceMotion = settings.reducedMotion || systemAnimationsDisabled
     val colors = buildExecutingColors(
         baseAppearance = settings.baseAppearance,
         accentPalette = settings.accentPalette,
@@ -106,6 +115,7 @@ fun ExecutingTheme(
     CompositionLocalProvider(
         LocalExecutingColors provides colors,
         LocalAppSettings provides settings,
+        LocalReduceMotion provides effectiveReduceMotion,
         LocalExecutingHaptics provides hapticsController
     ) {
         MaterialTheme(

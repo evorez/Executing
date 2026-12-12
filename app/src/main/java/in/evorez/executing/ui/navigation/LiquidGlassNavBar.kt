@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.launch
@@ -89,6 +90,7 @@ fun ExecutingBottomNavBar(
     onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val settings = ExecutingTheme.settings
+    val reduceMotion = ExecutingTheme.reduceMotion
     val colors = ExecutingTheme.colors
     val tabs = PrimaryTab.entries
 
@@ -105,20 +107,20 @@ fun ExecutingBottomNavBar(
     val currentSelectedTab by rememberUpdatedState(selectedTab)
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
     val currentOnSelectTab by rememberUpdatedState(onSelectTab)
-    val currentReducedMotion by rememberUpdatedState(settings.reducedMotion)
+    val currentReducedMotion by rememberUpdatedState(reduceMotion)
     val currentOnInteractionChanged by rememberUpdatedState(onInteractionChanged)
 
     val springStiffness = when {
-        settings.reducedMotion -> Spring.StiffnessHigh
+        reduceMotion -> Spring.StiffnessHigh
         settings.animationIntensity >= 1.1f -> 520f
         settings.animationIntensity <= 0.6f -> 320f
-        else -> 440f
+        else -> ExecutingMotion.SharedSpringStiffness
     }
-    val springDamping = if (settings.reducedMotion) 1.0f else 0.78f
+    val springDamping = if (reduceMotion) 1.0f else ExecutingMotion.SharedSpringDamping
 
-    LaunchedEffect(selectedIndex) {
+    LaunchedEffect(selectedIndex, reduceMotion) {
         if (!gestureState.isDragging) {
-            if (settings.reducedMotion) {
+            if (reduceMotion) {
                 settledPosition.snapTo(selectedIndex.toFloat())
             } else {
                 settledPosition.animateTo(
@@ -144,7 +146,7 @@ fun ExecutingBottomNavBar(
                 if (gestureState.isDragging) gestureState.dragStretch.floatValue else releaseStretch.value
             },
             showNavLabels = settings.showNavLabels,
-            reducedMotion = settings.reducedMotion,
+            reducedMotion = reduceMotion,
             modifier = pillModifier.pointerInput(tabs.size) {
                 val innerPadPx = 6.dp.toPx()
                 val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)

@@ -5,13 +5,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,10 +53,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -63,6 +71,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -114,6 +123,64 @@ import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private const val SUB_SCREEN_DIM_ALPHA = 0.30f
+
+@Composable
+private fun ScreenTransitionContainer(
+    scope: AnimatedContentScope,
+    entry: NavBackStackEntry,
+    activeEntry: NavBackStackEntry?,
+    visibleEntries: List<NavBackStackEntry>,
+    primaryTabRoutes: Set<String>,
+    prevCommittedRoute: String?,
+    reduceMotion: Boolean,
+    content: @Composable () -> Unit
+) {
+    var hasBeenVisible by rememberSaveable { mutableStateOf(false) }
+    val transition = scope.transition
+
+    LaunchedEffect(transition.currentState) {
+        if (transition.currentState == EnterExitState.Visible) {
+            hasBeenVisible = true
+        }
+    }
+
+    val activeRoute = activeEntry?.destination?.route
+    val isActiveSubScreen = activeRoute != null && activeRoute !in primaryTabRoutes && activeRoute != Routes.ONBOARDING
+    val myIndex = visibleEntries.indexOfLast { it.id == entry.id }
+    val activeIndex = visibleEntries.indexOfLast { it.id == activeEntry?.id }
+    val hasSubScreenAbove = isActiveSubScreen && activeEntry?.id != entry.id &&
+        (myIndex < 0 || activeIndex < 0 || myIndex < activeIndex)
+    val isReturningFromSubScreen = hasBeenVisible && (
+        (activeEntry != null && activeEntry.id != entry.id && isActiveSubScreen) ||
+            (prevCommittedRoute != null && prevCommittedRoute !in primaryTabRoutes && prevCommittedRoute != Routes.ONBOARDING)
+        )
+
+    val dimAlpha by transition.animateFloat(
+        transitionSpec = { ExecutingMotion.iosSpring(reduceMotion) },
+        label = "subScreenDim"
+    ) { state ->
+        when (state) {
+            EnterExitState.Visible -> 0f
+            EnterExitState.PostExit -> if (hasSubScreenAbove) SUB_SCREEN_DIM_ALPHA else 0f
+            EnterExitState.PreEnter -> if (isReturningFromSubScreen) SUB_SCREEN_DIM_ALPHA else 0f
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithContent {
+                drawContent()
+                if (dimAlpha > 0.001f) {
+                    drawRect(Color.Black.copy(alpha = dimAlpha))
+                }
+            }
+    ) {
+        content()
+    }
+}
+
 @Composable
 fun ExecutingAppShell(
     viewModel: ExecutingViewModel,
@@ -137,6 +204,7 @@ fun ExecutingAppShell(
     val undoState by viewModel.undoState.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
+    val reduceMotion = ExecutingTheme.reduceMotion
     val composeDensity = LocalDensity.current
     val layoutDir = LocalLayoutDirection.current
     val topCutoutPadding = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
@@ -215,6 +283,7 @@ fun ExecutingAppShell(
 
     val safeInsetsState = rememberUpdatedState(safeInsets)
     val settingsState = rememberUpdatedState(settings)
+    val reduceMotionState = rememberUpdatedState(reduceMotion)
     val activeHabitsState = rememberUpdatedState(activeHabits)
     val archivedHabitsState = rememberUpdatedState(archivedHabits)
     val allHabitsState = rememberUpdatedState(allHabits)
@@ -244,7 +313,6 @@ fun ExecutingAppShell(
             var navBarBottomInsetPx: Int = 0
             var lastIsDark: Boolean? = null
             var lastAccentArgb: Int? = null
-            var lastShowBottomBar: Boolean? = null
             var lastNavVisible: Boolean? = null
             var lastShowLabels: Boolean? = null
         }
@@ -287,6 +355,7 @@ fun ExecutingAppShell(
                 setParentCompositionContext(parentComposition)
                 setContent {
                     val liveSettings = settingsState.value
+                    val liveReduceMotion = reduceMotionState.value
                     val liveColors = colorsState.value
                     val liveSafeInsets = safeInsetsState.value
                     val liveActiveHabits = activeHabitsState.value
@@ -307,6 +376,16 @@ fun ExecutingAppShell(
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
+
+                    val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
+                    val activeEntry by navController.currentBackStackEntryAsState()
+                    val activeRoute = activeEntry?.destination?.route
+                    val routeHistory = remember { arrayOf<String?>(null, null) }
+                    if (activeRoute != routeHistory[1]) {
+                        routeHistory[0] = routeHistory[1]
+                        routeHistory[1] = activeRoute
+                    }
+                    val prevCommittedRoute = routeHistory[0]
 
                     val hideThresholdPx = with(LocalDensity.current) { 42.dp.toPx() }
                     val showThresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
@@ -355,463 +434,542 @@ fun ExecutingAppShell(
                                 .background(liveColors.background)
                                 .nestedScroll(navScrollConnection)
                         ) {
-                            val enterDur = if (liveSettings.reducedMotion) 0 else 220
-                            val exitDur = if (liveSettings.reducedMotion) 0 else 160
+                            fun isTabSwitch(from: String?, to: String?): Boolean =
+                                from != null && to != null && from in primaryTabRoutes && to in primaryTabRoutes
+
+                            fun isOnboardingFlow(from: String?, to: String?): Boolean =
+                                from == Routes.ONBOARDING || to == Routes.ONBOARDING
 
                             NavHost(
                                 navController = navController,
                                 startDestination = startDest,
                                 enterTransition = {
-                                    if (liveSettings.reducedMotion) {
-                                        fadeIn(tween(0))
-                                    } else {
-                                        fadeIn(tween(enterDur, easing = ExecutingMotion.StandardEasing)) +
-                                            scaleIn(
-                                                initialScale = 0.978f,
-                                                animationSpec = tween(enterDur, easing = ExecutingMotion.StandardEasing)
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    when {
+                                        liveReduceMotion -> EnterTransition.None
+                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                            fadeIn(
+                                                tween(
+                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                    easing = ExecutingMotion.StandardEasing
+                                                )
                                             )
+                                        else ->
+                                            slideInHorizontally(
+                                                animationSpec = ExecutingMotion.iosSpring(false)
+                                            ) { fullWidth -> fullWidth }
                                     }
                                 },
                                 exitTransition = {
-                                    if (liveSettings.reducedMotion) {
-                                        fadeOut(tween(0))
-                                    } else {
-                                        fadeOut(tween(exitDur, easing = ExecutingMotion.FastOutEasing)) +
-                                            scaleOut(
-                                                targetScale = 0.986f,
-                                                animationSpec = tween(exitDur, easing = ExecutingMotion.FastOutEasing)
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    when {
+                                        liveReduceMotion -> ExitTransition.None
+                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                            fadeOut(
+                                                tween(
+                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                    easing = ExecutingMotion.FastOutEasing
+                                                )
                                             )
+                                        else ->
+                                            slideOutHorizontally(
+                                                animationSpec = ExecutingMotion.iosSpring(false)
+                                            ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
                                     }
                                 },
                                 popEnterTransition = {
-                                    if (liveSettings.reducedMotion) {
-                                        fadeIn(tween(0))
-                                    } else {
-                                        fadeIn(tween(enterDur, easing = ExecutingMotion.StandardEasing)) +
-                                            scaleIn(
-                                                initialScale = 0.982f,
-                                                animationSpec = tween(enterDur, easing = ExecutingMotion.StandardEasing)
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    when {
+                                        liveReduceMotion -> EnterTransition.None
+                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                            fadeIn(
+                                                tween(
+                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                    easing = ExecutingMotion.StandardEasing
+                                                )
                                             )
+                                        else ->
+                                            slideInHorizontally(
+                                                animationSpec = ExecutingMotion.iosSpring(false)
+                                            ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
                                     }
                                 },
                                 popExitTransition = {
-                                    if (liveSettings.reducedMotion) {
-                                        fadeOut(tween(0))
-                                    } else {
-                                        fadeOut(tween(exitDur, easing = ExecutingMotion.FastOutEasing)) +
-                                            scaleOut(
-                                                targetScale = 0.975f,
-                                                animationSpec = tween(exitDur, easing = ExecutingMotion.FastOutEasing)
+                                    val from = initialState.destination.route
+                                    val to = targetState.destination.route
+                                    when {
+                                        liveReduceMotion -> ExitTransition.None
+                                        isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                            fadeOut(
+                                                tween(
+                                                    durationMillis = ExecutingMotion.TabFadeDurationMs,
+                                                    easing = ExecutingMotion.FastOutEasing
+                                                )
                                             )
+                                        else ->
+                                            slideOutHorizontally(
+                                                animationSpec = ExecutingMotion.iosSpring(false)
+                                            ) { fullWidth -> fullWidth }
                                     }
                                 }
                             ) {
-                                composable(Routes.ONBOARDING) {
-                                    OnboardingScreen(
-                                        currentBase = liveSettings.baseAppearance,
-                                        currentAccent = liveSettings.accentPalette,
-                                        onPreviewAppearance = { base, accent ->
-                                            viewModel.updateSettings { it.copy(baseAppearance = base, accentPalette = accent) }
-                                        },
-                                        onComplete = { base, accent, tpl, firstHabit ->
-                                            viewModel.completeOnboarding(base, accent, tpl, firstHabit)
-                                            navController.navigate(PrimaryTab.HOME.route) {
-                                                popUpTo(Routes.ONBOARDING) { inclusive = true }
+                                composable(Routes.ONBOARDING) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        OnboardingScreen(
+                                            currentBase = liveSettings.baseAppearance,
+                                            currentAccent = liveSettings.accentPalette,
+                                            onPreviewAppearance = { base, accent ->
+                                                viewModel.updateSettings { it.copy(baseAppearance = base, accentPalette = accent) }
+                                            },
+                                            onComplete = { base, accent, tpl, firstHabit ->
+                                                viewModel.completeOnboarding(base, accent, tpl, firstHabit)
+                                                navController.navigate(PrimaryTab.HOME.route) {
+                                                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                                                }
+                                            },
+                                            onSkip = {
+                                                viewModel.updateSettings { it.copy(onboardingCompleted = true) }
+                                                navController.navigate(PrimaryTab.HOME.route) {
+                                                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                                                }
                                             }
-                                        },
-                                        onSkip = {
-                                            viewModel.updateSettings { it.copy(onboardingCompleted = true) }
-                                            navController.navigate(PrimaryTab.HOME.route) {
-                                                popUpTo(Routes.ONBOARDING) { inclusive = true }
-                                            }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
 
-                                composable(PrimaryTab.HOME.route) {
-                                    HomeScreen(
-                                        settings = liveSettings,
-                                        activeHabits = liveActiveHabits,
-                                        allLogs = liveAllLogs,
-                                        goals = liveGoals,
-                                        allTasks = liveAllTasks,
-                                        allBlocks = liveAllBlocks,
-                                        trackers = liveTrackers,
-                                        trackerLogs = liveTrackerLogs,
-                                        reviews = liveReviews,
-                                        onToggleHabit = { viewModel.toggleHabit(it) },
-                                        onLogHabitDelta = { h, delta ->
-                                            val todayIso = LocalDate.now().toString()
-                                            val cur = liveAllLogs.firstOrNull { it.habitId == h.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
-                                            viewModel.logHabitValue(h, todayIso, cur + delta)
-                                        },
-                                        onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                        onOpenHabitCreator = { showQuickHabitSheet = true },
-                                        onOpenHabitNumericLog = { quickNumericHabit = it },
-                                        onToggleTask = { viewModel.toggleTask(it) },
-                                        onOpenQuickTaskCreator = { showQuickTaskDialog = true },
-                                        onOpenPlanner = { navigateToPrimaryTab(PrimaryTab.PLANNER) },
-                                        onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                        onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                                        onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
-                                        onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                        onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                        onLogMood = { level ->
-                                            val moodTracker = liveTrackers.firstOrNull { it.key == "mood" }
-                                            if (moodTracker != null) {
-                                                viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
-                                            }
-                                        },
-                                        onUpdateSettings = { viewModel.updateSettings(it) }
-                                    )
+                                composable(PrimaryTab.HOME.route) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        HomeScreen(
+                                            settings = liveSettings,
+                                            activeHabits = liveActiveHabits,
+                                            allLogs = liveAllLogs,
+                                            goals = liveGoals,
+                                            allTasks = liveAllTasks,
+                                            allBlocks = liveAllBlocks,
+                                            trackers = liveTrackers,
+                                            trackerLogs = liveTrackerLogs,
+                                            reviews = liveReviews,
+                                            onToggleHabit = { viewModel.toggleHabit(it) },
+                                            onLogHabitDelta = { h, delta ->
+                                                val todayIso = LocalDate.now().toString()
+                                                val cur = liveAllLogs.firstOrNull { it.habitId == h.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
+                                                viewModel.logHabitValue(h, todayIso, cur + delta)
+                                            },
+                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                            onOpenHabitCreator = { showQuickHabitSheet = true },
+                                            onOpenHabitNumericLog = { quickNumericHabit = it },
+                                            onToggleTask = { viewModel.toggleTask(it) },
+                                            onOpenQuickTaskCreator = { showQuickTaskDialog = true },
+                                            onOpenPlanner = { navigateToPrimaryTab(PrimaryTab.PLANNER) },
+                                            onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                                            onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
+                                            onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
+                                            onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                            onLogMood = { level ->
+                                                val moodTracker = liveTrackers.firstOrNull { it.key == "mood" }
+                                                if (moodTracker != null) {
+                                                    viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
+                                                }
+                                            },
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                        )
+                                    }
                                 }
 
-                                composable(PrimaryTab.HABITS.route) {
-                                    HabitsScreen(
-                                        activeHabits = liveActiveHabits,
-                                        archivedHabits = liveArchivedHabits,
-                                        allLogs = liveAllLogs,
-                                        goals = liveGoals,
-                                        onToggleHabit = { viewModel.toggleHabit(it) },
-                                        onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                        onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
-                                        onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                        onSaveHabit = { viewModel.saveHabit(it) },
-                                        onDuplicateHabit = { viewModel.duplicateHabit(it) },
-                                        onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                        onDeleteHabit = { viewModel.deleteHabit(it) },
-                                        onReorderHabits = { viewModel.reorderHabits(it) },
-                                        onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                        onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                        onOpenTemplates = { navController.navigate(Routes.TEMPLATES) }
-                                    )
+                                composable(PrimaryTab.HABITS.route) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        HabitsScreen(
+                                            activeHabits = liveActiveHabits,
+                                            archivedHabits = liveArchivedHabits,
+                                            allLogs = liveAllLogs,
+                                            goals = liveGoals,
+                                            onToggleHabit = { viewModel.toggleHabit(it) },
+                                            onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                            onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
+                                            onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
+                                            onSaveHabit = { viewModel.saveHabit(it) },
+                                            onDuplicateHabit = { viewModel.duplicateHabit(it) },
+                                            onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
+                                            onDeleteHabit = { viewModel.deleteHabit(it) },
+                                            onReorderHabits = { viewModel.reorderHabits(it) },
+                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                            onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
+                                            onOpenTemplates = { navController.navigate(Routes.TEMPLATES) }
+                                        )
+                                    }
                                 }
 
-                                composable(PrimaryTab.PLANNER.route) {
-                                    PlannerScreen(
-                                        allTasks = liveAllTasks,
-                                        allBlocks = liveAllBlocks,
-                                        activeHabits = liveActiveHabits,
-                                        goals = liveGoals,
-                                        customTemplates = liveCustomTemplates,
-                                        onSaveTask = { viewModel.saveTask(it) },
-                                        onToggleTask = { viewModel.toggleTask(it) },
-                                        onDeleteTask = { viewModel.deleteTask(it) },
-                                        onRolloverTasks = { ids, target -> viewModel.rolloverTasks(ids, target) },
-                                        onSaveBlock = { viewModel.savePlannerBlock(it) },
-                                        onDeleteBlock = { viewModel.deletePlannerBlock(it) },
-                                        onApplyTemplateDay = { tpl, dateIso ->
-                                            tpl.timeBlocks.forEach { b ->
-                                                viewModel.savePlannerBlock(
-                                                    PlannerBlockEntity(
-                                                        title = b.title,
-                                                        category = b.category,
-                                                        dateIso = dateIso,
-                                                        startMinutes = b.startMinutes,
-                                                        endMinutes = b.endMinutes
+                                composable(PrimaryTab.PLANNER.route) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        PlannerScreen(
+                                            allTasks = liveAllTasks,
+                                            allBlocks = liveAllBlocks,
+                                            activeHabits = liveActiveHabits,
+                                            goals = liveGoals,
+                                            customTemplates = liveCustomTemplates,
+                                            onSaveTask = { viewModel.saveTask(it) },
+                                            onToggleTask = { viewModel.toggleTask(it) },
+                                            onDeleteTask = { viewModel.deleteTask(it) },
+                                            onRolloverTasks = { ids, target -> viewModel.rolloverTasks(ids, target) },
+                                            onSaveBlock = { viewModel.savePlannerBlock(it) },
+                                            onDeleteBlock = { viewModel.deletePlannerBlock(it) },
+                                            onApplyTemplateDay = { tpl, dateIso ->
+                                                tpl.timeBlocks.forEach { b ->
+                                                    viewModel.savePlannerBlock(
+                                                        PlannerBlockEntity(
+                                                            title = b.title,
+                                                            category = b.category,
+                                                            dateIso = dateIso,
+                                                            startMinutes = b.startMinutes,
+                                                            endMinutes = b.endMinutes
+                                                        )
                                                     )
-                                                )
-                                            }
-                                        },
-                                        onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
-                                        onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
-                                        onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
-                                        onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                        onOpenJournal = { navController.navigate(Routes.JOURNAL) }
-                                    )
+                                                }
+                                            },
+                                            onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
+                                            onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
+                                            onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
+                                            onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) }
+                                        )
+                                    }
                                 }
 
-                                composable(PrimaryTab.STATS.route) {
-                                    StatsScreen(
-                                        settings = liveSettings,
-                                        activeHabits = liveActiveHabits,
-                                        allHabits = liveAllHabits,
-                                        allLogs = liveAllLogs,
-                                        routines = liveRoutines,
-                                        goals = liveGoals,
-                                        allTasks = liveAllTasks,
-                                        journalEntries = liveJournalEntries,
-                                        trackers = liveTrackers,
-                                        trackerLogs = liveTrackerLogs,
-                                        focusSessions = liveFocusSessions,
-                                        onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                        onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                        onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                        onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                        onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                        onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } }
-                                    )
+                                composable(PrimaryTab.STATS.route) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        StatsScreen(
+                                            settings = liveSettings,
+                                            activeHabits = liveActiveHabits,
+                                            allHabits = liveAllHabits,
+                                            allLogs = liveAllLogs,
+                                            routines = liveRoutines,
+                                            goals = liveGoals,
+                                            allTasks = liveAllTasks,
+                                            journalEntries = liveJournalEntries,
+                                            trackers = liveTrackers,
+                                            trackerLogs = liveTrackerLogs,
+                                            focusSessions = liveFocusSessions,
+                                            onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                                            onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                            onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
+                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                            onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } }
+                                        )
+                                    }
                                 }
 
                                 composable(
                                     route = Routes.HABIT_DETAIL,
                                     arguments = listOf(navArgument("habitId") { type = NavType.LongType })
                                 ) { entry ->
-                                    val habitId = entry.arguments?.getLong("habitId") ?: -1L
-                                    val habit = liveAllHabits.firstOrNull { it.id == habitId }
-                                    val hLogs = liveAllLogs.filter { it.habitId == habitId }
-                                    HabitDetailScreen(
-                                        habit = habit,
-                                        logs = hLogs,
-                                        goals = liveGoals,
-                                        onBack = { navController.popBackStack() },
-                                        onToggleDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                        onLogValueDate = { h, d, v -> viewModel.logHabitValue(h, d, v) },
-                                        onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                        onSaveHabit = { viewModel.saveHabit(it) },
-                                        onArchive = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                        onDelete = { viewModel.deleteHabit(it) }
-                                    )
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        val habitId = entry.arguments?.getLong("habitId") ?: -1L
+                                        val habit = liveAllHabits.firstOrNull { it.id == habitId }
+                                        val hLogs = liveAllLogs.filter { it.habitId == habitId }
+                                        HabitDetailScreen(
+                                            habit = habit,
+                                            logs = hLogs,
+                                            goals = liveGoals,
+                                            onBack = { navController.popBackStack() },
+                                            onToggleDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                            onLogValueDate = { h, d, v -> viewModel.logHabitValue(h, d, v) },
+                                            onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
+                                            onSaveHabit = { viewModel.saveHabit(it) },
+                                            onArchive = { id, arch -> viewModel.setHabitArchived(id, arch) },
+                                            onDelete = { viewModel.deleteHabit(it) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.ROUTINES) {
-                                    RoutinesScreen(
-                                        routines = liveRoutines,
-                                        activeHabits = liveActiveHabits,
-                                        allLogs = liveAllLogs,
-                                        onBack = { navController.popBackStack() },
-                                        onSaveRoutine = { r, ids -> viewModel.saveRoutine(r, ids) },
-                                        onDeleteRoutine = { viewModel.deleteRoutine(it) },
-                                        onToggleHabit = { viewModel.toggleHabit(it) }
-                                    )
+                                composable(Routes.ROUTINES) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        RoutinesScreen(
+                                            routines = liveRoutines,
+                                            activeHabits = liveActiveHabits,
+                                            allLogs = liveAllLogs,
+                                            onBack = { navController.popBackStack() },
+                                            onSaveRoutine = { r, ids -> viewModel.saveRoutine(r, ids) },
+                                            onDeleteRoutine = { viewModel.deleteRoutine(it) },
+                                            onToggleHabit = { viewModel.toggleHabit(it) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.GOALS) {
-                                    GoalsScreen(
-                                        goals = liveGoals,
-                                        habits = liveActiveHabits,
-                                        logs = liveAllLogs,
-                                        tasks = liveAllTasks,
-                                        onBack = { navController.popBackStack() },
-                                        onOpenGoalDetail = { id -> navController.navigate(Routes.goalDetail(id)) },
-                                        onSaveGoal = { g, milestones -> viewModel.saveGoal(g, milestones) }
-                                    )
+                                composable(Routes.GOALS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        GoalsScreen(
+                                            goals = liveGoals,
+                                            habits = liveActiveHabits,
+                                            logs = liveAllLogs,
+                                            tasks = liveAllTasks,
+                                            onBack = { navController.popBackStack() },
+                                            onOpenGoalDetail = { id -> navController.navigate(Routes.goalDetail(id)) },
+                                            onSaveGoal = { g, milestones -> viewModel.saveGoal(g, milestones) }
+                                        )
+                                    }
                                 }
 
                                 composable(
                                     route = Routes.GOAL_DETAIL,
                                     arguments = listOf(navArgument("goalId") { type = NavType.LongType })
                                 ) { entry ->
-                                    val goalId = entry.arguments?.getLong("goalId") ?: -1L
-                                    val gwm = liveGoals.firstOrNull { it.goal.id == goalId }
-                                    GoalDetailScreen(
-                                        goalWithMilestones = gwm,
-                                        habits = liveActiveHabits,
-                                        logs = liveAllLogs,
-                                        tasks = liveAllTasks,
-                                        onBack = { navController.popBackStack() },
-                                        onSaveGoal = { viewModel.saveGoal(it) },
-                                        onAddMilestone = { id, title -> viewModel.addMilestone(id, title) },
-                                        onToggleMilestone = { viewModel.toggleMilestone(it) },
-                                        onDeleteMilestone = { viewModel.deleteMilestone(it) },
-                                        onDeleteGoal = { viewModel.deleteGoal(it) }
-                                    )
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        val goalId = entry.arguments?.getLong("goalId") ?: -1L
+                                        val gwm = liveGoals.firstOrNull { it.goal.id == goalId }
+                                        GoalDetailScreen(
+                                            goalWithMilestones = gwm,
+                                            habits = liveActiveHabits,
+                                            logs = liveAllLogs,
+                                            tasks = liveAllTasks,
+                                            onBack = { navController.popBackStack() },
+                                            onSaveGoal = { viewModel.saveGoal(it) },
+                                            onAddMilestone = { id, title -> viewModel.addMilestone(id, title) },
+                                            onToggleMilestone = { viewModel.toggleMilestone(it) },
+                                            onDeleteMilestone = { viewModel.deleteMilestone(it) },
+                                            onDeleteGoal = { viewModel.deleteGoal(it) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.CALENDAR) {
-                                    CalendarScreen(
-                                        habits = liveAllHabits,
-                                        logs = liveAllLogs,
-                                        tasks = liveAllTasks,
-                                        blocks = liveAllBlocks,
-                                        journalEntries = liveJournalEntries,
-                                        trackers = liveTrackers,
-                                        trackerLogs = liveTrackerLogs,
-                                        focusSessions = liveFocusSessions,
-                                        scoreWeights = liveSettings.scoreWeights,
-                                        appLockEnabled = liveSettings.appLockEnabled,
-                                        onBack = { navController.popBackStack() },
-                                        onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                        onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
-                                        onSetHabitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                        onToggleTask = { viewModel.toggleTask(it) },
-                                        onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                        onDeleteTrackerLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
-                                        onOpenJournal = { navController.navigate(Routes.JOURNAL) }
-                                    )
+                                composable(Routes.CALENDAR) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        CalendarScreen(
+                                            habits = liveAllHabits,
+                                            logs = liveAllLogs,
+                                            tasks = liveAllTasks,
+                                            blocks = liveAllBlocks,
+                                            journalEntries = liveJournalEntries,
+                                            trackers = liveTrackers,
+                                            trackerLogs = liveTrackerLogs,
+                                            focusSessions = liveFocusSessions,
+                                            scoreWeights = liveSettings.scoreWeights,
+                                            appLockEnabled = liveSettings.appLockEnabled,
+                                            onBack = { navController.popBackStack() },
+                                            onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                            onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
+                                            onSetHabitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
+                                            onToggleTask = { viewModel.toggleTask(it) },
+                                            onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
+                                            onDeleteTrackerLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
+                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.FOCUS) {
-                                    FocusScreen(
-                                        settings = liveSettings,
-                                        habits = liveActiveHabits,
-                                        tasks = liveAllTasks,
-                                        goals = liveGoals,
-                                        sessions = liveFocusSessions,
-                                        onBack = { navController.popBackStack() },
-                                        onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
-                                            viewModel.startOrResumeFocus(m, p, sec, hId, tId, gId, lbl)
-                                        },
-                                        onPause = { viewModel.pauseFocus() },
-                                        onFinish = { completed, updateHabit -> viewModel.finishFocusSession(completed, updateHabit) },
-                                        onCancel = { viewModel.cancelFocusSession() },
-                                        onUpdateSettings = { viewModel.updateSettings(it) }
-                                    )
+                                composable(Routes.FOCUS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        FocusScreen(
+                                            settings = liveSettings,
+                                            habits = liveActiveHabits,
+                                            tasks = liveAllTasks,
+                                            goals = liveGoals,
+                                            sessions = liveFocusSessions,
+                                            onBack = { navController.popBackStack() },
+                                            onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
+                                                viewModel.startOrResumeFocus(m, p, sec, hId, tId, gId, lbl)
+                                            },
+                                            onPause = { viewModel.pauseFocus() },
+                                            onFinish = { completed, updateHabit -> viewModel.finishFocusSession(completed, updateHabit) },
+                                            onCancel = { viewModel.cancelFocusSession() },
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.JOURNAL) {
-                                    JournalScreen(
-                                        entries = liveJournalEntries,
-                                        onBack = { navController.popBackStack() },
-                                        onSaveEntryImmediate = { viewModel.saveJournalEntryImmediate(it) },
-                                        onDeleteEntry = { viewModel.deleteJournalEntry(it) },
-                                        onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) }
-                                    )
+                                composable(Routes.JOURNAL) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        JournalScreen(
+                                            entries = liveJournalEntries,
+                                            onBack = { navController.popBackStack() },
+                                            onSaveEntryImmediate = { viewModel.saveJournalEntryImmediate(it) },
+                                            onDeleteEntry = { viewModel.deleteJournalEntry(it) },
+                                            onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.DAILY_DEBRIEF) {
-                                    DailyDebriefScreen(
-                                        habits = liveActiveHabits,
-                                        logs = liveAllLogs,
-                                        entries = liveJournalEntries,
-                                        onBack = { navController.popBackStack() },
-                                        onSaveDebrief = { d, w, s, l, imp, mood, done ->
-                                            viewModel.saveDailyDebrief(d, w, s, l, imp, mood, done)
-                                        }
-                                    )
-                                }
-
-                                composable(Routes.TRACKERS) {
-                                    TrackersScreen(
-                                        trackers = liveTrackers,
-                                        trackerLogs = liveTrackerLogs,
-                                        onBack = { navController.popBackStack() },
-                                        onSetEnabled = { t, e -> viewModel.setTrackerEnabled(t, e) },
-                                        onLogValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                        onDeleteLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
-                                        onUpdateTarget = { t, target -> viewModel.updateTrackerTarget(t, target) },
-                                        onSaveCustomTracker = { viewModel.saveCustomTracker(it) },
-                                        onDeleteCustomTracker = { viewModel.deleteCustomTracker(it) }
-                                    )
-                                }
-
-                                composable(Routes.TEMPLATES) {
-                                    TemplatesScreen(
-                                        activeHabits = liveActiveHabits,
-                                        customTemplates = liveCustomTemplates,
-                                        onBack = { navController.popBackStack() },
-                                        onImportTemplate = { tpl, h, b, r -> viewModel.importTemplate(tpl, h, b, r) },
-                                        onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
-                                        onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) }
-                                    )
-                                }
-
-                                composable(Routes.WEEKLY_REVIEW) {
-                                    WeeklyReviewScreen(
-                                        habits = liveActiveHabits,
-                                        logs = liveAllLogs,
-                                        tasks = liveAllTasks,
-                                        goals = liveGoals,
-                                        focusSessions = liveFocusSessions,
-                                        existingReviews = liveReviews,
-                                        onBack = { navController.popBackStack() },
-                                        onSaveReview = { viewModel.saveWeeklyReview(it) },
-                                        onExportPng = { viewModel.exportReportPng(it) },
-                                        onExportPdf = { viewModel.exportReportPdf(it) }
-                                    )
-                                }
-
-                                composable(Routes.SETTINGS) {
-                                    SettingsScreen(
-                                        settings = liveSettings,
-                                        onBack = { navController.popBackStack() },
-                                        onOpenAppearance = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                        onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
-                                        onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                        onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                        onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
-                                        onOpenAbout = { navController.navigate(Routes.ABOUT) },
-                                        onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                        onUpdateSettings = { viewModel.updateSettings(it) }
-                                    )
-                                }
-
-                                composable(Routes.APPEARANCE_STUDIO) {
-                                    AppearanceStudioScreen(
-                                        settings = liveSettings,
-                                        onBack = { navController.popBackStack() },
-                                        onUpdateSettings = { viewModel.updateSettings(it) },
-                                        onResetAppearance = {
-                                            viewModel.updateSettings {
-                                                it.copy(
-                                                    baseAppearance = BaseAppearance.AMOLED,
-                                                    accentPalette = AccentPalette.CRIMSON,
-                                                    cardDensity = CardDensity.COMPACT,
-                                                    glassEffectsEnabled = true,
-                                                    backgroundIllustrationEnabled = true,
-                                                    accentIntensity = 1.0f
-                                                )
+                                composable(Routes.DAILY_DEBRIEF) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        DailyDebriefScreen(
+                                            habits = liveActiveHabits,
+                                            logs = liveAllLogs,
+                                            entries = liveJournalEntries,
+                                            onBack = { navController.popBackStack() },
+                                            onSaveDebrief = { d, w, s, l, imp, mood, done ->
+                                                viewModel.saveDailyDebrief(d, w, s, l, imp, mood, done)
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.FONT_STUDIO) {
-                                    FontStudioScreen(
-                                        settings = liveSettings,
-                                        onBack = { navController.popBackStack() },
-                                        onUpdateSettings = { viewModel.updateSettings(it) },
-                                        onResetFonts = {
-                                            viewModel.updateSettings {
-                                                it.copy(
-                                                    fontChoice = FontChoice.DEFAULT,
-                                                    fontScaleMultiplier = 1.0f,
-                                                    headingFontChoice = FontChoice.DEFAULT,
-                                                    headingOnlyCustomFont = false,
-                                                    notebookJournalTypography = true
-                                                )
+                                composable(Routes.TRACKERS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        TrackersScreen(
+                                            trackers = liveTrackers,
+                                            trackerLogs = liveTrackerLogs,
+                                            onBack = { navController.popBackStack() },
+                                            onSetEnabled = { t, e -> viewModel.setTrackerEnabled(t, e) },
+                                            onLogValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
+                                            onDeleteLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
+                                            onUpdateTarget = { t, target -> viewModel.updateTrackerTarget(t, target) },
+                                            onSaveCustomTracker = { viewModel.saveCustomTracker(it) },
+                                            onDeleteCustomTracker = { viewModel.deleteCustomTracker(it) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.TEMPLATES) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        TemplatesScreen(
+                                            activeHabits = liveActiveHabits,
+                                            customTemplates = liveCustomTemplates,
+                                            onBack = { navController.popBackStack() },
+                                            onImportTemplate = { tpl, h, b, r -> viewModel.importTemplate(tpl, h, b, r) },
+                                            onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
+                                            onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.WEEKLY_REVIEW) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        WeeklyReviewScreen(
+                                            habits = liveActiveHabits,
+                                            logs = liveAllLogs,
+                                            tasks = liveAllTasks,
+                                            goals = liveGoals,
+                                            focusSessions = liveFocusSessions,
+                                            existingReviews = liveReviews,
+                                            onBack = { navController.popBackStack() },
+                                            onSaveReview = { viewModel.saveWeeklyReview(it) },
+                                            onExportPng = { viewModel.exportReportPng(it) },
+                                            onExportPdf = { viewModel.exportReportPdf(it) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.SETTINGS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        SettingsScreen(
+                                            settings = liveSettings,
+                                            onBack = { navController.popBackStack() },
+                                            onOpenAppearance = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                            onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
+                                            onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
+                                            onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                            onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
+                                            onOpenAbout = { navController.navigate(Routes.ABOUT) },
+                                            onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.APPEARANCE_STUDIO) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        AppearanceStudioScreen(
+                                            settings = liveSettings,
+                                            onBack = { navController.popBackStack() },
+                                            onUpdateSettings = { viewModel.updateSettings(it) },
+                                            onResetAppearance = {
+                                                viewModel.updateSettings {
+                                                    it.copy(
+                                                        baseAppearance = BaseAppearance.AMOLED,
+                                                        accentPalette = AccentPalette.CRIMSON,
+                                                        cardDensity = CardDensity.COMPACT,
+                                                        glassEffectsEnabled = true,
+                                                        backgroundIllustrationEnabled = true,
+                                                        accentIntensity = 1.0f
+                                                    )
+                                                }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.NOTIFICATIONS_SETTINGS) {
-                                    NotificationsSettingsScreen(
-                                        settings = liveSettings,
-                                        onBack = { navController.popBackStack() },
-                                        onUpdateSettings = { viewModel.updateSettings(it) }
-                                    )
+                                composable(Routes.FONT_STUDIO) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        FontStudioScreen(
+                                            settings = liveSettings,
+                                            onBack = { navController.popBackStack() },
+                                            onUpdateSettings = { viewModel.updateSettings(it) },
+                                            onResetFonts = {
+                                                viewModel.updateSettings {
+                                                    it.copy(
+                                                        fontChoice = FontChoice.DEFAULT,
+                                                        fontScaleMultiplier = 1.0f,
+                                                        headingFontChoice = FontChoice.DEFAULT,
+                                                        headingOnlyCustomFont = false,
+                                                        notebookJournalTypography = true
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.BACKUP_RESTORE) {
-                                    BackupRestoreScreen(
-                                        habitCount = liveAllHabits.size,
-                                        logCount = liveAllLogs.size,
-                                        journalCount = liveJournalEntries.size,
-                                        onBack = { navController.popBackStack() },
-                                        onCreateBackupJson = { viewModel.buildBackupJson() },
-                                        onCreateCsv = { viewModel.buildCsvExport() },
-                                        onValidateBackup = { viewModel.validateBackup(it) },
-                                        onRestoreBackup = { viewModel.restoreBackup(it) },
-                                        onClearAllData = { viewModel.clearAllData() }
-                                    )
+                                composable(Routes.NOTIFICATIONS_SETTINGS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        NotificationsSettingsScreen(
+                                            settings = liveSettings,
+                                            onBack = { navController.popBackStack() },
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.PRIVACY_SECURITY) {
-                                    PrivacySecurityScreen(
-                                        settings = liveSettings,
-                                        onBack = { navController.popBackStack() },
-                                        onUpdateSettings = { viewModel.updateSettings(it) }
-                                    )
+                                composable(Routes.BACKUP_RESTORE) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        BackupRestoreScreen(
+                                            habitCount = liveAllHabits.size,
+                                            logCount = liveAllLogs.size,
+                                            journalCount = liveJournalEntries.size,
+                                            onBack = { navController.popBackStack() },
+                                            onCreateBackupJson = { viewModel.buildBackupJson() },
+                                            onCreateCsv = { viewModel.buildCsvExport() },
+                                            onValidateBackup = { viewModel.validateBackup(it) },
+                                            onRestoreBackup = { viewModel.restoreBackup(it) },
+                                            onClearAllData = { viewModel.clearAllData() }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.ABOUT) {
-                                    AboutScreen(
-                                        onBack = { navController.popBackStack() },
-                                        onOpenLicenses = { navController.navigate(Routes.LICENSES) }
-                                    )
+                                composable(Routes.PRIVACY_SECURITY) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        PrivacySecurityScreen(
+                                            settings = liveSettings,
+                                            onBack = { navController.popBackStack() },
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                        )
+                                    }
                                 }
 
-                                composable(Routes.LICENSES) {
-                                    LicensesScreen(onBack = { navController.popBackStack() })
+                                composable(Routes.ABOUT) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        AboutScreen(
+                                            onBack = { navController.popBackStack() },
+                                            onOpenLicenses = { navController.navigate(Routes.LICENSES) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.LICENSES) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        LicensesScreen(onBack = { navController.popBackStack() })
+                                    }
                                 }
                             }
 
                             // Undo Check-In Pill Bar
                             AnimatedVisibility(
                                 visible = liveUndoState != null,
-                                enter = fadeIn() + slideInVertically { it / 2 },
-                                exit = fadeOut() + slideOutVertically { it / 2 },
+                                enter = if (liveReduceMotion) EnterTransition.None else fadeIn() + slideInVertically { it / 2 },
+                                exit = if (liveReduceMotion) ExitTransition.None else fadeOut() + slideOutVertically { it / 2 },
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .padding(
@@ -864,6 +1022,8 @@ fun ExecutingAppShell(
                 maxWidthPx
             )
             val initialH = (initialNavHeightDp * density).roundToInt()
+            val initialHideOffsetPx = (112f * density) + navBarBottomInsetPx
+            val startNavVisible = showBottomBarState.value
 
             val haloView = NavOuterHaloView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -875,7 +1035,9 @@ fun ExecutingAppShell(
                     bottomMargin = (navBarBottomInsetPx + vertMarginPx - haloPadPx).coerceAtLeast(0)
                 }
                 updateStyle(colorsState.value.isDark, colorsState.value.accent.toArgb())
-                visibility = if (showBottomBarState.value) View.VISIBLE else View.GONE
+                visibility = if (startNavVisible) View.VISIBLE else View.GONE
+                alpha = if (startNavVisible) 1f else 0f
+                translationY = if (startNavVisible) 0f else initialHideOffsetPx
             }
             rootFrame.addView(haloView)
 
@@ -889,7 +1051,9 @@ fun ExecutingAppShell(
                     topMargin = vertMarginPx
                     bottomMargin = navBarBottomInsetPx + vertMarginPx
                 }
-                visibility = if (showBottomBarState.value) View.VISIBLE else View.GONE
+                visibility = if (startNavVisible) View.VISIBLE else View.GONE
+                alpha = if (startNavVisible) 1f else 0f
+                translationY = if (startNavVisible) 0f else initialHideOffsetPx
             }
 
             val navComposeView = ComposeView(ctx).apply {
@@ -961,8 +1125,7 @@ fun ExecutingAppShell(
             viewRefs.navBarBottomInsetPx = navBarBottomInsetPx
             viewRefs.lastIsDark = colorsState.value.isDark
             viewRefs.lastAccentArgb = colorsState.value.accent.toArgb()
-            viewRefs.lastShowBottomBar = showBottomBarState.value
-            viewRefs.lastNavVisible = true
+            viewRefs.lastNavVisible = startNavVisible
             viewRefs.lastShowLabels = settingsState.value.showNavLabels
 
             rootFrame
@@ -1015,46 +1178,86 @@ fun ExecutingAppShell(
                 haloView.layoutParams = hLp
             }
 
-            if (viewRefs.lastShowBottomBar != showBottomBar) {
-                viewRefs.lastShowBottomBar = showBottomBar
-                val vis = if (showBottomBar) View.VISIBLE else View.GONE
-                haloView.visibility = vis
-                liquidGlass.visibility = vis
-                if (showBottomBar) {
-                    backdropSource.invalidate()
-                    haloView.invalidate()
-                    liquidGlass.invalidate()
-                }
-            }
-
             val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll)
             if (viewRefs.lastNavVisible != effectiveVisible) {
                 viewRefs.lastNavVisible = effectiveVisible
                 val hideOffsetPx = (112f * viewDensity) + navBarBottomInsetPx
                 val targetTranslation = if (effectiveVisible) 0f else hideOffsetPx
                 val targetAlpha = if (effectiveVisible) 1f else 0f
-                val duration = if (settings.reducedMotion) 0L else 240L
+                val duration = if (reduceMotion) 0L else if (effectiveVisible) 240L else 220L
 
                 liquidGlass.animate().cancel()
                 haloView.animate().cancel()
+
                 if (duration == 0L) {
                     liquidGlass.translationY = targetTranslation
                     liquidGlass.alpha = targetAlpha
                     haloView.translationY = targetTranslation
                     haloView.alpha = targetAlpha
-                } else {
+                    val vis = if (effectiveVisible) View.VISIBLE else View.GONE
+                    liquidGlass.visibility = vis
+                    haloView.visibility = vis
+                    if (effectiveVisible) {
+                        backdropSource.invalidate()
+                        haloView.invalidate()
+                        liquidGlass.invalidate()
+                    }
+                } else if (effectiveVisible) {
+                    if (liquidGlass.visibility != View.VISIBLE) {
+                        liquidGlass.translationY = hideOffsetPx
+                        liquidGlass.alpha = 0f
+                        liquidGlass.visibility = View.VISIBLE
+                    }
+                    if (haloView.visibility != View.VISIBLE) {
+                        haloView.translationY = hideOffsetPx
+                        haloView.alpha = 0f
+                        haloView.visibility = View.VISIBLE
+                    }
+                    backdropSource.invalidate()
+                    haloView.invalidate()
+                    liquidGlass.invalidate()
+
                     liquidGlass.animate()
-                        .translationY(targetTranslation)
-                        .alpha(targetAlpha)
+                        .translationY(0f)
+                        .alpha(1f)
                         .setDuration(duration)
                         .setInterpolator(navMotionInterpolator)
+                        .withEndAction(null)
                         .start()
                     haloView.animate()
-                        .translationY(targetTranslation)
-                        .alpha(targetAlpha)
+                        .translationY(0f)
+                        .alpha(1f)
                         .setDuration(duration)
                         .setInterpolator(navMotionInterpolator)
+                        .withEndAction(null)
                         .start()
+                } else {
+                    if (liquidGlass.visibility == View.VISIBLE) {
+                        liquidGlass.animate()
+                            .translationY(hideOffsetPx)
+                            .alpha(0f)
+                            .setDuration(duration)
+                            .setInterpolator(navMotionInterpolator)
+                            .withEndAction {
+                                if (viewRefs.lastNavVisible == false) {
+                                    liquidGlass.visibility = View.GONE
+                                }
+                            }
+                            .start()
+                    }
+                    if (haloView.visibility == View.VISIBLE) {
+                        haloView.animate()
+                            .translationY(hideOffsetPx)
+                            .alpha(0f)
+                            .setDuration(duration)
+                            .setInterpolator(navMotionInterpolator)
+                            .withEndAction {
+                                if (viewRefs.lastNavVisible == false) {
+                                    haloView.visibility = View.GONE
+                                }
+                            }
+                            .start()
+                    }
                 }
             }
         }

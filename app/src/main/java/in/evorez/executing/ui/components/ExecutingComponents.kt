@@ -249,7 +249,7 @@ fun ExecutingProgressRing(
     trackColor: Color = ExecutingTheme.colors.surfaceMuted,
     progressColor: Color = ExecutingTheme.colors.accent
 ) {
-    val reduced = ExecutingTheme.settings.reducedMotion
+    val reduced = ExecutingTheme.reduceMotion
     val animated by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = ExecutingMotion.crispTween(reduced, 520),
@@ -491,7 +491,7 @@ fun ExecutingPillChip(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
-    val reduced = ExecutingTheme.settings.reducedMotion
+    val reduced = ExecutingTheme.reduceMotion
     val bg by animateColorAsState(
         targetValue = if (selected) colors.textPrimary else colors.surface,
         animationSpec = ExecutingMotion.crispTween(reduced, 150),
