@@ -540,7 +540,10 @@ fun HabitsScreen(
                                 val anchorIso = gridAnchorDate.toString()
                                 val isFuture = gridAnchorDate.isAfter(today)
                                 val dayHabits = remember(activeHabits, archivedHabits, logsByHabit, gridAnchorDate) {
-                                    val activeSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, gridAnchorDate) }
+                                    val activeSched = activeHabits.filter { h ->
+                                        HabitScheduleEngine.isScheduledOn(h, gridAnchorDate) ||
+                                            logsByHabit[h.id].orEmpty().any { it.dateIso == anchorIso }
+                                    }
                                     val archivedLogged = archivedHabits.filter { h ->
                                         logsByHabit[h.id].orEmpty().any { it.dateIso == anchorIso }
                                     }

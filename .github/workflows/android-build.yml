@@ -36,6 +36,12 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
+      - name: Cache persistent CI signing keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.executing-ci
+          key: executing-ci-signing-key-v1
+
       - name: Run Unit Tests, Lint & Build Debug + Release APKs
         id: gradle_build
         run: |

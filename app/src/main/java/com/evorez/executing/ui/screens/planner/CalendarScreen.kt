@@ -174,10 +174,11 @@ private class ParsedHabitSchedule(
         today: LocalDate
     ): HabitDayState {
         if (!isScheduledOn(date, iso)) {
-            return if (log != null && log.state == HabitDayState.COMPLETED) {
-                HabitDayState.COMPLETED
-            } else {
-                HabitDayState.NOT_SCHEDULED
+            return when (log?.state) {
+                HabitDayState.COMPLETED -> HabitDayState.COMPLETED
+                HabitDayState.PARTIALLY_COMPLETED -> HabitDayState.PARTIALLY_COMPLETED
+                HabitDayState.INTENTIONALLY_SKIPPED -> HabitDayState.INTENTIONALLY_SKIPPED
+                else -> HabitDayState.NOT_SCHEDULED
             }
         }
         if (log != null) {
@@ -290,9 +291,9 @@ private fun prepareCalendarData(
         for (ph in parsedHabits) {
             val h = ph.habit
             val log = dLogMap[h.id]
-            if ((!h.isArchived || log != null) && ph.isScheduledOn(date, iso)) {
+            if ((!h.isArchived || log != null) && (ph.isScheduledOn(date, iso) || log != null)) {
                 val state = ph.resolveDayState(date, iso, log, today)
-                if (state != HabitDayState.INTENTIONALLY_SKIPPED) {
+                if (state != HabitDayState.INTENTIONALLY_SKIPPED && state != HabitDayState.NOT_SCHEDULED) {
                     scheduledCount++
                 }
                 if (state == HabitDayState.COMPLETED) {
@@ -342,7 +343,7 @@ private fun prepareCalendarData(
     for (ph in parsedHabits) {
         val h = ph.habit
         val log = selLogMap[h.id]
-        if ((!h.isArchived || log != null) && ph.isScheduledOn(selectedDate, selIso)) {
+        if ((!h.isArchived || log != null) && (ph.isScheduledOn(selectedDate, selIso) || log != null)) {
             val rawState = ph.resolveDayState(selectedDate, selIso, log, today)
             val displayState = if (isFutureDate && rawState == HabitDayState.MISSED) {
                 HabitDayState.PENDING

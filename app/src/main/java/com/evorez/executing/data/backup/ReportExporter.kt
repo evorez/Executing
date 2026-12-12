@@ -132,10 +132,14 @@ object ReportExporter {
 
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
         val file = File(dir, "executing_report_${System.currentTimeMillis()}.png")
-        FileOutputStream(file).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
+        try {
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
+                out.flush()
+            }
+        } finally {
+            bitmap.recycle()
         }
-        bitmap.recycle()
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
@@ -205,10 +209,14 @@ object ReportExporter {
 
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
         val file = File(dir, "executing_report_${System.currentTimeMillis()}.pdf")
-        FileOutputStream(file).use { out ->
-            pdf.writeTo(out)
+        try {
+            FileOutputStream(file).use { out ->
+                pdf.writeTo(out)
+                out.flush()
+            }
+        } finally {
+            pdf.close()
         }
-        pdf.close()
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 }

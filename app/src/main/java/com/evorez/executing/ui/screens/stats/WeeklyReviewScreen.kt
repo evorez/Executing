@@ -165,6 +165,7 @@ fun WeeklyReviewScreen(
     var includeFocus by remember { mutableStateOf(true) }
     var includePriorities by remember { mutableStateOf(true) }
     var includeReflection by remember { mutableStateOf(false) }
+    var exportError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -313,33 +314,47 @@ fun WeeklyReviewScreen(
                     ToggleRow("Include Top Priorities", includePriorities) { includePriorities = it }
                     ToggleRow("Include Reflection Notes", includeReflection) { includeReflection = it }
                     Spacer(modifier = Modifier.height(12.dp))
+                    if (exportError != null) {
+                        Text(
+                            text = exportError!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.danger
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
-                                    val reportData = ExecutionReportData(
-                                        periodLabel = periodLabel,
-                                        habitCompletionPercent = ratePct ?: 0,
-                                        completedHabits = completedTotal,
-                                        scheduledHabits = scheduledTotal,
-                                        focusMinutes = focusMins,
-                                        prioritiesCompleted = priDone,
-                                        prioritiesTotal = rangeTasks.size,
-                                        strongestArea = strongest,
-                                        growthArea = needsAttention ?: "All tasks on track",
-                                        reflectionSummary = reflectionText,
-                                        includeHabits = includeHabits,
-                                        includeFocus = includeFocus,
-                                        includePriorities = includePriorities,
-                                        includeReflection = includeReflection
-                                    )
-                                    val uri = onExportPng(reportData)
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = "image/png"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    exportError = null
+                                    runCatching {
+                                        val reportData = ExecutionReportData(
+                                            periodLabel = periodLabel,
+                                            habitCompletionPercent = ratePct ?: 0,
+                                            completedHabits = completedTotal,
+                                            scheduledHabits = scheduledTotal,
+                                            focusMinutes = focusMins,
+                                            prioritiesCompleted = priDone,
+                                            prioritiesTotal = rangeTasks.size,
+                                            strongestArea = strongest,
+                                            growthArea = needsAttention ?: "All tasks on track",
+                                            reflectionSummary = reflectionText,
+                                            includeHabits = includeHabits,
+                                            includeFocus = includeFocus,
+                                            includePriorities = includePriorities,
+                                            includeReflection = includeReflection
+                                        )
+                                        val uri = onExportPng(reportData)
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "image/png"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        AppLockManager.suppressNextRelockForSystemActivity()
+                                        context.startActivity(Intent.createChooser(share, "Share EXECUTING PNG Report"))
+                                    }.onFailure { err ->
+                                        exportError = "PNG export failed: ${err.localizedMessage ?: "Unable to share"}"
                                     }
-                                    context.startActivity(Intent.createChooser(share, "Share EXECUTING PNG Report"))
                                 }
                             },
                             modifier = Modifier.weight(1f).height(46.dp),
@@ -350,29 +365,35 @@ fun WeeklyReviewScreen(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    val reportData = ExecutionReportData(
-                                        periodLabel = periodLabel,
-                                        habitCompletionPercent = ratePct ?: 0,
-                                        completedHabits = completedTotal,
-                                        scheduledHabits = scheduledTotal,
-                                        focusMinutes = focusMins,
-                                        prioritiesCompleted = priDone,
-                                        prioritiesTotal = rangeTasks.size,
-                                        strongestArea = strongest,
-                                        growthArea = needsAttention ?: "All tasks on track",
-                                        reflectionSummary = reflectionText,
-                                        includeHabits = includeHabits,
-                                        includeFocus = includeFocus,
-                                        includePriorities = includePriorities,
-                                        includeReflection = includeReflection
-                                    )
-                                    val uri = onExportPdf(reportData)
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/pdf"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    exportError = null
+                                    runCatching {
+                                        val reportData = ExecutionReportData(
+                                            periodLabel = periodLabel,
+                                            habitCompletionPercent = ratePct ?: 0,
+                                            completedHabits = completedTotal,
+                                            scheduledHabits = scheduledTotal,
+                                            focusMinutes = focusMins,
+                                            prioritiesCompleted = priDone,
+                                            prioritiesTotal = rangeTasks.size,
+                                            strongestArea = strongest,
+                                            growthArea = needsAttention ?: "All tasks on track",
+                                            reflectionSummary = reflectionText,
+                                            includeHabits = includeHabits,
+                                            includeFocus = includeFocus,
+                                            includePriorities = includePriorities,
+                                            includeReflection = includeReflection
+                                        )
+                                        val uri = onExportPdf(reportData)
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/pdf"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        AppLockManager.suppressNextRelockForSystemActivity()
+                                        context.startActivity(Intent.createChooser(share, "Share EXECUTING PDF Report"))
+                                    }.onFailure { err ->
+                                        exportError = "PDF export failed: ${err.localizedMessage ?: "Unable to share"}"
                                     }
-                                    context.startActivity(Intent.createChooser(share, "Share EXECUTING PDF Report"))
                                 }
                             },
                             modifier = Modifier.weight(1f).height(46.dp),

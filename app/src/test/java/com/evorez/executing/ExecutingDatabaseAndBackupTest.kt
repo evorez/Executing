@@ -75,4 +75,19 @@ class ExecutingDatabaseAndBackupTest {
         val csv = CsvExporter.exportHabitsAndLogsCsv(db)
         assertThat(csv).contains("Deep Code")
     }
+
+    @Test
+    fun `applying template day blocks twice does not duplicate planner blocks`() = runTest {
+        val todayIso = LocalDate.now().toString()
+        val template = BuiltInTemplates.ALL.first { it.timeBlocks.isNotEmpty() }
+
+        val firstAdded = repo.applyTemplateDayBlocks(template, todayIso)
+        assertThat(firstAdded).isEqualTo(template.timeBlocks.size)
+
+        val secondAdded = repo.applyTemplateDayBlocks(template, todayIso)
+        assertThat(secondAdded).isEqualTo(0)
+
+        val blocks = db.plannerBlockDao().getBlocksForDate(todayIso)
+        assertThat(blocks).hasSize(template.timeBlocks.size)
+    }
 }
