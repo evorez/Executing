@@ -138,15 +138,11 @@ fun TaskEditorSheet(
     var showTimePicker by remember { mutableStateOf(false) }
 
     var hasNotifPerm by remember { mutableStateOf(NotificationChannels.hasNotificationPermission(context)) }
-    var canExactAlarm by remember { mutableStateOf(NotificationChannels.canScheduleExactAlarms(context)) }
-    var canFullScreen by remember { mutableStateOf(NotificationChannels.canUseFullScreenIntent(context)) }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasNotifPerm = NotificationChannels.hasNotificationPermission(context)
-                canExactAlarm = NotificationChannels.canScheduleExactAlarms(context)
-                canFullScreen = NotificationChannels.canUseFullScreenIntent(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -403,67 +399,39 @@ fun TaskEditorSheet(
                 )
             }
 
-            if (reminderMode != ReminderMode.NONE && (!hasNotifPerm || (reminderMode == ReminderMode.ALARM && (!canExactAlarm || !canFullScreen)))) {
+            if (reminderMode != ReminderMode.NONE && !hasNotifPerm) {
                 Surface(
                     shape = RoundedCornerShape(ExecutingRadii.md),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.warning.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (reminderMode == ReminderMode.ALARM) {
-                                "Permissions needed for reliable ringing alarms"
-                            } else {
-                                "Notification permission needed to deliver reminders"
-                            },
+                            text = "Allow notifications to receive reminders",
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.warning
+                            color = colors.warning,
+                            modifier = Modifier.weight(1f)
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !NotificationChannels.hasPostNotificationsPermission(context)
+                                ) {
+                                    AppLockManager.suppressNextRelockForSystemActivity()
+                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
-                            if (!hasNotifPerm) {
-                                OutlinedButton(
-                                    onClick = {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                            !NotificationChannels.hasPostNotificationsPermission(context)
-                                        ) {
-                                            AppLockManager.suppressNextRelockForSystemActivity()
-                                            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) {
-                                    Text("Allow Notifications", color = colors.textPrimary)
-                                }
-                            }
-                            if (reminderMode == ReminderMode.ALARM && !canExactAlarm) {
-                                OutlinedButton(
-                                    onClick = {
-                                        AppLockManager.suppressNextRelockForSystemActivity()
-                                        NotificationChannels.openExactAlarmSettings(context)
-                                    },
-                                    shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) {
-                                    Text("Exact Alarm Access", color = colors.textPrimary)
-                                }
-                            }
-                            if (reminderMode == ReminderMode.ALARM && !canFullScreen) {
-                                OutlinedButton(
-                                    onClick = {
-                                        AppLockManager.suppressNextRelockForSystemActivity()
-                                        NotificationChannels.openFullScreenIntentSettings(context)
-                                    },
-                                    shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) {
-                                    Text("Full-Screen Alarm", color = colors.textPrimary)
-                                }
-                            }
+                            Text("Allow", color = colors.textPrimary)
                         }
                     }
                 }

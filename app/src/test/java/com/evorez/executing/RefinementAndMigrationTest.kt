@@ -2,6 +2,7 @@ package com.evorez.executing
 
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.model.AccentPalette
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.domain.model.migrateBaseAppearance
@@ -65,6 +66,7 @@ class RefinementAndMigrationTest {
     @Test
     fun appSettingsDefaults_enableRefinementDefaults() {
         val defaults = AppSettings()
+        assertEquals(AppEdition.CLASSIC, defaults.appEdition)
         assertEquals(BaseAppearance.AMOLED, defaults.baseAppearance)
         assertEquals(HapticIntensity.STANDARD, defaults.hapticIntensity)
         assertTrue(defaults.hapticsEnabled)

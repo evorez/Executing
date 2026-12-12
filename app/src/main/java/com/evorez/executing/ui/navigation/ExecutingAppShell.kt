@@ -89,6 +89,7 @@ import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.domain.model.AccentPalette
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.domain.model.FontChoice
@@ -115,6 +116,7 @@ import com.evorez.executing.ui.screens.planner.GoalDetailScreen
 import com.evorez.executing.ui.screens.planner.GoalsScreen
 import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import com.evorez.executing.ui.screens.tasks.TasksScreen
+import com.evorez.executing.ui.screens.templates.TemplatesScreen
 import com.evorez.executing.ui.screens.settings.AboutScreen
 import com.evorez.executing.ui.screens.settings.AppearanceStudioScreen
 import com.evorez.executing.ui.screens.settings.BackupRestoreScreen
@@ -125,7 +127,7 @@ import com.evorez.executing.ui.screens.settings.PrivacySecurityScreen
 import com.evorez.executing.ui.screens.settings.SettingsScreen
 import com.evorez.executing.ui.screens.stats.StatsScreen
 import com.evorez.executing.ui.screens.stats.WeeklyReviewScreen
-import com.evorez.executing.ui.screens.templates.TemplatesScreen
+import com.evorez.executing.ui.screens.stride.StrideEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -261,8 +263,21 @@ fun ExecutingAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
-    val showBottomBar = settings.onboardingCompleted && currentRoute in primaryTabRoutes
+    val showBottomBar = settings.onboardingCompleted &&
+        currentRoute in primaryTabRoutes &&
+        settings.appEdition != AppEdition.STRIDE
     val selectedTab = PrimaryTab.entries.firstOrNull { it.route == currentRoute } ?: PrimaryTab.HOME
+
+    LaunchedEffect(settings.appEdition, currentRoute) {
+        if (settings.appEdition == AppEdition.STRIDE &&
+            (currentRoute == PrimaryTab.TASKS.route || currentRoute == PrimaryTab.STATS.route)
+        ) {
+            navController.navigate(PrimaryTab.HOME.route) {
+                popUpTo(PrimaryTab.HOME.route) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     // NAV-03: Scroll-aware navbar visibility state (never unmounts or resets lens position)
     var isNavVisible by remember { mutableStateOf(true) }
@@ -571,40 +586,63 @@ fun ExecutingAppShell(
 
                                 composable(PrimaryTab.HOME.route) { entry ->
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        HomeScreen(
-                                            settings = liveSettings,
-                                            activeHabits = liveActiveHabits,
-                                            allLogs = liveAllLogs,
-                                            goals = liveGoals,
-                                            allTasks = liveAllTasks,
-                                            allBlocks = liveAllBlocks,
-                                            trackers = liveTrackers,
-                                            trackerLogs = liveTrackerLogs,
-                                            reviews = liveReviews,
-                                            onToggleHabit = { viewModel.toggleHabit(it) },
-                                            onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
-                                            onLogHabitDelta = { h, delta ->
-                                                val todayIso = LocalDate.now().toString()
-                                                val cur = liveAllLogs.firstOrNull { it.habitId == h.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
-                                                viewModel.logHabitValue(h, todayIso, cur + delta)
-                                            },
-                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                            onOpenHabitCreator = { showQuickHabitSheet = true },
-                                            onOpenHabitNumericLog = { quickNumericHabit = it },
-                                            onOpenTasks = { navigateToPrimaryTab(PrimaryTab.TASKS) },
-                                            onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                            onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                                            onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
-                                            onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                            onLogMood = { level ->
-                                                val moodTracker = liveTrackers.firstOrNull { it.key == "mood" }
-                                                if (moodTracker != null) {
-                                                    viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
-                                                }
-                                            },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
-                                        )
+                                        if (liveSettings.appEdition == AppEdition.STRIDE) {
+                                            StrideEditionRoot(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                                onOpenNumericLog = { quickNumericHabit = it },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                            )
+                                        } else {
+                                            HomeScreen(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                allTasks = liveAllTasks,
+                                                allBlocks = liveAllBlocks,
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                reviews = liveReviews,
+                                                onToggleHabit = { viewModel.toggleHabit(it) },
+                                                onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
+                                                onLogHabitDelta = { h, delta ->
+                                                    val todayIso = LocalDate.now().toString()
+                                                    val cur = liveAllLogs.firstOrNull { it.habitId == h.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
+                                                    viewModel.logHabitValue(h, todayIso, cur + delta)
+                                                },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onOpenHabitCreator = { showQuickHabitSheet = true },
+                                                onOpenHabitNumericLog = { quickNumericHabit = it },
+                                                onOpenTasks = { navigateToPrimaryTab(PrimaryTab.TASKS) },
+                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                                                onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
+                                                onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                                onLogMood = { level ->
+                                                    val moodTracker = liveTrackers.firstOrNull { it.key == "mood" }
+                                                    if (moodTracker != null) {
+                                                        viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
+                                                    }
+                                                },
+                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                            )
+                                        }
                                     }
                                 }
 

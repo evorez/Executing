@@ -195,21 +195,52 @@ fun TaskIconTile(
 ) {
     val colors = ExecutingTheme.colors
     val icon = remember(iconKey, category) { resolveTaskIcon(iconKey, category) }
+    val semanticTint = remember(iconKey, category, colors.isDark, colors.accent) {
+        resolveSemanticCategoryColor(iconKey, category, colors.isDark, colors.accent)
+    }
     val shape = RoundedCornerShape(11.dp)
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(if (isCompleted) colors.accentSoft else colors.surfaceMuted)
+            .background(
+                if (isCompleted) semanticTint.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
+                else semanticTint.copy(alpha = if (colors.isDark) 0.13f else 0.10f)
+            )
             .padding(1.dp),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (isCompleted) colors.accent else colors.textSecondary,
+            tint = semanticTint,
             modifier = Modifier.size((size.value * 0.52f).dp)
         )
+    }
+}
+
+fun resolveSemanticCategoryColor(
+    iconKey: String,
+    category: String,
+    isDark: Boolean,
+    fallbackAccent: Color
+): Color {
+    val k = "${iconKey.lowercase()} ${category.lowercase()}"
+    return when {
+        "water" in k || "hydrat" in k -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k ->
+            if (isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
+        "read" in k || "book" in k || "study" in k ->
+            if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+        "medit" in k || "mind" in k || "breath" in k || "journal" in k || "write" in k || "note" in k ->
+            if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
+        "code" in k || "dev" in k || "build" in k || "work" in k || "deep" in k || "focus" in k ->
+            if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+        "sleep" in k || "night" in k || "rest" in k ->
+            if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+        "plan" in k ->
+            if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+        else -> fallbackAccent
     }
 }
 

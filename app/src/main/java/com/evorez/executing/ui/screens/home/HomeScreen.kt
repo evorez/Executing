@@ -1,9 +1,9 @@
 package com.evorez.executing.ui.screens.home
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,15 +33,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,8 +68,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -92,8 +100,9 @@ import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.platform.security.AppLockManager
+import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.ExecutingCard
-import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
@@ -102,8 +111,7 @@ import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.executingWordmark
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
-import com.evorez.executing.ui.components.pressableClick
-import com.evorez.executing.ui.components.sharedTaskBounds
+import com.evorez.executing.ui.components.resolveSemanticCategoryColor
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -112,7 +120,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
@@ -138,6 +145,7 @@ fun HomeScreen(
     onOpenHabitCreator: () -> Unit,
     onOpenHabitNumericLog: (HabitEntity) -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenFocus: () -> Unit = {},
     onOpenWeeklyReview: () -> Unit,
     onOpenDebrief: () -> Unit,
     onOpenStats: () -> Unit,
@@ -160,7 +168,6 @@ fun HomeScreen(
         allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
     }
 
-    // Starred tasks auto-sort to the top of today's task list
     val scheduledToday = remember(activeHabits, today) {
         activeHabits
             .filter { HabitScheduleEngine.isScheduledOn(it, today) }
@@ -169,6 +176,10 @@ fun HomeScreen(
                     .thenBy { it.sortOrder }
                     .thenBy { it.id }
             )
+    }
+
+    val topThreeTasks = remember(scheduledToday) {
+        scheduledToday.filter { it.isTopThree }.take(3)
     }
 
     val todayUnifiedStats = remember(activeHabits, allLogs, today) {
@@ -183,7 +194,6 @@ fun HomeScreen(
         todayUnifiedStats.habitStats.values.maxOfOrNull { it.currentStreak } ?: 0
     }
 
-    // Streak pop animation + live streak feedback whenever any task is ticked
     var tickPulseCounter by remember { mutableIntStateOf(0) }
     var streakBannerTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val streakScale = remember { Animatable(1f) }
@@ -232,15 +242,11 @@ fun HomeScreen(
     val dateLabel = remember(today) { formatFriendlyDateWithDay(today, today) }
     val bottomClearance = LocalExecutingBottomClearance.current
 
-    // Locally-stored Profile Photo
     var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(settings.profilePhotoPath) {
         avatarBitmap = if (settings.profilePhotoPath.isNotBlank()) {
             withContext(Dispatchers.IO) {
-                runCatching {
-                    val f = File(settings.profilePhotoPath)
-                    if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
-                }.getOrNull()
+                AvatarImageHelper.decodeSampledAvatarBitmap(settings.profilePhotoPath)
             }
         } else {
             null
@@ -248,6 +254,13 @@ fun HomeScreen(
     }
 
     var showProfileSheet by remember { mutableStateOf(false) }
+
+    // Curated semantic hues for refined multi-color polish (non-monotonous, non-rainbow)
+    val flameAmber = Color(0xFFFF9F43)
+    val emeraldTint = if (colors.isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val skyTint = if (colors.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val lavenderTint = if (colors.isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
+    val indigoTint = if (colors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
 
     Column(
         modifier = Modifier
@@ -267,7 +280,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(androidx.compose.ui.graphics.Color(0xFF000000)),
+                        .background(Color(0xFF000000)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -290,7 +303,6 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Profile Avatar Button -> opens Profile Bottom Sheet
                 Box(
                     modifier = Modifier
                         .size(38.dp)
@@ -361,8 +373,8 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                         .clip(RoundedCornerShape(ExecutingRadii.pill))
-                        .background(colors.accentSoft)
-                        .border(ExecutingBorders.hairline, colors.accentBorder, RoundedCornerShape(ExecutingRadii.pill))
+                        .background(flameAmber.copy(alpha = 0.16f))
+                        .border(ExecutingBorders.hairline, flameAmber.copy(alpha = 0.45f), RoundedCornerShape(ExecutingRadii.pill))
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -370,7 +382,7 @@ fun HomeScreen(
                     Icon(
                         imageVector = Icons.Outlined.LocalFireDepartment,
                         contentDescription = null,
-                        tint = colors.accent,
+                        tint = flameAmber,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -412,7 +424,7 @@ fun HomeScreen(
                 }
             }
 
-            // Mon–Sun Week Strip above Home's progress ring built from real completion logs
+            // Mon–Sun Week Strip
             item(key = "week_strip") {
                 ExecutingCard(customPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                     Row(
@@ -449,7 +461,7 @@ fun HomeScreen(
                                         .background(
                                             when {
                                                 isFuture -> colors.surfaceRecessed
-                                                isFull -> colors.accent
+                                                isFull -> emeraldTint
                                                 isPartial -> colors.accentSoft
                                                 else -> colors.surface
                                             }
@@ -457,7 +469,7 @@ fun HomeScreen(
                                         .border(
                                             width = if (isToday) ExecutingBorders.standard else ExecutingBorders.hairline,
                                             color = when {
-                                                isFull -> colors.accent
+                                                isFull -> emeraldTint
                                                 isToday -> colors.accentBorder
                                                 else -> colors.border
                                             },
@@ -475,7 +487,7 @@ fun HomeScreen(
                                         isFull -> Icon(
                                             imageVector = Icons.Outlined.Check,
                                             contentDescription = "Completed",
-                                            tint = colors.onAccent,
+                                            tint = Color.White,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         isPartial -> Box(
@@ -492,314 +504,365 @@ fun HomeScreen(
                 }
             }
 
-            // 1. Daily Progress Ring Card + Animated Streak Pill
+            // 1. Daily Progress Ring Hero Card (Multi-tone depth)
             item(key = "progress_ring") {
-                ExecutingCard(elevated = true) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
-                        ExecutingProgressRing(
-                            progress = completionFraction,
-                            centerLabel = todayRatePercent?.let { "$it%" } ?: "—",
-                            centerSubLabel = if (todayRatePercent == null) "No data" else null,
-                            size = 86.dp,
-                            strokeWidth = 6.dp
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = colors.textPrimary
-                                )
-                                // Animated Streak Pill (scale pop + haptic when task is ticked)
-                                Row(
-                                    modifier = Modifier
-                                        .graphicsLayer {
-                                            scaleX = streakScale.value
-                                            scaleY = streakScale.value
-                                        }
-                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                        .background(if (topCurrentStreak > 0) colors.accentSoft else colors.surfaceMuted)
-                                        .border(
-                                            ExecutingBorders.hairline,
-                                            if (topCurrentStreak > 0) colors.accentBorder else colors.borderSubtle,
-                                            RoundedCornerShape(ExecutingRadii.pill)
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.LocalFireDepartment,
-                                        contentDescription = "Streak",
-                                        tint = if (topCurrentStreak > 0) colors.accent else colors.textTertiary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = "${topCurrentStreak}d",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFeatureSettings = "tnum",
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (topCurrentStreak > 0) colors.accent else colors.textSecondary
-                                    )
-                                }
-                            }
-                            Text(
-                                text = if (effectiveScheduledToday == 0) "no tasks scheduled today" else "tasks completed today",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.md),
+                    color = colors.surfaceElevated,
+                    border = BorderStroke(
+                        ExecutingBorders.hairline,
+                        Brush.horizontalGradient(
+                            listOf(
+                                colors.accentBorder,
+                                lavenderTint.copy(alpha = 0.30f),
+                                colors.borderSubtle
                             )
+                        )
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        colors.accent.copy(alpha = if (colors.isDark) 0.10f else 0.06f),
+                                        lavenderTint.copy(alpha = if (colors.isDark) 0.06f else 0.04f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            ExecutingProgressRing(
+                                progress = completionFraction,
+                                centerLabel = todayRatePercent?.let { "$it%" } ?: "—",
+                                centerSubLabel = if (todayRatePercent == null) "No data" else null,
+                                size = 86.dp,
+                                strokeWidth = 6.dp,
+                                progressColor = if (completionFraction >= 1f) emeraldTint else colors.accent
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.textPrimary
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                scaleX = streakScale.value
+                                                scaleY = streakScale.value
+                                            }
+                                            .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                            .background(if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.16f) else colors.surfaceMuted)
+                                            .border(
+                                                ExecutingBorders.hairline,
+                                                if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.45f) else colors.borderSubtle,
+                                                RoundedCornerShape(ExecutingRadii.pill)
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.LocalFireDepartment,
+                                            contentDescription = "Streak",
+                                            tint = if (topCurrentStreak > 0) flameAmber else colors.textTertiary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "${topCurrentStreak}d",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFeatureSettings = "tnum",
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = if (topCurrentStreak > 0) flameAmber else colors.textSecondary
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (effectiveScheduledToday == 0) "no tasks scheduled today" else "tasks completed today",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // 2. Next Up (12-hour AM/PM)
-            item(key = "next_up") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(ExecutingRadii.sm))
-                        .clickable(onClick = onOpenTasks)
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                ) {
+            // 2. Old-style Top 3 Priorities (compact numbered focus — NOT the full tasks list)
+            item(key = "top_3_section") {
+                ExecutingCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Text("Tasks →", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                    }
-                    Spacer(modifier = Modifier.height(3.dp))
-                    if (nextTimedTask != null && nextTimedTask.startTimeMinutes != null) {
-                        val startMin = nextTimedTask.startTimeMinutes
-                        val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
-                        Text(
-                            text = "${nextTimedTask.name} · ${formatTimeRange12Hour(startMin, endMin)}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    } else {
-                        Text(
-                            text = "No timed tasks left today. Open Tasks to schedule.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
-                    }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 10.dp))
-                }
-            }
-
-            // 3. Today's Tasks List (starred auto-sorted to top, star toggle on each row)
-            item(key = "today_tasks_list") {
-                if (scheduledToday.isEmpty()) {
-                    ExecutingEmptyState(
-                        icon = Icons.Outlined.EventAvailable,
-                        title = "No tasks scheduled for today",
-                        message = "Create a daily task to start building your execution ledger.",
-                        actionLabel = "Create First Task",
-                        onAction = onOpenHabitCreator
-                    )
-                } else {
-                    ExecutingCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("TODAY'S TASKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Text(
-                                text = "$completedToday/$effectiveScheduledToday",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = colors.textSecondary
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Brush.verticalGradient(listOf(colors.accent, lavenderTint)))
                             )
+                            Text("Top 3 Priorities", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "All Tasks →",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                .clickable(onClick = onOpenTasks)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (topThreeTasks.isEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                .background(colors.surfaceRecessed)
+                                .clickable(onClick = onOpenTasks)
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Star up to 3 tasks in Tasks to lock today's focus.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Open →", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                        }
+                    } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            scheduledToday.forEach { habit ->
-                                val log = todayLogsMap[habit.id]
-                                val state = HabitScheduleEngine.resolveDayState(habit, today, log, today)
-                                val done = state == HabitDayState.COMPLETED
-                                val partial = state == HabitDayState.PARTIALLY_COMPLETED
-                                val taskStreak = todayUnifiedStats.habitStats[habit.id]?.currentStreak ?: 0
+                            topThreeTasks.forEachIndexed { idx, task ->
+                                val log = todayLogsMap[task.id]
+                                val isDone = HabitScheduleEngine.resolveDayState(task, today, log, today) == HabitDayState.COMPLETED
+                                val tStreak = todayUnifiedStats.habitStats[task.id]?.currentStreak ?: 0
+                                val catTint = resolveSemanticCategoryColor(task.iconKey, task.category, colors.isDark, colors.accent)
 
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .sharedTaskBounds("task_card_${habit.id}")
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(colors.surfaceElevated.copy(alpha = 0.6f))
-                                        .border(
-                                            ExecutingBorders.hairline,
-                                            if (habit.isTopThree && !done) colors.accentBorder else colors.borderSubtle,
-                                            RoundedCornerShape(14.dp)
-                                        )
-                                        .pressableClick { onOpenHabitDetail(habit.id) }
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(colors.surfaceElevated.copy(alpha = 0.55f))
+                                        .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            if (task.type == HabitType.NUMERICAL && !isDone) {
+                                                haptics.buttonPress()
+                                                onOpenHabitNumericLog(task)
+                                            } else {
+                                                val willComplete = !isDone
+                                                haptics.habitCheck(willComplete)
+                                                if (willComplete) {
+                                                    tickPulseCounter++
+                                                    streakBannerTarget = task.id to task.name
+                                                }
+                                                onToggleHabit(task)
+                                            }
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Text(
+                                        text = "0${idx + 1}",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (isDone) colors.textTertiary else catTint
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     TaskIconTile(
-                                        iconKey = habit.iconKey,
-                                        category = habit.category,
-                                        isCompleted = done,
-                                        size = 34.dp
+                                        iconKey = task.iconKey,
+                                        category = task.category,
+                                        isCompleted = isDone,
+                                        size = 30.dp
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = habit.name,
+                                            text = task.name,
                                             style = MaterialTheme.typography.titleSmall.copy(
-                                                textDecoration = if (done) TextDecoration.LineThrough else null
+                                                textDecoration = if (isDone) TextDecoration.LineThrough else null
                                             ),
-                                            color = if (done) colors.textTertiary else colors.textPrimary,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.sharedTaskBounds("task_title_${habit.id}")
+                                            color = if (isDone) colors.textTertiary else colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                        val sub = buildList {
-                                            habit.startTimeMinutes?.let { add(formatTime12Hour(it)) }
-                                            when {
-                                                habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION -> {
-                                                    val v = log?.recordedValue ?: 0.0
-                                                    if (v > 0) add("${v.toInt()}/${habit.targetValue.toInt()} ${habit.unit}".trim())
-                                                    else add("${habit.targetValue.toInt()} ${habit.unit}".trim())
-                                                }
-                                                habit.description.isNotBlank() -> add(habit.description)
-                                                else -> add(habit.category)
-                                            }
-                                        }.joinToString(" · ")
-                                        if (sub.isNotBlank()) {
+                                        task.startTimeMinutes?.let {
                                             Text(
-                                                text = sub,
+                                                text = formatTime12Hour(it),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = colors.textTertiary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                color = colors.textTertiary
                                             )
                                         }
                                     }
-
-                                    if (taskStreak > 0) {
+                                    if (tStreak > 0) {
                                         Row(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                .background(if (done) colors.accentSoft else colors.surfaceMuted)
+                                                .background(flameAmber.copy(alpha = 0.14f))
                                                 .padding(horizontal = 7.dp, vertical = 3.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.LocalFireDepartment,
-                                                contentDescription = null,
-                                                tint = colors.accent,
-                                                modifier = Modifier.size(12.dp)
-                                            )
+                                            Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = flameAmber, modifier = Modifier.size(12.dp))
                                             Text(
-                                                text = "${taskStreak}d",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFeatureSettings = "tnum",
-                                                    fontWeight = FontWeight.SemiBold
-                                                ),
-                                                color = if (done) colors.accent else colors.textSecondary
+                                                text = "${tStreak}d",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                                                color = flameAmber
                                             )
                                         }
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
                                     }
-
-                                    IconButton(
-                                        onClick = {
-                                            haptics.buttonPress()
-                                            onToggleTopThree(habit)
-                                        },
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (habit.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                            contentDescription = "Star task",
-                                            tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-
-                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(colors.surface)
-                                                .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(10.dp))
-                                                .clickable {
-                                                    val step = if (habit.type == HabitType.DURATION) 15.0 else 1.0
-                                                    tickPulseCounter++
-                                                    if (((log?.recordedValue ?: 0.0) + step) >= habit.targetValue) {
-                                                        streakBannerTarget = habit.id to habit.name
-                                                    }
-                                                    onLogHabitDelta(habit, step)
-                                                }
-                                                .padding(horizontal = 10.dp, vertical = 7.dp)
-                                        ) {
-                                            Text(
-                                                text = if (habit.type == HabitType.DURATION) "+15m" else "+1",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.accent
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                    }
-
                                     Box(
                                         modifier = Modifier
-                                            .size(32.dp)
+                                            .size(26.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                when {
-                                                    done -> colors.accent
-                                                    partial -> colors.accentSoft
-                                                    else -> colors.surfaceMuted
-                                                }
-                                            )
-                                            .border(
-                                                ExecutingBorders.hairline,
-                                                if (done) colors.accent else colors.border,
-                                                CircleShape
-                                            )
-                                            .clickable {
-                                                if (habit.type == HabitType.NUMERICAL && !done) {
-                                                    haptics.buttonPress()
-                                                    onOpenHabitNumericLog(habit)
-                                                } else {
-                                                    val willComplete = !done
-                                                    haptics.habitCheck(willComplete)
-                                                    if (willComplete) {
-                                                        tickPulseCounter++
-                                                        streakBannerTarget = habit.id to habit.name
-                                                    }
-                                                    onToggleHabit(habit)
-                                                }
-                                            }
-                                            .semantics { contentDescription = "Complete ${habit.name}" },
+                                            .background(if (isDone) emeraldTint else colors.surfaceMuted)
+                                            .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Check,
-                                            contentDescription = null,
-                                            tint = if (done) colors.onAccent else colors.textTertiary,
-                                            modifier = Modifier.size(16.dp)
+                                            contentDescription = "Complete ${task.name}",
+                                            tint = if (isDone) Color.White else colors.textTertiary,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                 }
                             }
                         }
+                    }
+
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                    // Next Up inline summary
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(ExecutingRadii.sm))
+                            .clickable(onClick = onOpenTasks)
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(skyTint.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = skyTint, modifier = Modifier.size(17.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            if (nextTimedTask != null && nextTimedTask.startTimeMinutes != null) {
+                                val startMin = nextTimedTask.startTimeMinutes
+                                val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
+                                Text(
+                                    text = "${nextTimedTask.name} · ${formatTimeRange12Hour(startMin, endMin)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            } else {
+                                Text(
+                                    text = "Nothing scheduled next · Open Tasks",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Old-style Quick Workspace Hub (multi-color semantic tiles, zero task-list clutter)
+            item(key = "quick_workspace_hub") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "WORKSPACE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HomeHubTile(
+                            title = "Focus Timer",
+                            subtitle = "Deep work & Pomodoro",
+                            icon = Icons.Outlined.Timer,
+                            tint = indigoTint,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenFocus()
+                            }
+                        )
+                        HomeHubTile(
+                            title = "Daily Debrief",
+                            subtitle = "Evening check-in",
+                            icon = Icons.Outlined.EditNote,
+                            tint = flameAmber,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenDebrief()
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HomeHubTile(
+                            title = "Weekly Review",
+                            subtitle = "Wins & adjustments",
+                            icon = Icons.Outlined.Assessment,
+                            tint = emeraldTint,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenWeeklyReview()
+                            }
+                        )
+                        HomeHubTile(
+                            title = "Goals",
+                            subtitle = "${goals.size} active goals",
+                            icon = Icons.Outlined.Flag,
+                            tint = lavenderTint,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptics.buttonPress()
+                                onOpenGoals()
+                            }
+                        )
                     }
                 }
             }
@@ -810,31 +873,37 @@ fun HomeScreen(
         var draftName by remember(settings.userName) { mutableStateOf(settings.userName) }
         var draftPhotoPath by remember(settings.profilePhotoPath) { mutableStateOf(settings.profilePhotoPath) }
         var sheetBitmap by remember { mutableStateOf(avatarBitmap) }
+        var photoErrorNote by remember { mutableStateOf<String?>(null) }
 
         val pickPhotoLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.GetContent()
+            contract = ActivityResultContracts.PickVisualMedia()
         ) { uri: Uri? ->
             if (uri != null) {
+                photoErrorNote = null
                 scope.launch {
                     val savedPath = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val dest = File(context.filesDir, "profile_avatar_${System.currentTimeMillis()}.jpg")
-                            context.filesDir.listFiles()?.filter {
-                                it.name.startsWith("profile_avatar_") && it.absolutePath != dest.absolutePath
-                            }?.forEach { it.delete() }
-                            context.contentResolver.openInputStream(uri)?.use { input ->
-                                dest.outputStream().use { output -> input.copyTo(output) }
-                            }
-                            dest.absolutePath
-                        }.getOrNull()
+                        AvatarImageHelper.saveDownsampledAvatar(context, uri)
                     }
                     if (!savedPath.isNullOrBlank()) {
                         draftPhotoPath = savedPath
                         sheetBitmap = withContext(Dispatchers.IO) {
-                            runCatching { BitmapFactory.decodeFile(savedPath) }.getOrNull()
+                            AvatarImageHelper.decodeSampledAvatarBitmap(savedPath)
                         }
+                    } else {
+                        photoErrorNote = "Could not load that image. Please try another photo."
                     }
                 }
+            }
+        }
+
+        val launchSafePhotoPicker = {
+            AppLockManager.suppressNextRelockForSystemActivity()
+            runCatching {
+                pickPhotoLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }.onFailure {
+                photoErrorNote = "Unable to open photo picker on this device."
             }
         }
 
@@ -863,7 +932,7 @@ fun HomeScreen(
                         .clip(CircleShape)
                         .background(colors.accentSoft)
                         .border(ExecutingBorders.standard, colors.accentBorder, CircleShape)
-                        .clickable { pickPhotoLauncher.launch("image/*") },
+                        .clickable { launchSafePhotoPicker() },
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = sheetBitmap
@@ -885,7 +954,7 @@ fun HomeScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { pickPhotoLauncher.launch("image/*") }) {
+                    TextButton(onClick = { launchSafePhotoPicker() }) {
                         Text(
                             text = if (sheetBitmap != null) "Change photo" else "Add local photo",
                             color = colors.accent
@@ -899,6 +968,14 @@ fun HomeScreen(
                             Text("Remove", color = colors.textSecondary)
                         }
                     }
+                }
+
+                photoErrorNote?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.warning
+                    )
                 }
 
                 OutlinedTextField(
@@ -933,6 +1010,47 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun HomeHubTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    ExecutingCard(
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(tint.copy(alpha = if (colors.isDark) 0.16f else 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

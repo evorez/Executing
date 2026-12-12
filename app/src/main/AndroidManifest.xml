@@ -5,15 +5,9 @@
     <!-- Requested only when user explicitly enables reminders or focus notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Exact and full-screen task alarms -->
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-
     <!-- Reschedule user-configured reminders after device reboot or time/timezone updates -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Foreground service for accurate Focus Mode timer while minimized or locked -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

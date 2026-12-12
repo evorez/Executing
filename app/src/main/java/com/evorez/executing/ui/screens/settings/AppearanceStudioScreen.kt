@@ -36,11 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.model.AccentPalette
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
@@ -96,6 +99,120 @@ fun AppearanceStudioScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item(key = "special_editions") {
+                ExecutingCard(elevated = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("SPECIAL EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = Color(0xFF6B3DF5).copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "NEW UI + FUNCTIONS",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF9B6BFF),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val isStrideActive = settings.appEdition == AppEdition.STRIDE
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Stride Edition showcase card
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF5D42A6), Color(0xFF3E2975))
+                                    )
+                                )
+                                .border(
+                                    width = if (isStrideActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isStrideActive) Color(0xFFD5B7FF) else Color(0xFF7B5AC8),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = AppEdition.STRIDE,
+                                            baseAppearance = BaseAppearance.STRIDE_PURPLE,
+                                            accentPalette = AccentPalette.AMETHYST
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Stride Edition",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Sunrise mountain UI, streak crests, trend curve & dedicated Stride creator",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.82f)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isStrideActive) Color(0xFFD5B7FF) else Color.White.copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = if (isStrideActive) "Active" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isStrideActive) Color(0xFF2B1A59) else Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // EXECUTING Classic row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                .background(if (!isStrideActive) colors.surfaceMuted else colors.surfaceRecessed)
+                                .border(
+                                    width = if (!isStrideActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (!isStrideActive) colors.accent else colors.borderSubtle,
+                                    shape = RoundedCornerShape(ExecutingRadii.sm)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.copy(appEdition = AppEdition.CLASSIC) }
+                                }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("EXECUTING Classic", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text("Default 3-tab dark/light UI with multi-color semantic icons", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            }
+                            if (!isStrideActive) {
+                                Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = colors.accent)
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "live_preview") {
                 ExecutingCard(elevated = true) {
                     Row(

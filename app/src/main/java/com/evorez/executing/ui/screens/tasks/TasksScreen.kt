@@ -54,11 +54,9 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.AlertDialog
@@ -116,9 +114,7 @@ import com.evorez.executing.data.templates.TemplateTimeBlockItem
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.HabitStatsSummary
-import com.evorez.executing.domain.engine.OverlapDetector
 import com.evorez.executing.domain.engine.formatTime12Hour
-import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ReminderMode
@@ -251,9 +247,6 @@ fun TasksScreen(
                     .thenBy { it.id }
             )
     }
-    val overlaps = remember(timedTasks) {
-        OverlapDetector.detectTimedTaskOverlaps(timedTasks)
-    }
     val pastIncompleteOnceTasks = remember(activeHabits, completedOnceIds, selectedIso) {
         activeHabits.filter {
             it.scheduleType == ScheduleType.ONCE &&
@@ -300,13 +293,6 @@ fun TasksScreen(
             localTaskOrder = filteredCanonical
         }
     }
-
-    // Continuous finger-following drag state for Timeline items (15m slot shifts on release)
-    var draggingTimelineId by remember { mutableStateOf<Long?>(null) }
-    var settlingTimelineId by remember { mutableStateOf<Long?>(null) }
-    var timelineDragOffsetY by remember { mutableFloatStateOf(0f) }
-    var timelinePreviewStartMin by remember { mutableStateOf<Int?>(null) }
-    val timelineSettleAnim = remember { Animatable(0f) }
 
     val canDragReorderTasks = !showArchived && selectedCategory == "All" && searchQuery.isBlank()
 
@@ -614,7 +600,7 @@ fun TasksScreen(
                                     color = colors.textPrimary
                                 )
                                 Text(
-                                    text = "Schedule a task, timed block, or template for this date.",
+                                    text = "Add a task or apply a template for this date.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -650,249 +636,7 @@ fun TasksScreen(
                 }
             }
 
-            if (overlaps.isNotEmpty()) {
-                item(key = "overlap_warning") {
-                    ExecutingCard(recessed = true) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colors.warning, modifier = Modifier.size(18.dp))
-                            Column {
-                                Text("Schedule Overlap Detected", style = MaterialTheme.typography.titleSmall, color = colors.warning)
-                                overlaps.forEach { o ->
-                                    Text(
-                                        text = "\"${o.firstTitle}\" overlaps \"${o.secondTitle}\" by ${o.overlapMinutes}m",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 1. Timeline (Timed Tasks for selectedDate — starred auto-sorted to top)
-            item(key = "timeline_header") {
-                SectionHeader(
-                    title = "Timeline (${timedTasks.size})",
-                    actionLabel = "+ Timed",
-                    onAction = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = 9 * 60) }
-                )
-            }
-            if (timedTasks.isEmpty()) {
-                item(key = "timeline_empty") {
-                    ExecutingCard(
-                        recessed = true,
-                        onClick = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = 9 * 60) }
-                    ) {
-                        Text(
-                            text = "No timed tasks scheduled for ${formatFriendlyDate(selectedDate, today)}. Tap to add one.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
-                    }
-                }
-            } else {
-                items(timedTasks, key = { "time_${it.id}" }) { task ->
-                    val startMin = task.startTimeMinutes ?: 0
-                    val isDraggingThis = draggingTimelineId == task.id
-                    val isSettlingThis = settlingTimelineId == task.id
-                    val displayStartMin = if (isDraggingThis) (timelinePreviewStartMin ?: startMin) else startMin
-                    val displayEndMin = (displayStartMin + task.durationMinutes).coerceAtMost(1440)
-                    val isDone = logsForSelectedDate[task.id]?.state == HabitDayState.COMPLETED
-                    val translationYNow = when {
-                        isDraggingThis -> timelineDragOffsetY
-                        isSettlingThis -> timelineSettleAnim.value
-                        else -> 0f
-                    }
-                    val stepPx = with(density) { 26.dp.toPx() }
-                    val latestTask by rememberUpdatedState(task)
-
-                    val itemModifier = (if (!isDraggingThis) {
-                        Modifier.animateItem(
-                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
-                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
-                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
-                        )
-                    } else Modifier)
-                        .zIndex(if (isDraggingThis || isSettlingThis) 10f else 0f)
-                        .graphicsLayer {
-                            translationY = translationYNow
-                            if (isDraggingThis) {
-                                scaleX = 1.02f
-                                scaleY = 1.02f
-                            }
-                        }
-
-                    ExecutingCard(
-                        modifier = itemModifier,
-                        elevated = task.isTopThree || isDraggingThis,
-                        accentBorder = isDraggingThis,
-                        onClick = { editingTask = task; showTaskSheet = true }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .height(36.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(if (isDone) colors.success else colors.accent)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.Outlined.DragIndicator,
-                                contentDescription = "Drag to shift time",
-                                tint = if (isDraggingThis) colors.accent else colors.textTertiary,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .pointerInput(task.id) {
-                                        awaitEachGesture {
-                                            val down = awaitFirstDown(requireUnconsumed = false)
-                                            var startedOffset = 0f
-                                            val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
-                                                change.consume()
-                                                startedOffset = over
-                                            } ?: return@awaitEachGesture
-
-                                            draggingTimelineId = latestTask.id
-                                            timelineDragOffsetY = startedOffset
-                                            timelinePreviewStartMin = latestTask.startTimeMinutes ?: 0
-                                            haptics.buttonPress()
-
-                                            val completedDrag = verticalDrag(drag.id) { change ->
-                                                val dy = change.positionChange().y
-                                                change.consume()
-                                                timelineDragOffsetY += dy
-                                                val t = latestTask
-                                                val base = t.startTimeMinutes ?: 0
-                                                val dur = t.durationMinutes.coerceIn(15, 720)
-                                                val steps = (timelineDragOffsetY / stepPx).roundToInt()
-                                                timelinePreviewStartMin = (base + steps * 15).coerceIn(0, 1440 - dur)
-                                            }
-
-                                            val t = latestTask
-                                            val finalStart = timelinePreviewStartMin ?: (t.startTimeMinutes ?: 0)
-                                            val changed = finalStart != (t.startTimeMinutes ?: 0)
-                                            val startSettleFrom = timelineDragOffsetY
-
-                                            draggingTimelineId = null
-                                            timelineDragOffsetY = 0f
-                                            timelinePreviewStartMin = null
-
-                                            if (completedDrag && changed) {
-                                                onSaveTask(t.copy(startTimeMinutes = finalStart))
-                                            }
-                                            settlingTimelineId = t.id
-                                            scope.launch {
-                                                timelineSettleAnim.snapTo(startSettleFrom)
-                                                timelineSettleAnim.animateTo(0f, ExecutingMotion.iosSpring(reducedMotion))
-                                                if (settlingTimelineId == t.id) {
-                                                    settlingTimelineId = null
-                                                }
-                                            }
-                                        }
-                                    }
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isDone) colors.success else colors.surface)
-                                    .border(ExecutingBorders.standard, if (isDone) colors.success else colors.border, CircleShape)
-                                    .alpha(if (isFutureSelected) 0.45f else 1f)
-                                    .clickable(enabled = !isFutureSelected) {
-                                        val willComplete = !isDone
-                                        haptics.habitCheck(willComplete)
-                                        if (willComplete) {
-                                            streakPulseCounter++
-                                            streakBannerTarget = task.id to task.name
-                                        }
-                                        onToggleHabitOnDate(task, selectedIso)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isDone) {
-                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            TaskIconTile(
-                                iconKey = task.iconKey,
-                                category = task.category,
-                                isCompleted = isDone,
-                                size = 32.dp
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = task.name,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        textDecoration = if (isDone) TextDecoration.LineThrough else null
-                                    ),
-                                    color = if (isDone) colors.textTertiary else colors.textPrimary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "${formatTimeRange12Hour(displayStartMin, displayEndMin)} · ${task.durationMinutes}m",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = if (isDraggingThis) colors.accent else colors.textSecondary
-                                    )
-                                    if (task.reminderMode == ReminderMode.ALARM) {
-                                        Icon(Icons.Outlined.Alarm, contentDescription = "Alarm", tint = colors.accent, modifier = Modifier.size(13.dp))
-                                    } else if (task.reminderMode == ReminderMode.NOTIFICATION) {
-                                        Icon(Icons.Outlined.Notifications, contentDescription = "Notification", tint = colors.textSecondary, modifier = Modifier.size(13.dp))
-                                    }
-                                }
-                            }
-                            val tStreak = habitStatsById[task.id]?.currentStreak ?: 0
-                            if (tStreak > 0) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                        .background(if (isDone) colors.accentSoft else colors.surfaceMuted)
-                                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.LocalFireDepartment,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Text(
-                                        text = "${tStreak}d",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFeatureSettings = "tnum",
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = if (isDone) colors.accent else colors.textSecondary
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(2.dp))
-                            }
-                            IconButton(onClick = { onToggleTopThree(task) }, modifier = Modifier.size(32.dp)) {
-                                Icon(
-                                    imageVector = if (task.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                    contentDescription = "Star task",
-                                    tint = if (task.isTopThree) colors.accent else colors.textTertiary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Task List Section (Active/Archived + Category Filters + Star Auto-Sort + Drag-to-Reorder)
+            // Task List Section (Active/Archived + Category Filters + Star Auto-Sort + Drag-to-Reorder)
             item(key = "tasks_list_controls") {
                 Spacer(modifier = Modifier.height(4.dp))
                 SectionHeader(
@@ -1134,12 +878,30 @@ fun TasksScreen(
                                 }
 
                                 if (!showArchived) {
+                                    if (habit.reminderMode == ReminderMode.ALARM) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Alarm,
+                                            contentDescription = "Alarm",
+                                            tint = Color(0xFFFB7185),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    } else if (habit.reminderMode == ReminderMode.NOTIFICATION) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Notifications,
+                                            contentDescription = "Notification",
+                                            tint = Color(0xFF60A5FA),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
                                     val hStreak = stats?.currentStreak ?: 0
                                     if (hStreak > 0) {
+                                        val flameColor = Color(0xFFFF9F43)
                                         Row(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                .background(if (state == HabitDayState.COMPLETED) colors.accentSoft else colors.surfaceMuted)
+                                                .background(flameColor.copy(alpha = if (state == HabitDayState.COMPLETED) 0.22f else 0.12f))
                                                 .padding(horizontal = 7.dp, vertical = 3.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1147,7 +909,7 @@ fun TasksScreen(
                                             Icon(
                                                 imageVector = Icons.Outlined.LocalFireDepartment,
                                                 contentDescription = null,
-                                                tint = colors.accent,
+                                                tint = flameColor,
                                                 modifier = Modifier.size(12.dp)
                                             )
                                             Text(
@@ -1156,7 +918,7 @@ fun TasksScreen(
                                                     fontFeatureSettings = "tnum",
                                                     fontWeight = FontWeight.SemiBold
                                                 ),
-                                                color = if (state == HabitDayState.COMPLETED) colors.accent else colors.textSecondary
+                                                color = flameColor
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(2.dp))
@@ -1353,39 +1115,6 @@ fun TasksScreen(
                     }
                 }
             }
-
-            // 3. Journal quick access card
-            item(key = "journal_card") {
-                ExecutingCard(onClick = onOpenJournal, elevated = true) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.EditNote,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Column {
-                                Text("Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text(
-                                    text = "Private local notebook & daily debrief",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-                        }
-                        Text("Open →", style = MaterialTheme.typography.labelLarge, color = colors.accent)
-                    }
-                }
-            }
         }
     }
 
@@ -1516,10 +1245,6 @@ fun TasksScreen(
                 showFutureDateSheet = false
                 openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null)
             },
-            onAddTimedTask = {
-                showFutureDateSheet = false
-                openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = 9 * 60)
-            },
             onApplyTemplate = {
                 showFutureDateSheet = false
                 showTemplatesSheet = true
@@ -1540,7 +1265,6 @@ private fun FutureDateActionsSheet(
     scheduledCount: Int,
     onDismiss: () -> Unit,
     onAddTask: () -> Unit,
-    onAddTimedTask: () -> Unit,
     onApplyTemplate: () -> Unit,
     onOpenJournal: () -> Unit
 ) {
@@ -1577,22 +1301,7 @@ private fun FutureDateActionsSheet(
                     Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Text("Schedule a task for ${formatFriendlyDate(date, today)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    }
-                    Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-
-            ExecutingCard(onClick = onAddTimedTask) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Add Timed Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Text("Add a task with a start time & reminder", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("Includes time, reminder & alarm options", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                 }

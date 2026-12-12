@@ -30,7 +30,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -1265,27 +1264,7 @@ fun CalendarScreen(
                         Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Create a task for ${formatFriendlyDate(selectedDate, today)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        }
-                        Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                ExecutingCard(
-                    onClick = {
-                        showFutureActionsSheet = false
-                        taskEditorDefaultStartMin = 9 * 60
-                        showTaskEditor = true
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Add Timed Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Schedule with a start time & reminder", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("Includes time, reminder & alarm options", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                     }

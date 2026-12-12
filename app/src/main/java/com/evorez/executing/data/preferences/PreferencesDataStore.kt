@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.evorez.executing.domain.model.AccentPalette
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.domain.model.ExecutionScoreWeights
@@ -54,6 +55,7 @@ enum class QuickActionKey(val label: String) {
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
     // Appearance Studio
+    val appEdition: AppEdition = AppEdition.CLASSIC,
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
@@ -139,6 +141,7 @@ data class AppSettings(
 class PreferencesRepository(private val context: Context) {
     private object Keys {
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
+        val APP_EDITION = stringPreferencesKey("app_edition")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -237,6 +240,7 @@ class PreferencesRepository(private val context: Context) {
 
         return AppSettings(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
+            appEdition = p[Keys.APP_EDITION]?.let { safeEnum(it, AppEdition.CLASSIC) } ?: AppEdition.CLASSIC,
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -355,6 +359,7 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun resetAppearance() = update {
         it.copy(
+            appEdition = AppEdition.CLASSIC,
             baseAppearance = BaseAppearance.AMOLED,
             accentPalette = AccentPalette.CRIMSON,
             cardDensity = CardDensity.COMPACT,
@@ -388,6 +393,7 @@ class PreferencesRepository(private val context: Context) {
 
     private fun writeToPrefs(p: androidx.datastore.preferences.core.MutablePreferences, s: AppSettings) {
         p[Keys.ONBOARDING] = s.onboardingCompleted
+        p[Keys.APP_EDITION] = s.appEdition.name
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name

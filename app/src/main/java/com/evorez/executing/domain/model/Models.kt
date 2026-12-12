@@ -78,6 +78,12 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
     WEEKLY_REVIEW("Weekly Review", "What defined this week, and what deserves focus next?")
 }
 
+@Serializable
+enum class AppEdition(val label: String, val subtitle: String) {
+    CLASSIC("EXECUTING Classic", "Clean distraction-free execution workspace"),
+    STRIDE("Stride Edition", "Special Edition · Atmospheric gradient UI, streak crests & trend analytics")
+}
+
 @Serializable(with = BaseAppearanceSerializer::class)
 enum class BaseAppearance(val label: String, val subtitle: String) {
     AMOLED("AMOLED", "True black background with refined charcoal surfaces"),
