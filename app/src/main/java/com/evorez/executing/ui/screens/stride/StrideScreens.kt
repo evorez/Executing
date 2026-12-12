@@ -320,7 +320,7 @@ fun StrideEditionRoot(
         StrideBottomNavBar(
             selectedTab = currentTab,
             onSelectTab = {
-                haptics.tabSwitch()
+                haptics.segmentSwitch()
                 currentTab = it
             },
             modifier = Modifier.align(Alignment.BottomCenter)

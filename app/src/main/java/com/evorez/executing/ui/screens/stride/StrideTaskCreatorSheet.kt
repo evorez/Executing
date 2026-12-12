@@ -530,7 +530,7 @@ fun StrideTaskCreatorSheet(
                                 HabitType.NUMERICAL -> "times"
                                 else -> ""
                             }
-                            val entity = (initial ?: HabitEntity(name = name.trim())).copy(
+                            val entity = (initial ?: HabitEntity(name = name.trim(), startDateIso = defaultDateIso)).copy(
                                 name = name.trim(),
                                 iconKey = iconKey,
                                 category = category,

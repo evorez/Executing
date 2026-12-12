@@ -330,18 +330,16 @@ fun TasksScreen(
         haptics.segmentSwitch()
     }
 
-    // Edge auto-scroll loop while dragging either a Task card or a Timeline card
-    LaunchedEffect(draggingTaskId, draggingTimelineId) {
-        val activeTaskId = draggingTaskId
-        val activeTimelineId = draggingTimelineId
-        if (activeTaskId == null && activeTimelineId == null) return@LaunchedEffect
+    // Edge auto-scroll loop while dragging a Task card
+    LaunchedEffect(draggingTaskId) {
+        val activeTaskId = draggingTaskId ?: return@LaunchedEffect
         val edgeZonePx = with(density) { 78.dp.toPx() }
         val maxStepPx = with(density) { 14.dp.toPx() }
 
-        while (draggingTaskId != null || draggingTimelineId != null) {
+        while (draggingTaskId != null) {
             withFrameNanos { }
-            val key = if (activeTaskId != null) "task_$activeTaskId" else "time_$activeTimelineId"
-            val currentOffset = if (activeTaskId != null) taskDragOffsetY else timelineDragOffsetY
+            val key = "task_$activeTaskId"
+            val currentOffset = taskDragOffsetY
             val layoutInfo = listState.layoutInfo
             val info = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: continue
 
@@ -361,12 +359,8 @@ fun TasksScreen(
             if (abs(desiredDelta) > 0.5f) {
                 val consumed = listState.scrollBy(desiredDelta)
                 if (abs(consumed) > 0.1f) {
-                    if (activeTaskId != null) {
-                        taskDragOffsetY += consumed
-                        checkTaskSwap(activeTaskId)
-                    } else if (activeTimelineId != null) {
-                        timelineDragOffsetY += consumed
-                    }
+                    taskDragOffsetY += consumed
+                    checkTaskSwap(activeTaskId)
                 }
             }
         }
