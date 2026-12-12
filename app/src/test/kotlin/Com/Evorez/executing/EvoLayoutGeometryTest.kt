@@ -545,7 +545,9 @@ class EvoLayoutGeometryTest {
             }
             val stored = kotlinx.coroutines.runBlocking {
                 app.container.settings.setOnboardingDone(true)
-                app.container.uiSettings.restore(UiSettings(theme = theme, fontScale = scale))
+                app.container.uiSettings.restore(
+                    UiSettings(theme = theme, fontScale = scale, navStyle = navStyle),
+                )
                 app.container.settings.current()
             }
             app.container to stored
@@ -555,6 +557,11 @@ class EvoLayoutGeometryTest {
                 container.database.dao().observeHabits().first()
             }
             assertTrue("seed must persist before composition", seededHabits.isNotEmpty())
+        }
+        // The navigation bar reads the stored preferences, not the snapshot handed to the root.
+        // Writing them here is what makes this the real propagation path.
+        kotlinx.coroutines.runBlocking {
+            container.uiSettings.restore(UiSettings(theme = theme, fontScale = scale, navStyle = navStyle))
         }
         val visual = UiSettings(theme = theme, fontScale = scale, navStyle = navStyle)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
