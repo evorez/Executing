@@ -12,7 +12,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -544,32 +543,6 @@ fun ExecutingAppShell(
                                             else ->
                                                 slideOutHorizontally(
                                                     animationSpec = ExecutingMotion.iosSlideTween(false)
-                                                ) { fullWidth -> fullWidth }
-                                        }
-                                    },
-                                    predictivePopEnterTransition = {
-                                        val from = initialState.destination.route
-                                        val to = targetState.destination.route
-                                        when {
-                                            liveReduceMotion -> EnterTransition.None
-                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
-                                                fadeIn(tween(ExecutingMotion.TabFadeDurationMs, easing = LinearEasing))
-                                            else ->
-                                                slideInHorizontally(
-                                                    animationSpec = tween(ExecutingMotion.SlideDurationMs, easing = LinearEasing)
-                                                ) { fullWidth -> -(fullWidth * 0.30f).roundToInt() }
-                                        }
-                                    },
-                                    predictivePopExitTransition = {
-                                        val from = initialState.destination.route
-                                        val to = targetState.destination.route
-                                        when {
-                                            liveReduceMotion -> ExitTransition.None
-                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
-                                                fadeOut(tween(ExecutingMotion.TabFadeDurationMs, easing = LinearEasing))
-                                            else ->
-                                                slideOutHorizontally(
-                                                    animationSpec = tween(ExecutingMotion.SlideDurationMs, easing = LinearEasing)
                                                 ) { fullWidth -> fullWidth }
                                         }
                                     }
