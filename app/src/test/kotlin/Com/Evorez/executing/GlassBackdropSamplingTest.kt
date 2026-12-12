@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import Com.Evorez.executing.core.NavQuality
 import Com.Evorez.executing.core.NavStyle
 import Com.Evorez.executing.core.UiSettings
+import Com.Evorez.executing.ui.screens.GlassBackdrop
 import Com.Evorez.executing.ui.screens.GlassBackdropHost
 import Com.Evorez.executing.ui.screens.LocalGlassBackdrop
 import Com.Evorez.executing.ui.screens.navSamplingEnabled
@@ -58,14 +59,14 @@ class GlassBackdropSamplingTest {
         try {
             var recorded: Boolean? = null
             var originSet: Boolean? = null
-            var generation = 0
+            var backdropRef: GlassBackdrop? = null
             activity.setContent {
                 ExecutingTheme(uiSettings = UiSettings()) {
                     Harness {
                         val backdrop = LocalGlassBackdrop.current
+                        backdropRef = backdrop
                         recorded = backdrop?.layer != null
                         originSet = backdrop?.originInRoot != null
-                        generation = backdrop?.generation ?: 0
                     }
                 }
             }
@@ -75,7 +76,11 @@ class GlassBackdropSamplingTest {
             }
             assertEquals(true, recorded)
             assertEquals(true, originSet)
-            assertTrue("the band must be recorded at least once", generation > 0)
+            // Composition runs before drawing, so the record count is only meaningful now.
+            assertTrue(
+                "the band must be recorded at least once, was ${backdropRef?.generation}",
+                (backdropRef?.generation ?: 0) > 0,
+            )
         } finally {
             activity.finish()
         }
