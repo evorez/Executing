@@ -76,11 +76,20 @@ class BackdropSourceLayout @JvmOverloads constructor(
         }
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        notifyObserversBackdropDirty()
+    }
+
     override fun onDescendantInvalidated(child: View, descendant: View) {
         super.onDescendantInvalidated(child, descendant)
+        notifyObserversBackdropDirty()
+    }
+
+    private fun notifyObserversBackdropDirty() {
         for (obs in observers.keys) {
             if (obs.isAttachedToWindow && obs.isShown && obs.isActiveBlur()) {
-                obs.invalidate()
+                obs.onBackdropInvalidated()
             }
         }
     }

@@ -37,7 +37,7 @@ object AnalyticsCalculator {
         if (habits.isEmpty() || startDate.isAfter(endDate)) return null
         val logsByKey = logs.associateBy { it.habitId to it.dateIso }
         var scheduled = 0
-        var completed = 0
+        var completedPoints = 0.0
         var d = startDate
         while (!d.isAfter(endDate) && !d.isAfter(today)) {
             val iso = d.toString()
@@ -48,10 +48,13 @@ object AnalyticsCalculator {
                     when (state) {
                         HabitDayState.COMPLETED -> {
                             scheduled++
-                            completed++
+                            completedPoints += 1.0
                         }
-                        HabitDayState.MISSED,
-                        HabitDayState.PARTIALLY_COMPLETED -> scheduled++
+                        HabitDayState.PARTIALLY_COMPLETED -> {
+                            scheduled++
+                            completedPoints += HabitScheduleEngine.progressFraction(habit, log).toDouble().coerceIn(0.1, 0.99)
+                        }
+                        HabitDayState.MISSED -> scheduled++
                         HabitDayState.PENDING -> if (!d.isAfter(today)) scheduled++
                         HabitDayState.INTENTIONALLY_SKIPPED,
                         HabitDayState.NOT_SCHEDULED -> Unit
@@ -61,7 +64,7 @@ object AnalyticsCalculator {
             d = d.plusDays(1)
         }
         if (scheduled == 0) return null
-        return ((completed * 100.0) / scheduled).roundToInt().coerceIn(0, 100)
+        return ((completedPoints * 100.0) / scheduled).roundToInt().coerceIn(0, 100)
     }
 
     fun buildAnnualHeatmap(
@@ -78,6 +81,7 @@ object AnalyticsCalculator {
             val iso = d.toString()
             val dayLogs = logsByDate[iso].orEmpty().associateBy { it.habitId }
             var completed = 0
+            var progressPoints = 0f
             var scheduled = 0
             habits.forEach { habit ->
                 val log = dayLogs[habit.id]
@@ -87,16 +91,20 @@ object AnalyticsCalculator {
                         HabitDayState.COMPLETED -> {
                             scheduled++
                             completed++
+                            progressPoints += 1f
+                        }
+                        HabitDayState.PARTIALLY_COMPLETED -> {
+                            scheduled++
+                            progressPoints += HabitScheduleEngine.progressFraction(habit, log).coerceIn(0.1f, 0.99f)
                         }
                         HabitDayState.MISSED,
-                        HabitDayState.PARTIALLY_COMPLETED,
                         HabitDayState.PENDING -> scheduled++
                         HabitDayState.INTENTIONALLY_SKIPPED,
                         HabitDayState.NOT_SCHEDULED -> Unit
                     }
                 }
             }
-            val intensity = if (scheduled == 0) 0f else (completed.toFloat() / scheduled).coerceIn(0f, 1f)
+            val intensity = if (scheduled == 0) 0f else (progressPoints / scheduled).coerceIn(0f, 1f)
             result += HeatmapDayCell(d, completed, scheduled, intensity)
             d = d.plusDays(1)
         }

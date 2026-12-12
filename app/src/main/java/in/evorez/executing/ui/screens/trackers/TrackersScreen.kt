@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -452,7 +454,15 @@ fun TrackersScreen(
                             tracker = tracker,
                             logsByDate = logByDate,
                             anchorDate = selectedDate,
-                            period = chartPeriod
+                            period = chartPeriod,
+                            onRequestLog = {
+                                haptics.buttonPress()
+                                if (isMood) {
+                                    onLogValue(tracker.id, selectedDateIso, 4.0)
+                                } else {
+                                    directInputTracker = tracker
+                                }
+                            }
                         )
                     }
                 }
@@ -608,23 +618,32 @@ fun TrackersScreen(
     }
 }
 
+private data class TrackerChartPoint(
+    val shortLabel: String,
+    val detailLabel: String,
+    val value: Double?
+)
+
 @Composable
 private fun TrackerPeriodChart(
     tracker: PersonalTrackerEntity,
     logsByDate: Map<String, TrackerLogEntity>,
     anchorDate: LocalDate,
-    period: TrackerChartPeriod
+    period: TrackerChartPeriod,
+    onRequestLog: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
     val isMood = tracker.key == "mood"
 
-    val buckets: List<Pair<String, Double?>> = remember(tracker.id, logsByDate, anchorDate, period) {
+    val buckets: List<TrackerChartPoint> = remember(tracker.id, logsByDate, anchorDate, period) {
         when (period) {
             TrackerChartPeriod.DAILY -> {
                 (6 downTo 0).map { offset ->
                     val d = anchorDate.minusDays(offset.toLong())
                     val lbl = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
-                    lbl to logsByDate[d.toString()]?.value
+                    val full = d.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
+                    TrackerChartPoint(lbl, full, logsByDate[d.toString()]?.value)
                 }
             }
             TrackerChartPeriod.WEEKLY -> {
@@ -632,14 +651,23 @@ private fun TrackerPeriodChart(
                     val end = anchorDate.minusWeeks(w.toLong())
                     val start = end.minusDays(6)
                     val vals = (0..6).mapNotNull { logsByDate[start.plusDays(it.toLong()).toString()]?.value }
-                    "W${8 - w}" to vals.takeIf { it.isNotEmpty() }?.average()
+                    val fmt = DateTimeFormatter.ofPattern("d MMM")
+                    TrackerChartPoint(
+                        shortLabel = "W${8 - w}",
+                        detailLabel = "${start.format(fmt)} – ${end.format(fmt)}",
+                        value = vals.takeIf { it.isNotEmpty() }?.average()
+                    )
                 }
             }
             TrackerChartPeriod.MONTHLY -> {
                 val ym = YearMonth.from(anchorDate)
                 (1..ym.lengthOfMonth()).map { day ->
                     val d = ym.atDay(day)
-                    day.toString() to logsByDate[d.toString()]?.value
+                    TrackerChartPoint(
+                        shortLabel = day.toString(),
+                        detailLabel = d.format(DateTimeFormatter.ofPattern("d MMM yyyy")),
+                        value = logsByDate[d.toString()]?.value
+                    )
                 }
             }
             TrackerChartPeriod.YEARLY -> {
@@ -647,42 +675,82 @@ private fun TrackerPeriodChart(
                 (1..12).map { m ->
                     val ym = YearMonth.of(y, m)
                     val vals = (1..ym.lengthOfMonth()).mapNotNull { logsByDate[ym.atDay(it).toString()]?.value }
-                    ym.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()) to vals.takeIf { it.isNotEmpty() }?.average()
+                    TrackerChartPoint(
+                        shortLabel = ym.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                        detailLabel = ym.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+                        value = vals.takeIf { it.isNotEmpty() }?.average()
+                    )
                 }
             }
         }
     }
 
-    val recordedValues = buckets.mapNotNull { it.second }
+    var inspectedIdx by remember(tracker.id, anchorDate, period) { mutableStateOf<Int?>(null) }
+
+    val recordedValues = buckets.mapNotNull { it.value }
     val avg = recordedValues.takeIf { it.isNotEmpty() }?.average()
     val summary = if (avg == null) {
         "No entries in ${period.label.lowercase()} view"
     } else {
-        "Avg ${formatTrackerNumber(avg)} ${tracker.unit} · ${recordedValues.size} recorded".trim()
+        val unitLabel = if (isMood) "/5" else if (tracker.unit.isNotBlank()) " ${tracker.unit}" else ""
+        "Avg ${formatTrackerNumber(avg)}$unitLabel · ${recordedValues.size}/${buckets.size} recorded"
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("${period.label.uppercase()} TREND", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             Text(summary, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
         }
 
         if (recordedValues.isEmpty()) {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.surfaceRecessed),
-                contentAlignment = Alignment.Center
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surfaceRecessed)
+                    .clickable(onClick = onRequestLog)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Log an entry to render chart", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(
+                    text = "No ${tracker.name.lowercase()} logs in this window.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary
+                )
+                Text(
+                    text = "Log entry →",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accent
+                )
             }
         } else {
             val range = (tracker.maxScale - tracker.minScale).coerceAtLeast(1.0)
-            Canvas(modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                val targetText = tracker.dailyTarget?.let { "Target ${formatTrackerNumber(it)} ${tracker.unit}".trim() }
+                    ?: "Scale ${formatTrackerNumber(tracker.minScale)}–${formatTrackerNumber(tracker.maxScale)}"
+                Text(targetText, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text("Tap bar/dot to inspect", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .pointerInput(buckets) {
+                        detectTapGestures { offset ->
+                            val count = buckets.size.coerceAtLeast(1)
+                            val idx = ((offset.x / size.width) * count).toInt().coerceIn(0, count - 1)
+                            haptics.calendarSelect()
+                            inspectedIdx = if (inspectedIdx == idx) null else idx
+                        }
+                    }
+            ) {
                 val count = buckets.size.coerceAtLeast(1)
-                val gap = if (count > 16) 2.dp.toPx() else 6.dp.toPx()
+                val gap = if (count > 16) 2.5.dp.toPx() else 6.dp.toPx()
                 val barW = ((size.width - gap * (count - 1)) / count).coerceAtLeast(2.dp.toPx())
 
                 // Dashed target line when dailyTarget is configured
@@ -690,7 +758,7 @@ private fun TrackerPeriodChart(
                     val tFrac = ((target - tracker.minScale) / range).toFloat().coerceIn(0f, 1f)
                     val y = size.height * (1f - tFrac)
                     drawLine(
-                        color = colors.accent.copy(alpha = 0.45f),
+                        color = colors.accent.copy(alpha = 0.5f),
                         start = Offset(0f, y),
                         end = Offset(size.width, y),
                         strokeWidth = 1.2.dp.toPx(),
@@ -698,22 +766,52 @@ private fun TrackerPeriodChart(
                     )
                 }
 
-                buckets.forEachIndexed { idx, (_, v) ->
+                // For mood/discrete trackers, connect ONLY adjacent recorded entries (never interpolate missing days)
+                if (isMood) {
+                    var prevCenter: Offset? = null
+                    var prevIdx = -2
+                    buckets.forEachIndexed { idx, pt ->
+                        val v = pt.value
+                        if (v == null) {
+                            prevCenter = null
+                        } else {
+                            val x = idx * (barW + gap) + barW * 0.5f
+                            val norm = ((v - tracker.minScale) / range).toFloat().coerceIn(0f, 1f)
+                            val cy = size.height * (1f - norm).coerceIn(0.14f, 0.86f)
+                            val curCenter = Offset(x, cy)
+                            if (prevCenter != null && prevIdx == idx - 1) {
+                                drawLine(
+                                    color = colors.accent.copy(alpha = 0.45f),
+                                    start = prevCenter!!,
+                                    end = curCenter,
+                                    strokeWidth = 2.dp.toPx()
+                                )
+                            }
+                            prevCenter = curCenter
+                            prevIdx = idx
+                        }
+                    }
+                }
+
+                buckets.forEachIndexed { idx, pt ->
+                    val v = pt.value
                     val x = idx * (barW + gap)
+                    val selected = inspectedIdx == idx
                     if (v == null) {
-                        // Subtle baseline dot/tick for unrecorded days (never drawn as 0 value!)
+                        // Subtle baseline tick for unrecorded days (never drawn as 0 value!)
                         drawRoundRect(
-                            color = colors.surfaceMuted.copy(alpha = 0.65f),
+                            color = if (selected) colors.textSecondary else colors.surfaceMuted.copy(alpha = 0.65f),
                             topLeft = Offset(x, size.height - 3.dp.toPx()),
                             size = Size(barW, 3.dp.toPx()),
                             cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                         )
                     } else if (isMood) {
                         val norm = ((v - tracker.minScale) / range).toFloat().coerceIn(0f, 1f)
-                        val cy = size.height * (1f - norm).coerceIn(0.12f, 0.88f)
+                        val cy = size.height * (1f - norm).coerceIn(0.14f, 0.86f)
+                        val radius = (barW * 0.24f).coerceIn(4.dp.toPx(), 6.5.dp.toPx())
                         drawCircle(
-                            color = colors.accent,
-                            radius = (barW * 0.24f).coerceIn(3.5.dp.toPx(), 6.dp.toPx()),
+                            color = if (selected) colors.textPrimary else colors.accent,
+                            radius = if (selected) radius * 1.25f else radius,
                             center = Offset(x + barW * 0.5f, cy)
                         )
                     } else {
@@ -721,7 +819,11 @@ private fun TrackerPeriodChart(
                         val h = size.height * norm
                         val metTarget = tracker.dailyTarget?.let { v >= it } ?: true
                         drawRoundRect(
-                            color = if (metTarget) colors.accent else colors.accent.copy(alpha = 0.6f),
+                            color = when {
+                                selected -> colors.textPrimary
+                                metTarget -> colors.accent
+                                else -> colors.accent.copy(alpha = 0.6f)
+                            },
                             topLeft = Offset(x, size.height - h),
                             size = Size(barW, h),
                             cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
@@ -732,9 +834,43 @@ private fun TrackerPeriodChart(
 
             if (buckets.size <= 12) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    buckets.forEach { (lbl, _) ->
+                    buckets.forEachIndexed { idx, pt ->
+                        Text(
+                            text = pt.shortLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (inspectedIdx == idx) colors.accent else colors.textTertiary
+                        )
+                    }
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf("1", "8", "15", "22", "${buckets.size}").forEach { lbl ->
                         Text(lbl, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     }
+                }
+            }
+
+            inspectedIdx?.let { idx ->
+                buckets.getOrNull(idx)?.let { pt ->
+                    val valLabel = pt.value?.let { v ->
+                        if (isMood) {
+                            val emoji = when (v.roundToInt()) {
+                                5 -> "😄"
+                                4 -> "🙂"
+                                3 -> "😐"
+                                2 -> "🙁"
+                                else -> "😞"
+                            }
+                            "$emoji ${formatTrackerNumber(v)}/5"
+                        } else {
+                            "${formatTrackerNumber(v)} ${tracker.unit}".trim()
+                        }
+                    } ?: "Not recorded"
+                    Text(
+                        text = "${pt.detailLabel} · $valLabel",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = colors.accent
+                    )
                 }
             }
         }

@@ -41,8 +41,11 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
+import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -82,29 +85,40 @@ fun WeeklyReviewScreen(
 
     val logsByHabit = remember(logs) { logs.groupBy { it.habitId } }
 
-    var scheduledTotal = 0
-    var completedTotal = 0
-    var missedTotal = 0
-    habits.forEach { h ->
-        var cursor = startDate
-        while (!cursor.isAfter(today)) {
-            val log = logsByHabit[h.id]?.firstOrNull { it.dateIso == cursor.toString() }
-            when (HabitScheduleEngine.resolveDayState(h, cursor, log, today)) {
-                HabitDayState.COMPLETED -> {
-                    scheduledTotal++
-                    completedTotal++
-                }
-                HabitDayState.MISSED -> {
-                    scheduledTotal++
-                    missedTotal++
-                }
-                HabitDayState.PARTIALLY_COMPLETED, HabitDayState.PENDING -> scheduledTotal++
-                else -> Unit
-            }
-            cursor = cursor.plusDays(1)
-        }
+    val periodScore = remember(habits, logs, tasks, startDate, today) {
+        ExecutionScoreCalculator.calculateForRange(
+            startDate = startDate,
+            endDate = today,
+            habits = habits,
+            logs = logs,
+            tasks = tasks,
+            journalEntries = emptyList(),
+            trackerLogs = emptyList(),
+            weights = ExecutionScoreWeights(),
+            today = today
+        )
     }
-    val ratePct = if (scheduledTotal == 0) 0 else (completedTotal * 100) / scheduledTotal
+    val scheduledTotal = periodScore.scheduledHabitsCount
+    val completedTotal = periodScore.completedHabitsCount
+    val missedTotal = remember(habits, logsByHabit, startDate, today) {
+        var missed = 0
+        habits.forEach { h ->
+            var cursor = startDate
+            while (!cursor.isAfter(today)) {
+                val log = logsByHabit[h.id]?.firstOrNull { it.dateIso == cursor.toString() }
+                if ((!h.isArchived || log != null) &&
+                    HabitScheduleEngine.resolveDayState(h, cursor, log, today) == HabitDayState.MISSED
+                ) {
+                    missed++
+                }
+                cursor = cursor.plusDays(1)
+            }
+        }
+        missed
+    }
+    val ratePct = remember(habits, logs, startDate, today) {
+        AnalyticsCalculator.completionRateForRange(habits, logs, startDate, today, today) ?: 0
+    }
 
     val focusMins = remember(focusSessions, startDate, today) {
         focusSessions.filter {
@@ -188,7 +202,11 @@ fun WeeklyReviewScreen(
                         }
                     }
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
-                    Text("Strongest: $strongest", color = colors.success, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "Task + Priority Score: ${periodScore.totalScore?.let { "$it/100" } ?: "—"} · Strongest: $strongest",
+                        color = colors.success,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text("Needs attention: $growth · Missed: $missedTotal · Goals: ${goals.size}", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
