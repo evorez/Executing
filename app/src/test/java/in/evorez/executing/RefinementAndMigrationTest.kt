@@ -1,0 +1,53 @@
+package `in`.evorez.executing
+
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.migrateBaseAppearance
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RefinementAndMigrationTest {
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    @Test
+    fun migrateBaseAppearance_mapsAllLegacyValuesSafely() {
+        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("AMOLED"))
+        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("OBSIDIAN_AMOLED"))
+        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("EVOREZ_DARK"))
+        assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("WHITE"))
+        assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PORCELAIN_WHITE"))
+        assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PAPER_LEDGER"))
+        assertEquals(BaseAppearance.SYSTEM, migrateBaseAppearance("SYSTEM"))
+        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance(null))
+        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("UNKNOWN_THEME"))
+    }
+
+    @Test
+    fun appSettingsJson_deserializesLegacyThemesSafely() {
+        val legacyDarkJson = """{"baseAppearance":"EVOREZ_DARK","onboardingCompleted":true}"""
+        val legacyLightJson = """{"baseAppearance":"PAPER_LEDGER","onboardingCompleted":true}"""
+
+        val dark = json.decodeFromString(AppSettings.serializer(), legacyDarkJson)
+        val light = json.decodeFromString(AppSettings.serializer(), legacyLightJson)
+
+        assertEquals(BaseAppearance.AMOLED, dark.baseAppearance)
+        assertEquals(BaseAppearance.WHITE, light.baseAppearance)
+        assertTrue(dark.onboardingCompleted)
+        assertTrue(light.onboardingCompleted)
+    }
+
+    @Test
+    fun appSettingsDefaults_enableRefinementDefaults() {
+        val defaults = AppSettings()
+        assertEquals(BaseAppearance.AMOLED, defaults.baseAppearance)
+        assertEquals(HapticIntensity.STANDARD, defaults.hapticIntensity)
+        assertTrue(defaults.hapticsEnabled)
+        assertTrue(defaults.autoHideNavOnScroll)
+        assertTrue(defaults.highRefreshRatePreferred)
+        assertTrue(defaults.showNavLabels)
+    }
+}

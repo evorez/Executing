@@ -1,0 +1,558 @@
+package `in`.evorez.executing.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.domain.model.CardDensity
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingMotion
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Immutable
+data class SafeAreaInsets(
+    val top: Dp = 0.dp,
+    val bottom: Dp = 0.dp,
+    val start: Dp = 0.dp,
+    val end: Dp = 0.dp
+)
+
+val LocalExecutingSafeInsets = staticCompositionLocalOf { SafeAreaInsets() }
+
+/**
+ * Centralized top & horizontal display-cutout safe-area padding.
+ * Uses the maximum of [LocalExecutingSafeInsets] (captured at the Activity root)
+ * and local [WindowInsets.statusBars] union [WindowInsets.displayCutout],
+ * guaranteeing zero status-bar overlap and zero double padding across all screens.
+ */
+@Composable
+fun Modifier.executingTopSafePadding(): Modifier {
+    val provided = LocalExecutingSafeInsets.current
+    val dir = LocalLayoutDirection.current
+    val topSys = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val effectiveTop = maxOf(provided.top, topSys.calculateTopPadding())
+    val effectiveStart = maxOf(provided.start, topSys.calculateLeftPadding(dir))
+    val effectiveEnd = maxOf(provided.end, topSys.calculateRightPadding(dir))
+    return this.padding(top = effectiveTop, start = effectiveStart, end = effectiveEnd)
+}
+
+@Composable
+fun Modifier.executingBottomSafePadding(): Modifier {
+    val provided = LocalExecutingSafeInsets.current
+    val localBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return this.padding(bottom = maxOf(provided.bottom, localBottom))
+}
+
+@Composable
+fun ExecutingCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    elevated: Boolean = false,
+    accentBorder: Boolean = false,
+    recessed: Boolean = false,
+    customPadding: PaddingValues? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val density = ExecutingTheme.settings.cardDensity
+    val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
+    val pad = customPadding ?: PaddingValues(defaultPad)
+    val shape = RoundedCornerShape(ExecutingRadii.md)
+
+    val containerColor = when {
+        elevated -> colors.surfaceElevated
+        recessed -> colors.surfaceRecessed
+        else -> colors.surface
+    }
+    val borderBrush = if (accentBorder) {
+        Brush.verticalGradient(
+            listOf(colors.accentBorder, colors.accentBorder.copy(alpha = 0.45f))
+        )
+    } else if (elevated) {
+        Brush.verticalGradient(
+            listOf(
+                colors.glassHighlight.copy(alpha = if (colors.isDark) 0.22f else 0.7f),
+                colors.borderSubtle
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(colors.borderSubtle, colors.borderSubtle)
+        )
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
+            ),
+        shape = shape,
+        color = containerColor,
+        border = BorderStroke(
+            width = if (accentBorder) ExecutingBorders.standard else ExecutingBorders.hairline,
+            brush = borderBrush
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(pad),
+            content = content
+        )
+    }
+}
+
+@Composable
+fun ExecutingHairlineDivider(
+    modifier: Modifier = Modifier,
+    indentStart: Dp = 0.dp
+) {
+    HorizontalDivider(
+        modifier = modifier.padding(start = indentStart),
+        thickness = ExecutingBorders.hairline,
+        color = ExecutingTheme.colors.borderSubtle
+    )
+}
+
+@Composable
+fun ExecutingTopBar(
+    title: String,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .executingTopSafePadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
+                    onBack()
+                },
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceElevated.copy(alpha = 0.72f))
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Navigate back",
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            content = actions
+        )
+    }
+}
+
+@Composable
+fun ExecutingProgressRing(
+    progress: Float,
+    centerLabel: String,
+    centerSubLabel: String? = null,
+    size: Dp = 100.dp,
+    strokeWidth: Dp = 7.dp,
+    trackColor: Color = ExecutingTheme.colors.surfaceMuted,
+    progressColor: Color = ExecutingTheme.colors.accent
+) {
+    val reduced = ExecutingTheme.settings.reducedMotion
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = ExecutingMotion.crispTween(reduced, 520),
+        label = "ringProgress"
+    )
+    val colors = ExecutingTheme.colors
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .semantics {
+                contentDescription = "$centerLabel ${centerSubLabel.orEmpty()}".trim()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(size)) {
+            val strokePx = strokeWidth.toPx()
+            val inset = strokePx / 2f + 4.dp.toPx()
+            val arcSize = androidx.compose.ui.geometry.Size(
+                this.size.width - inset * 2f,
+                this.size.height - inset * 2f
+            )
+            val arcTopLeft = Offset(inset, inset)
+
+            // Subtle precision ticks around outer edge
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
+            val outerR = this.size.minDimension / 2f
+            val innerR = outerR - 2.2.dp.toPx()
+            for (i in 0 until 24) {
+                val angle = Math.toRadians((i * 15.0) - 90.0)
+                val cosA = cos(angle).toFloat()
+                val sinA = sin(angle).toFloat()
+                val tickAlpha = if (i % 6 == 0) 0.42f else 0.18f
+                drawLine(
+                    color = colors.textTertiary.copy(alpha = tickAlpha),
+                    start = Offset(center.x + innerR * cosA, center.y + innerR * sinA),
+                    end = Offset(center.x + outerR * cosA, center.y + outerR * sinA),
+                    strokeWidth = if (i % 6 == 0) 1.2.dp.toPx() else 0.8.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+
+            if (animated > 0.005f) {
+                // Soft glow under active arc
+                drawArc(
+                    color = progressColor.copy(alpha = 0.18f),
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx * 1.9f, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        0.0f to progressColor.copy(alpha = 0.82f),
+                        0.75f to progressColor,
+                        1.0f to progressColor
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = centerLabel,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold
+                ),
+                color = colors.textPrimary
+            )
+            if (!centerSubLabel.isNullOrBlank()) {
+                Text(
+                    text = centerSubLabel.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ExecutingEmptyState(
+    icon: ImageVector,
+    title: String,
+    message: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExecutingTheme.colors
+    ExecutingCard(modifier = modifier, recessed = true) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 22.dp, horizontal = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceElevated),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center
+            )
+            if (actionLabel != null && onAction != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = onAction,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.textPrimary,
+                        contentColor = colors.background
+                    ),
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                ) {
+                    Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExecutingTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textTertiary
+        )
+        if (actionLabel != null && onAction != null) {
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(ExecutingRadii.pill))
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun ExecutingConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String = "Confirm",
+    isDestructive: Boolean = false,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(ExecutingRadii.lg),
+        containerColor = colors.surfaceElevated,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
+        text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isDestructive) colors.danger else colors.textPrimary,
+                    contentColor = if (isDestructive) colors.onAccent else colors.background
+                )
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = colors.textSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+fun ExecutingPillChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExecutingTheme.colors
+    val reduced = ExecutingTheme.settings.reducedMotion
+    val bg by animateColorAsState(
+        targetValue = if (selected) colors.textPrimary else colors.surface,
+        animationSpec = ExecutingMotion.crispTween(reduced, 150),
+        label = "chipBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) colors.background else colors.textSecondary,
+        animationSpec = ExecutingMotion.crispTween(reduced, 150),
+        label = "chipFg"
+    )
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(ExecutingRadii.pill))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(ExecutingRadii.pill),
+        color = bg,
+        border = BorderStroke(
+            width = ExecutingBorders.hairline,
+            color = if (selected) colors.textPrimary else colors.borderSubtle
+        )
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun ExecutingSecondaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExecutingTheme.colors
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        border = BorderStroke(ExecutingBorders.hairline, colors.border),
+        shape = RoundedCornerShape(ExecutingRadii.pill)
+    ) {
+        Text(text = label, color = colors.textPrimary, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun executingTextFieldColors(): TextFieldColors {
+    val colors = ExecutingTheme.colors
+    return OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colors.textPrimary,
+        unfocusedBorderColor = colors.border,
+        focusedLabelColor = colors.textPrimary,
+        unfocusedLabelColor = colors.textSecondary,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        cursorColor = colors.accent,
+        focusedPlaceholderColor = colors.textTertiary,
+        unfocusedPlaceholderColor = colors.textTertiary
+    )
+}
