@@ -58,6 +58,7 @@ import com.evorez.executing.ui.components.SectionHeader
 import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.formatFriendlyDate
 import com.evorez.executing.ui.components.sharedTaskBounds
+import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
