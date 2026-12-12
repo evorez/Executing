@@ -48,6 +48,7 @@ import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.model.ExecutionScoreWeights
 import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
