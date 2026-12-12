@@ -79,6 +79,24 @@ private fun accentTonesFor(palette: AccentPalette): AccentTones = when (palette)
     )
 }
 
+fun resolveAccentColor(
+    baseAppearance: BaseAppearance,
+    accentPalette: AccentPalette,
+    systemIsDark: Boolean,
+    accentIntensity: Float
+): Color {
+    val resolvedDark = when (baseAppearance) {
+        BaseAppearance.AMOLED -> true
+        BaseAppearance.WHITE -> false
+        BaseAppearance.SYSTEM -> systemIsDark
+    }
+    val tones = accentTonesFor(accentPalette)
+    val rawAccent = if (resolvedDark) tones.darkPrimary else tones.lightPrimary
+    val neutralAnchor = if (resolvedDark) Color(0xFFB8BDC8) else Color(0xFF5B616E)
+    val clamped = accentIntensity.coerceIn(0.6f, 1.15f)
+    return if (clamped < 1f) lerp(neutralAnchor, rawAccent, clamped) else rawAccent
+}
+
 fun buildExecutingColors(
     baseAppearance: BaseAppearance,
     accentPalette: AccentPalette,
@@ -86,7 +104,7 @@ fun buildExecutingColors(
     accentIntensity: Float = 1.0f
 ): ExecutingColors {
     val resolvedBase = when (baseAppearance) {
-        BaseAppearance.SYSTEM -> if (systemIsDark) BaseAppearance.EVOREZ_DARK else BaseAppearance.PORCELAIN_WHITE
+        BaseAppearance.SYSTEM -> if (systemIsDark) BaseAppearance.AMOLED else BaseAppearance.WHITE
         else -> baseAppearance
     }
 
@@ -94,7 +112,7 @@ fun buildExecutingColors(
     val clampedIntensity = accentIntensity.coerceIn(0.6f, 1.15f)
 
     return when (resolvedBase) {
-        BaseAppearance.OBSIDIAN_AMOLED -> {
+        BaseAppearance.AMOLED, BaseAppearance.SYSTEM -> {
             val rawAccent = tones.darkPrimary
             val neutralAnchor = Color(0xFFB8BDC8)
             val accent = if (clampedIntensity < 1f) lerp(neutralAnchor, rawAccent, clampedIntensity) else rawAccent
@@ -102,12 +120,12 @@ fun buildExecutingColors(
                 isDark = true,
                 isAmoled = true,
                 background = Color(0xFF000000),
-                surfaceRecessed = Color(0xFF060709),
-                surface = Color(0xFF0B0D11),
-                surfaceElevated = Color(0xFF13161C),
-                surfaceMuted = Color(0xFF1A1E26),
-                border = Color(0xFF20252E),
-                borderSubtle = Color(0xFF14171E),
+                surfaceRecessed = Color(0xFF08090C),
+                surface = Color(0xFF0F1116),
+                surfaceElevated = Color(0xFF171A22),
+                surfaceMuted = Color(0xFF1E222C),
+                border = Color(0xFF262C37),
+                borderSubtle = Color(0xFF171B23),
                 textPrimary = Color(0xFFF3F5F8),
                 textSecondary = Color(0xFFA0A7B4),
                 textTertiary = Color(0xFF646B78),
@@ -122,101 +140,27 @@ fun buildExecutingColors(
                 danger = Color(0xFFFF404E),
                 dangerSoft = Color(0xFFFF404E).copy(alpha = 0.14f),
                 skipped = Color(0xFF7B8290),
-                glassFill = Color(0xBF12151B),
-                glassBottomFill = Color(0xD80A0C10),
-                glassLensFill = Color(0x30FFFFFF),
+                glassFill = Color(0x8016161C),
+                glassBottomFill = Color(0x8016161C),
+                glassLensFill = Color(0x16FFFFFF),
                 glassHighlight = Color(0x4AFFFFFF),
                 glassRimBottom = Color(0x18FFFFFF),
                 scrim = Color(0xCC000000)
             )
         }
 
-        BaseAppearance.EVOREZ_DARK, BaseAppearance.SYSTEM -> {
-            val rawAccent = tones.darkPrimary
-            val neutralAnchor = Color(0xFFB8BDC8)
-            val accent = if (clampedIntensity < 1f) lerp(neutralAnchor, rawAccent, clampedIntensity) else rawAccent
-            ExecutingColors(
-                isDark = true,
-                isAmoled = false,
-                background = Color(0xFF0E1015),
-                surfaceRecessed = Color(0xFF12151B),
-                surface = Color(0xFF161A22),
-                surfaceElevated = Color(0xFF1E232D),
-                surfaceMuted = Color(0xFF252B37),
-                border = Color(0xFF29303D),
-                borderSubtle = Color(0xFF1D222C),
-                textPrimary = Color(0xFFF3F5F8),
-                textSecondary = Color(0xFFA4ACB9),
-                textTertiary = Color(0xFF6C7382),
-                accent = accent,
-                onAccent = tones.darkOnAccent,
-                accentSoft = accent.copy(alpha = 0.15f),
-                accentBorder = accent.copy(alpha = 0.38f),
-                success = Color(0xFF18D46B),
-                successSoft = Color(0xFF18D46B).copy(alpha = 0.14f),
-                warning = Color(0xFFFFCA28),
-                warningSoft = Color(0xFFFFCA28).copy(alpha = 0.15f),
-                danger = Color(0xFFFF4552),
-                dangerSoft = Color(0xFFFF4552).copy(alpha = 0.15f),
-                skipped = Color(0xFF868E9E),
-                glassFill = Color(0xC21A1E27),
-                glassBottomFill = Color(0xDB12151C),
-                glassLensFill = Color(0x2EFFFFFF),
-                glassHighlight = Color(0x4DFFFFFF),
-                glassRimBottom = Color(0x1CFFFFFF),
-                scrim = Color(0xB8090B0E)
-            )
-        }
-
-        BaseAppearance.PAPER_LEDGER -> {
-            val rawAccent = tones.lightPrimary
-            val neutralAnchor = Color(0xFF5D574C)
-            val accent = if (clampedIntensity < 1f) lerp(neutralAnchor, rawAccent, clampedIntensity) else rawAccent
-            ExecutingColors(
-                isDark = false,
-                isAmoled = false,
-                background = Color(0xFFF4EFE4),
-                surfaceRecessed = Color(0xFFECE5D7),
-                surface = Color(0xFFFCF8F0),
-                surfaceElevated = Color(0xFFFFFFFF),
-                surfaceMuted = Color(0xFFE6DEC9),
-                border = Color(0xFFD5CBB8),
-                borderSubtle = Color(0xFFE4DDD0),
-                textPrimary = Color(0xFF1D1B17),
-                textSecondary = Color(0xFF5E584E),
-                textTertiary = Color(0xFF8B8375),
-                accent = accent,
-                onAccent = tones.lightOnAccent,
-                accentSoft = accent.copy(alpha = 0.11f),
-                accentBorder = accent.copy(alpha = 0.32f),
-                success = Color(0xFF16855A),
-                successSoft = Color(0xFF16855A).copy(alpha = 0.11f),
-                warning = Color(0xFFB37914),
-                warningSoft = Color(0xFFB37914).copy(alpha = 0.12f),
-                danger = Color(0xFFC5323D),
-                dangerSoft = Color(0xFFC5323D).copy(alpha = 0.11f),
-                skipped = Color(0xFF8A8378),
-                glassFill = Color(0xD4FDF9F2),
-                glassBottomFill = Color(0xE8F1EADA),
-                glassLensFill = Color(0x88FFFFFF),
-                glassHighlight = Color(0xCCFFFFFF),
-                glassRimBottom = Color(0x331D1B17),
-                scrim = Color(0x881C1914)
-            )
-        }
-
-        BaseAppearance.PORCELAIN_WHITE -> {
+        BaseAppearance.WHITE -> {
             val rawAccent = tones.lightPrimary
             val neutralAnchor = Color(0xFF5B616E)
             val accent = if (clampedIntensity < 1f) lerp(neutralAnchor, rawAccent, clampedIntensity) else rawAccent
             ExecutingColors(
                 isDark = false,
                 isAmoled = false,
-                background = Color(0xFFF5F6F8),
-                surfaceRecessed = Color(0xFFECEEF3),
+                background = Color(0xFFF7F8FA),
+                surfaceRecessed = Color(0xFFEDF0F5),
                 surface = Color(0xFFFFFFFF),
                 surfaceElevated = Color(0xFFFFFFFF),
-                surfaceMuted = Color(0xFFE8EBF2),
+                surfaceMuted = Color(0xFFE6E9F0),
                 border = Color(0xFFD6DCE6),
                 borderSubtle = Color(0xFFE7EAF1),
                 textPrimary = Color(0xFF11141B),
@@ -233,9 +177,9 @@ fun buildExecutingColors(
                 danger = Color(0xFFCC333F),
                 dangerSoft = Color(0xFFCC333F).copy(alpha = 0.11f),
                 skipped = Color(0xFF878FA0),
-                glassFill = Color(0xD9FFFFFF),
-                glassBottomFill = Color(0xEBEEF0F5),
-                glassLensFill = Color(0x96FFFFFF),
+                glassFill = Color(0x8CFFFFFF),
+                glassBottomFill = Color(0x8CFFFFFF),
+                glassLensFill = Color(0x66FFFFFF),
                 glassHighlight = Color(0xE0FFFFFF),
                 glassRimBottom = Color(0x2411141B),
                 scrim = Color(0x80101319)

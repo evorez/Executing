@@ -28,14 +28,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
@@ -54,6 +61,20 @@ fun AppearanceStudioScreen(
     onResetAppearance: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
+
+    // Transient UI slider state: live preview inside the Studio without triggering DataStore writes
+    // or full root theme invalidation on every drag frame; persisted cleanly on release.
+    var vibrancyDraft by remember(settings.accentIntensity) { mutableFloatStateOf(settings.accentIntensity) }
+    var lastDetentBucket by remember(settings.accentIntensity) {
+        mutableIntStateOf((settings.accentIntensity * 20f).roundToInt())
+    }
+    val previewAccent = remember(colors.accent, colors.surfaceMuted, settings.accentIntensity, vibrancyDraft) {
+        val ratio = (vibrancyDraft - 0.65f) / (1.1f - 0.65f)
+        val baseRatio = (settings.accentIntensity - 0.65f) / (1.1f - 0.65f)
+        if (vibrancyDraft == settings.accentIntensity) colors.accent
+        else lerp(colors.surfaceMuted, colors.accent, (0.65f + ratio * 0.45f).coerceIn(0.55f, 1f) / (0.65f + baseRatio * 0.45f).coerceAtLeast(0.55f))
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -61,7 +82,10 @@ fun AppearanceStudioScreen(
             subtitle = "Surface & accent palette",
             onBack = onBack,
             actions = {
-                TextButton(onClick = onResetAppearance) {
+                TextButton(onClick = {
+                    haptics.buttonPress()
+                    onResetAppearance()
+                }) {
                     Text("Reset", color = colors.accent)
                 }
             }
@@ -72,7 +96,6 @@ fun AppearanceStudioScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Live Mini Studio Preview (Action & Selected pills unified identically)
             item(key = "live_preview") {
                 ExecutingCard(elevated = true) {
                     Row(
@@ -84,7 +107,8 @@ fun AppearanceStudioScreen(
                             progress = 0.78f,
                             centerLabel = "78%",
                             centerSubLabel = "Live",
-                            size = 86.dp
+                            size = 86.dp,
+                            progressColor = previewAccent
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
@@ -92,20 +116,19 @@ fun AppearanceStudioScreen(
                             LinearProgressIndicator(
                                 progress = { 0.72f },
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
-                                color = colors.accent,
+                                color = previewAccent,
                                 trackColor = colors.surfaceMuted
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                // Both Action and Selected pills share identical unified pill styling
-                                UnifiedPreviewPill("Action", colors.accent, colors.onAccent)
-                                UnifiedPreviewPill("Selected", colors.accent, colors.onAccent)
+                                UnifiedPreviewPill("Action", previewAccent, colors.onAccent)
+                                UnifiedPreviewPill("Selected", previewAccent, colors.onAccent)
                             }
                         }
                     }
                 }
             }
 
-            // Base Appearances with visual mini swatches
+            // Simplified Base Appearances: AMOLED (Dark), White (Light), System
             item(key = "base_appearances") {
                 ExecutingCard {
                     Text("BASE APPEARANCE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
@@ -114,11 +137,9 @@ fun AppearanceStudioScreen(
                         BaseAppearance.entries.forEach { base ->
                             val selected = settings.baseAppearance == base
                             val (previewBg, previewSurface, previewDot) = when (base) {
-                                BaseAppearance.OBSIDIAN_AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161C), colors.accent)
-                                BaseAppearance.EVOREZ_DARK -> Triple(Color(0xFF0E1015), Color(0xFF1E232D), colors.accent)
-                                BaseAppearance.PAPER_LEDGER -> Triple(Color(0xFFF4EFE4), Color(0xFFFFFFFF), colors.accent)
-                                BaseAppearance.PORCELAIN_WHITE -> Triple(Color(0xFFF5F6F8), Color(0xFFFFFFFF), colors.accent)
-                                BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, colors.accent)
+                                BaseAppearance.AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161C), previewAccent)
+                                BaseAppearance.WHITE -> Triple(Color(0xFFF6F7FA), Color(0xFFFFFFFF), previewAccent)
+                                BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, previewAccent)
                             }
                             Row(
                                 modifier = Modifier
@@ -130,7 +151,10 @@ fun AppearanceStudioScreen(
                                         color = if (selected) colors.accent else colors.borderSubtle,
                                         shape = RoundedCornerShape(ExecutingRadii.sm)
                                     )
-                                    .clickable { onUpdateSettings { it.copy(baseAppearance = base) } }
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        onUpdateSettings { it.copy(baseAppearance = base) }
+                                    }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -171,7 +195,7 @@ fun AppearanceStudioScreen(
                 }
             }
 
-            // Five Signature Vivid Accents
+            // Five Signature Vivid Accents + lag-free Vibrancy Slider
             item(key = "signature_accents") {
                 ExecutingCard {
                     Text("SIGNATURE ACCENT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
@@ -188,7 +212,10 @@ fun AppearanceStudioScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onUpdateSettings { it.copy(accentPalette = palette) } }
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        onUpdateSettings { it.copy(accentPalette = palette) }
+                                    }
                                     .padding(horizontal = 4.dp, vertical = 4.dp)
                             ) {
                                 Box(
@@ -228,11 +255,25 @@ fun AppearanceStudioScreen(
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 14.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Accent Vibrancy", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        Text("${(settings.accentIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                        Text(
+                            text = "${(vibrancyDraft * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = colors.textPrimary
+                        )
                     }
                     Slider(
-                        value = settings.accentIntensity,
-                        onValueChange = { v -> onUpdateSettings { it.copy(accentIntensity = v) } },
+                        value = vibrancyDraft,
+                        onValueChange = { v ->
+                            vibrancyDraft = v
+                            val bucket = (v * 20f).roundToInt()
+                            if (bucket != lastDetentBucket) {
+                                lastDetentBucket = bucket
+                                haptics.sliderDetent()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            onUpdateSettings { it.copy(accentIntensity = vibrancyDraft) }
+                        },
                         valueRange = 0.65f..1.1f
                     )
                 }

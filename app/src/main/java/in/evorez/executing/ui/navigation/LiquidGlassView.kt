@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -21,6 +22,71 @@ import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
+
+/**
+ * Unclipped sibling halo behind [LiquidGlassView] so the subtle luminous glass glow
+ * radiates softly outside the glass capsule without inner washout or outline clipping.
+ */
+class NavOuterHaloView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
+
+    private var isDark = true
+    private var accentColor = Color.argb(46, 255, 46, 59)
+    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val outerAmbientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val haloRect = RectF()
+    private var lastBlurPx = -1f
+
+    init {
+        setWillNotDraw(false)
+    }
+
+    fun updateStyle(isDarkTheme: Boolean, accentArgb: Int) {
+        isDark = isDarkTheme
+        accentColor = accentArgb
+        lastBlurPx = -1f
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val density = resources.displayMetrics.density
+        val pad = 12f * density
+        if (w <= pad * 2f || h <= pad * 2f) return
+
+        val blurPx = 10f * density
+        if (blurPx != lastBlurPx) {
+            lastBlurPx = blurPx
+            haloPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
+            outerAmbientPaint.maskFilter = BlurMaskFilter(blurPx * 0.55f, BlurMaskFilter.Blur.OUTER)
+        }
+
+        haloRect.set(pad, pad, w - pad, h - pad)
+        val r = minOf(haloRect.width(), haloRect.height()) * 0.5f
+
+        outerAmbientPaint.strokeWidth = 2.5f * density
+        outerAmbientPaint.color = if (isDark) {
+            Color.argb(38, 255, 255, 255)
+        } else {
+            Color.argb(32, 20, 24, 34)
+        }
+        canvas.drawRoundRect(haloRect, r, r, outerAmbientPaint)
+
+        haloPaint.strokeWidth = 3.2f * density
+        haloPaint.color = Color.argb(
+            if (isDark) 34 else 22,
+            Color.red(accentColor),
+            Color.green(accentColor),
+            Color.blue(accentColor)
+        )
+        canvas.drawRoundRect(haloRect, r, r, haloPaint)
+    }
+}
 
 class LiquidGlassView @JvmOverloads constructor(
     context: Context,
@@ -89,7 +155,8 @@ class LiquidGlassView @JvmOverloads constructor(
                     Color.blue(tintColor) / 255f,
                     Color.alpha(tintColor) / 255f
                 )
-                shader.setFloatUniform("uRimSpecAlpha", if (isDark) 0.28f else 0.42f)
+                // Restrained outer-rim sheen without inward washout
+                shader.setFloatUniform("uRimSpecAlpha", if (isDark) 0.16f else 0.24f)
                 shader.setFloatUniform("uCoreSoftenPx", radiusPx * 0.36f)
                 val liquidFx = RenderEffect.createRuntimeShaderEffect(shader, "backdrop")
                 RenderEffect.createChainEffect(liquidFx, blurSatFx) to true
@@ -173,13 +240,14 @@ class LiquidGlassView @JvmOverloads constructor(
 
                     half3 glassColor = mix(refracted, half3(uTint.rgb), half(uTint.a));
 
-                    float innerBounce = pow(t, 1.45) * (1.0 - pow(t, 3.2));
-                    glassColor += half3(innerBounce * (uIsDark > 0.5 ? 0.055 : 0.085));
+                    // Restrained outer-edge refraction bounce without inward glow washout
+                    float innerBounce = pow(t, 2.6) * (1.0 - pow(t, 4.0));
+                    glassColor += half3(innerBounce * (uIsDark > 0.5 ? 0.015 : 0.025));
 
                     float diagTopLeft = clamp(-n.x * 0.52 - n.y * 0.85, 0.0, 1.0);
                     float diagBotRight = clamp(n.x * 0.52 + n.y * 0.85, 0.0, 1.0);
-                    float rimMask = pow(t, 3.0);
-                    float specular = rimMask * (pow(diagTopLeft, 1.45) + pow(diagBotRight, 1.8) * 0.62) * uRimSpecAlpha;
+                    float rimMask = pow(t, 3.6);
+                    float specular = rimMask * (pow(diagTopLeft, 1.6) + pow(diagBotRight, 2.0) * 0.50) * uRimSpecAlpha;
                     glassColor += half3(specular);
 
                     return half4(clamp(glassColor, half3(0.0), half3(1.0)), half(1.0));
@@ -192,7 +260,7 @@ class LiquidGlassView @JvmOverloads constructor(
     private var sourceLayout: BackdropSourceLayout? = null
     private var blurRadiusDp = 22f
     private var saturationBoost = 1.62f
-    private var cornerDp = 999f // full capsule pill
+    private var cornerDp = 999f
     private var isDark = true
     private var liveTintColor = Color.argb(128, 0x16, 0x16, 0x1C)
     private var fallbackFillColor = Color.argb(236, 0x1C, 0x1C, 0x1E)
@@ -210,10 +278,14 @@ class LiquidGlassView @JvmOverloads constructor(
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shapePath = Path()
     private val rectF = RectF()
+    private val borderRectF = RectF()
+    private var cachedBorderR = 0f
+    private var cachedWidth = 0
+    private var cachedHeight = 0
 
     private val preDrawListener = ViewTreeObserver.OnPreDrawListener {
         val src = sourceLayout
-        if (isActiveBlur() && isShown && src != null) {
+        if (isActiveBlur() && isShown && alpha > 0.01f && src != null) {
             src.getLocationInWindow(srcLoc)
             getLocationInWindow(selfLoc)
             val dx = selfLoc[0] - srcLoc[0]
@@ -255,7 +327,7 @@ class LiquidGlassView @JvmOverloads constructor(
         } else {
             liveTintColor = Color.argb(140, 0xFF, 0xFF, 0xFF)
             fallbackFillColor = Color.argb(236, 0xFF, 0xFF, 0xFF)
-            windowClearColor = Color.parseColor("#F2F2F7")
+            windowClearColor = Color.parseColor("#F7F8FA")
             rimColor = Color.argb(0x6E, 255, 255, 255)
             specTopColor = Color.argb(245, 255, 255, 255)
             specBotColor = Color.argb(190, 255, 255, 255)
@@ -276,7 +348,40 @@ class LiquidGlassView @JvmOverloads constructor(
             }
         }
         clipToOutline = true
+        rebuildCachedGeometry(width, height)
         invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        rebuildCachedGeometry(w, h)
+    }
+
+    private fun rebuildCachedGeometry(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        cachedWidth = w
+        cachedHeight = h
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val density = resources.displayMetrics.density
+        val maxR = minOf(wf, hf) * 0.5f
+        val rPx = if (cornerDp >= 900f) maxR else (cornerDp * density).coerceAtMost(maxR)
+        rectF.set(0f, 0f, wf, hf)
+        shapePath.reset()
+        shapePath.addRoundRect(rectF, rPx, rPx, Path.Direction.CW)
+
+        val strokePx = (0.85f * density).coerceAtLeast(1f)
+        val half = strokePx * 0.5f
+        borderRectF.set(half, half, wf - half, hf - half)
+        val bMaxR = minOf(borderRectF.width(), borderRectF.height()) * 0.5f
+        cachedBorderR = if (cornerDp >= 900f) bMaxR else ((cornerDp * density) - half).coerceAtMost(bMaxR)
+        borderPaint.strokeWidth = strokePx
+        borderPaint.shader = LinearGradient(
+            0f, 0f, wf * 0.35f, hf,
+            intArrayOf(specTopColor, rimColor, specBotColor),
+            floatArrayOf(0f, 0.45f, 1f),
+            Shader.TileMode.CLAMP
+        )
     }
 
     override fun onAttachedToWindow() {
@@ -295,10 +400,12 @@ class LiquidGlassView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
+        if (cachedWidth != width || cachedHeight != height) {
+            rebuildCachedGeometry(width, height)
+        }
         val density = resources.displayMetrics.density
         val maxR = minOf(w, h) * 0.5f
         val rPx = if (cornerDp >= 900f) maxR else (cornerDp * density).coerceAtMost(maxR)
-        rectF.set(0f, 0f, w, h)
 
         val src = sourceLayout
         val renderer = api31Renderer
@@ -343,8 +450,6 @@ class LiquidGlassView @JvmOverloads constructor(
                     bNode.setRenderEffect(effect)
                     if (bNode.hasDisplayList()) {
                         val save = canvas.save()
-                        shapePath.reset()
-                        shapePath.addRoundRect(rectF, rPx, rPx, Path.Direction.CW)
                         canvas.clipPath(shapePath)
                         canvas.drawRenderNode(bNode)
                         if (!usedShaderTint) {
@@ -364,22 +469,10 @@ class LiquidGlassView @JvmOverloads constructor(
 
     override fun onDrawForeground(canvas: Canvas) {
         super.onDrawForeground(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        val density = resources.displayMetrics.density
-        val strokePx = (0.85f * density).coerceAtLeast(1f)
-        val half = strokePx * 0.5f
-        rectF.set(half, half, w - half, h - half)
-        val maxR = minOf(rectF.width(), rectF.height()) * 0.5f
-        val rPx = if (cornerDp >= 900f) maxR else ((cornerDp * density) - half).coerceAtMost(maxR)
-        borderPaint.strokeWidth = strokePx
-        borderPaint.shader = LinearGradient(
-            0f, 0f, w * 0.35f, h,
-            intArrayOf(specTopColor, rimColor, specBotColor),
-            floatArrayOf(0f, 0.45f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRoundRect(rectF, rPx, rPx, borderPaint)
+        if (width <= 0 || height <= 0) return
+        if (cachedWidth != width || cachedHeight != height) {
+            rebuildCachedGeometry(width, height)
+        }
+        canvas.drawRoundRect(borderRectF, cachedBorderR, cachedBorderR, borderPaint)
     }
 }

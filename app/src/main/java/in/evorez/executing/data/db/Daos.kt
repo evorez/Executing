@@ -300,6 +300,9 @@ interface PersonalTrackerDao {
 
     @Query("SELECT * FROM tracker_logs WHERE trackerId = :trackerId AND dateIso = :dateIso LIMIT 1")
     suspend fun getLog(trackerId: Long, dateIso: String): TrackerLogEntity?
+
+    @Query("DELETE FROM tracker_logs WHERE trackerId = :trackerId AND dateIso = :dateIso")
+    suspend fun deleteLog(trackerId: Long, dateIso: String)
 }
 
 @Dao

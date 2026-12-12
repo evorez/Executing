@@ -74,6 +74,7 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
@@ -109,6 +110,7 @@ fun StatsScreen(
     onUpdateScoreWeights: (ExecutionScoreWeights) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
     val today = remember { LocalDate.now() }
 
     // 0 = Week, 1 = Month, 2 = Year (matching Images 6 & 7)
@@ -285,6 +287,7 @@ fun StatsScreen(
                                 .clip(RoundedCornerShape(ExecutingRadii.pill))
                                 .background(if (selected) colors.accent else colors.surface)
                                 .clickable {
+                                    haptics.segmentSwitch()
                                     periodTab = idx
                                     periodOffset = 0
                                 }
@@ -349,7 +352,7 @@ fun StatsScreen(
                         Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
                         DockTile("Journal", Icons.Outlined.EditNote, onOpenJournal, Modifier.weight(1f))
                         Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
-                        DockTile("Trackers", Icons.Outlined.WaterDrop, onOpenTrackers, Modifier.weight(1f))
+                        DockTile("Tracker", Icons.Outlined.WaterDrop, onOpenTrackers, Modifier.weight(1f))
                     }
                 }
             }
@@ -586,68 +589,106 @@ fun StatsScreen(
                 }
             }
 
-            if (moodLogs.isEmpty() && sleepLogs.isEmpty() && waterLogs.isEmpty()) {
+            if (rangeTrackerLogs.isEmpty()) {
                 item(key = "empty_trackers_cta") {
                     ExecutingCard(recessed = true) {
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Outlined.ShowChart, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text("No lifestyle check-ins in this range", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Log mood, sleep, or water to see trend curves.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("No Personal Tracker logs in this range", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text("Log mood, sleep, water, energy, or custom metrics to view period charts.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
-                                onClick = onOpenTrackers,
+                                onClick = {
+                                    haptics.buttonPress()
+                                    onOpenTrackers()
+                                },
                                 shape = RoundedCornerShape(ExecutingRadii.pill),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                            ) { Text("Log today") }
+                            ) { Text("Open Personal Tracker") }
                         }
                     }
                 }
             } else {
-                // Mood & Sleep Line/Bar Trends
-                item(key = "mood_sleep_trends") {
-                    ExecutingCard(onClick = onOpenTrackers) {
-                        StatsSectionTitle("Mood & Sleep trends")
-                        val days = remember(today) { (13 downTo 0).map { today.minusDays(it.toLong()) } }
-                        if (moodTracker != null) {
-                            val mMap = moodLogs.associateBy { it.dateIso }
-                            Text("Mood (1–5) · Avg ${avgMood?.let { "%.1f".format(it) } ?: "—"}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Canvas(modifier = Modifier.fillMaxWidth().height(36.dp)) {
-                                val stepX = size.width / 13f
-                                val pts = days.mapIndexedNotNull { idx, d ->
-                                    mMap[d.toString()]?.value?.let { v ->
-                                        Offset(idx * stepX, size.height * (1f - ((v - 1.0) / 4.0).toFloat().coerceIn(0f, 1f)))
-                                    }
-                                }
-                                if (pts.size >= 2) {
-                                    val path = Path().apply {
-                                        moveTo(pts.first().x, pts.first().y)
-                                        pts.drop(1).forEach { lineTo(it.x, it.y) }
-                                    }
-                                    drawPath(path, color = colors.accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-                                }
-                                pts.forEach { drawCircle(colors.accent, radius = 3.5.dp.toPx(), center = it) }
-                            }
+                // Unified Personal Tracker section covering all enabled trackers
+                item(key = "personal_tracker_trends") {
+                    val enabledTrackers = remember(trackers) { trackers.filter { it.isEnabled }.sortedBy { it.sortOrder } }
+                    ExecutingCard(onClick = {
+                        haptics.buttonPress()
+                        onOpenTrackers()
+                    }) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StatsSectionTitle("Personal Tracker")
+                            Text("Open →", style = MaterialTheme.typography.labelMedium, color = colors.accent)
                         }
-                        if (sleepTracker != null) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            val sMap = sleepLogs.associateBy { it.dateIso }
-                            Text("Sleep · Avg ${avgSleep?.let { "%.1fh".format(it) } ?: "—"}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
-                                val gap = 4.dp.toPx()
-                                val bw = (size.width - gap * 13) / 14f
-                                days.forEachIndexed { idx, d ->
-                                    val v = sMap[d.toString()]?.value
-                                    val frac = if (v == null) 0.1f else (v / 12.0).toFloat().coerceIn(0.14f, 1f)
-                                    val h = size.height * frac
-                                    drawRoundRect(
-                                        color = if (v == null) colors.surfaceMuted else colors.accent,
-                                        topLeft = Offset(idx * (bw + gap), size.height - h),
-                                        size = Size(bw, h),
-                                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                        val chartDays = remember(effectiveEnd) { (13 downTo 0).map { effectiveEnd.minusDays(it.toLong()) } }
+                        enabledTrackers.forEachIndexed { idx, tracker ->
+                            val tLogs = rangeTrackerLogs.filter { it.trackerId == tracker.id }
+                            if (tLogs.isNotEmpty()) {
+                                if (idx > 0) Spacer(modifier = Modifier.height(12.dp))
+                                val avgVal = tLogs.map { it.value }.average()
+                                val avgFmt = "%.1f".format(avgVal).trimEnd('0').trimEnd('.')
+                                val tMap = tLogs.associateBy { it.dateIso }
+                                val rangeSpan = (tracker.maxScale - tracker.minScale).coerceAtLeast(1.0)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(
+                                        text = tracker.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textPrimary
                                     )
+                                    Text(
+                                        text = "Avg $avgFmt ${tracker.unit} · ${tLogs.size}d".trim(),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                if (tracker.key == "mood") {
+                                    Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
+                                        val stepX = size.width / 13f
+                                        val pts = chartDays.mapIndexedNotNull { i, d ->
+                                            tMap[d.toString()]?.value?.let { v ->
+                                                Offset(i * stepX, size.height * (1f - ((v - tracker.minScale) / rangeSpan).toFloat().coerceIn(0.08f, 0.92f)))
+                                            }
+                                        }
+                                        if (pts.size >= 2) {
+                                            val path = Path().apply {
+                                                moveTo(pts.first().x, pts.first().y)
+                                                pts.drop(1).forEach { lineTo(it.x, it.y) }
+                                            }
+                                            drawPath(path, color = colors.accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                                        }
+                                        pts.forEach { drawCircle(colors.accent, radius = 3.5.dp.toPx(), center = it) }
+                                    }
+                                } else {
+                                    Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
+                                        val gap = 4.dp.toPx()
+                                        val bw = (size.width - gap * 13) / 14f
+                                        chartDays.forEachIndexed { i, d ->
+                                            val v = tMap[d.toString()]?.value
+                                            if (v == null) {
+                                                drawRoundRect(
+                                                    color = colors.surfaceMuted.copy(alpha = 0.6f),
+                                                    topLeft = Offset(i * (bw + gap), size.height - 3.dp.toPx()),
+                                                    size = Size(bw, 3.dp.toPx()),
+                                                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                                )
+                                            } else {
+                                                val frac = ((v - tracker.minScale) / rangeSpan).toFloat().coerceIn(0.14f, 1f)
+                                                val h = size.height * frac
+                                                drawRoundRect(
+                                                    color = colors.accent,
+                                                    topLeft = Offset(i * (bw + gap), size.height - h),
+                                                    size = Size(bw, h),
+                                                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

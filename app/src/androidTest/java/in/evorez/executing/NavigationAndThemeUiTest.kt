@@ -28,7 +28,7 @@ class NavigationAndThemeUiTest {
         composeRule.setContent {
             ExecutingTheme(
                 settings = AppSettings(
-                    baseAppearance = BaseAppearance.OBSIDIAN_AMOLED,
+                    baseAppearance = BaseAppearance.AMOLED,
                     accentPalette = AccentPalette.CRIMSON,
                     fontChoice = FontChoice.NEO
                 )

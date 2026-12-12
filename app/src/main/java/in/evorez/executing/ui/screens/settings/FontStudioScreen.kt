@@ -23,12 +23,18 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.FontChoice
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.theme.ExecutingBorders
@@ -46,13 +52,22 @@ fun FontStudioScreen(
     onResetFonts: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
+
+    var fontScaleDraft by remember(settings.fontScaleMultiplier) { mutableFloatStateOf(settings.fontScaleMultiplier) }
+    var lastDetentBucket by remember(settings.fontScaleMultiplier) {
+        mutableIntStateOf((settings.fontScaleMultiplier * 20f).roundToInt())
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Font Studio",
             onBack = onBack,
             actions = {
-                TextButton(onClick = onResetFonts) {
+                TextButton(onClick = {
+                    haptics.buttonPress()
+                    onResetFonts()
+                }) {
                     Text("Reset", color = colors.accent)
                 }
             }
@@ -64,12 +79,22 @@ fun FontStudioScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "specimen") {
+                val ratio = (fontScaleDraft / settings.fontScaleMultiplier.coerceAtLeast(0.5f)).coerceIn(0.75f, 1.4f)
                 ExecutingCard(elevated = true) {
-                    Text("Less intention. More execution.", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+                    Text(
+                        text = "Less intention. More execution.",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = MaterialTheme.typography.headlineSmall.fontSize * ratio
+                        ),
+                        color = colors.textPrimary
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "0123456789 · 84% · 14d",
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontSize = MaterialTheme.typography.titleMedium.fontSize * ratio
+                        ),
                         color = colors.accent
                     )
                 }
@@ -91,7 +116,10 @@ fun FontStudioScreen(
                                         color = if (selected) colors.accent else colors.borderSubtle,
                                         shape = RoundedCornerShape(ExecutingRadii.sm)
                                     )
-                                    .clickable { onUpdateSettings { it.copy(fontChoice = choice) } }
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        onUpdateSettings { it.copy(fontChoice = choice) }
+                                    }
                                     .padding(horizontal = 14.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -114,11 +142,25 @@ fun FontStudioScreen(
                 ExecutingCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Size", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Text("${(settings.fontScaleMultiplier * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
+                        Text(
+                            text = "${(fontScaleDraft * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = colors.textSecondary
+                        )
                     }
                     Slider(
-                        value = settings.fontScaleMultiplier,
-                        onValueChange = { v -> onUpdateSettings { it.copy(fontScaleMultiplier = v) } },
+                        value = fontScaleDraft,
+                        onValueChange = { v ->
+                            fontScaleDraft = v
+                            val bucket = (v * 20f).roundToInt()
+                            if (bucket != lastDetentBucket) {
+                                lastDetentBucket = bucket
+                                haptics.sliderDetent()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            onUpdateSettings { it.copy(fontScaleMultiplier = fontScaleDraft) }
+                        },
                         valueRange = 0.85f..1.25f
                     )
                 }

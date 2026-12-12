@@ -11,6 +11,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.platform.haptics.rememberExecutingHaptics
 
 val LocalExecutingColors = staticCompositionLocalOf<ExecutingColors> {
     error("ExecutingColors not provided")
@@ -43,6 +45,10 @@ fun ExecutingTheme(
         accentPalette = settings.accentPalette,
         systemIsDark = systemDark,
         accentIntensity = settings.accentIntensity
+    )
+    val hapticsController = rememberExecutingHaptics(
+        hapticsEnabled = settings.hapticsEnabled,
+        intensity = settings.hapticIntensity
     )
 
     val materialScheme = if (colors.isDark) {
@@ -99,7 +105,8 @@ fun ExecutingTheme(
 
     CompositionLocalProvider(
         LocalExecutingColors provides colors,
-        LocalAppSettings provides settings
+        LocalAppSettings provides settings,
+        LocalExecutingHaptics provides hapticsController
     ) {
         MaterialTheme(
             colorScheme = materialScheme,

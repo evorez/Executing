@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,6 +50,7 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -75,7 +75,7 @@ fun OnboardingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .statusBarsPadding()
+            .executingTopSafePadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -143,15 +143,13 @@ fun OnboardingScreen(
                 BaseAppearance.entries.forEach { base ->
                     val isSel = selectedBase == base
                     val swatchBg = when (base) {
-                        BaseAppearance.OBSIDIAN_AMOLED -> Color(0xFF000000)
-                        BaseAppearance.EVOREZ_DARK -> Color(0xFF131720)
-                        BaseAppearance.PAPER_LEDGER -> Color(0xFFF4EFE4)
-                        BaseAppearance.PORCELAIN_WHITE -> Color(0xFFFFFFFF)
+                        BaseAppearance.AMOLED -> Color(0xFF000000)
+                        BaseAppearance.WHITE -> Color(0xFFFFFFFF)
                         BaseAppearance.SYSTEM -> colors.surfaceElevated
                     }
                     val swatchDot = when (base) {
-                        BaseAppearance.OBSIDIAN_AMOLED, BaseAppearance.EVOREZ_DARK -> Color(0xFFF3F5F8)
-                        BaseAppearance.PAPER_LEDGER, BaseAppearance.PORCELAIN_WHITE -> Color(0xFF1D1B17)
+                        BaseAppearance.AMOLED -> Color(0xFFF3F5F8)
+                        BaseAppearance.WHITE -> Color(0xFF1D1B17)
                         BaseAppearance.SYSTEM -> colors.accent
                     }
                     Column(

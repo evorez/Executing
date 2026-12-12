@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -38,7 +40,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
@@ -82,6 +83,7 @@ import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
@@ -95,8 +97,17 @@ import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+
+private enum class UnifiedGridPeriod(val label: String) {
+    DAILY("Daily"),
+    WEEKLY("Weekly"),
+    MONTHLY("Monthly"),
+    YEARLY("Yearly")
+}
 
 @Composable
 fun HabitsScreen(
@@ -114,11 +125,11 @@ fun HabitsScreen(
     onDeleteHabit: (Long) -> Unit,
     onReorderHabits: (List<Long>) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
-    onOpenDailyGrid: () -> Unit,
     onOpenRoutines: () -> Unit,
     onOpenTemplates: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
     val today = remember { LocalDate.now() }
     val todayIso = remember { today.toString() }
 
@@ -129,8 +140,10 @@ fun HabitsScreen(
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var showCreateSheet by remember { mutableStateOf(false) }
     var numericDialogHabit by remember { mutableStateOf<HabitEntity?>(null) }
+    var numericDialogDateIso by remember { mutableStateOf(todayIso) }
     var deleteConfirmHabit by remember { mutableStateOf<HabitEntity?>(null) }
-    var overviewTab by remember { mutableIntStateOf(0) } // 0 = Daily Grid, 1 = Weekly, 2 = Monthly
+    var gridPeriod by remember { mutableStateOf(UnifiedGridPeriod.DAILY) }
+    var gridAnchorDate by remember { mutableStateOf(today) }
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val sourceList = if (showArchived) archivedHabits else activeHabits
@@ -163,13 +176,16 @@ fun HabitsScreen(
                         modifier = Modifier.size(19.dp)
                     )
                 }
-                IconButton(onClick = onOpenDailyGrid, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.GridView, contentDescription = "Full Daily Grid", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                }
-                IconButton(onClick = onOpenRoutines, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = {
+                    haptics.buttonPress()
+                    onOpenRoutines()
+                }, modifier = Modifier.size(38.dp)) {
                     Icon(Icons.Outlined.Loop, contentDescription = "Routines", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
                 }
-                IconButton(onClick = { showCreateSheet = true }, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = {
+                    haptics.buttonPress()
+                    showCreateSheet = true
+                }, modifier = Modifier.size(38.dp)) {
                     Icon(Icons.Outlined.Add, contentDescription = "Create task", tint = colors.accent, modifier = Modifier.size(21.dp))
                 }
             }
@@ -280,8 +296,11 @@ fun HabitsScreen(
                                         )
                                         .clickable {
                                             if (habit.type == HabitType.NUMERICAL && !done) {
+                                                haptics.buttonPress()
+                                                numericDialogDateIso = todayIso
                                                 numericDialogHabit = habit
                                             } else {
+                                                haptics.habitCheck(!done)
                                                 onToggleHabit(habit)
                                             }
                                         },
@@ -419,124 +438,224 @@ fun HabitsScreen(
                 }
             }
 
-            // Large Daily Grid & Weekly/Monthly Overview Section at the Bottom of Tasks Tab
+            // Single Authoritative Unified Daily Grid (Daily, Weekly, Monthly, Yearly)
             if (!showArchived && activeHabits.isNotEmpty()) {
                 item(key = "tasks_bottom_grid_overview") {
                     Spacer(modifier = Modifier.height(6.dp))
                     ExecutingCard(elevated = true, customPadding = PaddingValues(16.dp)) {
+                        val periodTitle = remember(gridPeriod, gridAnchorDate, today) {
+                            when (gridPeriod) {
+                                UnifiedGridPeriod.DAILY, UnifiedGridPeriod.WEEKLY -> {
+                                    val start = gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
+                                    val end = start.plusDays(6)
+                                    val fmt = DateTimeFormatter.ofPattern("MMM d")
+                                    "${start.format(fmt)} – ${end.format(fmt)}"
+                                }
+                                UnifiedGridPeriod.MONTHLY -> {
+                                    YearMonth.from(gridAnchorDate).format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+                                }
+                                UnifiedGridPeriod.YEARLY -> "${gridAnchorDate.year}"
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text("TASK MATRIX & OVERVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                Text("Daily Grid & Consistency", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("TASK MATRIX", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text("Daily Grid", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                                Text(periodTitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
-                            Text(
-                                text = "Expand →",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.accent,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                    .clickable(onClick = onOpenDailyGrid)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (gridAnchorDate != today) {
+                                    TextButton(onClick = {
+                                        haptics.buttonPress()
+                                        gridAnchorDate = today
+                                    }) {
+                                        Text("Today", color = colors.accent)
+                                    }
+                                }
+                                IconButton(
+                                    onClick = {
+                                        haptics.buttonPress()
+                                        gridAnchorDate = when (gridPeriod) {
+                                            UnifiedGridPeriod.DAILY, UnifiedGridPeriod.WEEKLY -> gridAnchorDate.minusWeeks(1)
+                                            UnifiedGridPeriod.MONTHLY -> gridAnchorDate.minusMonths(1)
+                                            UnifiedGridPeriod.YEARLY -> gridAnchorDate.minusYears(1)
+                                        }
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous period", tint = colors.textPrimary)
+                                }
+                                IconButton(
+                                    onClick = {
+                                        haptics.buttonPress()
+                                        gridAnchorDate = when (gridPeriod) {
+                                            UnifiedGridPeriod.DAILY, UnifiedGridPeriod.WEEKLY -> gridAnchorDate.plusWeeks(1)
+                                            UnifiedGridPeriod.MONTHLY -> gridAnchorDate.plusMonths(1)
+                                            UnifiedGridPeriod.YEARLY -> gridAnchorDate.plusYears(1)
+                                        }
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next period", tint = colors.textPrimary)
+                                }
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ExecutingPillChip("Daily Grid", overviewTab == 0, { overviewTab = 0 })
-                            ExecutingPillChip("Weekly", overviewTab == 1, { overviewTab = 1 })
-                            ExecutingPillChip("Monthly", overviewTab == 2, { overviewTab = 2 })
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(UnifiedGridPeriod.entries) { period ->
+                                ExecutingPillChip(
+                                    label = period.label,
+                                    selected = gridPeriod == period,
+                                    onClick = {
+                                        haptics.segmentSwitch()
+                                        gridPeriod = period
+                                    }
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        when (overviewTab) {
-                            0 -> {
-                                // Generous, large inline Daily Grid (7 days)
-                                val gridDays = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
-                                val hScroll = rememberScrollState(initial = Int.MAX_VALUE)
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "TASK",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.textTertiary,
-                                            modifier = Modifier.width(124.dp)
-                                        )
-                                        Row(
-                                            modifier = Modifier.horizontalScroll(hScroll),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            gridDays.forEach { d ->
-                                                Column(
-                                                    modifier = Modifier.width(34.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally
-                                                ) {
-                                                    Text(
-                                                        text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (d == today) colors.accent else colors.textTertiary
-                                                    )
-                                                    Text(
-                                                        text = "${d.dayOfMonth}",
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                                        color = if (d == today) colors.accent else colors.textSecondary
-                                                    )
-                                                }
+                        when (gridPeriod) {
+                            UnifiedGridPeriod.DAILY, UnifiedGridPeriod.MONTHLY -> {
+                                val dates = remember(gridPeriod, gridAnchorDate) {
+                                    if (gridPeriod == UnifiedGridPeriod.DAILY) {
+                                        val start = gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
+                                        (0..6).map { start.plusDays(it.toLong()) }
+                                    } else {
+                                        val ym = YearMonth.from(gridAnchorDate)
+                                        (1..ym.lengthOfMonth()).map { ym.atDay(it) }
+                                    }
+                                }
+                                val hScroll = rememberScrollState()
+                                val nameColW = 118.dp
+                                val cellSize = 34.dp
+
+                                // Symbolic legend
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text("✓ Done", style = MaterialTheme.typography.labelSmall, color = colors.success)
+                                    Text("◐ Part", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                    Text("– Skip", style = MaterialTheme.typography.labelSmall, color = colors.skipped)
+                                    Text("✕ Miss", style = MaterialTheme.typography.labelSmall, color = colors.danger)
+                                }
+
+                                // Sticky header row with synchronized horizontal scroll
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(colors.surfaceRecessed)
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "TASK",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textTertiary,
+                                        modifier = Modifier.width(nameColW).padding(start = 4.dp)
+                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(hScroll),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        dates.forEach { d ->
+                                            val isToday = d == today
+                                            Column(
+                                                modifier = Modifier
+                                                    .width(cellSize)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (isToday) colors.accentSoft else colors.surfaceRecessed)
+                                                    .padding(vertical = 2.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Text(
+                                                    text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (isToday) colors.accent else colors.textTertiary
+                                                )
+                                                Text(
+                                                    text = "${d.dayOfMonth}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFeatureSettings = "tnum",
+                                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    color = if (isToday) colors.accent else colors.textPrimary
+                                                )
                                             }
                                         }
                                     }
-                                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
-                                    activeHabits.forEachIndexed { rIdx, task ->
-                                        if (rIdx > 0) Spacer(modifier = Modifier.height(8.dp))
-                                        val logsMap = logsByHabit[task.id].orEmpty().associateBy { it.dateIso }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = task.name,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = colors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.width(124.dp).padding(end = 8.dp)
-                                            )
-                                            Row(
-                                                modifier = Modifier.horizontalScroll(hScroll),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                gridDays.forEach { d ->
-                                                    val dIso = d.toString()
-                                                    val st = HabitScheduleEngine.resolveDayState(task, d, logsMap[dIso], today)
-                                                    val bg = when (st) {
-                                                        HabitDayState.COMPLETED -> colors.accent
-                                                        HabitDayState.PARTIALLY_COMPLETED -> colors.accentSoft
-                                                        HabitDayState.MISSED -> colors.dangerSoft
-                                                        HabitDayState.INTENTIONALLY_SKIPPED -> colors.surfaceMuted
-                                                        HabitDayState.PENDING -> colors.surfaceRecessed
-                                                        HabitDayState.NOT_SCHEDULED -> colors.background
-                                                    }
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(34.dp)
-                                                            .clip(RoundedCornerShape(10.dp))
-                                                            .background(bg)
-                                                            .border(
-                                                                width = if (d == today) ExecutingBorders.standard else ExecutingBorders.hairline,
-                                                                color = if (d == today) colors.accentBorder else colors.borderSubtle,
-                                                                shape = RoundedCornerShape(10.dp)
-                                                            )
-                                                            .clickable(enabled = st != HabitDayState.NOT_SCHEDULED) {
+                                }
+                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                activeHabits.forEachIndexed { rIdx, task ->
+                                    if (rIdx > 0) Spacer(modifier = Modifier.height(8.dp))
+                                    val logsMap = remember(logsByHabit[task.id]) {
+                                        logsByHabit[task.id].orEmpty().associateBy { it.dateIso }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = task.name,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .width(nameColW)
+                                                .clickable { onOpenHabitDetail(task.id) }
+                                                .padding(end = 8.dp)
+                                        )
+                                        Row(
+                                            modifier = Modifier.horizontalScroll(hScroll),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            dates.forEach { d ->
+                                                val dIso = d.toString()
+                                                val isFuture = d.isAfter(today)
+                                                val st = HabitScheduleEngine.resolveDayState(task, d, logsMap[dIso], today)
+                                                val bg = when (st) {
+                                                    HabitDayState.COMPLETED -> colors.accent
+                                                    HabitDayState.PARTIALLY_COMPLETED -> colors.accentSoft
+                                                    HabitDayState.MISSED -> colors.dangerSoft
+                                                    HabitDayState.INTENTIONALLY_SKIPPED -> colors.surfaceMuted
+                                                    HabitDayState.PENDING -> colors.surfaceRecessed
+                                                    HabitDayState.NOT_SCHEDULED -> colors.background
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(cellSize)
+                                                        .clip(RoundedCornerShape(9.dp))
+                                                        .background(bg)
+                                                        .border(
+                                                            width = if (d == today) ExecutingBorders.standard else ExecutingBorders.hairline,
+                                                            color = if (d == today) colors.accentBorder else colors.borderSubtle,
+                                                            shape = RoundedCornerShape(9.dp)
+                                                        )
+                                                        .clickable(enabled = st != HabitDayState.NOT_SCHEDULED && !isFuture) {
+                                                            if (task.type == HabitType.NUMERICAL && st != HabitDayState.COMPLETED) {
+                                                                haptics.buttonPress()
+                                                                numericDialogDateIso = dIso
+                                                                numericDialogHabit = task
+                                                            } else {
+                                                                haptics.habitCheck(st != HabitDayState.COMPLETED)
                                                                 onToggleHabitOnDate(task, dIso)
-                                                            },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        when (st) {
-                                                            HabitDayState.COMPLETED -> Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
-                                                            HabitDayState.MISSED -> Text("×", style = MaterialTheme.typography.labelMedium, color = colors.danger)
-                                                            HabitDayState.INTENTIONALLY_SKIPPED -> Text("–", style = MaterialTheme.typography.labelMedium, color = colors.skipped)
-                                                            else -> Unit
-                                                        }
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    when (st) {
+                                                        HabitDayState.COMPLETED -> Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(16.dp))
+                                                        HabitDayState.PARTIALLY_COMPLETED -> Text("◐", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                                                        HabitDayState.MISSED -> Text("×", style = MaterialTheme.typography.labelMedium, color = colors.danger)
+                                                        HabitDayState.INTENTIONALLY_SKIPPED -> Text("–", style = MaterialTheme.typography.labelMedium, color = colors.skipped)
+                                                        HabitDayState.PENDING -> Text("○", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                                        HabitDayState.NOT_SCHEDULED -> Text("·", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary.copy(alpha = 0.4f))
                                                     }
                                                 }
                                             }
@@ -544,18 +663,21 @@ fun HabitsScreen(
                                     }
                                 }
                             }
-                            1 -> {
-                                // Weekly Overview (big 7-day vertical bar chart + stats)
-                                val weekRate = remember(activeHabits, allLogs, today) {
-                                    AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, today.minusDays(6), today, today) ?: 0
+
+                            UnifiedGridPeriod.WEEKLY -> {
+                                val weekStart = remember(gridAnchorDate) {
+                                    gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
                                 }
-                                val days = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
+                                val days = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
+                                val weekRate = remember(activeHabits, allLogs, weekStart, today) {
+                                    AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, weekStart, weekStart.plusDays(6), today) ?: 0
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("7-DAY EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                    Text("WEEKLY EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                     Text(
                                         text = "$weekRate%",
                                         style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
@@ -592,49 +714,130 @@ fun HabitsScreen(
                                         )
                                     }
                                 }
+                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    activeHabits.forEach { h ->
+                                        val hLogs = logsByHabit[h.id].orEmpty().associateBy { it.dateIso }
+                                        val sched = days.count { HabitScheduleEngine.isScheduledOn(h, it) && !it.isAfter(today) }
+                                        val done = days.count { d ->
+                                            !d.isAfter(today) && HabitScheduleEngine.resolveDayState(h, d, hLogs[d.toString()], today) == HabitDayState.COMPLETED
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(h.name, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                            Text("$done/$sched", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
+                                        }
+                                    }
+                                }
                             }
-                            else -> {
-                                // Monthly Overview
-                                val monthRate = remember(activeHabits, allLogs, today) {
-                                    AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, today.withDayOfMonth(1), today, today) ?: 0
+
+                            UnifiedGridPeriod.YEARLY -> {
+                                val year = gridAnchorDate.year
+                                val yearStart = LocalDate.of(year, 1, 1)
+                                val yearEnd = minOf(LocalDate.of(year, 12, 31), today)
+                                val yearRate = remember(activeHabits, allLogs, year, today) {
+                                    if (yearStart.isAfter(today)) 0
+                                    else AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, yearStart, yearEnd, today) ?: 0
                                 }
-                                val monthCells = remember(activeHabits, allLogs, today) {
-                                    AnalyticsCalculator.buildAnnualHeatmap(activeHabits, allLogs, today, daysBack = 29)
+                                val monthlyRates = remember(activeHabits, allLogs, year, today) {
+                                    (1..12).map { m ->
+                                        val ym = YearMonth.of(year, m)
+                                        val s = ym.atDay(1)
+                                        val e = minOf(ym.atEndOfMonth(), today)
+                                        val rate = if (s.isAfter(today)) null else AnalyticsCalculator.completionRateForRange(activeHabits, allLogs, s, e, today)
+                                        ym to rate
+                                    }
                                 }
+                                val totalYearCompleted = remember(activeHabits, allLogs, year) {
+                                    val prefix = "$year-"
+                                    allLogs.count { it.dateIso.startsWith(prefix) && it.state == HabitDayState.COMPLETED }
+                                }
+                                val yearCells = remember(activeHabits, allLogs, year, today) {
+                                    val end = if (year == today.year) today else LocalDate.of(year, 12, 31)
+                                    val daysInYear = if (end.isBefore(yearStart)) 0 else java.time.temporal.ChronoUnit.DAYS.between(yearStart, end).toInt()
+                                    if (daysInYear <= 0) emptyList()
+                                    else AnalyticsCalculator.buildAnnualHeatmap(activeHabits, allLogs, end, daysBack = daysInYear)
+                                }
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("30-DAY EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                    Column {
+                                        Text("$year CONSISTENCY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                        Text("$totalYearCompleted check-ins logged", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    }
                                     Text(
-                                        text = "$monthRate%",
+                                        text = "$yearRate%",
                                         style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                                         color = colors.accent
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
+
+                                // Compact 52-week contribution heatmap (scrollable, zero 365-column table bloat)
+                                if (yearCells.isNotEmpty()) {
+                                    val cols = (yearCells.size + 6) / 7
+                                    val cellPx = 10.dp
+                                    val gapPx = 3.dp
+                                    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                                        Canvas(
+                                            modifier = Modifier
+                                                .width((cellPx + gapPx) * cols)
+                                                .height((cellPx + gapPx) * 7)
+                                        ) {
+                                            val c = cellPx.toPx()
+                                            val g = gapPx.toPx()
+                                            yearCells.forEachIndexed { idx, cell ->
+                                                val col = idx / 7
+                                                val row = idx % 7
+                                                val fill = when {
+                                                    cell.scheduledCount == 0 || cell.intensity <= 0f -> colors.surfaceMuted
+                                                    cell.intensity < 0.4f -> colors.accent.copy(alpha = 0.35f)
+                                                    cell.intensity < 0.75f -> colors.accent.copy(alpha = 0.68f)
+                                                    else -> colors.accent
+                                                }
+                                                drawRoundRect(
+                                                    color = fill,
+                                                    topLeft = Offset(col * (c + g), row * (c + g)),
+                                                    size = Size(c, c),
+                                                    cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text("MONTHLY BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
-                                    val gap = 4.dp.toPx()
-                                    val barW = ((size.width - gap * (monthCells.size - 1)) / monthCells.size.coerceAtLeast(1))
-                                        .coerceAtLeast(3.dp.toPx())
-                                    monthCells.forEachIndexed { idx, cell ->
-                                        val frac = cell.intensity.coerceIn(0.10f, 1f)
+                                    val gap = 6.dp.toPx()
+                                    val barW = (size.width - gap * 11) / 12f
+                                    monthlyRates.forEachIndexed { idx, (_, rate) ->
+                                        val frac = ((rate ?: 0) / 100f).coerceIn(0.08f, 1f)
                                         val h = size.height * frac
                                         drawRoundRect(
-                                            color = if (cell.intensity <= 0f) colors.surfaceMuted else colors.accent.copy(alpha = 0.4f + 0.6f * cell.intensity),
+                                            color = if (rate == null || rate == 0) colors.surfaceMuted else colors.accent,
                                             topLeft = Offset(idx * (barW + gap), size.height - h),
                                             size = Size(barW, h),
-                                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "Last 30 days across ${activeHabits.size} active tasks",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary
-                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    monthlyRates.forEach { (ym, _) ->
+                                        Text(
+                                            text = ym.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textTertiary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -652,6 +855,7 @@ fun HabitsScreen(
                 editingHabit = null
             },
             onSave = { saved ->
+                haptics.saveSuccess()
                 onSaveHabit(saved)
                 showCreateSheet = false
                 editingHabit = null
@@ -660,13 +864,14 @@ fun HabitsScreen(
     }
 
     numericDialogHabit?.let { habit ->
-        val cur = logsByHabit[habit.id]?.firstOrNull { it.dateIso == todayIso }?.recordedValue ?: 0.0
+        val cur = logsByHabit[habit.id]?.firstOrNull { it.dateIso == numericDialogDateIso }?.recordedValue ?: 0.0
         NumericHabitLogDialog(
             habit = habit,
             currentValue = cur,
             onDismiss = { numericDialogHabit = null },
             onSave = { v ->
-                onLogHabitValue(habit, todayIso, v)
+                haptics.saveSuccess()
+                onLogHabitValue(habit, numericDialogDateIso, v)
                 numericDialogHabit = null
             }
         )

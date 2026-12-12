@@ -1,6 +1,12 @@
 package `in`.evorez.executing.domain.model
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -64,13 +70,31 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
     WEEKLY_REVIEW("Weekly Review", "What defined this week, and what deserves focus next?")
 }
 
-@Serializable
+@Serializable(with = BaseAppearanceSerializer::class)
 enum class BaseAppearance(val label: String, val subtitle: String) {
-    OBSIDIAN_AMOLED("Obsidian AMOLED", "Pure black surface with razor-thin borders"),
-    EVOREZ_DARK("Evorez Dark", "Balanced deep charcoal studio dark"),
-    PAPER_LEDGER("Paper Ledger", "Warm editorial notebook paper"),
-    PORCELAIN_WHITE("Porcelain White", "Minimal crisp light canvas"),
-    SYSTEM("System", "Follow Android system dark or light mode")
+    AMOLED("AMOLED", "True black background with refined charcoal surfaces"),
+    WHITE("White", "Clean white canvas with crisp high-contrast ink"),
+    SYSTEM("System", "Automatically follow Android light or dark mode")
+}
+
+fun migrateBaseAppearance(raw: String?): BaseAppearance = when (raw?.uppercase()) {
+    "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK" -> BaseAppearance.AMOLED
+    "WHITE", "PORCELAIN_WHITE", "PAPER_LEDGER" -> BaseAppearance.WHITE
+    "SYSTEM" -> BaseAppearance.SYSTEM
+    else -> BaseAppearance.AMOLED
+}
+
+object BaseAppearanceSerializer : KSerializer<BaseAppearance> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("BaseAppearance", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: BaseAppearance) {
+        encoder.encodeString(value.name)
+    }
+
+    override fun deserialize(decoder: Decoder): BaseAppearance {
+        return migrateBaseAppearance(decoder.decodeString())
+    }
 }
 
 @Serializable
@@ -89,6 +113,13 @@ enum class FontChoice(val label: String, val tagline: String) {
     EDITORIAL("Serif", "Editorial"),
     TERMINAL("Mono", "Monospace"),
     NEO("Neo", "Geometric")
+}
+
+@Serializable
+enum class HapticIntensity(val label: String) {
+    OFF("Off"),
+    SUBTLE("Subtle"),
+    STANDARD("Standard")
 }
 
 @Serializable

@@ -28,7 +28,6 @@ object Routes {
     const val HABIT_DETAIL = "habit_detail/{habitId}"
     fun habitDetail(habitId: Long) = "habit_detail/$habitId"
 
-    const val DAILY_GRID = "daily_grid"
     const val ROUTINES = "routines"
     const val GOALS = "goals"
     const val GOAL_DETAIL = "goal_detail/{goalId}"

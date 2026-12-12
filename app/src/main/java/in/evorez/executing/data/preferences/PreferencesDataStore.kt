@@ -16,7 +16,9 @@ import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.FontChoice
 import `in`.evorez.executing.domain.model.GraphicsQuality
+import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.domain.model.NavStyle
+import `in`.evorez.executing.domain.model.migrateBaseAppearance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -30,16 +32,16 @@ enum class HomeSectionKey(val label: String) {
     PROGRESS_SUMMARY("Daily Progress & Streak"),
     TOP_PRIORITIES("Top 3 Priorities"),
     NEXT_UP("Next Scheduled Action"),
-    TODAY_HABITS("Today's Habits"),
+    TODAY_HABITS("Today's Tasks"),
     ACTIVE_GOALS("Active Goals"),
     QUICK_ACTIONS("Quick Actions"),
     DAILY_SUMMARY_STATS("Monthly Consistency")
 }
 
 enum class QuickActionKey(val label: String) {
-    ADD_HABIT("Add Habit"),
-    COMPLETE_HABIT("Check Habit"),
-    ADD_TASK("Add Task"),
+    ADD_HABIT("Add Task"),
+    COMPLETE_HABIT("Check Task"),
+    ADD_TASK("Add Priority"),
     START_FOCUS("Focus Mode"),
     WRITE_JOURNAL("Journal"),
     LOG_MOOD("Log Mood"),
@@ -51,7 +53,7 @@ enum class QuickActionKey(val label: String) {
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
     // Appearance Studio
-    val baseAppearance: BaseAppearance = BaseAppearance.OBSIDIAN_AMOLED,
+    val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
     val glassEffectsEnabled: Boolean = true,
@@ -69,7 +71,9 @@ data class AppSettings(
     val animationIntensity: Float = 1.0f,
     val graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
     val showNavLabels: Boolean = true,
+    val autoHideNavOnScroll: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val hapticIntensity: HapticIntensity = HapticIntensity.STANDARD,
     val reducedMotion: Boolean = false,
     val highRefreshRatePreferred: Boolean = true,
     // Home Dashboard customization
@@ -148,7 +152,9 @@ class PreferencesRepository(private val context: Context) {
         val ANIM_INTENSITY = floatPreferencesKey("anim_intensity")
         val GRAPHICS_QUALITY = stringPreferencesKey("graphics_quality")
         val SHOW_NAV_LABELS = booleanPreferencesKey("show_nav_labels")
+        val AUTO_HIDE_NAV_ON_SCROLL = booleanPreferencesKey("auto_hide_nav_on_scroll")
         val HAPTICS = booleanPreferencesKey("haptics")
+        val HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HIGH_REFRESH_PREFERRED = booleanPreferencesKey("high_refresh_preferred")
 
@@ -216,10 +222,13 @@ class PreferencesRepository(private val context: Context) {
             runCatching { QuickActionKey.valueOf(name) }.getOrNull()
         }?.takeIf { it.isNotEmpty() } ?: defaultQuickActions()
 
+        val legacyHapticsEnabled = p[Keys.HAPTICS] ?: true
+        val hapticIntensity = p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) }
+            ?: if (legacyHapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+
         return AppSettings(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
-            baseAppearance = p[Keys.BASE_APPEARANCE]?.let { safeEnum(it, BaseAppearance.OBSIDIAN_AMOLED) }
-                ?: BaseAppearance.OBSIDIAN_AMOLED,
+            baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
             cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMPACT) }
@@ -243,7 +252,9 @@ class PreferencesRepository(private val context: Context) {
             graphicsQuality = p[Keys.GRAPHICS_QUALITY]?.let { safeEnum(it, GraphicsQuality.HIGH) }
                 ?: GraphicsQuality.HIGH,
             showNavLabels = p[Keys.SHOW_NAV_LABELS] ?: true,
-            hapticsEnabled = p[Keys.HAPTICS] ?: true,
+            autoHideNavOnScroll = p[Keys.AUTO_HIDE_NAV_ON_SCROLL] ?: true,
+            hapticsEnabled = hapticIntensity != HapticIntensity.OFF,
+            hapticIntensity = hapticIntensity,
             reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
             highRefreshRatePreferred = p[Keys.HIGH_REFRESH_PREFERRED] ?: true,
 
@@ -326,7 +337,7 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun resetAppearance() = update {
         it.copy(
-            baseAppearance = BaseAppearance.OBSIDIAN_AMOLED,
+            baseAppearance = BaseAppearance.AMOLED,
             accentPalette = AccentPalette.CRIMSON,
             cardDensity = CardDensity.COMPACT,
             glassEffectsEnabled = true,
@@ -376,7 +387,9 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.ANIM_INTENSITY] = s.animationIntensity
         p[Keys.GRAPHICS_QUALITY] = s.graphicsQuality.name
         p[Keys.SHOW_NAV_LABELS] = s.showNavLabels
-        p[Keys.HAPTICS] = s.hapticsEnabled
+        p[Keys.AUTO_HIDE_NAV_ON_SCROLL] = s.autoHideNavOnScroll
+        p[Keys.HAPTICS] = s.hapticIntensity != HapticIntensity.OFF
+        p[Keys.HAPTIC_INTENSITY] = s.hapticIntensity.name
         p[Keys.REDUCED_MOTION] = s.reducedMotion
         p[Keys.HIGH_REFRESH_PREFERRED] = s.highRefreshRatePreferred
 

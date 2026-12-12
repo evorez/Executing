@@ -371,6 +371,14 @@ class ExecutingRepository(private val db: ExecutingDatabase) {
         )
     }
 
+    suspend fun deleteTrackerLog(trackerId: Long, dateIso: String) {
+        trackerDao.deleteLog(trackerId, dateIso)
+    }
+
+    suspend fun updateTracker(tracker: PersonalTrackerEntity) {
+        trackerDao.updateTracker(tracker)
+    }
+
     // --- Focus ---
     fun observeFocusSessions(): Flow<List<FocusSessionEntity>> = focusDao.observeAllSessions()
     suspend fun recordFocusSession(session: FocusSessionEntity): Long = focusDao.insert(session)

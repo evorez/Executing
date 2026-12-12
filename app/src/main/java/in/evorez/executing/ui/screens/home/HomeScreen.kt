@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -81,10 +80,12 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
@@ -123,6 +124,7 @@ fun HomeScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
     val today = remember { LocalDate.now() }
     val todayIso = remember { today.toString() }
     val nowMinutes = remember { LocalTime.now().hour * 60 + LocalTime.now().minute }
@@ -183,16 +185,12 @@ fun HomeScreen(
         }
     }
 
-    val recordedDaysCount = remember(allLogs) { allLogs.map { it.dateIso }.distinct().size }
     val moodTracker = remember(trackers) { trackers.firstOrNull { it.key == "mood" } }
     val todayMood = remember(trackerLogs, moodTracker, todayIso) {
         moodTracker?.let { mt -> trackerLogs.firstOrNull { it.trackerId == mt.id && it.dateIso == todayIso }?.value?.toInt() }
     }
 
-    val todayIntention = if (settings.todayIntentionDateIso == todayIso) settings.todayIntention else ""
-
-    var showMantraDialog by remember { mutableStateOf(false) }
-    var showIntentionDialog by remember { mutableStateOf(false) }
+    var showQuoteDialog by remember { mutableStateOf(false) }
 
     val (greetingTitle, greetingSub) = remember {
         val hour = LocalTime.now().hour
@@ -216,7 +214,7 @@ fun HomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
+                .executingTopSafePadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -246,7 +244,10 @@ fun HomeScreen(
                 )
             }
             IconButton(
-                onClick = onOpenSettings,
+                onClick = {
+                    haptics.buttonPress()
+                    onOpenSettings()
+                },
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
@@ -582,8 +583,10 @@ fun HomeScreen(
                                             )
                                             .clickable {
                                                 if (habit.type == HabitType.NUMERICAL && !done) {
+                                                    haptics.buttonPress()
                                                     onOpenHabitNumericLog(habit)
                                                 } else {
+                                                    haptics.habitCheck(!done)
                                                     onToggleHabit(habit)
                                                 }
                                             }
@@ -628,7 +631,10 @@ fun HomeScreen(
                                         color = if (selected) colors.accent else colors.borderSubtle,
                                         shape = RoundedCornerShape(12.dp)
                                     )
-                                    .clickable { onLogMood(level) },
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        onLogMood(level)
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(emoji, style = MaterialTheme.typography.titleLarge)
@@ -638,10 +644,13 @@ fun HomeScreen(
                 }
             }
 
-            // 9. Personal Mantra Card
-            item(key = "mantra") {
-                ExecutingCard(onClick = { showMantraDialog = true }) {
-                    Text("MANTRA", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            // 9. Quote Card
+            item(key = "quote") {
+                ExecutingCard(onClick = {
+                    haptics.buttonPress()
+                    showQuoteDialog = true
+                }) {
+                    Text("QUOTE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
                     val lines = settings.userMantra.trim().lines()
                     val firstPart = lines.dropLast(1).joinToString(" ")
@@ -674,7 +683,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Tap to edit your personal rules / mantra",
+                        text = "Tap to edit your quote",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )
@@ -807,57 +816,21 @@ fun HomeScreen(
                     }
                 }
             }
-
-            // 14. Observations Card
-            item(key = "observations") {
-                ExecutingCard {
-                    Text("OBSERVATIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (recordedDaysCount >= 14) {
-                            "$recordedDaysCount active days logged locally. Your current monthly consistency is $monthRate%."
-                        } else {
-                            "Fourteen recorded days unlock local observations. Nothing leaves this device."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                }
-            }
-
-            // 15. Today's Intention Card
-            item(key = "today_intention") {
-                ExecutingCard(onClick = { showIntentionDialog = true }) {
-                    Text("TODAY'S INTENTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = todayIntention.ifBlank { "One line about the day you intend to have." },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (todayIntention.isBlank()) colors.textSecondary else colors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (todayIntention.isBlank()) "Set intention" else "Edit intention",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.accent
-                    )
-                }
-            }
         }
     }
 
-    if (showMantraDialog) {
+    if (showQuoteDialog) {
         var draft by remember(settings.userMantra) { mutableStateOf(settings.userMantra) }
         AlertDialog(
-            onDismissRequest = { showMantraDialog = false },
+            onDismissRequest = { showQuoteDialog = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Personal Mantra", color = colors.textPrimary) },
+            title = { Text("Quote Editor", color = colors.textPrimary) },
             text = {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    label = { Text("Your rules / mantra") },
+                    label = { Text("Your quote") },
                     minLines = 3,
                     shape = RoundedCornerShape(ExecutingRadii.sm),
                     colors = executingTextFieldColors(),
@@ -868,55 +841,17 @@ fun HomeScreen(
                 Button(
                     onClick = {
                         if (draft.isNotBlank()) {
+                            haptics.saveSuccess()
                             onUpdateSettings { it.copy(userMantra = draft.trim()) }
                         }
-                        showMantraDialog = false
+                        showQuoteDialog = false
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showMantraDialog = false }) { Text("Cancel", color = colors.textSecondary) }
-            }
-        )
-    }
-
-    if (showIntentionDialog) {
-        var draft by remember(todayIntention) { mutableStateOf(todayIntention) }
-        AlertDialog(
-            onDismissRequest = { showIntentionDialog = false },
-            shape = RoundedCornerShape(ExecutingRadii.lg),
-            containerColor = colors.surfaceElevated,
-            title = { Text("Today's Intention", color = colors.textPrimary) },
-            text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    label = { Text("One line for today") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(ExecutingRadii.sm),
-                    colors = executingTextFieldColors(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onUpdateSettings {
-                            it.copy(
-                                todayIntention = draft.trim(),
-                                todayIntentionDateIso = todayIso
-                            )
-                        }
-                        showIntentionDialog = false
-                    },
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showIntentionDialog = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showQuoteDialog = false }) { Text("Cancel", color = colors.textSecondary) }
             }
         )
     }

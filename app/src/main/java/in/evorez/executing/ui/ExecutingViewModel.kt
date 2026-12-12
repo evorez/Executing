@@ -379,6 +379,21 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun logTrackerValue(trackerId: Long, dateIso: String, value: Double, note: String = "") {
         viewModelScope.launch {
             repo.logTrackerValue(trackerId, dateIso, value, note)
+            refreshPlatform()
+        }
+    }
+
+    fun deleteTrackerLog(trackerId: Long, dateIso: String) {
+        viewModelScope.launch {
+            repo.deleteTrackerLog(trackerId, dateIso)
+            refreshPlatform()
+        }
+    }
+
+    fun updateTrackerTarget(tracker: PersonalTrackerEntity, dailyTarget: Double?) {
+        viewModelScope.launch {
+            repo.updateTracker(tracker.copy(dailyTarget = dailyTarget))
+            _messages.tryEmit("Target updated")
         }
     }
 

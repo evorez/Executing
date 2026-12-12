@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <!-- Haptic feedback support across Android devices -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <application
         android:name=".ExecutingApplication"
         android:allowBackup="false"

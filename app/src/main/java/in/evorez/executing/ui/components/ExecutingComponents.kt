@@ -14,11 +14,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +43,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -56,12 +64,47 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.domain.model.CardDensity
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.cos
 import kotlin.math.sin
+
+@Immutable
+data class SafeAreaInsets(
+    val top: Dp = 0.dp,
+    val bottom: Dp = 0.dp,
+    val start: Dp = 0.dp,
+    val end: Dp = 0.dp
+)
+
+val LocalExecutingSafeInsets = staticCompositionLocalOf { SafeAreaInsets() }
+
+/**
+ * Centralized top & horizontal display-cutout safe-area padding.
+ * Uses the maximum of [LocalExecutingSafeInsets] (captured at the Activity root)
+ * and local [WindowInsets.statusBars] union [WindowInsets.displayCutout],
+ * guaranteeing zero status-bar overlap and zero double padding across all screens.
+ */
+@Composable
+fun Modifier.executingTopSafePadding(): Modifier {
+    val provided = LocalExecutingSafeInsets.current
+    val dir = LocalLayoutDirection.current
+    val topSys = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val effectiveTop = maxOf(provided.top, topSys.calculateTopPadding())
+    val effectiveStart = maxOf(provided.start, topSys.calculateLeftPadding(dir))
+    val effectiveEnd = maxOf(provided.end, topSys.calculateRightPadding(dir))
+    return this.padding(top = effectiveTop, start = effectiveStart, end = effectiveEnd)
+}
+
+@Composable
+fun Modifier.executingBottomSafePadding(): Modifier {
+    val provided = LocalExecutingSafeInsets.current
+    val localBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return this.padding(bottom = maxOf(provided.bottom, localBottom))
+}
 
 @Composable
 fun ExecutingCard(
@@ -141,16 +184,20 @@ fun ExecutingTopBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .executingTopSafePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
             IconButton(
-                onClick = onBack,
+                onClick = {
+                    haptics.buttonPress()
+                    onBack()
+                },
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)

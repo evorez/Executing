@@ -1,8 +1,10 @@
 package `in`.evorez.executing
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -42,7 +44,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
 
         val deepLinkRoute = intent?.getStringExtra("navigate_to")
 
@@ -63,6 +68,16 @@ class MainActivity : FragmentActivity() {
 
             ExecutingTheme(settings = settings) {
                 val colors = ExecutingTheme.colors
+
+                LaunchedEffect(colors.isDark) {
+                    val style = if (colors.isDark) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                }
+
                 if (settings.appLockEnabled && !isUnlocked) {
                     Box(
                         modifier = Modifier
@@ -119,14 +134,16 @@ class MainActivity : FragmentActivity() {
             val currentDisplay = display ?: return
             val modes = currentDisplay.supportedModes
             val currentMode = currentDisplay.mode
+            val sameResModes = modes.filter {
+                it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight
+            }
             val targetMode = if (preferHigh) {
-                modes
-                    .filter { it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight }
+                sameResModes
+                    .filter { it.refreshRate <= 120.5f }
                     .maxByOrNull { it.refreshRate }
+                    ?: sameResModes.maxByOrNull { it.refreshRate }
             } else {
-                modes
-                    .filter { it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight }
-                    .minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                sameResModes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
             }
             if (targetMode != null) {
                 val attrs = window.attributes
