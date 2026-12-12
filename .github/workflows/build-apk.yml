@@ -45,6 +45,10 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
+      - name: Android Lint (report only, never blocks the APK)
+        continue-on-error: true
+        run: ./gradlew --no-daemon lintDebug || true
+
       - name: Surface build and test failures as annotations
         if: always()
         run: |

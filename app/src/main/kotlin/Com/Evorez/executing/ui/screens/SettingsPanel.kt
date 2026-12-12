@@ -173,7 +173,9 @@ fun SettingsPanel(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = EvoTokens.ScreenPadding)
-            .padding(top = EvoTokens.Space8, bottom = 120.dp)
+            // The same end clearance as every other screen: the floating bar overlays content,
+            // so Settings must not reserve a private, larger gap that no other screen has.
+            .padding(top = EvoTokens.Space8, bottom = EvoTokens.ScrollEndClearance)
     } else {
         modifier.fillMaxWidth()
     }
