@@ -81,12 +81,14 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
 @Serializable(with = BaseAppearanceSerializer::class)
 enum class BaseAppearance(val label: String, val subtitle: String) {
     AMOLED("AMOLED", "True black background with refined charcoal surfaces"),
+    STRIDE_PURPLE("Stride Purple", "Deep twilight canvas with soft purple elevation"),
     WHITE("White", "Clean white canvas with crisp high-contrast ink"),
     SYSTEM("System", "Automatically follow Android light or dark mode")
 }
 
 fun migrateBaseAppearance(raw: String?): BaseAppearance = when (raw?.uppercase()) {
     "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK" -> BaseAppearance.AMOLED
+    "STRIDE_PURPLE", "PURPLE_TWILIGHT" -> BaseAppearance.STRIDE_PURPLE
     "WHITE", "PORCELAIN_WHITE", "PAPER_LEDGER" -> BaseAppearance.WHITE
     "SYSTEM" -> BaseAppearance.SYSTEM
     else -> BaseAppearance.AMOLED

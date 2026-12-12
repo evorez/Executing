@@ -138,6 +138,7 @@ fun AppearanceStudioScreen(
                             val selected = settings.baseAppearance == base
                             val (previewBg, previewSurface, previewDot) = when (base) {
                                 BaseAppearance.AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161C), previewAccent)
+                                BaseAppearance.STRIDE_PURPLE -> Triple(Color(0xFF0B0914), Color(0xFF1F1A38), Color(0xFF9B6BFF))
                                 BaseAppearance.WHITE -> Triple(Color(0xFFF6F7FA), Color(0xFFFFFFFF), previewAccent)
                                 BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, previewAccent)
                             }
@@ -153,7 +154,13 @@ fun AppearanceStudioScreen(
                                     )
                                     .clickable {
                                         haptics.segmentSwitch()
-                                        onUpdateSettings { it.copy(baseAppearance = base) }
+                                        onUpdateSettings {
+                                            if (base == BaseAppearance.STRIDE_PURPLE) {
+                                                it.copy(baseAppearance = base, accentPalette = AccentPalette.AMETHYST)
+                                            } else {
+                                                it.copy(baseAppearance = base)
+                                            }
+                                        }
                                     }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically

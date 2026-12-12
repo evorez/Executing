@@ -23,6 +23,77 @@ data class UnifiedExecutionStats(
  */
 object ExecutionStatsCalculator {
 
+    const val MIN_HISTORY_DAYS_FOR_RATE = 4
+
+    fun habitHistoryDaysCount(
+        habit: HabitEntity,
+        logs: List<HabitLogEntity>,
+        today: LocalDate = LocalDate.now()
+    ): Int {
+        val configuredStart = runCatching { LocalDate.parse(habit.startDateIso) }.getOrNull() ?: today
+        val earliestLog = logs
+            .asSequence()
+            .filter { it.habitId == habit.id }
+            .mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+            .filter { !it.isAfter(today) }
+            .minOrNull()
+        val start = if (earliestLog != null && earliestLog.isBefore(configuredStart)) earliestLog else configuredStart
+        if (start.isAfter(today)) return 0
+        val summary = summarizeRange(
+            habits = listOf(habit),
+            logs = logs,
+            startDate = start,
+            endDate = today,
+            today = today,
+            includePendingAsScheduled = true
+        )
+        val distinctLoggedDays = logs
+            .asSequence()
+            .filter { it.habitId == habit.id }
+            .mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+            .filter { !it.isAfter(today) }
+            .distinct()
+            .count()
+        return maxOf(summary.scheduledCount, distinctLoggedDays)
+    }
+
+    fun hasSufficientHistory(
+        habit: HabitEntity,
+        logs: List<HabitLogEntity>,
+        today: LocalDate = LocalDate.now(),
+        minDays: Int = MIN_HISTORY_DAYS_FOR_RATE
+    ): Boolean = habitHistoryDaysCount(habit, logs, today) >= minDays
+
+    fun hasSufficientAppHistory(
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        today: LocalDate = LocalDate.now(),
+        minDays: Int = MIN_HISTORY_DAYS_FOR_RATE
+    ): Boolean {
+        if (habits.isEmpty()) return false
+        val loggedDates = logs
+            .asSequence()
+            .mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+            .filter { !it.isAfter(today) }
+            .toSet()
+        if (loggedDates.size >= minDays) return true
+        val earliestStart = (habits.mapNotNull { runCatching { LocalDate.parse(it.startDateIso) }.getOrNull() } + loggedDates)
+            .filter { !it.isAfter(today) }
+            .minOrNull() ?: return false
+        var activeDays = 0
+        var d = earliestStart
+        while (!d.isAfter(today)) {
+            val isLogged = d in loggedDates
+            val isScheduled = habits.any { !it.isArchived && HabitScheduleEngine.isScheduledOn(it, d) }
+            if (isLogged || isScheduled) {
+                activeDays++
+                if (activeDays >= minDays) return true
+            }
+            d = d.plusDays(1)
+        }
+        return false
+    }
+
     fun computeStats(
         habits: List<HabitEntity>,
         logs: List<HabitLogEntity>,

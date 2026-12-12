@@ -14,8 +14,10 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -319,5 +321,30 @@ class ExecutionScoreAndAnalyticsTest {
 
         assertNull(unified.completionSummary.ratePercent)
         assertNull(unified.periodScore.totalScore)
+    }
+
+    @Test
+    fun brandNewHabit_oneDayOfHistory_insufficientForInsightsPercentage() {
+        val today = LocalDate.of(2026, 12, 12)
+        val newHabit = habit(99L, startDateIso = today.toString())
+        val logs = listOf(
+            HabitLogEntity(habitId = 99L, dateIso = today.toString(), state = HabitDayState.COMPLETED)
+        )
+
+        assertFalse(ExecutionStatsCalculator.hasSufficientHistory(newHabit, logs, today))
+        assertFalse(ExecutionStatsCalculator.hasSufficientAppHistory(listOf(newHabit), logs, today))
+    }
+
+    @Test
+    fun establishedHabit_fourDaysOfHistory_sufficientForInsightsPercentage() {
+        val today = LocalDate.of(2026, 12, 12)
+        val fourDaysAgo = today.minusDays(3)
+        val established = habit(100L, startDateIso = fourDaysAgo.toString())
+        val logs = (0L..3L).map { offset ->
+            HabitLogEntity(habitId = 100L, dateIso = fourDaysAgo.plusDays(offset).toString(), state = HabitDayState.COMPLETED)
+        }
+
+        assertTrue(ExecutionStatsCalculator.hasSufficientHistory(established, logs, today))
+        assertTrue(ExecutionStatsCalculator.hasSufficientAppHistory(listOf(established), logs, today))
     }
 }

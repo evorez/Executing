@@ -581,9 +581,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             val added = repo.applyTemplateDayBlocks(template, targetDateIso)
             refreshPlatform()
             if (added > 0) {
-                _messages.tryEmit("Applied $added time block${if (added == 1) "" else "s"} from ${template.name}")
+                _messages.tryEmit("Applied $added timed task${if (added == 1) "" else "s"} from ${template.name}")
             } else {
-                _messages.tryEmit("${template.name} blocks are already scheduled for this day")
+                _messages.tryEmit("${template.name} tasks are already scheduled for this day")
             }
         }
     }

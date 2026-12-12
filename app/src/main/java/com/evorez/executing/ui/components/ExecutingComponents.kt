@@ -34,6 +34,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Nightlight
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -175,6 +185,50 @@ fun formatFriendlyDateWithDay(date: LocalDate, today: LocalDate = LocalDate.now(
 fun formatFriendlyDateIso(iso: String, today: LocalDate = LocalDate.now()): String =
     runCatching { LocalDate.parse(iso) }.map { formatFriendlyDate(it, today) }.getOrDefault(iso)
 
+@Composable
+fun TaskIconTile(
+    iconKey: String,
+    category: String,
+    isCompleted: Boolean = false,
+    size: Dp = 36.dp,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExecutingTheme.colors
+    val icon = remember(iconKey, category) { resolveTaskIcon(iconKey, category) }
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(if (isCompleted) colors.accentSoft else colors.surfaceMuted)
+            .padding(1.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (isCompleted) colors.accent else colors.textSecondary,
+            modifier = Modifier.size((size.value * 0.52f).dp)
+        )
+    }
+}
+
+private fun resolveTaskIcon(iconKey: String, category: String): ImageVector {
+    val k = "${iconKey.lowercase()} ${category.lowercase()}"
+    return when {
+        "water" in k || "hydrat" in k -> Icons.Outlined.WaterDrop
+        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k -> Icons.Outlined.FitnessCenter
+        "read" in k || "book" in k || "study" in k -> Icons.Outlined.AutoStories
+        "medit" in k || "mind" in k || "breath" in k -> Icons.Outlined.SelfImprovement
+        "journal" in k || "write" in k || "note" in k -> Icons.Outlined.EditNote
+        "sleep" in k || "night" in k || "rest" in k -> Icons.Outlined.Nightlight
+        "code" in k || "dev" in k || "build" in k -> Icons.Outlined.Code
+        "work" in k || "deep" in k || "focus" in k -> Icons.Outlined.WorkOutline
+        "energy" in k || "habit" in k || "discipline" in k -> Icons.Outlined.Bolt
+        else -> Icons.Outlined.CheckCircle
+    }
+}
+
 /**
  * Centralized top & horizontal display-cutout safe-area padding.
  * Uses the maximum of [LocalExecutingSafeInsets] (captured at the Activity root)
@@ -256,6 +310,7 @@ fun ExecutingCard(
             ),
         shape = shape,
         color = containerColor,
+        shadowElevation = if (elevated && !colors.isAmoled) 6.dp else 0.dp,
         border = BorderStroke(
             width = if (accentBorder) ExecutingBorders.standard else ExecutingBorders.hairline,
             brush = borderBrush

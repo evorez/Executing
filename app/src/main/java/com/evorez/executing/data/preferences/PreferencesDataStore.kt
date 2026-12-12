@@ -79,7 +79,9 @@ data class AppSettings(
     val hapticIntensity: HapticIntensity = HapticIntensity.STANDARD,
     val reducedMotion: Boolean = false,
     val highRefreshRatePreferred: Boolean = true,
-    // Home Dashboard customization
+    // Profile & Home Dashboard customization
+    val userName: String = "",
+    val profilePhotoPath: String = "",
     val showGreetings: Boolean = true,
     val userMantra: String = "Wake up. Do the work. Be better than yesterday. Build the life you want. Repeat.\nBecome your future you.",
     val todayIntention: String = "",
@@ -163,6 +165,8 @@ class PreferencesRepository(private val context: Context) {
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HIGH_REFRESH_PREFERRED = booleanPreferencesKey("high_refresh_preferred")
 
+        val USER_NAME = stringPreferencesKey("user_name")
+        val PROFILE_PHOTO_PATH = stringPreferencesKey("profile_photo_path")
         val SHOW_GREETINGS = booleanPreferencesKey("show_greetings")
         val USER_MANTRA = stringPreferencesKey("user_mantra")
         val TODAY_INTENTION = stringPreferencesKey("today_intention")
@@ -270,6 +274,8 @@ class PreferencesRepository(private val context: Context) {
             reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
             highRefreshRatePreferred = p[Keys.HIGH_REFRESH_PREFERRED] ?: true,
 
+            userName = p[Keys.USER_NAME] ?: "",
+            profilePhotoPath = p[Keys.PROFILE_PHOTO_PATH] ?: "",
             showGreetings = p[Keys.SHOW_GREETINGS] ?: true,
             userMantra = p[Keys.USER_MANTRA] ?: AppSettings().userMantra,
             todayIntention = p[Keys.TODAY_INTENTION] ?: "",
@@ -408,6 +414,8 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.REDUCED_MOTION] = s.reducedMotion
         p[Keys.HIGH_REFRESH_PREFERRED] = s.highRefreshRatePreferred
 
+        p[Keys.USER_NAME] = s.userName
+        p[Keys.PROFILE_PHOTO_PATH] = s.profilePhotoPath
         p[Keys.SHOW_GREETINGS] = s.showGreetings
         p[Keys.USER_MANTRA] = s.userMantra
         p[Keys.TODAY_INTENTION] = s.todayIntention

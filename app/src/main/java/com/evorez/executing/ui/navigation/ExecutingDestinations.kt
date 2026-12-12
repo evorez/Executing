@@ -2,11 +2,9 @@ package com.evorez.executing.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -18,8 +16,7 @@ enum class PrimaryTab(
     val unselectedIcon: ImageVector
 ) {
     HOME("tab_home", "Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    HABITS("tab_habits", "Tasks", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
-    PLANNER("tab_planner", "Plan", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth),
+    TASKS("tab_tasks", "Tasks", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
     STATS("tab_stats", "Insights", Icons.Rounded.Analytics, Icons.Outlined.Analytics)
 }
 

@@ -38,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -888,7 +889,4 @@ private fun Throwable.readableMessage(): String {
         ?: this::class.java.simpleName
 }
 
-private fun fmtTime(minutes: Int): String {
-    val safe = minutes.coerceIn(0, 1439)
-    return "%02d:%02d".format(safe / 60, safe % 60)
-}
+private fun fmtTime(minutes: Int): String = formatTime12Hour(minutes)

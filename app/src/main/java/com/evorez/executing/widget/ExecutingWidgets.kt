@@ -38,6 +38,7 @@ import com.evorez.executing.MainActivity
 import com.evorez.executing.data.db.ExecutingDatabase
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.preferences.PreferencesRepository
+import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.data.repository.ExecutingRepository
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
@@ -307,10 +308,8 @@ class TopPrioritiesWidget : GlanceAppWidget() {
                 }
                 if (nextTimed != null && nextTimed.startTimeMinutes != null && !prefs.hideSensitiveWidgets) {
                     Spacer(modifier = GlanceModifier.height(6.dp))
-                    val hh = nextTimed.startTimeMinutes / 60
-                    val mm = nextTimed.startTimeMinutes % 60
                     Text(
-                        text = "Next: %02d:%02d ${nextTimed.name}".format(hh, mm),
+                        text = "Next: ${formatTime12Hour(nextTimed.startTimeMinutes)} ${nextTimed.name}",
                         style = TextStyle(color = WidgetTextMuted, fontSize = 11.sp),
                         maxLines = 1
                     )

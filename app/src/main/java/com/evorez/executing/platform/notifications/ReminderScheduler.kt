@@ -23,6 +23,7 @@ import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.PreferencesRepository
 import com.evorez.executing.data.repository.ExecutingRepository
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
@@ -121,7 +122,7 @@ object ReminderScheduler {
                 if (nextTrigger != null && nextDate != null) {
                     val triggerMs = nextTrigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     val code = (100_000 + habit.id).toInt()
-                    val timeLabel = "%02d:%02d".format(mins / 60, mins % 60)
+                    val timeLabel = formatTime12Hour(mins)
                     if (mode == ReminderMode.ALARM) {
                         scheduleAlarmClock(
                             context = context,

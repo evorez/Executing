@@ -83,9 +83,9 @@ import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
+import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.pressableClick
 import com.evorez.executing.ui.components.sharedTaskBounds
-import com.evorez.executing.ui.screens.home.taskBadgeEmoji
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -109,6 +109,8 @@ private data class StatsComputedSnapshot(
     val eightWeekTrend: List<Pair<String, Int?>>,
     val disciplineDaysThisMonth: Int,
     val taskRates: Map<Long, Int?>,
+    val taskHasSufficientHistory: Map<Long, Boolean>,
+    val sufficientAppHistory: Boolean,
     val yearRate: Int?,
     val monthlyRates: List<Pair<YearMonth, Int?>>,
     val totalYearCompleted: Int,
@@ -208,6 +210,8 @@ fun StatsScreen(
                 eightWeekTrend = emptyList(),
                 disciplineDaysThisMonth = 0,
                 taskRates = emptyMap(),
+                taskHasSufficientHistory = emptyMap(),
+                sufficientAppHistory = false,
                 yearRate = null,
                 monthlyRates = emptyList(),
                 totalYearCompleted = 0,
@@ -288,6 +292,10 @@ fun StatsScreen(
                 else AnalyticsCalculator.completionRateForRange(listOf(task), allLogs, rangeStart, effectiveEnd, today)
                 task.id to r
             }
+            val taskHasSufficientHistory = activeHabits.associate { task ->
+                task.id to ExecutionStatsCalculator.hasSufficientHistory(task, allLogs, today)
+            }
+            val sufficientAppHistory = ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
             val year = rangeStart.year
             val yearStart = LocalDate.of(year, 1, 1)
             val yearEnd = minOf(LocalDate.of(year, 12, 31), today)
@@ -319,6 +327,8 @@ fun StatsScreen(
                 eightWeekTrend = eightWeekTrend,
                 disciplineDaysThisMonth = disciplineDaysThisMonth,
                 taskRates = taskRates,
+                taskHasSufficientHistory = taskHasSufficientHistory,
+                sufficientAppHistory = sufficientAppHistory,
                 yearRate = yearRate,
                 monthlyRates = monthlyRates,
                 totalYearCompleted = totalYearCompleted,
@@ -382,7 +392,7 @@ fun StatsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Segmented Week | Month | Year Pill
+            // Segmented Weekly | Monthly Pill
             item(key = "period_tabs") {
                 Row(
                     modifier = Modifier
@@ -393,7 +403,7 @@ fun StatsScreen(
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    listOf("Week", "Month", "Year").forEachIndexed { idx, label ->
+                    listOf("Weekly", "Monthly").forEachIndexed { idx, label ->
                         val selected = periodTab == idx
                         Box(
                             modifier = Modifier
@@ -474,6 +484,7 @@ fun StatsScreen(
 
             // Execution Score Hero Card (Signature Surface)
             item(key = "execution_score") {
+                val displayScore = if (snapshot.sufficientAppHistory) avgScore else null
                 ExecutingCard(elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -481,9 +492,9 @@ fun StatsScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         ExecutingProgressRing(
-                            progress = (avgScore ?: 0) / 100f,
-                            centerLabel = avgScore?.let { "$it" } ?: "—",
-                            centerSubLabel = if (avgScore == null) "No data" else "/ 100",
+                            progress = (displayScore ?: 0) / 100f,
+                            centerLabel = displayScore?.let { "$it" } ?: "—",
+                            centerSubLabel = if (!snapshot.sufficientAppHistory) "Not enough data" else if (displayScore == null) "No data" else "/ 100",
                             size = 96.dp
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -496,14 +507,10 @@ fun StatsScreen(
                                     modifier = Modifier.size(16.dp).clickable { showWeightDialog = true }
                                 )
                             }
-                            val deltaTxt = if (avgScore != null && previousPeriodScore.totalScore != null) {
-                                val delta = avgScore - previousPeriodScore.totalScore
+                            val deltaTxt = if (displayScore != null && previousPeriodScore.totalScore != null) {
+                                val delta = displayScore - previousPeriodScore.totalScore
                                 val sign = if (delta > 0) "+" else ""
-                                val periodWord = when (periodTab) {
-                                    0 -> "last week"
-                                    1 -> "last month"
-                                    else -> "last year"
-                                }
+                                val periodWord = if (periodTab == 0) "last week" else "last month"
                                 "$sign$delta pts vs $periodWord"
                             } else {
                                 null
@@ -512,14 +519,14 @@ fun StatsScreen(
                                 Text(
                                     text = deltaTxt,
                                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = if (avgScore!! >= (previousPeriodScore.totalScore ?: 0)) colors.success else colors.textSecondary
+                                    color = if (displayScore!! >= (previousPeriodScore.totalScore ?: 0)) colors.success else colors.textSecondary
                                 )
                             }
                             Text(
-                                text = if (avgScore == null) {
-                                    "Complete a scheduled task, Top 3 priority, or log to establish your score."
-                                } else {
-                                    "Authoritative weighted score across active Tasks, Top 3 priorities, and Logs."
+                                text = when {
+                                    !snapshot.sufficientAppHistory -> "Not enough data yet. Check in for at least 4 days to unlock percentages."
+                                    displayScore == null -> "Complete a scheduled task or log to establish your score."
+                                    else -> "Authoritative weighted score across active Tasks, Starred priorities, and Logs."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
@@ -540,10 +547,10 @@ fun StatsScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     BreakdownRow(
-                        label = "Tasks · ${normW.habitWeight}%${if (periodScore.effectiveHabitWeight != normW.habitWeight && periodScore.habitScore != null) " (${periodScore.effectiveHabitWeight}% active)" else ""}",
-                        percent = periodScore.habitScore,
-                        points = periodScore.habitPointsContributed,
-                        emptyNote = "No tasks scheduled"
+                        label = "Tasks · ${normW.habitWeight}%${if (snapshot.sufficientAppHistory && periodScore.effectiveHabitWeight != normW.habitWeight && periodScore.habitScore != null) " (${periodScore.effectiveHabitWeight}% active)" else ""}",
+                        percent = if (snapshot.sufficientAppHistory) periodScore.habitScore else null,
+                        points = if (snapshot.sufficientAppHistory) periodScore.habitPointsContributed else null,
+                        emptyNote = if (!snapshot.sufficientAppHistory) "Not enough data" else "No tasks scheduled"
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     BreakdownRow(
@@ -936,7 +943,8 @@ fun StatsScreen(
                     StatsSectionTitle("Period scorecard")
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ScoreMetric(periodScore.habitScore?.let { "$it%" } ?: "—", "task execution", Modifier.weight(1f))
+                        val execDisplay = if (!snapshot.sufficientAppHistory) "Not enough data" else periodScore.habitScore?.let { "$it%" } ?: "—"
+                        ScoreMetric(execDisplay, "task execution", Modifier.weight(1f))
                         ScoreMetric("$topStreak d", "top streak", Modifier.weight(1f))
                         ScoreMetric(avgSleep?.let { "%.1fh".format(it) } ?: "—", "avg sleep", Modifier.weight(1f))
                     }
@@ -1009,7 +1017,8 @@ fun StatsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         activeHabits.forEachIndexed { idx, task ->
                             if (idx > 0) Spacer(modifier = Modifier.height(10.dp))
-                            val rate = snapshot.taskRates[task.id]
+                            val sufficient = snapshot.taskHasSufficientHistory[task.id] ?: false
+                            val rate = if (sufficient) snapshot.taskRates[task.id] else null
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1017,7 +1026,11 @@ fun StatsScreen(
                             ) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                                        Text(taskBadgeEmoji(task.iconKey, task.category), style = MaterialTheme.typography.bodyMedium)
+                                        TaskIconTile(
+                                            iconKey = task.iconKey,
+                                            category = task.category,
+                                            size = 26.dp
+                                        )
                                         Text(
                                             text = task.name,
                                             style = MaterialTheme.typography.bodyMedium,
@@ -1028,16 +1041,20 @@ fun StatsScreen(
                                         )
                                     }
                                     Text(
-                                        text = rate?.let { "$it%" } ?: "—",
+                                        text = when {
+                                            !sufficient -> "Not enough data"
+                                            rate != null -> "$rate%"
+                                            else -> "—"
+                                        },
                                         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = if (rate != null) colors.accent else colors.textTertiary
+                                        color = if (sufficient && rate != null) colors.accent else colors.textTertiary
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(5.dp))
                                 LinearProgressIndicator(
-                                    progress = { (rate ?: 0) / 100f },
+                                    progress = { if (sufficient) (rate ?: 0) / 100f else 0f },
                                     modifier = Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(99.dp)),
-                                    color = if (rate != null) colors.accent else colors.surfaceMuted,
+                                    color = if (sufficient && rate != null) colors.accent else colors.surfaceMuted,
                                     trackColor = colors.surfaceMuted
                                 )
                             }
@@ -1303,11 +1320,21 @@ private fun BreakdownRow(label: String, percent: Int?, points: Int?, emptyNote: 
 @Composable
 private fun ScoreMetric(value: String, label: String, modifier: Modifier = Modifier) {
     val colors = ExecutingTheme.colors
+    val isInsufficient = value == "Not enough data"
     Column(
         modifier = modifier.padding(vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+        Text(
+            text = value,
+            style = if (isInsufficient) {
+                MaterialTheme.typography.labelMedium
+            } else {
+                MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+            },
+            color = if (isInsufficient) colors.textTertiary else colors.textPrimary,
+            maxLines = 2
+        )
         Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1)
     }
 }

@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -334,7 +335,7 @@ private fun TemplatePreviewSheet(
 
             if (template.timeBlocks.isNotEmpty()) {
                 ExecutingHairlineDivider()
-                Text("PLANNER TIME BLOCKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text("TIMED TASKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 template.timeBlocks.forEach { b ->
                     val checked = b.title in selectedBlocks
                     Row(
@@ -344,7 +345,7 @@ private fun TemplatePreviewSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(checked = checked, onCheckedChange = { if (checked) selectedBlocks.remove(b.title) else selectedBlocks.add(b.title) })
-                        Text("${b.title} (%02d:%02d–%02d:%02d)".format(b.startMinutes / 60, b.startMinutes % 60, b.endMinutes / 60, b.endMinutes % 60), color = colors.textPrimary)
+                        Text("${b.title} (${formatTimeRange12Hour(b.startMinutes, b.endMinutes)})", color = colors.textPrimary)
                     }
                 }
             }

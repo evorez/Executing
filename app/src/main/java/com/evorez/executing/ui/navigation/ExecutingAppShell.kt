@@ -105,8 +105,6 @@ import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.screens.focus.FocusScreen
 import com.evorez.executing.ui.screens.habits.HabitDetailScreen
-import com.evorez.executing.ui.screens.habits.HabitsScreen
-import com.evorez.executing.ui.screens.habits.NumericHabitLogDialog
 import com.evorez.executing.ui.screens.habits.RoutinesScreen
 import com.evorez.executing.ui.screens.home.HomeScreen
 import com.evorez.executing.ui.screens.journal.DailyDebriefScreen
@@ -115,7 +113,8 @@ import com.evorez.executing.ui.screens.onboarding.OnboardingScreen
 import com.evorez.executing.ui.screens.planner.CalendarScreen
 import com.evorez.executing.ui.screens.planner.GoalDetailScreen
 import com.evorez.executing.ui.screens.planner.GoalsScreen
-import com.evorez.executing.ui.screens.planner.PlannerScreen
+import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
+import com.evorez.executing.ui.screens.tasks.TasksScreen
 import com.evorez.executing.ui.screens.settings.AboutScreen
 import com.evorez.executing.ui.screens.settings.AppearanceStudioScreen
 import com.evorez.executing.ui.screens.settings.BackupRestoreScreen
@@ -257,7 +256,6 @@ fun ExecutingAppShell(
     }
 
     var showQuickHabitSheet by remember { mutableStateOf(false) }
-    var showQuickTaskDialog by remember { mutableStateOf(false) }
     var quickNumericHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -584,6 +582,7 @@ fun ExecutingAppShell(
                                             trackerLogs = liveTrackerLogs,
                                             reviews = liveReviews,
                                             onToggleHabit = { viewModel.toggleHabit(it) },
+                                            onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
                                             onLogHabitDelta = { h, delta ->
                                                 val todayIso = LocalDate.now().toString()
                                                 val cur = liveAllLogs.firstOrNull { it.habitId == h.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
@@ -592,9 +591,7 @@ fun ExecutingAppShell(
                                             onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                             onOpenHabitCreator = { showQuickHabitSheet = true },
                                             onOpenHabitNumericLog = { quickNumericHabit = it },
-                                            onToggleTask = { viewModel.toggleTask(it) },
-                                            onOpenQuickTaskCreator = { showQuickTaskDialog = true },
-                                            onOpenPlanner = { navigateToPrimaryTab(PrimaryTab.PLANNER) },
+                                            onOpenTasks = { navigateToPrimaryTab(PrimaryTab.TASKS) },
                                             onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
                                             onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
                                             onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
@@ -611,42 +608,24 @@ fun ExecutingAppShell(
                                     }
                                 }
 
-                                composable(PrimaryTab.HABITS.route) { entry ->
+                                composable(PrimaryTab.TASKS.route) { entry ->
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        HabitsScreen(
+                                        TasksScreen(
                                             activeHabits = liveActiveHabits,
                                             archivedHabits = liveArchivedHabits,
                                             allLogs = liveAllLogs,
                                             goals = liveGoals,
-                                            onToggleHabit = { viewModel.toggleHabit(it) },
+                                            customTemplates = liveCustomTemplates,
+                                            deletedBuiltInTemplateIds = liveSettings.deletedBuiltInTemplateIds,
                                             onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
                                             onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
                                             onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                            onSaveHabit = { viewModel.saveHabit(it) },
-                                            onDuplicateHabit = { viewModel.duplicateHabit(it) },
-                                            onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                            onDeleteHabit = { viewModel.deleteHabit(it) },
-                                            onReorderHabits = { viewModel.reorderHabits(it) },
-                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                            onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                            onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() }
-                                        )
-                                    }
-                                }
-
-                                composable(PrimaryTab.PLANNER.route) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        PlannerScreen(
-                                            activeHabits = liveActiveHabits,
-                                            allLogs = liveAllLogs,
-                                            goals = liveGoals,
-                                            customTemplates = liveCustomTemplates,
-                                            deletedBuiltInTemplateIds = liveSettings.deletedBuiltInTemplateIds,
                                             onSaveTask = { viewModel.saveHabit(it) },
-                                            onToggleTask = { h, d -> viewModel.toggleHabit(h, d) },
+                                            onDuplicateHabit = { viewModel.duplicateHabit(it) },
                                             onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
+                                            onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
                                             onDeleteTask = { viewModel.deleteHabit(it) },
+                                            onReorderHabits = { viewModel.reorderHabits(it) },
                                             onRolloverTasks = { ids, target -> viewModel.rolloverOnceTasks(ids, target) },
                                             onApplyTemplateDay = { tpl, dateIso ->
                                                 viewModel.applyTemplateDay(tpl, dateIso)
@@ -664,6 +643,8 @@ fun ExecutingAppShell(
                                                 }
                                             },
                                             onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                            onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
                                             onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
                                             onOpenGoals = { navController.navigate(Routes.GOALS) },
                                             onOpenJournal = { navController.navigate(Routes.JOURNAL) }
@@ -1327,21 +1308,19 @@ fun ExecutingAppShell(
         }
     )
 
-    if (showQuickHabitSheet || showQuickTaskDialog) {
+    if (showQuickHabitSheet) {
         TaskEditorSheet(
             initial = null,
             goals = goals,
-            defaultScheduleType = if (showQuickTaskDialog) ScheduleType.ONCE else ScheduleType.DAILY,
-            defaultTopThree = showQuickTaskDialog,
+            defaultScheduleType = ScheduleType.DAILY,
+            defaultTopThree = false,
             onDismiss = {
                 showQuickHabitSheet = false
-                showQuickTaskDialog = false
             },
             onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
             onSave = {
                 viewModel.saveHabit(it)
                 showQuickHabitSheet = false
-                showQuickTaskDialog = false
             }
         )
     }

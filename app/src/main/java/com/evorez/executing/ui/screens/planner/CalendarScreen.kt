@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -887,7 +888,7 @@ fun CalendarScreen(
                 }
             }
 
-            // 3. Daily Plan, Priorities, Time Blocks & Focus Sessions
+            // 3. Daily Plan, Priorities, Scheduled Times & Focus Sessions
             item(key = "day_plan_and_focus") {
                 val selTasks = selectedDay?.selTasks.orEmpty()
                 val selBlocks = selectedDay?.selBlocks.orEmpty()
@@ -901,8 +902,8 @@ fun CalendarScreen(
                         Text("Loading daily plan…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selTasks.isEmpty() && selBlocks.isEmpty() && selFocus.isEmpty()) {
                         Text(
-                            text = if (isFutureDate) "No priorities or time blocks scheduled for this upcoming date yet."
-                            else "No priorities, time blocks, or focus sessions recorded on this date.",
+                            text = if (isFutureDate) "No priorities or timed tasks scheduled for this upcoming date yet."
+                            else "No priorities, timed tasks, or focus sessions recorded on this date.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -970,12 +971,10 @@ fun CalendarScreen(
                             }
                             if (selBlocks.isNotEmpty()) {
                                 ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 2.dp))
-                                Text("Time Blocks", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text("Scheduled Times", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 selBlocks.forEach { b ->
                                     Text(
-                                        text = "▣ %02d:%02d–%02d:%02d · ${b.title}".format(
-                                            b.startMinutes / 60, b.startMinutes % 60, b.endMinutes / 60, b.endMinutes % 60
-                                        ),
+                                        text = "▣ ${formatTimeRange12Hour(b.startMinutes, b.endMinutes)} · ${b.title}",
                                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                         color = colors.textPrimary
                                     )

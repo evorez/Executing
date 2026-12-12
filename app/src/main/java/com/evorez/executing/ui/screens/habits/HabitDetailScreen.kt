@@ -55,6 +55,7 @@ import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.SectionHeader
+import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.formatFriendlyDate
 import com.evorez.executing.ui.components.sharedTaskBounds
 import com.evorez.executing.ui.theme.ExecutingBorders
@@ -115,6 +116,12 @@ fun HabitDetailScreen(
             onBack = onBack,
             titleModifier = Modifier.sharedTaskBounds("task_title_${habit.id}"),
             actions = {
+                TaskIconTile(
+                    iconKey = habit.iconKey,
+                    category = habit.category,
+                    isCompleted = todayState == HabitDayState.COMPLETED,
+                    size = 34.dp
+                )
                 IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }

@@ -86,12 +86,18 @@ fun resolveAccentColor(
     accentIntensity: Float
 ): Color {
     val resolvedDark = when (baseAppearance) {
-        BaseAppearance.AMOLED -> true
+        BaseAppearance.AMOLED, BaseAppearance.STRIDE_PURPLE -> true
         BaseAppearance.WHITE -> false
         BaseAppearance.SYSTEM -> systemIsDark
     }
     val tones = accentTonesFor(accentPalette)
-    val rawAccent = if (resolvedDark) tones.darkPrimary else tones.lightPrimary
+    val rawAccent = if (baseAppearance == BaseAppearance.STRIDE_PURPLE && accentPalette == AccentPalette.AMETHYST) {
+        Color(0xFF9B6BFF)
+    } else if (resolvedDark) {
+        tones.darkPrimary
+    } else {
+        tones.lightPrimary
+    }
     val neutralAnchor = if (resolvedDark) Color(0xFFB8BDC8) else Color(0xFF5B616E)
     val clamped = accentIntensity.coerceIn(0.6f, 1.15f)
     return if (clamped < 1f) lerp(neutralAnchor, rawAccent, clamped) else rawAccent
@@ -183,6 +189,43 @@ fun buildExecutingColors(
                 glassHighlight = Color(0xE0FFFFFF),
                 glassRimBottom = Color(0x2411141B),
                 scrim = Color(0x80101319)
+            )
+        }
+
+        BaseAppearance.STRIDE_PURPLE -> {
+            val rawAccent = if (accentPalette == AccentPalette.AMETHYST) Color(0xFF9B6BFF) else tones.darkPrimary
+            val neutralAnchor = Color(0xFFC2B7E8)
+            val accent = if (clampedIntensity < 1f) lerp(neutralAnchor, rawAccent, clampedIntensity) else rawAccent
+            ExecutingColors(
+                isDark = true,
+                isAmoled = false,
+                background = Color(0xFF0B0914),
+                surfaceRecessed = Color(0xFF110E1E),
+                surface = Color(0xFF17132A),
+                surfaceElevated = Color(0xFF1F1A38),
+                surfaceMuted = Color(0xFF292349),
+                border = Color(0xFF3C3366),
+                borderSubtle = Color(0xFF2B244B),
+                textPrimary = Color(0xFFF6F3FF),
+                textSecondary = Color(0xFFC4BEDF),
+                textTertiary = Color(0xFF968EBA),
+                accent = accent,
+                onAccent = Color(0xFFFFFFFF),
+                accentSoft = accent.copy(alpha = 0.18f),
+                accentBorder = accent.copy(alpha = 0.44f),
+                success = Color(0xFF28DC84),
+                successSoft = Color(0xFF28DC84).copy(alpha = 0.15f),
+                warning = Color(0xFFFFCF4A),
+                warningSoft = Color(0xFFFFCF4A).copy(alpha = 0.15f),
+                danger = Color(0xFFFF5566),
+                dangerSoft = Color(0xFFFF5566).copy(alpha = 0.15f),
+                skipped = Color(0xFF9D95BE),
+                glassFill = Color(0x8C18132B),
+                glassBottomFill = Color(0x8C18132B),
+                glassLensFill = Color(0x22CBB8FF),
+                glassHighlight = Color(0x52D6C8FF),
+                glassRimBottom = Color(0x1EFFFFFF),
+                scrim = Color(0xCC07050F)
             )
         }
     }

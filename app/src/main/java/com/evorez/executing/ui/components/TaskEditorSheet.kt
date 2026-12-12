@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
+import com.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -324,7 +325,7 @@ fun TaskEditorSheet(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = startTimeMinutes?.let { "%02d:%02d".format(it / 60, it % 60) } ?: "Add time",
+                            text = startTimeMinutes?.let { formatTime12Hour(it) } ?: "Add time",
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.textPrimary
                         )
@@ -628,7 +629,7 @@ fun TaskEditorSheet(
         val pickerState = rememberTimePickerState(
             initialHour = (initMins / 60).coerceIn(0, 23),
             initialMinute = (initMins % 60).coerceIn(0, 59),
-            is24Hour = true
+            is24Hour = false
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
