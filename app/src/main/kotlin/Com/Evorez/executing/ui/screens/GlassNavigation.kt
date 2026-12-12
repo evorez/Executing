@@ -192,10 +192,10 @@ internal val LocalGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { nul
  * Records page content into [GlassBackdrop] and places the floating navigation above it. The
  * navigation is deliberately outside the recorder so blur can never feed back into itself.
  *
- * [sampling] is a material decision, not a platform one: when it is on, the page *is* recorded
- * and the glass *does* composite it, on every canvas. Only the frost needs hardware, because
- * `RenderEffect` does. Gating the sample itself behind hardware acceleration is what made this
- * bar look dead in every automated test while looking fine nowhere else.
+ * [sampling] is a material decision, not a platform one: when it is on, the page *is* recorded.
+ * Drawing that recorded layer is a separate, platform-limited step (a GraphicsLayer cannot be
+ * drawn on a software canvas), so the recorder must run whether or not the current canvas can
+ * composite it.
  */
 @Composable
 internal fun GlassBackdropHost(
@@ -235,10 +235,11 @@ internal fun GlassBackdropHost(
                                 layoutDirection = layoutDirection,
                                 size = IntSize(width, height),
                             ) {
-                                // Shift the page so the band the glass reads starts at the
+                                // An opaque base first, so the sample can never be hollow.
+                                drawRect(groundState.value)
+                                // Then shift the page so the band the glass reads starts at the
                                 // layer's origin; the layer clips everything else away.
                                 translate(-left, -top) {
-                                    drawRect(groundState.value)
                                     this@drawWithContent.drawContent()
                                 }
                             }
