@@ -2,6 +2,8 @@
 
 package Com.Evorez.executing
 
+import android.graphics.Bitmap
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -74,6 +76,7 @@ class GlassBackdropSamplingTest {
                 ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
                 ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             }
+            drawWindow(activity)
             assertEquals(true, recorded)
             assertEquals(true, originSet)
             // Composition runs before drawing, so the record count is only meaningful now.
@@ -103,6 +106,7 @@ class GlassBackdropSamplingTest {
                 ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
                 ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS)
             }
+            drawWindow(activity)
             assertNull("an unused sampling layer must not be recorded", layer)
         } finally {
             activity.finish()
@@ -124,6 +128,19 @@ class GlassBackdropSamplingTest {
             "high quality must keep sampling even on a low-RAM device",
             navSamplingEnabled(NavStyle.LIQUID_GLASS, NavQuality.HIGH, lowRam = true),
         )
+    }
+
+    /** Robolectric does not draw a window on its own, so drive the draw pass by hand. */
+    private fun drawWindow(activity: ComponentActivity) {
+        val root = activity.window.decorView
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY),
+        )
+        root.layout(0, 0, root.width, root.height)
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(android.graphics.Canvas(bitmap))
+        bitmap.recycle()
     }
 
     @Composable
