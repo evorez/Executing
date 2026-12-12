@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.node.RootForTest
+import Com.Evorez.executing.core.NavStyle
 import Com.Evorez.executing.core.UiSettings
 import Com.Evorez.executing.core.UiTheme
 import Com.Evorez.executing.ui.components.EvoGeometry
@@ -533,7 +534,7 @@ class EvoLayoutGeometryTest {
         seed: Boolean = true,
         calendarOpen: Boolean = false,
         customizeOpen: Boolean = false,
-        navStyle: String = com.executing.app.core.NavStyle.LIQUID_GLASS,
+        navStyle: String = NavStyle.LIQUID_GLASS,
     ): Pair<org.robolectric.android.controller.ActivityController<ComponentActivity>, View> {
         val app = RuntimeEnvironment.getApplication() as ExecutingApplication
         val (container, stored) = if (seed) {
