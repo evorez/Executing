@@ -2,6 +2,10 @@ package com.evorez.executing.ui.screens.tasks
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,19 +43,18 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.Unarchive
@@ -111,7 +113,6 @@ import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.templates.BuiltInTemplates
 import com.evorez.executing.data.templates.StarterTemplate
 import com.evorez.executing.data.templates.TemplateTimeBlockItem
-import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.HabitStatsSummary
@@ -143,13 +144,12 @@ import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
@@ -219,12 +219,16 @@ fun TasksScreen(
     var deleteConfirmHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var showRolloverDialog by remember { mutableStateOf(false) }
     var showTemplatesSheet by remember { mutableStateOf(false) }
+    var showFutureDateSheet by remember { mutableStateOf(false) }
 
-    // History section state: compact 7-day strip <-> expanded monthly calendar grid
-    var historyExpanded by remember { mutableStateOf(false) }
-    var showLegendDialog by remember { mutableStateOf(false) }
-    var gridAnchorDate by remember { mutableStateOf(today) }
-    var inspectedMonthDay by remember { mutableStateOf<LocalDate?>(null) }
+    var streakPulseCounter by remember { mutableIntStateOf(0) }
+    var streakBannerTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    LaunchedEffect(streakBannerTarget, streakPulseCounter) {
+        if (streakBannerTarget != null) {
+            delay(2500L)
+            streakBannerTarget = null
+        }
+    }
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val logsForSelectedDate = remember(allLogs, selectedIso) {
@@ -462,58 +466,131 @@ fun TasksScreen(
             )
         }
 
-        // Date / Day Selector (Mon–Sun week strip)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Date / Day Selector (Mon–Sun week strip + week navigation; tapping a future date opens Add Task options)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            items(weekDays) { day ->
-                val isSel = day == selectedDate
-                val isToday = day == today
-                Column(
-                    modifier = Modifier
-                        .width(46.dp)
-                        .clip(RoundedCornerShape(ExecutingRadii.md))
-                        .background(if (isSel) colors.accent else colors.surface)
-                        .border(
-                            width = ExecutingBorders.hairline,
-                            color = when {
-                                isSel -> colors.accent
-                                isToday -> colors.accentBorder
-                                else -> colors.borderSubtle
-                            },
-                            shape = RoundedCornerShape(ExecutingRadii.md)
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
+                    selectedDate = selectedDate.minusWeeks(1)
+                },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous week", tint = colors.textSecondary)
+            }
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(weekDays) { day ->
+                    val isSel = day == selectedDate
+                    val isToday = day == today
+                    Column(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .clip(RoundedCornerShape(ExecutingRadii.md))
+                            .background(if (isSel) colors.accent else colors.surface)
+                            .border(
+                                width = ExecutingBorders.hairline,
+                                color = when {
+                                    isSel -> colors.accent
+                                    isToday -> colors.accentBorder
+                                    else -> colors.borderSubtle
+                                },
+                                shape = RoundedCornerShape(ExecutingRadii.md)
+                            )
+                            .clickable {
+                                haptics.calendarSelect()
+                                selectedDate = day
+                                if (day.isAfter(today)) {
+                                    showFutureDateSheet = true
+                                }
+                            }
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSel) colors.onAccent else colors.textTertiary
                         )
-                        .clickable {
-                            haptics.calendarSelect()
-                            selectedDate = day
-                        }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSel) colors.onAccent else colors.textTertiary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${day.dayOfMonth}",
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                        color = if (isSel) colors.onAccent else colors.textPrimary
-                    )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${day.dayOfMonth}",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            color = if (isSel) colors.onAccent else colors.textPrimary
+                        )
+                    }
                 }
+            }
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
+                    selectedDate = selectedDate.plusWeeks(1)
+                },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next week", tint = colors.textSecondary)
             }
         }
 
-        // Quick navigation pills: Templates | Calendar | Goals
+        // Quick navigation pills: Today (if off today) | Journal | Templates | Calendar | Goals
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (selectedDate != today) {
+                item {
+                    ExecutingPillChip("Today", false, {
+                        haptics.calendarSelect()
+                        selectedDate = today
+                    })
+                }
+            }
+            item { ExecutingPillChip("Journal", false, onOpenJournal) }
             item { ExecutingPillChip("Templates", false, { showTemplatesSheet = true }) }
             item { ExecutingPillChip("Calendar", false, onOpenCalendar) }
             item { ExecutingPillChip("Goals", false, onOpenGoals) }
+        }
+
+        AnimatedVisibility(
+            visible = streakBannerTarget != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut() + slideOutVertically { -it / 2 }
+        ) {
+            streakBannerTarget?.let { (hId, hName) ->
+                val liveStreak = (habitStatsById[hId]?.currentStreak ?: 0).coerceAtLeast(1)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(ExecutingRadii.pill))
+                        .background(colors.accentSoft)
+                        .border(ExecutingBorders.hairline, colors.accentBorder, RoundedCornerShape(ExecutingRadii.pill))
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "$liveStreak day streak · $hName",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
 
         LazyColumn(
@@ -522,6 +599,31 @@ fun TasksScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (isFutureSelected) {
+                item(key = "future_date_banner") {
+                    ExecutingCard(onClick = { showFutureDateSheet = true }, accentBorder = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Upcoming · ${formatFriendlyDateWithDay(selectedDate, today)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = "Schedule a task, timed block, or template for this date.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Text("+ Add", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                        }
+                    }
+                }
+            }
             if (pastIncompleteOnceTasks.isNotEmpty()) {
                 item(key = "rollover_banner") {
                     ExecutingCard(onClick = { showRolloverDialog = true }, accentBorder = true) {
@@ -702,7 +804,12 @@ fun TasksScreen(
                                     .border(ExecutingBorders.standard, if (isDone) colors.success else colors.border, CircleShape)
                                     .alpha(if (isFutureSelected) 0.45f else 1f)
                                     .clickable(enabled = !isFutureSelected) {
-                                        haptics.habitCheck(!isDone)
+                                        val willComplete = !isDone
+                                        haptics.habitCheck(willComplete)
+                                        if (willComplete) {
+                                            streakPulseCounter++
+                                            streakBannerTarget = task.id to task.name
+                                        }
                                         onToggleHabitOnDate(task, selectedIso)
                                     },
                                 contentAlignment = Alignment.Center
@@ -744,6 +851,33 @@ fun TasksScreen(
                                         Icon(Icons.Outlined.Notifications, contentDescription = "Notification", tint = colors.textSecondary, modifier = Modifier.size(13.dp))
                                     }
                                 }
+                            }
+                            val tStreak = habitStatsById[task.id]?.currentStreak ?: 0
+                            if (tStreak > 0) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                        .background(if (isDone) colors.accentSoft else colors.surfaceMuted)
+                                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.LocalFireDepartment,
+                                        contentDescription = null,
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "${tStreak}d",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = if (isDone) colors.accent else colors.textSecondary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(2.dp))
                             }
                             IconButton(onClick = { onToggleTopThree(task) }, modifier = Modifier.size(32.dp)) {
                                 Icon(
@@ -941,7 +1075,12 @@ fun TasksScreen(
                                                     numericDialogDateIso = selectedIso
                                                     numericDialogHabit = habit
                                                 } else {
-                                                    haptics.habitCheck(!done)
+                                                    val willComplete = !done
+                                                    haptics.habitCheck(willComplete)
+                                                    if (willComplete) {
+                                                        streakPulseCounter++
+                                                        streakBannerTarget = habit.id to habit.name
+                                                    }
                                                     onToggleHabitOnDate(habit, selectedIso)
                                                 }
                                             },
@@ -995,6 +1134,33 @@ fun TasksScreen(
                                 }
 
                                 if (!showArchived) {
+                                    val hStreak = stats?.currentStreak ?: 0
+                                    if (hStreak > 0) {
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                                .background(if (state == HabitDayState.COMPLETED) colors.accentSoft else colors.surfaceMuted)
+                                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.LocalFireDepartment,
+                                                contentDescription = null,
+                                                tint = colors.accent,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = "${hStreak}d",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFeatureSettings = "tnum",
+                                                    fontWeight = FontWeight.SemiBold
+                                                ),
+                                                color = if (state == HabitDayState.COMPLETED) colors.accent else colors.textSecondary
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                    }
                                     IconButton(
                                         onClick = {
                                             haptics.buttonPress()
@@ -1127,6 +1293,8 @@ fun TasksScreen(
                                 when (target) {
                                     SwipeToDismissBoxValue.StartToEnd -> {
                                         haptics.habitCheck(true)
+                                        streakPulseCounter++
+                                        streakBannerTarget = habit.id to habit.name
                                         if (habit.type == HabitType.NUMERICAL && state != HabitDayState.COMPLETED) {
                                             onLogHabitValue(habit, selectedIso, habit.targetValue.coerceAtLeast(1.0))
                                         } else {
@@ -1186,394 +1354,7 @@ fun TasksScreen(
                 }
             }
 
-            // 3. History Card: Compact 7-day strip -> expands to real monthly calendar grid
-            if (!showArchived && activeHabits.isNotEmpty()) {
-                item(key = "tasks_history_card") {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    ExecutingCard(elevated = true, customPadding = PaddingValues(16.dp)) {
-                        val periodTitle = remember(historyExpanded, gridAnchorDate) {
-                            if (!historyExpanded) {
-                                val start = gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
-                                val end = start.plusDays(6)
-                                val fmt = DateTimeFormatter.ofPattern("d MMM")
-                                "${start.format(fmt)} – ${end.format(fmt)}"
-                            } else {
-                                YearMonth.from(gridAnchorDate).format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-                            }
-                        }
-
-                        // Summary stats row driven by ExecutionStatsCalculator (never hardcoded)
-                        val ym = remember(gridAnchorDate) { YearMonth.from(gridAnchorDate) }
-                        val monthStart = ym.atDay(1)
-                        val monthEnd = minOf(ym.atEndOfMonth(), today)
-                        val historySummaryStats = remember(activeHabits, allLogs, ym, today) {
-                            val overallStats = ExecutionStatsCalculator.computeStats(
-                                habits = activeHabits,
-                                logs = allLogs,
-                                startDate = monthStart,
-                                endDate = if (monthStart.isAfter(today)) monthStart else monthEnd,
-                                today = today
-                            )
-                            val curStreak = overallStats.habitStats.values.maxOfOrNull { it.currentStreak } ?: 0
-                            val bestStreak = overallStats.habitStats.values.maxOfOrNull { it.longestStreak } ?: 0
-                            val consistency = if (monthStart.isAfter(today)) null else overallStats.completionSummary.ratePercent
-                            Triple(curStreak, bestStreak, consistency)
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("History", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                                Text(periodTitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (gridAnchorDate != today) {
-                                    TextButton(
-                                        onClick = {
-                                            haptics.buttonPress()
-                                            gridAnchorDate = today
-                                            inspectedMonthDay = null
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("Today", color = colors.accent, style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        haptics.buttonPress()
-                                        inspectedMonthDay = null
-                                        gridAnchorDate = if (!historyExpanded) gridAnchorDate.minusWeeks(1) else gridAnchorDate.minusMonths(1)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous", tint = colors.textPrimary)
-                                }
-                                IconButton(
-                                    onClick = {
-                                        haptics.buttonPress()
-                                        inspectedMonthDay = null
-                                        gridAnchorDate = if (!historyExpanded) gridAnchorDate.plusWeeks(1) else gridAnchorDate.plusMonths(1)
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next", tint = colors.textPrimary)
-                                }
-                                IconButton(
-                                    onClick = { showLegendDialog = true },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Info, contentDescription = "Legend", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        haptics.segmentSwitch()
-                                        historyExpanded = !historyExpanded
-                                        inspectedMonthDay = null
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (historyExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = if (historyExpanded) "Collapse to 7 days" else "Expand to month calendar",
-                                        tint = colors.accent
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Summary Row: Current Streak, Best Streak, Consistency %
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.sm))
-                                .background(colors.surfaceRecessed)
-                                .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.sm))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            HistoryStatItem("CURRENT", "${historySummaryStats.first}d", colors.accent)
-                            HistoryStatItem("BEST", "${historySummaryStats.second}d", colors.textPrimary)
-                            HistoryStatItem(
-                                label = "CONSISTENCY",
-                                value = historySummaryStats.third?.let { "$it%" } ?: "—",
-                                valueColor = colors.success
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        if (!historyExpanded) {
-                            val weekStart = remember(gridAnchorDate) {
-                                gridAnchorDate.minusDays((gridAnchorDate.dayOfWeek.value - 1).toLong())
-                            }
-                            val days = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                days.forEach { d ->
-                                    val isToday = d == today
-                                    val isFuture = d.isAfter(today)
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isToday) colors.accentSoft else colors.surfaceRecessed)
-                                            .alpha(if (isFuture) 0.5f else 1f)
-                                            .padding(vertical = 4.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(
-                                            text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isToday) colors.accent else colors.textTertiary
-                                        )
-                                        Text(
-                                            text = "${d.dayOfMonth}",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFeatureSettings = "tnum",
-                                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isToday) colors.accent else colors.textPrimary
-                                        )
-                                    }
-                                }
-                            }
-
-                            ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                activeHabits.forEach { task ->
-                                    val logsMap = remember(logsByHabit[task.id]) {
-                                        logsByHabit[task.id].orEmpty().associateBy { it.dateIso }
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
-                                            text = task.name,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                            color = colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.clickable { onOpenHabitDetail(task.id) }
-                                        )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            days.forEach { d ->
-                                                val dIso = d.toString()
-                                                val isFuture = d.isAfter(today)
-                                                val st = HabitScheduleEngine.resolveDayState(task, d, logsMap[dIso], today)
-                                                val bg = when {
-                                                    isFuture -> colors.background
-                                                    st == HabitDayState.COMPLETED -> colors.success
-                                                    st == HabitDayState.PARTIALLY_COMPLETED -> colors.accentSoft
-                                                    st == HabitDayState.MISSED -> colors.dangerSoft
-                                                    st == HabitDayState.INTENTIONALLY_SKIPPED -> colors.surfaceMuted
-                                                    st == HabitDayState.PENDING -> colors.surfaceRecessed
-                                                    else -> colors.background
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .height(34.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(bg)
-                                                        .border(
-                                                            width = if (d == today) ExecutingBorders.standard else ExecutingBorders.hairline,
-                                                            color = if (d == today) colors.accentBorder else colors.borderSubtle,
-                                                            shape = RoundedCornerShape(8.dp)
-                                                        )
-                                                        .alpha(if (isFuture) 0.45f else 1f)
-                                                        .clickable(enabled = !isFuture && st != HabitDayState.NOT_SCHEDULED) {
-                                                            if (task.type == HabitType.NUMERICAL && st != HabitDayState.COMPLETED) {
-                                                                haptics.buttonPress()
-                                                                numericDialogDateIso = dIso
-                                                                numericDialogHabit = task
-                                                            } else {
-                                                                haptics.habitCheck(st != HabitDayState.COMPLETED)
-                                                                onToggleHabitOnDate(task, dIso)
-                                                            }
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    if (isFuture) {
-                                                        Icon(Icons.Outlined.Lock, contentDescription = "Locked", tint = colors.textTertiary, modifier = Modifier.size(12.dp))
-                                                    } else {
-                                                        when (st) {
-                                                            HabitDayState.COMPLETED -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(15.dp))
-                                                            HabitDayState.PARTIALLY_COMPLETED -> Text("◐", style = MaterialTheme.typography.labelMedium, color = colors.accent)
-                                                            HabitDayState.MISSED -> Text("×", style = MaterialTheme.typography.labelMedium, color = colors.danger)
-                                                            HabitDayState.INTENTIONALLY_SKIPPED -> Text("–", style = MaterialTheme.typography.labelMedium, color = colors.skipped)
-                                                            HabitDayState.PENDING -> Text("○", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                                            HabitDayState.NOT_SCHEDULED -> Text("·", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary.copy(alpha = 0.4f))
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            // Expanded real Mon–Sun calendar grid with check / dash / locked future
-                            val firstDay = ym.atDay(1)
-                            val leadingBlanks = (firstDay.dayOfWeek.value - 1).coerceAtLeast(0)
-                            val daysInMonth = ym.lengthOfMonth()
-                            val totalCells = ((leadingBlanks + daysInMonth + 6) / 7) * 7
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                listOf("M", "T", "W", "T", "F", "S", "S").forEach { lbl ->
-                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                        Text(lbl, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                for (row in 0 until (totalCells / 7)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        for (col in 0 until 7) {
-                                            val cellIdx = row * 7 + col
-                                            val dayNum = cellIdx - leadingBlanks + 1
-                                            if (dayNum in 1..daysInMonth) {
-                                                val date = ym.atDay(dayNum)
-                                                val isFuture = date.isAfter(today)
-                                                val isToday = date == today
-                                                val summary = remember(activeHabits, allLogs, date, today, isFuture) {
-                                                    if (isFuture) null
-                                                    else AnalyticsCalculator.completionSummaryForRange(activeHabits, allLogs, date, date, today)
-                                                }
-                                                val rate = summary?.ratePercent
-                                                val allCompleted = summary != null && summary.scheduledCount > 0 && summary.completedCount == summary.scheduledCount
-                                                val allSkipped = summary != null && summary.scheduledCount == 0 && summary.skippedCount > 0
-                                                val cellBg = when {
-                                                    isFuture -> colors.background
-                                                    allCompleted -> colors.success
-                                                    allSkipped -> colors.surfaceMuted
-                                                    summary == null || summary.scheduledCount == 0 -> colors.surfaceRecessed
-                                                    rate == 0 -> colors.dangerSoft
-                                                    rate != null && rate < 50 -> colors.accentSoft
-                                                    else -> colors.success.copy(alpha = 0.55f)
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .aspectRatio(1f)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(cellBg)
-                                                        .border(
-                                                            width = if (isToday || inspectedMonthDay == date) ExecutingBorders.standard else ExecutingBorders.hairline,
-                                                            color = when {
-                                                                inspectedMonthDay == date -> colors.textPrimary
-                                                                isToday -> colors.accent
-                                                                else -> colors.borderSubtle
-                                                            },
-                                                            shape = RoundedCornerShape(8.dp)
-                                                        )
-                                                        .alpha(if (isFuture) 0.4f else 1f)
-                                                        .clickable(enabled = !isFuture) {
-                                                            haptics.calendarSelect()
-                                                            inspectedMonthDay = if (inspectedMonthDay == date) null else date
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                        Text(
-                                                            text = "$dayNum",
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontFeatureSettings = "tnum",
-                                                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
-                                                            ),
-                                                            color = if (!isFuture && (allCompleted || (rate != null && rate >= 60))) colors.onAccent else colors.textPrimary
-                                                        )
-                                                        when {
-                                                            isFuture -> Icon(
-                                                                Icons.Outlined.Lock,
-                                                                contentDescription = "Locked",
-                                                                tint = colors.textTertiary,
-                                                                modifier = Modifier.size(10.dp)
-                                                            )
-                                                            allCompleted -> Icon(
-                                                                Icons.Outlined.Check,
-                                                                contentDescription = "Completed",
-                                                                tint = colors.onAccent,
-                                                                modifier = Modifier.size(11.dp)
-                                                            )
-                                                            allSkipped -> Text(
-                                                                text = "–",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = colors.skipped
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            } else {
-                                                Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            inspectedMonthDay?.let { selDate ->
-                                val daySum = remember(activeHabits, allLogs, selDate, today) {
-                                    AnalyticsCalculator.completionSummaryForRange(activeHabits, allLogs, selDate, selDate, today)
-                                }
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(colors.surfaceRecessed)
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${formatFriendlyDateWithDay(selDate, today)} · ${
-                                            when {
-                                                daySum.scheduledCount == 0 && daySum.skippedCount > 0 -> "Skipped (${daySum.skippedCount})"
-                                                daySum.scheduledCount == 0 -> "No tasks"
-                                                else -> "${daySum.completedCount}/${daySum.scheduledCount} (${daySum.ratePercent ?: 0}%)"
-                                            }
-                                        }",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.textPrimary
-                                    )
-                                    Text(
-                                        text = "Open week →",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.accent,
-                                        modifier = Modifier.clickable {
-                                            gridAnchorDate = selDate
-                                            historyExpanded = false
-                                            inspectedMonthDay = null
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 4. Journal quick access card
+            // 3. Journal quick access card
             item(key = "journal_card") {
                 ExecutingCard(onClick = onOpenJournal, elevated = true) {
                     Row(
@@ -1606,30 +1387,6 @@ fun TasksScreen(
                 }
             }
         }
-    }
-
-    if (showLegendDialog) {
-        AlertDialog(
-            onDismissRequest = { showLegendDialog = false },
-            shape = RoundedCornerShape(ExecutingRadii.lg),
-            containerColor = colors.surfaceElevated,
-            title = { Text("History Legend", color = colors.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LegendItemRow(bgColor = colors.success, symbol = "✓", textColor = colors.onAccent, label = "Done")
-                    LegendItemRow(bgColor = colors.accentSoft, symbol = "◐", textColor = colors.accent, label = "Partial")
-                    LegendItemRow(bgColor = colors.surfaceMuted, symbol = "–", textColor = colors.skipped, label = "Skipped")
-                    LegendItemRow(bgColor = colors.dangerSoft, symbol = "×", textColor = colors.danger, label = "Missed")
-                    LegendItemRow(bgColor = colors.surfaceRecessed, symbol = "○", textColor = colors.textTertiary, label = "Pending")
-                    LegendItemRow(bgColor = colors.background, symbol = "", textColor = colors.textTertiary, label = "Future (locked)", isLocked = true)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLegendDialog = false }) {
-                    Text("Close", color = colors.accent)
-                }
-            }
-        )
     }
 
     if (showTaskSheet) {
@@ -1748,29 +1505,137 @@ fun TasksScreen(
             onRestoreDefaultTemplates = onRestoreDefaultTemplates
         )
     }
+
+    if (showFutureDateSheet) {
+        FutureDateActionsSheet(
+            date = selectedDate,
+            today = today,
+            scheduledCount = dayTasks.size,
+            onDismiss = { showFutureDateSheet = false },
+            onAddTask = {
+                showFutureDateSheet = false
+                openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null)
+            },
+            onAddTimedTask = {
+                showFutureDateSheet = false
+                openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = 9 * 60)
+            },
+            onApplyTemplate = {
+                showFutureDateSheet = false
+                showTemplatesSheet = true
+            },
+            onOpenJournal = {
+                showFutureDateSheet = false
+                onOpenJournal()
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryStatItem(
-    label: String,
-    value: String,
-    valueColor: Color
+private fun FutureDateActionsSheet(
+    date: LocalDate,
+    today: LocalDate,
+    scheduledCount: Int,
+    onDismiss: () -> Unit,
+    onAddTask: () -> Unit,
+    onAddTimedTask: () -> Unit,
+    onApplyTemplate: () -> Unit,
+    onOpenJournal: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFeatureSettings = "tnum",
-                fontWeight = FontWeight.Bold
-            ),
-            color = valueColor
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.textTertiary
-        )
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = formatFriendlyDateWithDay(date, today),
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.textPrimary
+            )
+            Text(
+                text = if (scheduledCount == 0) "Nothing planned for this upcoming date yet."
+                else "$scheduledCount task${if (scheduledCount == 1) "" else "s"} scheduled for this date.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+
+            ExecutingCard(onClick = onAddTask, accentBorder = true) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text("Schedule a task for ${formatFriendlyDate(date, today)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            ExecutingCard(onClick = onAddTimedTask) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Add Timed Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text("Add a task with a start time & reminder", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            ExecutingCard(onClick = onApplyTemplate) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Apply Day Template", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text("Load a blueprint onto ${formatFriendlyDate(date, today)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            ExecutingCard(onClick = onOpenJournal) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Outlined.EditNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Open Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text("Write notes or plan ahead", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text("View Scheduled Tasks", color = colors.textSecondary)
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
     }
 }
 
@@ -1794,37 +1659,6 @@ private fun StatusSegmentChip(
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) colors.onAccent else colors.textSecondary
         )
-    }
-}
-
-@Composable
-private fun LegendItemRow(
-    bgColor: Color,
-    symbol: String,
-    textColor: Color,
-    label: String,
-    isLocked: Boolean = false
-) {
-    val colors = ExecutingTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(bgColor)
-                .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(7.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isLocked) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = textColor, modifier = Modifier.size(13.dp))
-            } else {
-                Text(symbol, style = MaterialTheme.typography.labelMedium, color = textColor)
-            }
-        }
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
     }
 }
 

@@ -760,6 +760,7 @@ fun ExecutingAppShell(
                                             trackers = liveTrackers,
                                             trackerLogs = liveTrackerLogs,
                                             focusSessions = liveFocusSessions,
+                                            goals = liveGoals,
                                             scoreWeights = liveSettings.scoreWeights,
                                             appLockEnabled = liveSettings.appLockEnabled,
                                             onBack = { navController.popBackStack() },
@@ -767,6 +768,8 @@ fun ExecutingAppShell(
                                             onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
                                             onSetHabitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
                                             onToggleTask = { viewModel.toggleTask(it) },
+                                            onSaveTask = { viewModel.saveHabit(it) },
+                                            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                             onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
                                             onDeleteTrackerLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
                                             onOpenJournal = { navController.navigate(Routes.JOURNAL) }

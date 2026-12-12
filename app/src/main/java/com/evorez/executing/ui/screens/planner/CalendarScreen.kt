@@ -24,17 +24,22 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +63,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.db.FocusSessionEntity
+import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.db.JournalEntryEntity
@@ -77,8 +83,11 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
-import com.evorez.executing.ui.screens.habits.NumericHabitLogDialog
+import com.evorez.executing.ui.components.formatFriendlyDate
+import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingSpacing
@@ -405,6 +414,7 @@ private fun prepareCalendarData(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     habits: List<HabitEntity>,
@@ -415,6 +425,7 @@ fun CalendarScreen(
     trackers: List<PersonalTrackerEntity>,
     trackerLogs: List<TrackerLogEntity>,
     focusSessions: List<FocusSessionEntity>,
+    goals: List<GoalWithMilestones> = emptyList(),
     scoreWeights: ExecutionScoreWeights,
     appLockEnabled: Boolean,
     onBack: () -> Unit,
@@ -422,6 +433,8 @@ fun CalendarScreen(
     onLogHabitValue: (HabitEntity, String, Double) -> Unit,
     onSetHabitState: (HabitEntity, String, HabitDayState) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
+    onSaveTask: (HabitEntity) -> Unit = {},
+    onEnsureRemindersEnabled: () -> Unit = {},
     onLogTrackerValue: (Long, String, Double) -> Unit,
     onDeleteTrackerLog: (Long, String) -> Unit,
     onOpenJournal: () -> Unit
@@ -434,6 +447,9 @@ fun CalendarScreen(
 
     var numericHabitEdit by remember { mutableStateOf<HabitEntity?>(null) }
     var trackerEdit by remember { mutableStateOf<PersonalTrackerEntity?>(null) }
+    var showFutureActionsSheet by remember { mutableStateOf(false) }
+    var showTaskEditor by remember { mutableStateOf(false) }
+    var taskEditorDefaultStartMin by remember { mutableStateOf<Int?>(null) }
 
     var preparedData by remember { mutableStateOf<CalendarPreparedData?>(null) }
 
@@ -590,6 +606,9 @@ fun CalendarScreen(
                                                 .clickable {
                                                     haptics.calendarSelect()
                                                     selectedDate = date
+                                                    if (date.isAfter(today)) {
+                                                        showFutureActionsSheet = true
+                                                    }
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -758,10 +777,27 @@ fun CalendarScreen(
                                 color = colors.textSecondary
                             )
                             Text(
-                                text = "Plan $selPlanCount",
+                                text = "Scheduled $selPlanCount",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.accent
                             )
+                        }
+                        if (isFutureDate) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showFutureActionsSheet = true }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Add task or schedule for this date",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.accent
+                                )
+                                Text("+ Add →", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                            }
                         }
                     }
                 }
@@ -1187,6 +1223,117 @@ fun CalendarScreen(
             },
             dismissButton = {
                 TextButton(onClick = { trackerEdit = null }) { Text("Cancel", color = colors.textSecondary) }
+            }
+        )
+    }
+
+    if (showFutureActionsSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showFutureActionsSheet = false },
+            containerColor = colors.surfaceElevated,
+            shape = RoundedCornerShape(topStart = ExecutingRadii.lg, topEnd = ExecutingRadii.lg)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = formatFriendlyDateWithDay(selectedDate, today),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "Plan ahead for ${formatFriendlyDate(selectedDate, today)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                ExecutingCard(
+                    onClick = {
+                        showFutureActionsSheet = false
+                        taskEditorDefaultStartMin = null
+                        showTaskEditor = true
+                    },
+                    accentBorder = true
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text("Create a task for ${formatFriendlyDate(selectedDate, today)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                ExecutingCard(
+                    onClick = {
+                        showFutureActionsSheet = false
+                        taskEditorDefaultStartMin = 9 * 60
+                        showTaskEditor = true
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Add Timed Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text("Schedule with a start time & reminder", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                ExecutingCard(
+                    onClick = {
+                        showFutureActionsSheet = false
+                        onOpenJournal()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.EditNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Open Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text("Capture notes or intentions", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                TextButton(
+                    onClick = { showFutureActionsSheet = false },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("View Day Summary", color = colors.textSecondary)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
+    }
+
+    if (showTaskEditor) {
+        TaskEditorSheet(
+            initial = null,
+            goals = goals,
+            defaultDateIso = selectedDate.toString(),
+            defaultScheduleType = ScheduleType.ONCE,
+            defaultStartMinutes = taskEditorDefaultStartMin,
+            defaultTopThree = false,
+            onDismiss = { showTaskEditor = false },
+            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+            onSave = { saved ->
+                haptics.saveSuccess()
+                onSaveTask(saved)
+                showTaskEditor = false
             }
         )
     }

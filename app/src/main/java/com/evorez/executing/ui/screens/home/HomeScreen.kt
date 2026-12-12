@@ -5,8 +5,13 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -104,6 +109,7 @@ import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -177,14 +183,21 @@ fun HomeScreen(
         todayUnifiedStats.habitStats.values.maxOfOrNull { it.currentStreak } ?: 0
     }
 
-    // Streak pop animation whenever a task is ticked or streak rises
+    // Streak pop animation + live streak feedback whenever any task is ticked
     var tickPulseCounter by remember { mutableIntStateOf(0) }
+    var streakBannerTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val streakScale = remember { Animatable(1f) }
     LaunchedEffect(tickPulseCounter, topCurrentStreak) {
         if (tickPulseCounter > 0) {
             streakScale.snapTo(1f)
             streakScale.animateTo(1.26f, tween(durationMillis = if (reducedMotion) 1 else 130))
             streakScale.animateTo(1f, ExecutingMotion.iosSpring(reducedMotion))
+        }
+    }
+    LaunchedEffect(streakBannerTarget, tickPulseCounter) {
+        if (streakBannerTarget != null) {
+            delay(2500L)
+            streakBannerTarget = null
         }
     }
 
@@ -331,6 +344,41 @@ fun HomeScreen(
                         contentDescription = "Settings",
                         tint = colors.textPrimary,
                         modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = streakBannerTarget != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut() + slideOutVertically { -it / 2 }
+        ) {
+            streakBannerTarget?.let { (hId, hName) ->
+                val liveStreak = (todayUnifiedStats.habitStats[hId]?.currentStreak ?: 0).coerceAtLeast(1)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(ExecutingRadii.pill))
+                        .background(colors.accentSoft)
+                        .border(ExecutingBorders.hairline, colors.accentBorder, RoundedCornerShape(ExecutingRadii.pill))
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "$liveStreak day streak · $hName",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -584,6 +632,7 @@ fun HomeScreen(
                                 val state = HabitScheduleEngine.resolveDayState(habit, today, log, today)
                                 val done = state == HabitDayState.COMPLETED
                                 val partial = state == HabitDayState.PARTIALLY_COMPLETED
+                                val taskStreak = todayUnifiedStats.habitStats[habit.id]?.currentStreak ?: 0
 
                                 Row(
                                     modifier = Modifier
@@ -641,6 +690,33 @@ fun HomeScreen(
                                         }
                                     }
 
+                                    if (taskStreak > 0) {
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                                .background(if (done) colors.accentSoft else colors.surfaceMuted)
+                                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.LocalFireDepartment,
+                                                contentDescription = null,
+                                                tint = colors.accent,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = "${taskStreak}d",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFeatureSettings = "tnum",
+                                                    fontWeight = FontWeight.SemiBold
+                                                ),
+                                                color = if (done) colors.accent else colors.textSecondary
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                    }
+
                                     IconButton(
                                         onClick = {
                                             haptics.buttonPress()
@@ -665,6 +741,9 @@ fun HomeScreen(
                                                 .clickable {
                                                     val step = if (habit.type == HabitType.DURATION) 15.0 else 1.0
                                                     tickPulseCounter++
+                                                    if (((log?.recordedValue ?: 0.0) + step) >= habit.targetValue) {
+                                                        streakBannerTarget = habit.id to habit.name
+                                                    }
                                                     onLogHabitDelta(habit, step)
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 7.dp)
@@ -701,7 +780,10 @@ fun HomeScreen(
                                                 } else {
                                                     val willComplete = !done
                                                     haptics.habitCheck(willComplete)
-                                                    if (willComplete) tickPulseCounter++
+                                                    if (willComplete) {
+                                                        tickPulseCounter++
+                                                        streakBannerTarget = habit.id to habit.name
+                                                    }
                                                     onToggleHabit(habit)
                                                 }
                                             }
