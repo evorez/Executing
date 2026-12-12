@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.preferences.AppSettings
@@ -86,25 +87,16 @@ fun SettingsScreen(
                 top = 12.dp,
                 bottom = ExecutingSpacing.navClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(key = "profile_snapshot") {
-                ExecutingCard(elevated = true, customPadding = PaddingValues(18.dp)) {
+                ExecutingCard(elevated = true, customPadding = PaddingValues(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "ACTIVE THEME",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.8.sp
-                                ),
-                                color = colors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
                                 style = MaterialTheme.typography.titleMedium,
@@ -119,7 +111,7 @@ fun SettingsScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .background(colors.accent)
                                 .border(ExecutingBorders.standard, colors.textPrimary.copy(alpha = 0.25f), CircleShape)
@@ -131,21 +123,21 @@ fun SettingsScreen(
             item(key = "appearance_and_interface") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsSectionHeader("APPEARANCE & INTERFACE")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                         SettingsNavRow(
                             icon = Icons.Outlined.Palette,
-                            title = "Appearance Studio",
-                            subtitle = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
+                            title = "Appearance",
+                            value = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenAppearance()
                             }
                         )
-                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        ExecutingHairlineDivider(indentStart = 34.dp)
                         SettingsNavRow(
                             icon = Icons.Outlined.FontDownload,
-                            title = "Font Studio",
-                            subtitle = settings.fontChoice.label,
+                            title = "Fonts",
+                            value = settings.fontChoice.label,
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenFontStudio()
@@ -153,27 +145,24 @@ fun SettingsScreen(
                         )
                         ExecutingHairlineDivider()
                         SettingsSwitchRow(
-                            title = "Show Tab Labels",
-                            checked = settings.showNavLabels,
-                            subtitle = "Display text labels inside the bottom navigation bar"
+                            title = "Tab Labels",
+                            checked = settings.showNavLabels
                         ) { v ->
                             haptics.buttonPress()
                             onUpdateSettings { it.copy(showNavLabels = v) }
                         }
                         ExecutingHairlineDivider()
                         SettingsSwitchRow(
-                            title = "Auto-hide Navigation on Scroll",
-                            checked = settings.autoHideNavOnScroll,
-                            subtitle = "Hide bar when scrolling down; reveal on scroll up"
+                            title = "Auto-hide Bar on Scroll",
+                            checked = settings.autoHideNavOnScroll
                         ) { v ->
                             haptics.buttonPress()
                             onUpdateSettings { it.copy(autoHideNavOnScroll = v) }
                         }
                         ExecutingHairlineDivider()
                         SettingsSwitchRow(
-                            title = "Show Home Greetings",
-                            checked = settings.showGreetings,
-                            subtitle = "Display daily greeting and date header on Home"
+                            title = "Home Greetings",
+                            checked = settings.showGreetings
                         ) { v ->
                             haptics.buttonPress()
                             onUpdateSettings { it.copy(showGreetings = v) }
@@ -188,17 +177,16 @@ fun SettingsScreen(
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsSectionHeader("EXECUTION & FOCUS")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
                         SettingsSwitchRow(
                             title = "Discipline Mode",
-                            checked = settings.disciplineModeEnabled,
-                            subtitle = "Emphasize overdue and daily execution accountability"
+                            checked = settings.disciplineModeEnabled
                         ) { v ->
                             haptics.buttonPress()
                             onUpdateSettings { it.copy(disciplineModeEnabled = v) }
                         }
-                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
-                        SliderRowHeader("Pomodoro Focus Block", "${pomoDraft.roundToInt()} min")
+                        ExecutingHairlineDivider()
+                        SliderRowHeader("Focus Block", "${pomoDraft.roundToInt()} min")
                         Slider(
                             value = pomoDraft,
                             onValueChange = { v ->
@@ -215,9 +203,8 @@ fun SettingsScreen(
                         )
                         ExecutingHairlineDivider()
                         SettingsSwitchRow(
-                            title = "Focus Completion Sound",
-                            checked = settings.focusSoundEnabled,
-                            subtitle = "Play an audio chime when a focus session finishes"
+                            title = "Completion Chime",
+                            checked = settings.focusSoundEnabled
                         ) { v ->
                             haptics.buttonPress()
                             onUpdateSettings { it.copy(focusSoundEnabled = v) }
@@ -225,8 +212,8 @@ fun SettingsScreen(
                         ExecutingHairlineDivider()
                         SettingsNavRow(
                             icon = Icons.Outlined.ViewModule,
-                            title = "Starter & Custom Templates",
-                            subtitle = "Manage task & planner blueprints",
+                            title = "Templates",
+                            value = "Manage",
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenTemplates()
@@ -239,11 +226,10 @@ fun SettingsScreen(
             item(key = "feedback_group") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsSectionHeader("FEEDBACK")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                         SettingsSwitchRow(
-                            title = "Haptic Feedback",
-                            checked = settings.hapticsEnabled,
-                            subtitle = "Tactile response on completions, switches, and navigation"
+                            title = "Haptics",
+                            checked = settings.hapticsEnabled
                         ) { enabled ->
                             onUpdateSettings {
                                 it.copy(
@@ -263,41 +249,41 @@ fun SettingsScreen(
             item(key = "system_and_data") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsSectionHeader("SYSTEM & DATA")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                         SettingsNavRow(
                             icon = Icons.Outlined.Notifications,
-                            title = "Notifications & Reminders",
-                            subtitle = if (settings.notificationsEnabled) "Active" else "Off",
+                            title = "Notifications",
+                            value = if (settings.notificationsEnabled) "On" else "Off",
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenNotifications()
                             }
                         )
-                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        ExecutingHairlineDivider(indentStart = 34.dp)
                         SettingsNavRow(
                             icon = Icons.Outlined.Lock,
                             title = "Privacy & Security",
-                            subtitle = if (settings.appLockEnabled) "App Lock enabled" else "Offline-only · Zero telemetry",
+                            value = if (settings.appLockEnabled) "Locked" else "Local",
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenPrivacySecurity()
                             }
                         )
-                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        ExecutingHairlineDivider(indentStart = 34.dp)
                         SettingsNavRow(
                             icon = Icons.Outlined.Backup,
-                            title = "Backup, Restore & Export",
-                            subtitle = "Verified JSON & CSV export",
+                            title = "Backup & Export",
+                            value = "JSON · CSV",
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenBackupRestore()
                             }
                         )
-                        ExecutingHairlineDivider(indentStart = 36.dp)
+                        ExecutingHairlineDivider(indentStart = 34.dp)
                         SettingsNavRow(
                             icon = Icons.Outlined.Info,
                             title = "About",
-                            subtitle = "EVOREZ",
+                            value = "EVOREZ",
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenAbout()
@@ -320,7 +306,7 @@ private fun SettingsSectionHeader(title: String) {
             letterSpacing = 0.85.sp
         ),
         color = colors.textSecondary,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
     )
 }
 
@@ -330,11 +316,11 @@ private fun SliderRowHeader(title: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+        Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
         Text(
             text = value,
             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
@@ -347,7 +333,7 @@ private fun SliderRowHeader(title: String, value: String) {
 private fun SettingsNavRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    value: String? = null,
     onClick: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
@@ -355,17 +341,31 @@ private fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (!value.isNullOrBlank()) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(4.dp))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -381,14 +381,20 @@ internal fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 12.dp),
+            .padding(vertical = if (subtitle.isNullOrBlank()) 8.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = colors.textPrimary,
+                maxLines = if (subtitle.isNullOrBlank()) 1 else 2,
+                overflow = TextOverflow.Ellipsis
+            )
             if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
             }
         }

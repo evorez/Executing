@@ -85,6 +85,7 @@ import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.domain.model.FontChoice
+import com.evorez.executing.domain.model.JournalFontStyle
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.ui.ExecutingViewModel
 import com.evorez.executing.ui.components.LocalExecutingSafeInsets
@@ -612,6 +613,7 @@ fun ExecutingAppShell(
                                             allLogs = liveAllLogs,
                                             goals = liveGoals,
                                             customTemplates = liveCustomTemplates,
+                                            deletedBuiltInTemplateIds = liveSettings.deletedBuiltInTemplateIds,
                                             onSaveTask = { viewModel.saveHabit(it) },
                                             onToggleTask = { h, d -> viewModel.toggleHabit(h, d) },
                                             onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
@@ -622,6 +624,16 @@ fun ExecutingAppShell(
                                             },
                                             onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
                                             onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
+                                            onDeleteBuiltInTemplate = { id ->
+                                                viewModel.updateSettings { s ->
+                                                    s.copy(deletedBuiltInTemplateIds = s.deletedBuiltInTemplateIds + id)
+                                                }
+                                            },
+                                            onRestoreDefaultTemplates = {
+                                                viewModel.updateSettings { s ->
+                                                    s.copy(deletedBuiltInTemplateIds = emptySet())
+                                                }
+                                            },
                                             onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                             onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
                                             onOpenGoals = { navController.navigate(Routes.GOALS) },
@@ -779,7 +791,10 @@ fun ExecutingAppShell(
                                             onBack = { navController.popBackStack() },
                                             onSaveEntryImmediate = { viewModel.saveJournalEntryImmediate(it) },
                                             onDeleteEntry = { viewModel.deleteJournalEntry(it) },
-                                            onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) }
+                                            onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
+                                            onUpdateJournalFont = { font ->
+                                                viewModel.updateSettings { s -> s.copy(journalFont = font) }
+                                            }
                                         )
                                     }
                                 }
@@ -819,10 +834,21 @@ fun ExecutingAppShell(
                                         TemplatesScreen(
                                             activeHabits = liveActiveHabits,
                                             customTemplates = liveCustomTemplates,
+                                            deletedBuiltInIds = liveSettings.deletedBuiltInTemplateIds,
                                             onBack = { navController.popBackStack() },
                                             onImportTemplate = { tpl, h, b, r -> viewModel.importTemplate(tpl, h, b, r) },
                                             onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
-                                            onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) }
+                                            onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
+                                            onDeleteBuiltInTemplate = { id ->
+                                                viewModel.updateSettings { s ->
+                                                    s.copy(deletedBuiltInTemplateIds = s.deletedBuiltInTemplateIds + id)
+                                                }
+                                            },
+                                            onRestoreDefaultTemplates = {
+                                                viewModel.updateSettings { s ->
+                                                    s.copy(deletedBuiltInTemplateIds = emptySet())
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -896,7 +922,8 @@ fun ExecutingAppShell(
                                                         fontScaleMultiplier = 1.0f,
                                                         headingFontChoice = FontChoice.DEFAULT,
                                                         headingOnlyCustomFont = false,
-                                                        notebookJournalTypography = true
+                                                        notebookJournalTypography = true,
+                                                        journalFont = JournalFontStyle.DEFAULT
                                                     )
                                                 }
                                             }

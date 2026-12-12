@@ -124,6 +124,14 @@ enum class FontChoice(val label: String, val tagline: String) {
 }
 
 @Serializable
+enum class JournalFontStyle(val label: String) {
+    DEFAULT("Default"),
+    SERIF("Serif"),
+    MONO("Mono"),
+    HANDWRITING("Handwriting")
+}
+
+@Serializable
 enum class HapticIntensity(val label: String) {
     OFF("Off"),
     SUBTLE("Subtle"),

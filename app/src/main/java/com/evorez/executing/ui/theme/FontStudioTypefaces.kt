@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.R
 import com.evorez.executing.domain.model.FontChoice
+import com.evorez.executing.domain.model.JournalFontStyle
 
 @OptIn(ExperimentalTextApi::class)
 object ExecutingFonts {
@@ -103,6 +104,13 @@ object ExecutingFonts {
         FontChoice.EDITORIAL -> SourceSerif4Family
         FontChoice.TERMINAL -> IbmPlexMonoFamily
         FontChoice.NEO -> ManropeFamily
+    }
+
+    fun resolveJournal(style: JournalFontStyle, appFontChoice: FontChoice): FontFamily = when (style) {
+        JournalFontStyle.DEFAULT -> resolve(appFontChoice)
+        JournalFontStyle.SERIF -> SourceSerif4Family
+        JournalFontStyle.MONO -> IbmPlexMonoFamily
+        JournalFontStyle.HANDWRITING -> PatrickHandFamily
     }
 }
 

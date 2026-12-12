@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.db.JournalEntryEntity
+import com.evorez.executing.domain.model.JournalFontStyle
 import com.evorez.executing.domain.model.JournalStyle
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingEmptyState
@@ -61,10 +62,14 @@ fun JournalScreen(
     onBack: () -> Unit,
     onSaveEntryImmediate: suspend (JournalEntryEntity) -> Long,
     onDeleteEntry: (Long) -> Unit,
-    onOpenDebrief: () -> Unit
+    onOpenDebrief: () -> Unit,
+    onUpdateJournalFont: (JournalFontStyle) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
+    val journalFontFamily = remember(settings.journalFont, settings.fontChoice) {
+        ExecutingFonts.resolveJournal(settings.journalFont, settings.fontChoice)
+    }
 
     var editingEntry by remember { mutableStateOf<JournalEntryEntity?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -72,7 +77,8 @@ fun JournalScreen(
     if (editingEntry != null) {
         JournalEditorView(
             initial = editingEntry!!,
-            useNotebookFont = settings.notebookJournalTypography,
+            journalFont = settings.journalFont,
+            onSelectJournalFont = onUpdateJournalFont,
             onSaveImmediate = onSaveEntryImmediate,
             onClose = { editingEntry = null }
         )
@@ -125,6 +131,24 @@ fun JournalScreen(
                 .padding(horizontal = 16.dp, vertical = 6.dp)
         )
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Font", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            JournalFontStyle.entries.forEach { fontStyle ->
+                ExecutingPillChip(
+                    label = fontStyle.label,
+                    selected = settings.journalFont == fontStyle,
+                    onClick = { onUpdateJournalFont(fontStyle) }
+                )
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
@@ -165,16 +189,16 @@ fun JournalScreen(
                         }
                         if (entry.title.isNotBlank()) {
                             Spacer(modifier = Modifier.height(2.dp))
-                            Text(entry.title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                            Text(
+                                text = entry.title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = journalFontFamily),
+                                color = colors.textPrimary
+                            )
                             Spacer(modifier = Modifier.height(6.dp))
                         }
                         Text(
                             text = entry.content,
-                            style = if (settings.notebookJournalTypography) {
-                                MaterialTheme.typography.bodyLarge.copy(fontFamily = ExecutingFonts.PatrickHandFamily)
-                            } else {
-                                MaterialTheme.typography.bodyMedium
-                            },
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = journalFontFamily),
                             color = colors.textSecondary,
                             maxLines = 4,
                             overflow = TextOverflow.Ellipsis
@@ -197,11 +221,13 @@ fun JournalScreen(
 @Composable
 private fun JournalEditorView(
     initial: JournalEntryEntity,
-    useNotebookFont: Boolean,
+    journalFont: JournalFontStyle,
+    onSelectJournalFont: (JournalFontStyle) -> Unit,
     onSaveImmediate: suspend (JournalEntryEntity) -> Long,
     onClose: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val settings = ExecutingTheme.settings
     var entryId by remember { mutableLongStateOf(initial.id) }
     var title by remember { mutableStateOf(initial.title) }
     var content by remember { mutableStateOf(initial.content) }
@@ -235,11 +261,11 @@ private fun JournalEditorView(
         }
     }
 
-    val editorTextStyle = if (useNotebookFont) {
-        MaterialTheme.typography.bodyLarge.copy(fontFamily = ExecutingFonts.PatrickHandFamily)
-    } else {
-        MaterialTheme.typography.bodyLarge
+    val resolvedFamily = remember(journalFont, settings.fontChoice) {
+        ExecutingFonts.resolveJournal(journalFont, settings.fontChoice)
     }
+    val editorTitleStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = resolvedFamily)
+    val editorTextStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = resolvedFamily)
 
     val seamlessFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Color.Transparent,
@@ -275,6 +301,24 @@ private fun JournalEditorView(
             }
         }
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Font", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            JournalFontStyle.entries.forEach { fontStyle ->
+                ExecutingPillChip(
+                    label = fontStyle.label,
+                    selected = journalFont == fontStyle,
+                    onClick = { onSelectJournalFont(fontStyle) }
+                )
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -299,8 +343,8 @@ private fun JournalEditorView(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    placeholder = { Text("Untitled page", style = MaterialTheme.typography.titleLarge) },
-                    textStyle = MaterialTheme.typography.titleLarge,
+                    placeholder = { Text("Untitled page", style = editorTitleStyle) },
+                    textStyle = editorTitleStyle,
                     singleLine = true,
                     colors = seamlessFieldColors,
                     modifier = Modifier.fillMaxWidth()
@@ -318,21 +362,23 @@ private fun JournalEditorView(
                 )
             }
 
+            OutlinedTextField(
+                value = tags,
+                onValueChange = { tags = it },
+                placeholder = { Text("Tags (comma separated)") },
+                singleLine = true,
+                shape = RoundedCornerShape(ExecutingRadii.sm),
+                colors = executingTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = tags,
-                    onValueChange = { tags = it },
-                    placeholder = { Text("Tags (comma separated)") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(ExecutingRadii.sm),
-                    colors = executingTextFieldColors(),
-                    modifier = Modifier.weight(1f)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Mood", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..5).forEach { m ->
                         ExecutingPillChip(
                             label = "$m",

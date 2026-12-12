@@ -63,10 +63,13 @@ import kotlinx.serialization.json.Json
 fun TemplatesScreen(
     activeHabits: List<HabitEntity>,
     customTemplates: List<CustomTemplateEntity>,
+    deletedBuiltInIds: Set<String> = emptySet(),
     onBack: () -> Unit,
     onImportTemplate: (StarterTemplate, Set<String>, Set<String>, Boolean) -> Unit,
     onSaveCustomTemplate: (CustomTemplateEntity) -> Unit,
-    onDeleteCustomTemplate: (Long) -> Unit
+    onDeleteCustomTemplate: (Long) -> Unit,
+    onDeleteBuiltInTemplate: (String) -> Unit = {},
+    onRestoreDefaultTemplates: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     var previewTemplate by remember { mutableStateOf<StarterTemplate?>(null) }
@@ -78,6 +81,9 @@ fun TemplatesScreen(
                 entity to Json.decodeFromString<StarterTemplate>(entity.payloadJson)
             }.getOrNull()
         }
+    }
+    val visibleBuiltIns = remember(deletedBuiltInIds) {
+        BuiltInTemplates.ALL.filterNot { it.id in deletedBuiltInIds }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
@@ -117,23 +123,62 @@ fun TemplatesScreen(
             }
 
             item {
-                SectionHeader("Starter Blueprints")
+                SectionHeader(
+                    title = "Starter Blueprints",
+                    actionLabel = if (deletedBuiltInIds.isNotEmpty()) "Restore defaults" else null,
+                    onAction = if (deletedBuiltInIds.isNotEmpty()) onRestoreDefaultTemplates else null
+                )
             }
-            items(BuiltInTemplates.ALL, key = { it.id }) { tpl ->
-                ExecutingCard(onClick = { previewTemplate = tpl }, elevated = true) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(tpl.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Text(
-                            text = "${tpl.habits.size} tasks" +
-                                if (tpl.timeBlocks.isNotEmpty()) " · ${tpl.timeBlocks.size} blocks" else "",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.accent
-                        )
+            if (visibleBuiltIns.isEmpty()) {
+                item {
+                    ExecutingCard(recessed = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "All starter blueprints hidden.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                            TextButton(onClick = onRestoreDefaultTemplates) {
+                                Text("Restore defaults", color = colors.accent)
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(tpl.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                }
+            } else {
+                items(visibleBuiltIns, key = { it.id }) { tpl ->
+                    ExecutingCard(onClick = { previewTemplate = tpl }, elevated = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(tpl.category.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                    Text(
+                                        text = "${tpl.habits.size} tasks" +
+                                            if (tpl.timeBlocks.isNotEmpty()) " · ${tpl.timeBlocks.size} blocks" else "",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.accent
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(tpl.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            }
+                            IconButton(onClick = { onDeleteBuiltInTemplate(tpl.id) }) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete starter template", tint = colors.textTertiary)
+                            }
+                        }
+                    }
                 }
             }
         }

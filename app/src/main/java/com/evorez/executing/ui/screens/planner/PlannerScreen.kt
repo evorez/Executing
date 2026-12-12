@@ -24,14 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
@@ -96,6 +93,7 @@ fun PlannerScreen(
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     customTemplates: List<CustomTemplateEntity>,
+    deletedBuiltInTemplateIds: Set<String> = emptySet(),
     onSaveTask: (HabitEntity) -> Unit,
     onToggleTask: (HabitEntity, String) -> Unit,
     onToggleTopThree: (HabitEntity) -> Unit,
@@ -104,6 +102,8 @@ fun PlannerScreen(
     onApplyTemplateDay: (StarterTemplate, String) -> Unit,
     onSaveCustomTemplate: (CustomTemplateEntity) -> Unit,
     onDeleteCustomTemplate: (Long) -> Unit,
+    onDeleteBuiltInTemplate: (String) -> Unit = {},
+    onRestoreDefaultTemplates: () -> Unit = {},
     onEnsureRemindersEnabled: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenGoals: () -> Unit,
@@ -176,21 +176,7 @@ fun PlannerScreen(
     ) {
         ExecutingTopBar(
             title = "Plan",
-            subtitle = if (selectedDate == today) "Today · $selectedIso" else selectedIso,
-            actions = {
-                IconButton(onClick = onOpenJournal, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.EditNote, contentDescription = "Journal", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                }
-                IconButton(onClick = onOpenCalendar, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.CalendarMonth, contentDescription = "Calendar", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                }
-                IconButton(onClick = onOpenGoals, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.Flag, contentDescription = "Goals", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                }
-                IconButton(onClick = { showTemplatesSheet = true }, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.ViewModule, contentDescription = "Day Templates", tint = colors.accent, modifier = Modifier.size(19.dp))
-                }
-            }
+            subtitle = if (selectedDate == today) "Today · $selectedIso" else selectedIso
         )
 
         // Week Strip
@@ -234,12 +220,11 @@ fun PlannerScreen(
             }
         }
 
-        // Quick Pill Row inside Plan (Calendar / Goals / Journal / Templates)
+        // Single Navigation Pill Row inside Plan
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item { ExecutingPillChip("Journal", false, onOpenJournal) }
             item { ExecutingPillChip("Templates", false, { showTemplatesSheet = true }) }
             item { ExecutingPillChip("Calendar", false, onOpenCalendar) }
             item { ExecutingPillChip("Goals", false, onOpenGoals) }
@@ -473,6 +458,39 @@ fun PlannerScreen(
                     }
                 }
             }
+
+            // Journal Card lower on Plan screen
+            item(key = "journal_card") {
+                ExecutingCard(onClick = onOpenJournal, elevated = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.EditNote,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Column {
+                                Text("Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(
+                                    text = "Private local notebook & daily debrief",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                        Text("Open →", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                    }
+                }
+            }
         }
     }
 
@@ -551,13 +569,16 @@ fun PlannerScreen(
             selectedIso = selectedIso,
             timedTasks = timedTasks,
             customTemplates = customTemplates,
+            deletedBuiltInIds = deletedBuiltInTemplateIds,
             onDismiss = { showTemplatesSheet = false },
             onApply = { tpl ->
                 onApplyTemplateDay(tpl, selectedIso)
                 showTemplatesSheet = false
             },
             onSaveCustomTemplate = onSaveCustomTemplate,
-            onDeleteCustomTemplate = onDeleteCustomTemplate
+            onDeleteCustomTemplate = onDeleteCustomTemplate,
+            onDeleteBuiltInTemplate = onDeleteBuiltInTemplate,
+            onRestoreDefaultTemplates = onRestoreDefaultTemplates
         )
     }
 }
@@ -647,10 +668,13 @@ private fun PlannerTemplatesSheet(
     selectedIso: String,
     timedTasks: List<HabitEntity>,
     customTemplates: List<CustomTemplateEntity>,
+    deletedBuiltInIds: Set<String>,
     onDismiss: () -> Unit,
     onApply: (StarterTemplate) -> Unit,
     onSaveCustomTemplate: (CustomTemplateEntity) -> Unit,
-    onDeleteCustomTemplate: (Long) -> Unit
+    onDeleteCustomTemplate: (Long) -> Unit,
+    onDeleteBuiltInTemplate: (String) -> Unit,
+    onRestoreDefaultTemplates: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
     var showCreateCustom by remember { mutableStateOf(false) }
@@ -659,6 +683,9 @@ private fun PlannerTemplatesSheet(
         customTemplates.mapNotNull { entity ->
             runCatching { entity to Json.decodeFromString<StarterTemplate>(entity.payloadJson) }.getOrNull()
         }
+    }
+    val visibleBuiltIns = remember(deletedBuiltInIds) {
+        BuiltInTemplates.ALL.filterNot { it.id in deletedBuiltInIds }
     }
 
     ModalBottomSheet(
@@ -718,15 +745,47 @@ private fun PlannerTemplatesSheet(
                 }
             }
 
-            Text("BUILT-IN TEMPLATES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            BuiltInTemplates.ALL.forEach { tpl ->
-                ExecutingCard(onClick = { onApply(tpl) }) {
-                    Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("BUILT-IN TEMPLATES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                if (deletedBuiltInIds.isNotEmpty()) {
+                    TextButton(onClick = onRestoreDefaultTemplates) {
+                        Text("Restore defaults", color = colors.accent)
+                    }
+                }
+            }
+            if (visibleBuiltIns.isEmpty()) {
+                ExecutingCard(recessed = true) {
                     Text(
-                        text = if (tpl.timeBlocks.isNotEmpty()) "${tpl.timeBlocks.size} timed tasks · ${tpl.description}" else tpl.description,
+                        text = "All built-in templates hidden. Tap Restore defaults above to bring them back.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
+                }
+            } else {
+                visibleBuiltIns.forEach { tpl ->
+                    ExecutingCard(onClick = { onApply(tpl) }) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tpl.name, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(
+                                    text = if (tpl.timeBlocks.isNotEmpty()) "${tpl.timeBlocks.size} timed tasks · ${tpl.description}" else tpl.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            IconButton(onClick = { onDeleteBuiltInTemplate(tpl.id) }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete template", tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))

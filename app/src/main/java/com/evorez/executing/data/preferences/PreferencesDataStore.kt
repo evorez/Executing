@@ -17,6 +17,7 @@ import com.evorez.executing.domain.model.ExecutionScoreWeights
 import com.evorez.executing.domain.model.FontChoice
 import com.evorez.executing.domain.model.GraphicsQuality
 import com.evorez.executing.domain.model.HapticIntensity
+import com.evorez.executing.domain.model.JournalFontStyle
 import com.evorez.executing.domain.model.NavStyle
 import com.evorez.executing.domain.model.migrateBaseAppearance
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +66,8 @@ data class AppSettings(
     val headingFontChoice: FontChoice = FontChoice.DEFAULT,
     val headingOnlyCustomFont: Boolean = false,
     val notebookJournalTypography: Boolean = true,
+    val journalFont: JournalFontStyle = JournalFontStyle.DEFAULT,
+    val deletedBuiltInTemplateIds: Set<String> = emptySet(),
     // Navigation & Effects
     val navStyle: NavStyle = NavStyle.MINIMAL_FLOATING,
     val glassIntensity: Float = 0.85f,
@@ -146,6 +149,8 @@ class PreferencesRepository(private val context: Context) {
         val HEADING_FONT = stringPreferencesKey("heading_font")
         val HEADING_ONLY_CUSTOM = booleanPreferencesKey("heading_only_custom")
         val NOTEBOOK_JOURNAL_TYPO = booleanPreferencesKey("notebook_journal_typo")
+        val JOURNAL_FONT = stringPreferencesKey("journal_font")
+        val DELETED_BUILTIN_TEMPLATES = stringPreferencesKey("deleted_builtin_templates")
 
         val NAV_STYLE = stringPreferencesKey("nav_style")
         val GLASS_INTENSITY = floatPreferencesKey("glass_intensity")
@@ -244,6 +249,13 @@ class PreferencesRepository(private val context: Context) {
                 ?: FontChoice.DEFAULT,
             headingOnlyCustomFont = p[Keys.HEADING_ONLY_CUSTOM] ?: false,
             notebookJournalTypography = p[Keys.NOTEBOOK_JOURNAL_TYPO] ?: true,
+            journalFont = p[Keys.JOURNAL_FONT]?.let { safeEnum(it, JournalFontStyle.DEFAULT) }
+                ?: JournalFontStyle.DEFAULT,
+            deletedBuiltInTemplateIds = p[Keys.DELETED_BUILTIN_TEMPLATES]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.toSet() ?: emptySet(),
 
             navStyle = p[Keys.NAV_STYLE]?.let { safeEnum(it, NavStyle.MINIMAL_FLOATING) }
                 ?: NavStyle.MINIMAL_FLOATING,
@@ -352,7 +364,8 @@ class PreferencesRepository(private val context: Context) {
             fontScaleMultiplier = 1.0f,
             headingFontChoice = FontChoice.DEFAULT,
             headingOnlyCustomFont = false,
-            notebookJournalTypography = true
+            notebookJournalTypography = true,
+            journalFont = JournalFontStyle.DEFAULT
         )
     }
 
@@ -381,6 +394,8 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.HEADING_FONT] = s.headingFontChoice.name
         p[Keys.HEADING_ONLY_CUSTOM] = s.headingOnlyCustomFont
         p[Keys.NOTEBOOK_JOURNAL_TYPO] = s.notebookJournalTypography
+        p[Keys.JOURNAL_FONT] = s.journalFont.name
+        p[Keys.DELETED_BUILTIN_TEMPLATES] = s.deletedBuiltInTemplateIds.joinToString(",")
 
         p[Keys.NAV_STYLE] = s.navStyle.name
         p[Keys.GLASS_INTENSITY] = s.glassIntensity
