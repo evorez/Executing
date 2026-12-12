@@ -73,6 +73,7 @@ import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.model.ExecutionScoreWeights
+import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -85,7 +86,11 @@ import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -473,8 +478,188 @@ fun StatsScreen(
                 }
             }
 
-            // 12-week heatmap (Signature Chart Card: full width, weekday labels, legend, tap-to-inspect)
-            item(key = "heatmap_12w") {
+            // Yearly Consistency (when Year tab active) or 12-week heatmap
+            if (periodTab == 2) {
+                item(key = "yearly_consistency") {
+                    val year = rangeStart.year
+                    val yearStart = LocalDate.of(year, 1, 1)
+                    val yearEnd = minOf(LocalDate.of(year, 12, 31), today)
+                    val yearRate = remember(allHabits, allLogs, year, today) {
+                        if (yearStart.isAfter(today)) null
+                        else AnalyticsCalculator.completionRateForRange(allHabits, allLogs, yearStart, yearEnd, today)
+                    }
+                    val monthlyRates = remember(allHabits, allLogs, year, today) {
+                        (1..12).map { m ->
+                            val ym = YearMonth.of(year, m)
+                            val s = ym.atDay(1)
+                            val e = minOf(ym.atEndOfMonth(), today)
+                            val rate = if (s.isAfter(today)) null else AnalyticsCalculator.completionRateForRange(allHabits, allLogs, s, e, today)
+                            ym to rate
+                        }
+                    }
+                    val totalYearCompleted = remember(allLogs, year) {
+                        val prefix = "$year-"
+                        allLogs.count { it.dateIso.startsWith(prefix) && it.state == HabitDayState.COMPLETED }
+                    }
+                    val yearCells = remember(allHabits, allLogs, year, today) {
+                        val end = if (year == today.year) today else LocalDate.of(year, 12, 31)
+                        val daysInYear = if (end.isBefore(yearStart)) 0 else ChronoUnit.DAYS.between(yearStart, end).toInt()
+                        if (daysInYear < 0 || yearStart.isAfter(today)) emptyList()
+                        else AnalyticsCalculator.buildAnnualHeatmap(allHabits, allLogs, end, daysBack = daysInYear)
+                    }
+                    var inspectedYearCell by remember(year) { mutableStateOf<Int?>(null) }
+                    var inspectedMonthIdx by remember(year) { mutableStateOf<Int?>(null) }
+
+                    ExecutingCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                StatsSectionTitle("$year consistency")
+                                Text("$totalYearCompleted check-ins logged", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            }
+                            Text(
+                                text = yearRate?.let { "$it%" } ?: "—",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                                color = colors.accent
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        if (yearCells.isNotEmpty()) {
+                            val cols = ((yearCells.size + 6) / 7).coerceAtLeast(1)
+                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                val density = LocalDensity.current
+                                val gapPx = with(density) { 2.5.dp.toPx() }
+                                val availPx = with(density) { maxWidth.toPx() }
+                                val cellPx = ((availPx - gapPx * (cols - 1)) / cols).coerceAtLeast(4f)
+                                val canvasHeightDp = with(density) { (cellPx * 7 + gapPx * 6).toDp() }
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(canvasHeightDp)
+                                        .pointerInput(yearCells) {
+                                            detectTapGestures { offset ->
+                                                val cStep = cellPx + gapPx
+                                                val col = (offset.x / cStep).toInt().coerceIn(0, cols - 1)
+                                                val row = (offset.y / cStep).toInt().coerceIn(0, 6)
+                                                val idx = col * 7 + row
+                                                if (idx in yearCells.indices) {
+                                                    haptics.calendarSelect()
+                                                    inspectedYearCell = if (inspectedYearCell == idx) null else idx
+                                                }
+                                            }
+                                        }
+                                ) {
+                                    yearCells.forEachIndexed { idx, cell ->
+                                        val col = idx / 7
+                                        val row = idx % 7
+                                        val fill = when {
+                                            cell.scheduledCount == 0 -> colors.surfaceRecessed
+                                            cell.intensity <= 0f -> colors.dangerSoft
+                                            cell.intensity < 0.4f -> colors.accent.copy(alpha = 0.35f)
+                                            cell.intensity < 0.75f -> colors.accent.copy(alpha = 0.68f)
+                                            else -> colors.accent
+                                        }
+                                        val topLeft = Offset(col * (cellPx + gapPx), row * (cellPx + gapPx))
+                                        drawRoundRect(
+                                            color = fill,
+                                            topLeft = topLeft,
+                                            size = Size(cellPx, cellPx),
+                                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                                        )
+                                        if (inspectedYearCell == idx) {
+                                            drawRoundRect(
+                                                color = colors.textPrimary,
+                                                topLeft = topLeft,
+                                                size = Size(cellPx, cellPx),
+                                                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                                                style = Stroke(width = 1.5.dp.toPx())
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            inspectedYearCell?.let { idx ->
+                                yearCells.getOrNull(idx)?.let { cell ->
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    val desc = if (cell.scheduledCount == 0) "No tasks scheduled"
+                                    else "${cell.completedCount}/${cell.scheduledCount} done (${(cell.intensity * 100).toInt()}%)"
+                                    Text(
+                                        text = "${cell.date.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))} · $desc",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.accent
+                                    )
+                                }
+                            }
+                        } else {
+                            Text("No elapsed dates in $year yet.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text("MONTHLY BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(74.dp)
+                                .pointerInput(monthlyRates) {
+                                    detectTapGestures { offset ->
+                                        val step = size.width / 12f
+                                        val idx = (offset.x / step).toInt().coerceIn(0, 11)
+                                        haptics.calendarSelect()
+                                        inspectedMonthIdx = if (inspectedMonthIdx == idx) null else idx
+                                    }
+                                }
+                        ) {
+                            val gap = 6.dp.toPx()
+                            val barW = (size.width - gap * 11) / 12f
+                            monthlyRates.forEachIndexed { idx, (_, rate) ->
+                                val frac = ((rate ?: 0) / 100f).coerceIn(0.08f, 1f)
+                                val h = size.height * frac
+                                val selected = inspectedMonthIdx == idx
+                                drawRoundRect(
+                                    color = when {
+                                        selected -> colors.textPrimary
+                                        rate == null || rate == 0 -> colors.surfaceMuted
+                                        else -> colors.accent
+                                    },
+                                    topLeft = Offset(idx * (barW + gap), size.height - h),
+                                    size = Size(barW, h),
+                                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            monthlyRates.forEachIndexed { idx, (ym, _) ->
+                                Text(
+                                    text = ym.month.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (inspectedMonthIdx == idx) colors.accent else colors.textTertiary,
+                                    modifier = Modifier.clickable {
+                                        haptics.calendarSelect()
+                                        inspectedMonthIdx = if (inspectedMonthIdx == idx) null else idx
+                                    }
+                                )
+                            }
+                        }
+                        inspectedMonthIdx?.let { idx ->
+                            val (ym, rate) = monthlyRates[idx]
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "${ym.format(DateTimeFormatter.ofPattern("MMMM yyyy"))}: ${rate?.let { "$it%" } ?: "No data"}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = colors.accent
+                            )
+                        }
+                    }
+                }
+            } else {
+                // 12-week heatmap (Signature Chart Card: full width, weekday labels, legend, tap-to-inspect)
+                item(key = "heatmap_12w") {
                 var inspectedIdx by remember { mutableStateOf<Int?>(null) }
                 ExecutingCard {
                     StatsSectionTitle("12-week heatmap")
@@ -582,6 +767,7 @@ fun StatsScreen(
                         }
                     }
                 }
+            }
             }
 
             // Eight-week execution trend (Borderless Section + tap-to-inspect)
