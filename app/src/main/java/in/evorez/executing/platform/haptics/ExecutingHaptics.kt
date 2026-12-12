@@ -105,6 +105,16 @@ class ExecutingHapticsController(
         amplitude = if (intensity == HapticIntensity.SUBTLE) 46 else 85
     )
 
+    fun segmentSwitch() = segmentChange()
+
+    fun calendarSelect() = dateSelect()
+
+    fun habitCheck(completed: Boolean) {
+        if (completed) habitComplete() else undo()
+    }
+
+    fun destructiveAction() = undo()
+
     fun sliderDetent() = trigger(
         viewConst = HapticFeedbackConstants.CLOCK_TICK,
         durationMs = 6L,

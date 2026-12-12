@@ -782,7 +782,7 @@ fun CalendarScreen(
                                         .padding(10.dp)
                                 ) {
                                     Text(
-                                        text = (if (entry.isDailyDebrief) "Daily Debrief" else entry.title.ifBlank { entry.style.label }),
+                                        text = (if (entry.isDailyDebrief) "Daily Debrief" else entry.title.ifBlank { entry.style.displayName }),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colors.accent
                                     )

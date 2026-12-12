@@ -399,7 +399,7 @@ private fun SettingsNavRow(
 }
 
 @Composable
-private fun SettingsSwitchRow(
+internal fun SettingsSwitchRow(
     title: String,
     checked: Boolean,
     subtitle: String? = null,

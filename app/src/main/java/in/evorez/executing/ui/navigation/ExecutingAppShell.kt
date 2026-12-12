@@ -376,10 +376,10 @@ fun ExecutingAppShell(
                                     if (liveSettings.reducedMotion) {
                                         fadeOut(tween(0))
                                     } else {
-                                        fadeOut(tween(exitDur, easing = ExecutingMotion.ExitEasing)) +
+                                        fadeOut(tween(exitDur, easing = ExecutingMotion.FastOutEasing)) +
                                             scaleOut(
                                                 targetScale = 0.986f,
-                                                animationSpec = tween(exitDur, easing = ExecutingMotion.ExitEasing)
+                                                animationSpec = tween(exitDur, easing = ExecutingMotion.FastOutEasing)
                                             )
                                     }
                                 },
@@ -398,10 +398,10 @@ fun ExecutingAppShell(
                                     if (liveSettings.reducedMotion) {
                                         fadeOut(tween(0))
                                     } else {
-                                        fadeOut(tween(exitDur, easing = ExecutingMotion.ExitEasing)) +
+                                        fadeOut(tween(exitDur, easing = ExecutingMotion.FastOutEasing)) +
                                             scaleOut(
                                                 targetScale = 0.975f,
-                                                animationSpec = tween(exitDur, easing = ExecutingMotion.ExitEasing)
+                                                animationSpec = tween(exitDur, easing = ExecutingMotion.FastOutEasing)
                                             )
                                     }
                                 }
