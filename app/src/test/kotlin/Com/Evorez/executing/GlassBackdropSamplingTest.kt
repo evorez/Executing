@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import Com.Evorez.executing.core.UiSettings
 import Com.Evorez.executing.ui.screens.GlassBackdropHost
 import Com.Evorez.executing.ui.screens.LocalGlassBackdrop
 import Com.Evorez.executing.ui.screens.drawGlassSample
@@ -76,7 +77,7 @@ class GlassBackdropSamplingTest {
             val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
             root.draw(android.graphics.Canvas(bitmap))
 
-            val density = RuntimeEnvironment.getApplication<ExecutingApplication>()
+            val density = (RuntimeEnvironment.getApplication() as ExecutingApplication)
                 .resources.displayMetrics.density
             val w = 240 * density
             val h = 120 * density
