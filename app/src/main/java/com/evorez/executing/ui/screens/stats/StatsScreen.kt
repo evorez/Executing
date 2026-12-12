@@ -74,7 +74,7 @@ import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HeatmapDayCell
-import com.evorez.executing.domain.engine.RangeExecutionScore
+import com.evorez.executing.domain.engine.PeriodExecutionScore
 import com.evorez.executing.domain.model.ExecutionScoreWeights
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -101,8 +101,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private data class StatsComputedSnapshot(
-    val periodScore: RangeExecutionScore,
-    val previousPeriodScore: RangeExecutionScore,
+    val periodScore: PeriodExecutionScore,
+    val previousPeriodScore: PeriodExecutionScore,
     val topStreak: Int,
     val bestStreak365: Int,
     val heatmap12Weeks: List<HeatmapDayCell>,
@@ -173,20 +173,26 @@ fun StatsScreen(
 
     val emptyScore = remember(rangeStart, rangeEnd, settings.scoreWeights) {
         val norm = settings.scoreWeights.normalized()
-        RangeExecutionScore(
-            startDate = rangeStart,
-            endDate = rangeEnd,
+        PeriodExecutionScore(
+            startDateIso = rangeStart.toString(),
+            endDateIso = rangeEnd.toString(),
             totalScore = null,
             habitScore = null,
             priorityScore = null,
             reflectionScore = null,
+            habitPointsContributed = 0,
+            priorityPointsContributed = 0,
+            reflectionPointsContributed = 0,
+            scheduledHabitsCount = 0,
+            completedHabitsCount = 0,
+            prioritiesCount = 0,
+            completedPrioritiesCount = 0,
+            loggedDaysCount = 0,
+            elapsedDaysCount = 0,
             baseWeights = norm,
             effectiveHabitWeight = 0,
             effectivePriorityWeight = 0,
             effectiveReflectionWeight = 0,
-            habitPointsContributed = 0,
-            priorityPointsContributed = 0,
-            reflectionPointsContributed = 0,
             explanation = "Calculating period metrics..."
         )
     }

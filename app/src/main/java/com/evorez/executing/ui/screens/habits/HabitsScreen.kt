@@ -83,7 +83,7 @@ import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
-import com.evorez.executing.domain.engine.HabitStreakStats
+import com.evorez.executing.domain.engine.HabitStatsSummary
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -157,7 +157,7 @@ fun HabitsScreen(
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val sourceList = if (showArchived) archivedHabits else activeHabits
     val habitStatsById by produceState(
-        initialValue = emptyMap<Long, HabitStreakStats>(),
+        initialValue = emptyMap<Long, HabitStatsSummary>(),
         key1 = sourceList,
         key2 = allLogs,
         key3 = today
