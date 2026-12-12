@@ -1121,7 +1121,7 @@ fun TasksScreen(
                             }
                         }
 
-                    if (!showArchived && !isFutureSelected && draggingTaskId == null) {
+                    if (!showArchived && !isFutureSelected) {
                         val swipeState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { target ->
                                 when (target) {
@@ -1145,8 +1145,8 @@ fun TasksScreen(
                         SwipeToDismissBox(
                             state = swipeState,
                             modifier = rowMotionMod,
-                            enableDismissFromStartToEnd = true,
-                            enableDismissFromEndToStart = true,
+                            enableDismissFromStartToEnd = draggingTaskId == null,
+                            enableDismissFromEndToStart = draggingTaskId == null,
                             backgroundContent = {
                                 val dir = swipeState.dismissDirection
                                 val isDoneSwipe = dir == SwipeToDismissBoxValue.StartToEnd
