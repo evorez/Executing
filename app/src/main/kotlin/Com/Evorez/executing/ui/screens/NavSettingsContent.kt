@@ -196,6 +196,7 @@ private fun NavIntensitySlider(
 }
 
 /** Diagnostics exist to explain a real device, so they only appear on a debuggable build. */
+@Composable
 private fun isDebuggable(): Boolean {
     val context = LocalContext.current
     return remember(context) {
