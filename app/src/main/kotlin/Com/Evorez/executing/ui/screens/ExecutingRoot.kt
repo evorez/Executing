@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,6 +115,9 @@ fun ExecutingRoot(
     // The glass capsule is permanent chrome: it keeps its place when Settings/Calendar opens,
     // and its composition survives Back to Home.
     val showBottomNav = !keyboardVisible
+    // The recorder and the bar must agree about the material, so both read the same store.
+    val storedNav by container.uiSettings.settings.collectAsState(initial = null)
+    val navUi = storedNav ?: visual
     Com.Evorez.executing.ui.components.EvoGeometry.flag("root-state", "tab$tab", true)
 
     LaunchedEffect(tab, customizeOpen, calendarOpen) {
@@ -144,10 +148,11 @@ fun ExecutingRoot(
             modifier = Modifier.fillMaxSize(),
             // One decision, shared with the bar: if the material does not sample, the page is
             // never recorded, so the lightweight materials cost nothing.
-            sampling = navSamplingEnabled(visual.navStyle, visual.navQuality),
+            sampling = navSamplingEnabled(navUi.navStyle, navUi.navQuality),
             floating = {
                 if (showBottomNav) {
                     EvoBottomNavigation(
+                        container = container,
                         destinations = destinations,
                         // While Settings is open no tab is selected: Settings is reached from the
                         // top bar gear, never from a tab.
@@ -160,13 +165,6 @@ fun ExecutingRoot(
                             Com.Evorez.executing.ui.components.EvoGeometry.flag("root-state", "selected$destination", true)
                         },
                         modifier = Modifier.align(Alignment.BottomCenter),
-                        style = visual.navStyle,
-                        glassIntensity = visual.navGlassIntensity,
-                        animationIntensity = visual.navAnimationIntensity,
-                        labels = visual.navLabels,
-                        haptics = visual.navHaptics,
-                        quality = visual.navQuality,
-                        reducedMotion = visual.navReducedMotion,
                     )
                 }
             },
@@ -341,36 +339,37 @@ fun ExecutingRoot(
                 }
             }
         }
+        // Debug-only: shows what the navigation renderer is really doing. Off by default.
+        NavDiagnosticsOverlay(Modifier.align(Alignment.TopStart))
     }
 }
 
 /** The floating glass navigation; see [GlassNavigation]. */
 @Composable
 private fun EvoBottomNavigation(
+    container: AppContainer,
     destinations: List<EvoDestination>,
     selected: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    style: String,
-    glassIntensity: Float,
-    animationIntensity: Float,
-    labels: Boolean,
-    haptics: Boolean,
-    quality: String,
-    reducedMotion: Boolean,
 ) {
+    // One source of truth: the bar reads the stored preferences itself, from the same flow the
+    // Settings page renders from. Passing a snapshot down the tree is how a screen could end up
+    // drawing a material the user already changed.
+    val stored by container.uiSettings.settings.collectAsState(initial = null)
+    val ui = stored ?: UiSettings()
     GlassNavigation(
         destinations = destinations,
         selected = selected,
         onSelect = onSelect,
         modifier = modifier,
-        style = style,
-        glassIntensity = glassIntensity,
-        animationIntensity = animationIntensity,
-        labels = labels,
-        haptics = haptics,
-        quality = quality,
-        reducedMotionOverride = reducedMotion,
+        style = ui.navStyle,
+        glassIntensity = ui.navGlassIntensity,
+        animationIntensity = ui.navAnimationIntensity,
+        labels = ui.navLabels,
+        haptics = ui.navHaptics,
+        quality = ui.navQuality,
+        reducedMotionOverride = ui.navReducedMotion,
     )
 }
 

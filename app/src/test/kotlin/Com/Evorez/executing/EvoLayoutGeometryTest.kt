@@ -241,6 +241,7 @@ class EvoLayoutGeometryTest {
         plannerLayoutContractHoldsInDarkAndLightAtBothFontScales()
         statsLayoutContractHoldsInDarkAndLightAtBothFontScales()
         calendarAndCustomizeLayoutsHoldAtBothFontScales()
+        navMaterialControlsTheSameBarOnEveryScreen()
         settingsBackReturnsHome()
         draggingTheLensNeverNavigatesUntilRelease()
         zeroHabitStartHereCardRetiresAfterDisciplineTemplate()
@@ -337,6 +338,46 @@ class EvoLayoutGeometryTest {
             )
         } finally {
             activity.pause().stop().destroy()
+        }
+    }
+
+    /**
+     * The material preference must reach the renderer identically wherever the bar is drawn.
+     * Liquid Glass is an inset capsule; Classic is a full-width bar. If a screen can show one
+     * while the preference says the other, the preference is not authoritative.
+     */
+    private fun navMaterialControlsTheSameBarOnEveryScreen() {
+        val (glass, glassRoot) = launch(0, UiTheme.EVOREZ_DARK, 1f, navStyle = "LIQUID_GLASS")
+        try {
+            awaitGeometry("evo-bottom-nav")
+            val bar = EvoGeometry.require("evo-bottom-nav")
+            assertTrue(
+                "Liquid Glass must be an inset capsule: $bar in ${glassRoot.width}",
+                bar.left > 4f * density && bar.right < glassRoot.width - 4f * density,
+            )
+            assertTrue(
+                "Classic must not be full width while Liquid Glass is selected: $bar",
+                bar.width < glassRoot.width * 0.95f,
+            )
+        } finally {
+            glass.pause().stop().destroy()
+        }
+
+        val (classic, classicRoot) = launch(0, UiTheme.EVOREZ_DARK, 1f, navStyle = "CLASSIC")
+        try {
+            awaitGeometry("evo-bottom-nav")
+            val bar = EvoGeometry.require("evo-bottom-nav")
+            assertTrue(
+                "Classic must be a full-width bar: $bar in ${classicRoot.width}",
+                bar.width >= classicRoot.width * 0.95f,
+            )
+            // The same host on the same screen: exactly one bar either way.
+            assertTrue(
+                "only one navigation host may exist",
+                EvoGeometry.bounds("evo-bottom-nav-secondary") == null,
+            )
+        } finally {
+            classic.pause().stop().destroy()
         }
     }
 
@@ -492,6 +533,7 @@ class EvoLayoutGeometryTest {
         seed: Boolean = true,
         calendarOpen: Boolean = false,
         customizeOpen: Boolean = false,
+        navStyle: String = com.executing.app.core.NavStyle.LIQUID_GLASS,
     ): Pair<org.robolectric.android.controller.ActivityController<ComponentActivity>, View> {
         val app = RuntimeEnvironment.getApplication() as ExecutingApplication
         val (container, stored) = if (seed) {
@@ -513,7 +555,7 @@ class EvoLayoutGeometryTest {
             }
             assertTrue("seed must persist before composition", seededHabits.isNotEmpty())
         }
-        val visual = UiSettings(theme = theme, fontScale = scale)
+        val visual = UiSettings(theme = theme, fontScale = scale, navStyle = navStyle)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         EvoGeometry.reset()
         controller.get().setContent {

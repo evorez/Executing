@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import android.content.pm.ApplicationInfo
 import Com.Evorez.executing.ui.components.SettingsChoiceRows
 import Com.Evorez.executing.ui.components.SettingsLabel
 import Com.Evorez.executing.core.NavQuality
@@ -116,6 +118,19 @@ fun NavSettingsContent(
         checked = ui.navHaptics,
         onCheckedChange = { checked -> onUpdate(ui.copy(navHaptics = checked)) },
     )
+    if (isDebuggable()) {
+        // Debug builds only: shows what the bar is really rendering, including any fallback.
+        SettingsSwitchRow(
+            title = "Navigation diagnostics",
+            subtitle = if (NavDiagnostics.enabled) {
+                "Overlay on. Shows material, quality, sampling and fallback reason."
+            } else {
+                "Overlay off. Turn on to see why the glass looks the way it does."
+            },
+            checked = NavDiagnostics.enabled,
+            onCheckedChange = { checked -> NavDiagnostics.enabled = checked },
+        )
+    }
     SettingsSwitchRow(
         title = "Reduced motion",
         subtitle = "Snappier springs and no lens expansion.",
@@ -177,5 +192,13 @@ private fun NavIntensitySlider(
                 .fillMaxWidth()
                 .semantics { contentDescription = "$label, ${describe(live)}" },
         )
+    }
+}
+
+/** Diagnostics exist to explain a real device, so they only appear on a debuggable build. */
+private fun isDebuggable(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
 }

@@ -725,6 +725,8 @@ internal fun GlassNavigation(
                     blurEnabled = sampling,
                     intensity = intensity,
                     surface = tokens.surface,
+                    requestedQuality = quality,
+                    lowRamDevice = lowRam,
                 )
             }
 
@@ -738,6 +740,7 @@ internal fun GlassNavigation(
                 pillBounds = pillBounds.value,
                 blurEnabled = sampling,
                 intensity = intensity,
+                material = material,
             )
 
             // 3. Icons and labels are the front-most layer of the navigation.
@@ -773,10 +776,13 @@ private fun GlassPill(
     blurEnabled: Boolean,
     intensity: Float,
     surface: Color,
+    requestedQuality: String,
+    lowRamDevice: Boolean,
 ) {
     val density = LocalDensity.current.density
     val darkState = rememberUpdatedState(isDark)
     val pillBoundsState = rememberUpdatedState(pillBounds)
+    val backdropState = rememberUpdatedState(backdrop)
     Box(
         Modifier
             .fillMaxSize()
@@ -803,22 +809,40 @@ private fun GlassPill(
                 )
                 onDrawWithContent {
                     val native = drawContext.canvas.nativeCanvas
-                    // Only the frost is platform-gated. The sample itself is composited on every
-                    // canvas, so the material is real wherever it is drawn, and so a test can
-                    // actually see it.
                     // A GraphicsLayer can only be drawn on a hardware canvas: on a software
                     // canvas drawRenderNode throws, so the sample is skipped rather than drawn.
                     val canSample = blurEnabled && native.isHardwareAccelerated
                     val frost = if (canSample && Build.VERSION.SDK_INT >= 31) effect else null
+                    // Never a silent downgrade: whatever this frame could not do is named.
+                    NavDiagnostics.publish(
+                        NavRenderInfo(
+                            material = material,
+                            requestedQuality = NavQuality.normalize(requestedQuality),
+                            effectiveQuality = effectiveNavQuality(requestedQuality, lowRamDevice),
+                            samplingEnabled = blurEnabled,
+                            layerAvailable = backdropState.value?.layer != null,
+                            hardwareAccelerated = native.isHardwareAccelerated,
+                            blur = if (frost != null) {
+                                "RenderEffect ${GlassNavBlurDp * intensity}dp"
+                            } else {
+                                "none"
+                            },
+                            refraction = if (canSample) "magnified backdrop sample" else "none",
+                            fallbackReason = navFallbackReason(
+                                material = material,
+                                samplingEnabled = blurEnabled,
+                                layerAvailable = backdropState.value?.layer != null,
+                                hardwareAccelerated = native.isHardwareAccelerated,
+                                sdkInt = Build.VERSION.SDK_INT,
+                            ),
+                        ),
+                    )
+                    val dark = darkState.value
                     clipPath(path) {
                         when (material) {
                             NavStyle.CLASSIC -> drawRect(color = surface)
                             NavStyle.MINIMAL -> drawRect(
-                                color = if (darkState.value) {
-                                    Color(0xCC141416)
-                                } else {
-                                    Color(0xCCFFFDF8)
-                                },
+                                color = if (dark) Color(0xCC141416) else Color(0xCCFFFDF8),
                             )
                             else -> {
                                 if (canSample) {
@@ -833,16 +857,8 @@ private fun GlassPill(
                                     drawRect(
                                         brush = Brush.verticalGradient(
                                             listOf(
-                                                if (darkState.value) {
-                                                    Color.White.copy(alpha = 0.16f)
-                                                } else {
-                                                    Color.White.copy(alpha = 0.55f)
-                                                },
-                                                if (darkState.value) {
-                                                    Color.White.copy(alpha = 0.04f)
-                                                } else {
-                                                    Color.White.copy(alpha = 0.22f)
-                                                },
+                                                if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.55f),
+                                                if (dark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.22f),
                                             ),
                                         ),
                                     )
@@ -850,26 +866,32 @@ private fun GlassPill(
                                 drawRect(brush = grain, alpha = GlassNavNoiseAlpha * intensity)
                                 // A whisper of tint scaled by the glass-intensity setting.
                                 drawRect(
-                                    color = if (darkState.value) {
-                                        Color(0x14121212)
-                                    } else {
-                                        Color(0x14FAFAFA)
-                                    },
+                                    color = if (dark) Color(0x14121212) else Color(0x14FAFAFA),
                                     alpha = intensity,
                                 )
                             }
                         }
                     }
-                    // The only edge the glass has: a single light hairline, no shadow tint.
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            0f to Color(0x40FFFFFF),
-                            0.5f to Color(0x14FFFFFF),
-                            1f to Color(0x33FFFFFF),
-                        ),
-                        cornerRadius = CornerRadius(metrics.barRadius, metrics.barRadius),
-                        style = Stroke(width = density),
-                    )
+                    // The only edge the bar has. Glass gets a reflective hairline; the solid
+                    // materials get a flat rule, because a shiny border on an opaque bar reads
+                    // as a second surface rather than as an edge.
+                    if (material == NavStyle.LIQUID_GLASS) {
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                0f to Color(0x40FFFFFF),
+                                0.5f to Color(0x14FFFFFF),
+                                1f to Color(0x33FFFFFF),
+                            ),
+                            cornerRadius = CornerRadius(metrics.barRadius, metrics.barRadius),
+                            style = Stroke(width = density),
+                        )
+                    } else {
+                        drawRect(
+                            color = if (dark) Color(0x1FFFFFFF) else Color(0x22000000),
+                            topLeft = Offset(0f, 0f),
+                            size = Size(size.width, density),
+                        )
+                    }
                 }
             },
     )
@@ -895,6 +917,7 @@ private fun SelectionCapsule(
     pillBounds: Rect?,
     blurEnabled: Boolean,
     intensity: Float,
+    material: String,
 ) {
     val darkState = rememberUpdatedState(isDark)
     val backdropState = rememberUpdatedState(backdrop)
@@ -940,7 +963,22 @@ private fun SelectionCapsule(
                         boundsState.value != null
                     val lensFrost = if (Build.VERSION.SDK_INT >= 31) lensEffect else null
                     clipPath(path) {
-                        if (canSample) {
+                        when {
+                            // Classic is an opaque bar: a glass lens on top of it is exactly the
+                            // "two different bars" failure, so it selects with a plain tinted pill.
+                            NavStyle.normalize(material) == NavStyle.CLASSIC -> drawRoundRect(
+                                color = Color.White.copy(alpha = if (dark) 0.14f else 0.16f),
+                                topLeft = topLeft,
+                                size = capsuleSize,
+                                cornerRadius = corner,
+                            )
+                            NavStyle.normalize(material) == NavStyle.MINIMAL -> drawRoundRect(
+                                color = Color.White.copy(alpha = if (dark) 0.16f else 0.55f),
+                                topLeft = topLeft,
+                                size = capsuleSize,
+                                cornerRadius = corner,
+                            )
+                            canSample -> {
                             withTransform({
                                 scale(
                                     LensMagnification,
@@ -954,36 +992,39 @@ private fun SelectionCapsule(
                                     effect = lensFrost,
                                 )
                             }
-                        } else {
-                            // No recorded page to sample: the lens stays a lightening of the
-                            // material, never a solid slab.
+                            else -> {
+                                // No recorded page to sample: the lens stays a lightening of the
+                                // material, never a solid slab.
+                                drawRoundRect(
+                                    color = Color.White.copy(alpha = if (dark) 0.10f else 0.34f),
+                                    topLeft = topLeft,
+                                    size = capsuleSize,
+                                    cornerRadius = corner,
+                                )
+                            }
+                        }
+                        if (NavStyle.normalize(material) == NavStyle.LIQUID_GLASS) {
+                            // A whisper of tint keeps the lens in the same material family as the
+                            // container without hiding what is behind it.
                             drawRoundRect(
-                                color = Color.White.copy(alpha = if (dark) 0.10f else 0.34f),
+                                color = Color.White.copy(alpha = if (dark) 0.06f else 0.12f),
                                 topLeft = topLeft,
                                 size = capsuleSize,
                                 cornerRadius = corner,
                             )
+                            // One specular highlight, top edge only. This is the whole "border"
+                            // the lens gets, so the bar can never show two outlines.
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to Color.White.copy(alpha = if (dark) 0.30f else 0.55f),
+                                    1f to Color.Transparent,
+                                    startY = top,
+                                    endY = top + height * 0.62f,
+                                ),
+                                topLeft = Offset(left, top),
+                                size = Size(width, height * 0.62f),
+                            )
                         }
-                        // A whisper of tint keeps the lens in the same material family as the
-                        // container without hiding what is behind it.
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = if (dark) 0.06f else 0.12f),
-                            topLeft = topLeft,
-                            size = capsuleSize,
-                            cornerRadius = corner,
-                        )
-                        // One specular highlight, top edge only. This is the whole "border" the
-                        // lens gets, so the bar can never show two outlines.
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = if (dark) 0.30f else 0.55f),
-                                1f to Color.Transparent,
-                                startY = top,
-                                endY = top + height * 0.62f,
-                            ),
-                            topLeft = Offset(left, top),
-                            size = Size(width, height * 0.62f),
-                        )
                     }
                 }
             },
