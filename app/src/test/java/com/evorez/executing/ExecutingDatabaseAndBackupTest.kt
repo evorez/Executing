@@ -11,6 +11,7 @@ import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.RoutineEntity
 import com.evorez.executing.data.preferences.PreferencesRepository
 import com.evorez.executing.data.repository.ExecutingRepository
+import com.evorez.executing.data.templates.BuiltInTemplates
 import com.evorez.executing.domain.model.HabitType
 import kotlinx.coroutines.test.runTest
 import org.junit.After
