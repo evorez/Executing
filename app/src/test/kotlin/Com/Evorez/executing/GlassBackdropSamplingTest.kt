@@ -23,7 +23,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import Com.Evorez.executing.core.UiSettings
 import Com.Evorez.executing.ui.screens.GlassBackdropHost
 import Com.Evorez.executing.ui.screens.LocalGlassBackdrop
