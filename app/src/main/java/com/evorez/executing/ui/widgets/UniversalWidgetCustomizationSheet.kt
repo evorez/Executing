@@ -119,7 +119,7 @@ fun UniversalWidgetCustomizationSheet(
                         color = tokens.inkPrimary
                     )
                     Text(
-                        text = "${settings.appEdition.displayName} Edition · ${screenScope.label}",
+                        text = "${settings.appEdition.label} Edition · ${screenScope.label}",
                         style = MaterialTheme.typography.labelMedium,
                         color = tokens.inkSecondary
                     )
@@ -266,7 +266,7 @@ fun UniversalWidgetCustomizationSheet(
             ) {
                 AppEdition.entries.filter { it != settings.appEdition }.forEach { other ->
                     OutlinedButton(onClick = { onCopyFromEdition(other) }) {
-                        Text(other.displayName)
+                        Text(other.label)
                     }
                 }
             }

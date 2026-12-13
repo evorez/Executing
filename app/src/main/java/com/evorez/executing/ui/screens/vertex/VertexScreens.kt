@@ -152,7 +152,6 @@ import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.UniversalCalendarStyle
-import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -1568,7 +1567,6 @@ private fun VertexCalendarTab(
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                 )
                                             }
-                                        }
                                     }
                                 }
                             }

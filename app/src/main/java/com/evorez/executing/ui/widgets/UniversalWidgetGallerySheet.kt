@@ -113,7 +113,7 @@ fun UniversalWidgetGallerySheet(
                         color = tokens.inkPrimary
                     )
                     Text(
-                        text = "${settings.appEdition.displayName} Edition · ${screenScope.label}",
+                        text = "${settings.appEdition.label} Edition · ${screenScope.label}",
                         style = MaterialTheme.typography.labelMedium,
                         color = tokens.inkSecondary
                     )

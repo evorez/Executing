@@ -126,7 +126,6 @@ import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.defaultBasicCalendarStyle
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.domain.model.ReminderMode
-import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingConfirmDialog
@@ -474,7 +473,7 @@ fun TasksScreen(
                 },
                 dayVisualFor = { d ->
                     val iso = d.toString()
-                    val sched = habits.filter { !it.archived && HabitScheduleEngine.isScheduledOn(it, d) }
+                    val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
                     val done = sched.count {
                         HabitScheduleEngine.resolveDayState(it, d, tasksCalLogsByHabitDate[it.id to iso], today) == HabitDayState.COMPLETED
                     }

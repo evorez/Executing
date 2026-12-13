@@ -1164,6 +1164,8 @@ private fun UniversalWidgetBody(
                 }
             }
         }
+
+        WidgetType.DECORATIVE_SPACER -> Unit
     }
 }
 

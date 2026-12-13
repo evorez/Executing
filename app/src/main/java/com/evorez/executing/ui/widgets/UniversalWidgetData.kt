@@ -16,6 +16,7 @@ import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.GoalHorizon
+import com.evorez.executing.domain.model.HabitDayState
 import java.time.LocalDate
 
 data class UniversalWidgetData(
@@ -69,9 +70,9 @@ object UniversalWidgetSampleFactory {
         val logs = (0..13).flatMap { offset ->
             val d = today.minusDays(offset.toLong()).toString()
             buildList {
-                if (offset != 4) add(HabitLogEntity(id = offset * 10L + 1, habitId = 1, dateIso = d, recordedValue = 1.0))
-                if (offset % 3 != 0 || offset == 0) add(HabitLogEntity(id = offset * 10L + 2, habitId = 2, dateIso = d, recordedValue = 1.0))
-                if (offset % 2 == 0) add(HabitLogEntity(id = offset * 10L + 3, habitId = 3, dateIso = d, recordedValue = 1.0))
+                if (offset != 4) add(HabitLogEntity(id = offset * 10L + 1, habitId = 1, dateIso = d, state = HabitDayState.COMPLETED, recordedValue = 1.0))
+                if (offset % 3 != 0 || offset == 0) add(HabitLogEntity(id = offset * 10L + 2, habitId = 2, dateIso = d, state = HabitDayState.COMPLETED, recordedValue = 1.0))
+                if (offset % 2 == 0) add(HabitLogEntity(id = offset * 10L + 3, habitId = 3, dateIso = d, state = HabitDayState.COMPLETED, recordedValue = 1.0))
             }
         }
         val tasks = listOf(
@@ -80,7 +81,7 @@ object UniversalWidgetSampleFactory {
         )
         val goals = listOf(
             GoalWithMilestones(
-                goal = com.evorez.executing.data.db.GoalEntity(id = 1, title = "Q4 Execution Target", horizon = GoalHorizon.QUARTERLY, currentValue = 7.0, targetValue = 10.0, unit = "milestones"),
+                goal = com.evorez.executing.data.db.GoalEntity(id = 1, title = "Q4 Execution Target", horizon = GoalHorizon.MONTHLY, currentValue = 7.0, targetValue = 10.0, unit = "milestones"),
                 milestones = emptyList()
             )
         )

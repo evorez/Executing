@@ -524,7 +524,7 @@ fun CalendarScreen(
         )
 
         val logsByHabitDate = remember(logs) { logs.associateBy { it.habitId to it.dateIso } }
-        val activeHabits = remember(habits) { habits.filter { !it.archived } }
+        val activeHabits = remember(habits) { habits.filter { !it.isArchived } }
         val basicCalendarStyle = defaultBasicCalendarStyle()
 
         LazyColumn(

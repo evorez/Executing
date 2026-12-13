@@ -148,7 +148,8 @@ data class AppSettings(
     val activeFocusLinkedHabitId: Long = -1L,
     val activeFocusLinkedTaskId: Long = -1L,
     val activeFocusLinkedGoalId: Long = -1L,
-    val activeFocusLabel: String = ""
+    val activeFocusLabel: String = "",
+    val universalWidgetWorkspaceJson: String = ""
 )
 
 class PreferencesRepository(private val context: Context) {
