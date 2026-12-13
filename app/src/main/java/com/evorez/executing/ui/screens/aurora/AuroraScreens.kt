@@ -1827,7 +1827,7 @@ private fun AuroraStatsTab(
             }
             items(activeHabits, key = { it.id }) { habit ->
                 val summary = statsByHabit[habit.id]
-                val hasEnoughDays = ExecutionStatsCalculator.hasMinimumRateHistory(
+                val hasEnoughDays = ExecutionStatsCalculator.hasSufficientHistory(
                     habit = habit,
                     logs = logsByHabit[habit.id].orEmpty(),
                     today = today
