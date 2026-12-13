@@ -72,6 +72,8 @@ import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
+import com.evorez.executing.domain.model.WidgetScreenScope
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.model.ExecutionScoreBreakdown
 import com.evorez.executing.domain.model.ExecutionScoreWeights
@@ -79,13 +81,18 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.TaskEditorSheet
+import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.defaultBasicCalendarStyle
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.formatFriendlyDate
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -446,8 +453,9 @@ fun CalendarScreen(
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
     val today = remember { LocalDate.now() }
-    var currentMonth by remember { mutableStateOf(YearMonth.now()) }
-    var selectedDate by remember { mutableStateOf(today) }
+    val calendarController = rememberUniversalCalendarController(initialSelectedDate = today, initialExpanded = false)
+    val currentMonth = calendarController.visibleMonth
+    val selectedDate = calendarController.selectedDate
 
     var numericHabitEdit by remember { mutableStateOf<HabitEntity?>(null) }
     var trackerEdit by remember { mutableStateOf<PersonalTrackerEntity?>(null) }
@@ -505,160 +513,69 @@ fun CalendarScreen(
                     IconButton(
                         onClick = {
                             haptics.calendarSelect()
-                            selectedDate = today
-                            currentMonth = YearMonth.from(today)
+                            calendarController.jumpToToday(today)
                         },
                         modifier = Modifier.size(38.dp)
                     ) {
                         Icon(Icons.Outlined.Today, contentDescription = "Jump to Today", tint = colors.accent)
                     }
                 }
-                IconButton(
-                    onClick = {
-                        haptics.buttonPress()
-                        currentMonth = currentMonth.minusMonths(1)
-                    },
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month", tint = colors.textPrimary)
-                }
-                IconButton(
-                    onClick = {
-                        haptics.buttonPress()
-                        currentMonth = currentMonth.plusMonths(1)
-                    },
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month", tint = colors.textPrimary)
-                }
             }
         )
 
-        val firstDay = currentMonth.atDay(1)
-        val leadingBlanks = (firstDay.dayOfWeek.value - 1)
-        val daysInMonth = currentMonth.lengthOfMonth()
-        val totalSlots = leadingBlanks + daysInMonth
-        val rows = (totalSlots + 6) / 7
+        val logsByHabitDate = remember(logs) { logs.associateBy { it.habitId to it.dateIso } }
+        val activeHabits = remember(habits) { habits.filter { !it.archived } }
+        val basicCalendarStyle = defaultBasicCalendarStyle()
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = com.evorez.executing.ui.components.LocalExecutingBottomClearance.current),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Month Grid — renders immediately on frame 1; data dots/fills bind once background calculation finishes
-            item(key = "month_grid") {
-                Column {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        listOf("M", "T", "W", "T", "F", "S", "S").forEach { d ->
-                            Text(
-                                text = d,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textTertiary,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f)
+            // Compact weekly strip by default; expands smoothly into the full monthly calendar
+            item(key = "universal_calendar") {
+                UniversalExpandableCalendar(
+                    controller = calendarController,
+                    style = basicCalendarStyle,
+                    today = today,
+                    dayVisualFor = { date ->
+                        val cell = if (YearMonth.from(date) == currentMonth) monthCells?.get(date.dayOfMonth) else null
+                        if (cell != null) {
+                            val status = when {
+                                cell.scheduledCount > 0 && cell.doneCount == cell.scheduledCount -> CalendarCompletionStatus.ALL_DONE
+                                cell.doneCount > 0 -> CalendarCompletionStatus.PARTIAL
+                                cell.missedCount > 0 && date.isBefore(today) -> CalendarCompletionStatus.MISSED
+                                cell.hasTasksOrBlocks || cell.hasExtraRecords -> CalendarCompletionStatus.PLANNED
+                                else -> CalendarCompletionStatus.NONE
+                            }
+                            CalendarDayCellVisual(
+                                status = status,
+                                hasPrimaryDot = cell.doneCount > 0,
+                                hasSecondaryDot = cell.hasTasksOrBlocks,
+                                hasTertiaryDot = cell.hasExtraRecords
+                            )
+                        } else {
+                            val iso = date.toString()
+                            val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, date) }
+                            val done = scheduled.count {
+                                HabitScheduleEngine.resolveDayState(it, date, logsByHabitDate[it.id to iso], today) == HabitDayState.COMPLETED
+                            }
+                            val missed = scheduled.count {
+                                HabitScheduleEngine.resolveDayState(it, date, logsByHabitDate[it.id to iso], today) == HabitDayState.MISSED
+                            }
+                            val status = when {
+                                scheduled.isNotEmpty() && done == scheduled.size -> CalendarCompletionStatus.ALL_DONE
+                                done > 0 -> CalendarCompletionStatus.PARTIAL
+                                missed > 0 && date.isBefore(today) -> CalendarCompletionStatus.MISSED
+                                else -> CalendarCompletionStatus.NONE
+                            }
+                            CalendarDayCellVisual(
+                                status = status,
+                                hasPrimaryDot = done > 0
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (r in 0 until rows) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for (c in 0 until 7) {
-                                    val slot = r * 7 + c
-                                    val dayNum = slot - leadingBlanks + 1
-                                    if (dayNum in 1..daysInMonth) {
-                                        val date = currentMonth.atDay(dayNum)
-                                        val cell = monthCells?.get(dayNum)
-                                        val schedCount = cell?.scheduledCount ?: 0
-                                        val done = cell?.doneCount ?: 0
-                                        val missed = cell?.missedCount ?: 0
-                                        val hasTasksOrBlocks = cell?.hasTasksOrBlocks ?: false
-                                        val hasExtraRecords = cell?.hasExtraRecords ?: false
-
-                                        val isSel = date == selectedDate
-                                        val isToday = date == today
-
-                                        val cellFill = when {
-                                            isSel -> colors.accent
-                                            schedCount > 0 && done == schedCount -> colors.successSoft
-                                            done > 0 -> colors.accentSoft
-                                            missed > 0 && date.isBefore(today) -> colors.dangerSoft
-                                            hasTasksOrBlocks || hasExtraRecords -> colors.warningSoft
-                                            else -> colors.surface
-                                        }
-                                        val cellTextColor = when {
-                                            isSel -> colors.onAccent
-                                            isToday -> colors.accent
-                                            else -> colors.textPrimary
-                                        }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .aspectRatio(1f)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(cellFill)
-                                                .border(
-                                                    width = if (isToday || isSel) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                                    color = when {
-                                                        isSel -> colors.accent
-                                                        isToday -> colors.accent
-                                                        else -> colors.borderSubtle
-                                                    },
-                                                    shape = RoundedCornerShape(12.dp)
-                                                )
-                                                .clickable {
-                                                    haptics.calendarSelect()
-                                                    selectedDate = date
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(
-                                                    text = "$dayNum",
-                                                    style = MaterialTheme.typography.labelLarge.copy(
-                                                        fontFeatureSettings = "tnum",
-                                                        fontWeight = if (isToday || isSel) FontWeight.Bold else FontWeight.Medium
-                                                    ),
-                                                    color = cellTextColor
-                                                )
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                    if (done > 0) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(4.5.dp)
-                                                                .clip(CircleShape)
-                                                                .background(if (isSel) colors.onAccent else colors.success)
-                                                        )
-                                                    }
-                                                    if (hasTasksOrBlocks) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(4.5.dp)
-                                                                .clip(CircleShape)
-                                                                .background(if (isSel) colors.onAccent.copy(alpha = 0.75f) else colors.warning)
-                                                        )
-                                                    }
-                                                    if (hasExtraRecords) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(4.5.dp)
-                                                                .clip(CircleShape)
-                                                                .background(if (isSel) colors.onAccent.copy(alpha = 0.6f) else colors.accent)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                )
             }
 
             // Legend
@@ -1102,6 +1019,12 @@ fun CalendarScreen(
             }
 
             // 5. Journal & Daily Debrief (respecting App Lock privacy)
+            item(key = "universal_widgets_plan") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.PLAN,
+                    sectionTitle = "Plan Widgets"
+                )
+            }
             item(key = "day_journal") {
                 val selJournals = selectedDay?.selJournals.orEmpty()
                 ExecutingCard {

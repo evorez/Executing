@@ -72,6 +72,8 @@ import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
+import com.evorez.executing.domain.model.WidgetScreenScope
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HeatmapDayCell
 import com.evorez.executing.domain.engine.PeriodExecutionScore
@@ -426,6 +428,13 @@ fun StatsScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "universal_widgets_insights") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.INSIGHTS,
+                    sectionTitle = "Insights Widgets"
+                )
             }
 
             // Borderless Date Navigator Bar (<  7 Dec – 13 Dec, 2026  >  Today)

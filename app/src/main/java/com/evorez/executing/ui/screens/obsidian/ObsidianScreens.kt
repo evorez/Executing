@@ -149,8 +149,16 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
+import com.evorez.executing.domain.model.WidgetScreenScope
+import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.widget.DailyProgressWidgetReceiver
 import com.evorez.executing.widget.HabitChecklistWidgetReceiver
 import com.evorez.executing.widget.QuickFocusWidgetReceiver
@@ -444,11 +452,6 @@ private fun ObsidianHomeTab(
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
 
-    val weekDays = remember(selectedDate) {
-        val monday = selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        (0..6).map { monday.plusDays(it.toLong()) }
-    }
-
     val logByHabitAndDate = remember(allLogs) {
         allLogs.associateBy { it.habitId to it.dateIso }
     }
@@ -555,54 +558,66 @@ private fun ObsidianHomeTab(
                 }
             }
 
-            // 7-day calendar strip (tappable on any date)
+            // Compact weekly calendar strip by default; expands smoothly into full monthly calendar
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val dayFmt = DateTimeFormatter.ofPattern("EEE")
-                    weekDays.forEach { d ->
-                        val iso = d.toString()
-                        val selected = iso == selectedDateIso
-                        val isToday = d == today
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 2.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .then(
-                                    if (selected) {
-                                        Modifier
-                                            .background(palette.accentSoft)
-                                            .border(1.4.dp, palette.accentBright, RoundedCornerShape(14.dp))
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable {
-                                    haptics.calendarSelect()
-                                    onSelectDateIso(iso)
-                                }
-                                .padding(vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = d.format(dayFmt),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = if (selected) palette.accentBright else palette.inkSecondary
-                            )
-                            Text(
-                                text = d.dayOfMonth.toString(),
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (selected) palette.inkPrimary else palette.inkSecondary
-                            )
-                        }
+                val obsCalendarController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
+                LaunchedEffect(selectedDate) {
+                    if (obsCalendarController.selectedDate != selectedDate) {
+                        obsCalendarController.selectDate(selectedDate)
                     }
                 }
+                val obsidianCalStyle = UniversalCalendarStyle(
+                    containerBg = palette.cardBg,
+                    containerBorder = palette.cardBorder,
+                    containerCornerRadius = 18.dp,
+                    titleColor = palette.inkPrimary,
+                    weekdayColor = palette.inkSecondary,
+                    navButtonBg = palette.cardSoft,
+                    navButtonIcon = palette.inkPrimary,
+                    accent = palette.accentBright,
+                    onAccent = Color.White,
+                    selectedBg = palette.accentSoft,
+                    selectedBorder = palette.accentBright,
+                    selectedText = palette.inkPrimary,
+                    todayBorder = palette.accentBright.copy(alpha = 0.65f),
+                    todayText = palette.accentBright,
+                    defaultCellBg = Color.Transparent,
+                    defaultCellBorder = Color.Transparent,
+                    defaultCellText = palette.inkSecondary,
+                    futureMutedText = palette.inkMuted,
+                    allDoneBg = palette.accent.copy(alpha = 0.24f),
+                    allDoneText = palette.inkPrimary,
+                    partialBg = palette.accent.copy(alpha = 0.12f),
+                    missedBg = Color.Transparent,
+                    plannedBg = palette.cardSoft,
+                    primaryDotColor = palette.accentBright,
+                    secondaryDotColor = palette.accent,
+                    tertiaryDotColor = palette.inkPrimary,
+                    cellCornerRadius = 12.dp,
+                    cellAspectSquare = false,
+                    cellHeight = 38.dp,
+                    useShortWeekdayLabels = true
+                )
+                UniversalExpandableCalendar(
+                    controller = obsCalendarController,
+                    style = obsidianCalStyle,
+                    today = today,
+                    onDateSelected = { d -> onSelectDateIso(d.toString()) },
+                    dayVisualFor = { d ->
+                        val iso = d.toString()
+                        val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                        val done = sched.count {
+                            HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
+                        }
+                        val status = when {
+                            sched.isNotEmpty() && done == sched.size -> CalendarCompletionStatus.ALL_DONE
+                            done > 0 -> CalendarCompletionStatus.PARTIAL
+                            sched.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
+                            else -> CalendarCompletionStatus.NONE
+                        }
+                        CalendarDayCellVisual(status = status, hasPrimaryDot = done > 0 || sched.isNotEmpty())
+                    }
+                )
             }
 
             // Hero glowing ring
@@ -808,6 +823,13 @@ private fun ObsidianHomeTab(
                         }
                     )
                 }
+            }
+
+            item(key = "obsidian_widgets_home") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.HOME,
+                    sectionTitle = "Obsidian Widgets"
+                )
             }
 
             item { Spacer(Modifier.height(12.dp)) }
@@ -1248,6 +1270,13 @@ private fun ObsidianHabitsTab(
                 }
             }
 
+            item(key = "obsidian_widgets_tasks") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.TASKS,
+                    sectionTitle = "Tasks Widgets"
+                )
+            }
+
             item { Spacer(Modifier.height(12.dp)) }
         }
     }
@@ -1671,6 +1700,13 @@ private fun ObsidianInsightsTab(
                 }
             }
 
+            item(key = "obsidian_widgets_insights") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.INSIGHTS,
+                    sectionTitle = "Insights Widgets"
+                )
+            }
+
             item { Spacer(Modifier.height(12.dp)) }
         }
     }
@@ -1708,6 +1744,7 @@ private fun ObsidianFocusTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -1921,7 +1958,11 @@ private fun ObsidianFocusTab(
             }
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(18.dp))
+        UniversalWidgetSectionSlot(
+            screenScope = WidgetScreenScope.PLAN,
+            sectionTitle = "Focus & Plan Widgets"
+        )
         Spacer(Modifier.height(bottomClearance))
     }
 }
@@ -2029,23 +2070,16 @@ private fun ObsidianMainSettingsScreen(
         }
     }
 
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val saved = withContext(Dispatchers.IO) {
-                    AvatarImageHelper.saveDownsampledAvatar(context, uri)
-                }
-                if (saved != null) {
-                    onUpdateSettings { it.copy(profilePhotoPath = saved) }
-                }
-            }
+    val obsidianPhotoController = rememberUniversalProfilePhotoController(
+        currentPhotoPath = settings.profilePhotoPath,
+        avatarBitmap = avatarBitmap,
+        onPhotoUpdated = { saved ->
+            onUpdateSettings { it.copy(profilePhotoPath = saved) }
         }
-    }
+    )
 
-    var showEditNameDialog by remember { mutableStateOf(false) }
-    var draftName by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var showEditNameDialog by rememberSaveable { mutableStateOf(false) }
+    var draftName by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }
 
     val itemsList = remember {
         listOf(
@@ -2104,11 +2138,7 @@ private fun ObsidianMainSettingsScreen(
                             .clip(CircleShape)
                             .background(palette.accentSoft)
                             .border(1.5.dp, palette.accentBright, CircleShape)
-                            .clickable {
-                                photoPicker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
+                            .clickable { obsidianPhotoController.openActionMenu() },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = avatarBitmap
@@ -2596,37 +2626,97 @@ private fun ObsidianDesignEditionScreen(
         }
 
         item {
-            Text("Available Editions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-        }
-
-        items(editionOptions) { (edition, name, desc) ->
-            val selected = previewEdition == edition
-            ObsidianGlassCard(
-                cornerRadius = 16.dp,
-                highlighted = selected,
-                onClick = {
-                    haptics.segmentSwitch()
-                    previewEdition = edition
-                }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        Text(desc, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+            val basicOpt = editionOptions.first { it.first == AppEdition.CLASSIC }
+            val isBasicSelected = previewEdition == AppEdition.CLASSIC
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Basic Appearance", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                ObsidianGlassCard(
+                    cornerRadius = 16.dp,
+                    highlighted = isBasicSelected,
+                    onClick = {
+                        haptics.segmentSwitch()
+                        previewEdition = basicOpt.first
                     }
-                    if (selected) {
-                        Box(
-                            modifier = Modifier.size(24.dp).clip(CircleShape).background(palette.accent),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(basicOpt.second, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(basicOpt.third, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
-                    } else {
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted)
+                        if (isBasicSelected) {
+                            Box(
+                                modifier = Modifier.size(22.dp).clip(CircleShape).background(palette.accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
+
+                Text("Special Editions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                ObsidianGlassCard(cornerRadius = 18.dp) {
+                    val specials = editionOptions.filter { it.first != AppEdition.CLASSIC }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        specials.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { (edition, name, desc) ->
+                                    val selected = previewEdition == edition
+                                    val dotColor = when (edition) {
+                                        AppEdition.VERTEX -> Color(0xFF7CFF1B)
+                                        AppEdition.OBSIDIAN -> palette.accentBright
+                                        AppEdition.NEON -> Color(0xFF00F0FF)
+                                        AppEdition.LUMINA -> Color(0xFF7C3AED)
+                                        AppEdition.CLASSIC -> palette.inkMuted
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .background(if (selected) palette.accentSoft else palette.cardSoft)
+                                            .border(
+                                                width = if (selected) 1.5.dp else 0.8.dp,
+                                                color = if (selected) dotColor else palette.cardBorder,
+                                                shape = RoundedCornerShape(13.dp)
+                                            )
+                                            .clickable {
+                                                haptics.segmentSwitch()
+                                                previewEdition = edition
+                                            }
+                                            .padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
+                                            )
+                                            if (selected) {
+                                                Icon(Icons.Outlined.Check, contentDescription = null, tint = dotColor, modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                        Text(name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                        Text(desc, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

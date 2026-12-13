@@ -137,11 +137,19 @@ import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -962,6 +970,13 @@ private fun LuminaTodayTab(
                 }
             }
         }
+
+        item(key = "lumina_widgets_home") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.HOME,
+                sectionTitle = "Lumina Widgets"
+            )
+        }
     }
 
     // Quick Habit Action Dialog
@@ -1064,32 +1079,17 @@ private fun LuminaCalendarTab(
     val selectedDate = remember(selectedDateIso) {
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
-    var visibleMonth by remember { mutableStateOf(YearMonth.from(selectedDate)) }
+    val luminaCalController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
+    LaunchedEffect(selectedDate) {
+        if (luminaCalController.selectedDate != selectedDate) {
+            luminaCalController.selectDate(selectedDate)
+        }
+    }
+    val visibleMonth = luminaCalController.visibleMonth
     var streakScopeThisMonth by rememberSaveable { mutableStateOf(true) }
 
     val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
-
-    val monthCells = remember(visibleMonth) {
-        val firstDay = visibleMonth.atDay(1)
-        val leadingEmpty = (firstDay.dayOfWeek.value - DayOfWeek.MONDAY.value + 7) % 7
-        val totalDays = visibleMonth.lengthOfMonth()
-        val prevMonth = visibleMonth.minusMonths(1)
-        val prevLen = prevMonth.lengthOfMonth()
-        val cells = mutableListOf<Pair<LocalDate, Boolean>>()
-        for (i in leadingEmpty - 1 downTo 0) {
-            cells.add(prevMonth.atDay(prevLen - i) to false)
-        }
-        for (d in 1..totalDays) {
-            cells.add(visibleMonth.atDay(d) to true)
-        }
-        var nextDay = 1
-        val nextMonth = visibleMonth.plusMonths(1)
-        while (cells.size % 7 != 0) {
-            cells.add(nextMonth.atDay(nextDay++) to false)
-        }
-        cells
-    }
 
     val selectedDayLogs = remember(logsByDate, selectedDateIso) {
         (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
@@ -1144,130 +1144,65 @@ private fun LuminaCalendarTab(
             }
         }
 
-        // Monthly Calendar Grid Card (matches 1168.png)
+        // Compact weekly calendar by default; expands smoothly into Lumina Monthly Calendar
         item {
-            LuminaGlassCard(cornerRadius = 22.dp) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
-                            Text(
-                                text = visibleMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LuminaCircleIconBtn(Icons.Outlined.ChevronLeft) { visibleMonth = visibleMonth.minusMonths(1) }
-                            LuminaCircleIconBtn(Icons.Outlined.ChevronRight) { visibleMonth = visibleMonth.plusMonths(1) }
-                        }
+            val luminaCalStyle = UniversalCalendarStyle(
+                containerBg = palette.glassFill,
+                containerBorder = palette.glassBorder,
+                containerCornerRadius = 22.dp,
+                titleColor = palette.inkPrimary,
+                weekdayColor = palette.inkMuted,
+                navButtonBg = palette.cardBg,
+                navButtonIcon = palette.inkPrimary,
+                accent = palette.violet,
+                onAccent = Color.White,
+                selectedBg = palette.violet,
+                selectedBorder = palette.violet,
+                selectedText = Color.White,
+                todayBorder = palette.violet.copy(alpha = 0.65f),
+                todayText = palette.violet,
+                defaultCellBg = Color.Transparent,
+                defaultCellBorder = Color.Transparent,
+                defaultCellText = palette.inkPrimary,
+                futureMutedText = palette.inkSecondary,
+                allDoneBg = palette.emerald.copy(alpha = 0.14f),
+                allDoneText = palette.inkPrimary,
+                partialBg = palette.violet.copy(alpha = 0.12f),
+                missedBg = Color.Transparent,
+                plannedBg = palette.cardBg.copy(alpha = 0.65f),
+                primaryDotColor = palette.emerald,
+                secondaryDotColor = palette.violet,
+                tertiaryDotColor = palette.inkMuted,
+                cellCornerRadius = 12.dp,
+                cellAspectSquare = false,
+                cellHeight = 40.dp,
+                useShortWeekdayLabels = true
+            )
+            UniversalExpandableCalendar(
+                controller = luminaCalController,
+                style = luminaCalStyle,
+                today = today,
+                onDateSelected = { d -> onSelectDate(d.toString()) },
+                dayVisualFor = { date ->
+                    val iso = date.toString()
+                    val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
+                    val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, date) }
+                    val doneCount = dSched.count { h ->
+                        HabitScheduleEngine.resolveDayState(h, date, dLogs[h.id], today) == HabitDayState.COMPLETED
                     }
-
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { d ->
-                            Text(
-                                text = d,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.inkMuted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                    val status = when {
+                        dSched.isNotEmpty() && doneCount == dSched.size -> CalendarCompletionStatus.ALL_DONE
+                        doneCount > 0 -> CalendarCompletionStatus.PARTIAL
+                        dSched.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
+                        else -> CalendarCompletionStatus.NONE
                     }
-
-                    monthCells.chunked(7).forEach { week ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            week.forEach { (date, inCurrentMonth) ->
-                                val iso = date.toString()
-                                val isSelected = iso == selectedDateIso
-                                val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
-                                val dSched = if (inCurrentMonth) activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, date) } else emptyList()
-                                val doneCount = dSched.count { h ->
-                                    HabitScheduleEngine.resolveDayState(h, date, dLogs[h.id], today) == HabitDayState.COMPLETED
-                                }
-                                val allDone = dSched.isNotEmpty() && doneCount == dSched.size
-                                val partial = doneCount > 0 && !allDone
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(vertical = 2.dp, horizontal = 2.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (isSelected) palette.violet else Color.Transparent
-                                        )
-                                        .clickable(enabled = inCurrentMonth) {
-                                            haptics.calendarSelect()
-                                            onSelectDate(iso)
-                                        }
-                                        .padding(vertical = 5.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Text(
-                                            text = date.dayOfMonth.toString(),
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
-                                            ),
-                                            color = when {
-                                                isSelected -> Color.White
-                                                !inCurrentMonth -> palette.inkMuted.copy(alpha = 0.45f)
-                                                else -> palette.inkPrimary
-                                            }
-                                        )
-                                        if (inCurrentMonth) {
-                                            when {
-                                                allDone -> Box(
-                                                    modifier = Modifier
-                                                        .size(14.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (isSelected) Color.White else palette.emerald),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        Icons.Outlined.Check,
-                                                        contentDescription = null,
-                                                        tint = if (isSelected) palette.violet else Color.White,
-                                                        modifier = Modifier.size(10.dp)
-                                                    )
-                                                }
-                                                partial -> Box(
-                                                    modifier = Modifier
-                                                        .size(6.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (isSelected) Color.White else palette.violet)
-                                                )
-                                                dSched.isNotEmpty() -> Box(
-                                                    modifier = Modifier
-                                                        .size(5.dp)
-                                                        .clip(CircleShape)
-                                                        .background(
-                                                            if (isSelected) Color.White.copy(alpha = 0.7f)
-                                                            else palette.inkMuted.copy(alpha = 0.35f)
-                                                        )
-                                                )
-                                                else -> Spacer(modifier = Modifier.height(6.dp))
-                                            }
-                                        } else {
-                                            Spacer(modifier = Modifier.height(6.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    CalendarDayCellVisual(
+                        status = status,
+                        hasPrimaryDot = dSched.isNotEmpty(),
+                        showCheckmarkOnAllDone = true
+                    )
                 }
-            }
+            )
         }
 
         // Inline Selected Date Details (required interactive date view)
@@ -1574,6 +1509,13 @@ private fun LuminaCalendarTab(
                     }
                 }
             }
+        }
+
+        item(key = "lumina_widgets_plan") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.PLAN,
+                sectionTitle = "Plan Widgets"
+            )
         }
     }
 }
@@ -2037,6 +1979,13 @@ private fun LuminaInsightsTab(
                 }
             }
         }
+
+        item(key = "lumina_widgets_insights") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.INSIGHTS,
+                sectionTitle = "Insights Widgets"
+            )
+        }
     }
 }
 
@@ -2271,6 +2220,13 @@ private fun LuminaFocusTab(
                 }
             }
         }
+
+        item(key = "lumina_widgets_tasks") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.TASKS,
+                sectionTitle = "Focus & Tasks Widgets"
+            )
+        }
     }
 }
 
@@ -2293,10 +2249,9 @@ private fun LuminaProfileTab(
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
-    var showNameDialog by remember { mutableStateOf(false) }
-    var draftName by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var showNameDialog by rememberSaveable { mutableStateOf(false) }
+    var draftName by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }
     var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(settings.profilePhotoPath) {
@@ -2305,18 +2260,13 @@ private fun LuminaProfileTab(
         } else null
     }
 
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val savedPath = withContext(Dispatchers.IO) { AvatarImageHelper.saveDownsampledAvatar(context, uri) }
-                if (savedPath != null) {
-                    onUpdateSettings { it.copy(profilePhotoPath = savedPath) }
-                } else {
-                    Toast.makeText(context, "Could not load selected photo", Toast.LENGTH_SHORT).show()
-                }
-            }
+    val luminaPhotoController = rememberUniversalProfilePhotoController(
+        currentPhotoPath = settings.profilePhotoPath,
+        avatarBitmap = avatarBitmap,
+        onPhotoUpdated = { savedPath ->
+            onUpdateSettings { it.copy(profilePhotoPath = savedPath) }
         }
-    }
+    )
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -2344,9 +2294,7 @@ private fun LuminaProfileTab(
                             .clip(CircleShape)
                             .background(palette.violetSoft)
                             .border(2.dp, palette.violet.copy(alpha = 0.45f), CircleShape)
-                            .clickable {
-                                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
+                            .clickable { luminaPhotoController.openActionMenu() },
                         contentAlignment = Alignment.Center
                     ) {
                         if (avatarBitmap != null) {

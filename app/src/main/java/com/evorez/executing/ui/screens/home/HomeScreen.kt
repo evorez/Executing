@@ -67,6 +67,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +118,9 @@ import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.executingWordmark
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.domain.model.WidgetScreenScope
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.ui.components.resolveSemanticCategoryColor
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingMotion
@@ -260,7 +264,7 @@ fun HomeScreen(
         }
     }
 
-    var showProfileSheet by remember { mutableStateOf(false) }
+    var showProfileSheet by rememberSaveable { mutableStateOf(false) }
 
     // Curated semantic hues for refined multi-color polish (non-monotonous, non-rainbow)
     val flameAmber = Color(0xFFFF9F43)
@@ -906,46 +910,40 @@ fun HomeScreen(
                     }
                 }
             }
+
+            item(key = "universal_widgets_home") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.HOME,
+                    sectionTitle = "Dashboard Widgets"
+                )
+            }
         }
     }
 
     if (showProfileSheet) {
-        var draftName by remember(settings.userName) { mutableStateOf(settings.userName) }
-        var draftPhotoPath by remember(settings.profilePhotoPath) { mutableStateOf(settings.profilePhotoPath) }
+        var draftName by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }
+        var draftPhotoPath by rememberSaveable(settings.profilePhotoPath) { mutableStateOf(settings.profilePhotoPath) }
         var sheetBitmap by remember { mutableStateOf(avatarBitmap) }
-        var photoErrorNote by remember { mutableStateOf<String?>(null) }
+        var photoErrorNote by rememberSaveable { mutableStateOf<String?>(null) }
 
-        val pickPhotoLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.PickVisualMedia()
-        ) { uri: Uri? ->
-            if (uri != null) {
+        LaunchedEffect(draftPhotoPath) {
+            sheetBitmap = if (draftPhotoPath.isNotBlank()) {
+                withContext(Dispatchers.IO) { AvatarImageHelper.decodeSampledAvatarBitmap(draftPhotoPath) }
+            } else null
+        }
+
+        val profilePhotoController = rememberUniversalProfilePhotoController(
+            currentPhotoPath = draftPhotoPath,
+            avatarBitmap = sheetBitmap,
+            onPhotoUpdated = { updatedPath ->
                 photoErrorNote = null
-                scope.launch {
-                    val savedPath = withContext(Dispatchers.IO) {
-                        AvatarImageHelper.saveDownsampledAvatar(context, uri)
-                    }
-                    if (!savedPath.isNullOrBlank()) {
-                        draftPhotoPath = savedPath
-                        sheetBitmap = withContext(Dispatchers.IO) {
-                            AvatarImageHelper.decodeSampledAvatarBitmap(savedPath)
-                        }
-                    } else {
-                        photoErrorNote = "Could not load that image. Please try another photo."
-                    }
-                }
-            }
-        }
+                draftPhotoPath = updatedPath
+                onUpdateSettings { it.copy(profilePhotoPath = updatedPath) }
+            },
+            onError = { msg -> photoErrorNote = msg }
+        )
 
-        val launchSafePhotoPicker = {
-            AppLockManager.suppressNextRelockForSystemActivity()
-            runCatching {
-                pickPhotoLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            }.onFailure {
-                photoErrorNote = "Unable to open photo picker on this device."
-            }
-        }
+        val launchSafePhotoPicker = { profilePhotoController.openActionMenu() }
 
         ModalBottomSheet(
             onDismissRequest = { showProfileSheet = false },

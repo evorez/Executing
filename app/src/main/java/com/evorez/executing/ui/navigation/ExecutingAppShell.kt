@@ -97,7 +97,13 @@ import com.evorez.executing.domain.model.FontChoice
 import com.evorez.executing.domain.model.JournalFontStyle
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.ui.ExecutingViewModel
+import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.LocalAllowTaskSharedElements
+import com.evorez.executing.ui.widgets.LocalUniversalWidgetActions
+import com.evorez.executing.ui.widgets.LocalUniversalWidgetData
+import com.evorez.executing.ui.widgets.LocalUniversalWidgetSettingsUpdater
+import com.evorez.executing.ui.widgets.UniversalWidgetActions
+import com.evorez.executing.ui.widgets.UniversalWidgetData
 import com.evorez.executing.ui.components.LocalAnimatedVisibilityScope
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.LocalExecutingSafeInsets
@@ -480,12 +486,79 @@ fun ExecutingAppShell(
                         }
                     }
 
+                    val liveAvatarBitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
+                        initialValue = null,
+                        key1 = liveSettings.profilePhotoPath
+                    ) {
+                        value = if (liveSettings.profilePhotoPath.isNotBlank()) {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                AvatarImageHelper.decodeSampledAvatarBitmap(liveSettings.profilePhotoPath)
+                            }
+                        } else null
+                    }
+
+                    val widgetDataBundle = remember(
+                        liveSettings,
+                        liveActiveHabits,
+                        liveAllLogs,
+                        liveGoals,
+                        liveAllTasks,
+                        liveAllBlocks,
+                        liveRoutines,
+                        liveTrackers,
+                        liveTrackerLogs,
+                        liveFocusSessions,
+                        liveJournalEntries,
+                        liveReviews,
+                        liveAvatarBitmap
+                    ) {
+                        UniversalWidgetData(
+                            settings = liveSettings,
+                            activeHabits = liveActiveHabits,
+                            allLogs = liveAllLogs,
+                            goals = liveGoals,
+                            allTasks = liveAllTasks,
+                            allBlocks = liveAllBlocks,
+                            routines = liveRoutines,
+                            trackers = liveTrackers,
+                            trackerLogs = liveTrackerLogs,
+                            focusSessions = liveFocusSessions,
+                            journalEntries = liveJournalEntries,
+                            reviews = liveReviews,
+                            avatarBitmap = liveAvatarBitmap
+                        )
+                    }
+
+                    val widgetActionsBundle = remember(viewModel, navController) {
+                        UniversalWidgetActions(
+                            onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d.toString()) },
+                            onOpenHabitNumericLog = { quickNumericHabit = it },
+                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                            onToggleTaskComplete = { t -> viewModel.toggleTask(t) },
+                            onLogTrackerValue = { tid, dateIso, value -> viewModel.logTrackerValue(tid, dateIso, value) },
+                            onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                            onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                            onOpenDailyDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
+                            onOpenTasks = { navigateToPrimaryTab(PrimaryTab.TASKS) },
+                            onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
+                            onOpenGoals = { navController.navigate(Routes.GOALS) },
+                            onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
+                            onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
+                            onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
+                            onOpenHabitCreator = { showQuickHabitSheet = true }
+                        )
+                    }
+
                     SharedTransitionLayout {
                         CompositionLocalProvider(
                             LocalExecutingSafeInsets provides liveSafeInsets,
                             LocalExecutingBottomClearance provides dynamicBottomClearance,
                             LocalSharedTransitionScope provides this,
-                            LocalAllowTaskSharedElements provides allowTaskSharedElements
+                            LocalAllowTaskSharedElements provides allowTaskSharedElements,
+                            LocalUniversalWidgetData provides widgetDataBundle,
+                            LocalUniversalWidgetActions provides widgetActionsBundle,
+                            LocalUniversalWidgetSettingsUpdater provides { transform -> viewModel.updateSettings(transform) }
                         ) {
                             Box(
                                 modifier = Modifier

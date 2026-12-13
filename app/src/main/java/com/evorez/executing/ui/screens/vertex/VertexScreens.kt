@@ -149,7 +149,16 @@ import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.notifications.NotificationChannels
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.domain.model.AppEdition
+import com.evorez.executing.domain.model.WidgetScreenScope
+import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
@@ -938,6 +947,13 @@ private fun VertexHomeTab(
                     }
                 }
             }
+
+            item(key = "vertex_widgets_home") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.HOME,
+                    sectionTitle = "Vertex Widgets"
+                )
+            }
         }
     }
 }
@@ -1100,6 +1116,13 @@ private fun VertexTasksTab(
                     )
                 }
             }
+        }
+
+        item(key = "vertex_widgets_tasks") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.TASKS,
+                sectionTitle = "Tasks Widgets"
+            )
         }
     }
 }
@@ -1272,13 +1295,8 @@ private fun VertexCalendarTab(
     val palette = LocalVertexColors.current
     val haptics = LocalExecutingHaptics.current
 
-    var currentMonth by remember { mutableStateOf(YearMonth.from(today)) }
-    var selectedDate by remember { mutableStateOf(today) }
-
-    val monthStart = currentMonth.atDay(1)
-    val daysInMonth = currentMonth.lengthOfMonth()
-    val leadingBlanks = (monthStart.dayOfWeek.value - 1).coerceAtLeast(0)
-    val totalCells = ((leadingBlanks + daysInMonth + 6) / 7) * 7
+    val calendarController = rememberUniversalCalendarController(initialSelectedDate = today, initialExpanded = false)
+    val selectedDate = calendarController.selectedDate
 
     val selectedIso = remember(selectedDate) { selectedDate.toString() }
     val selectedDayLogs = logsByDate[selectedIso].orEmpty()
@@ -1342,138 +1360,61 @@ private fun VertexCalendarTab(
             }
         }
 
-        // Monthly Calendar Heatmap
+        // Compact weekly calendar by default; expands smoothly into full monthly heatmap
         item {
-            VertexGlassCard {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = currentMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            IconButton(
-                                onClick = {
-                                    haptics.calendarSelect()
-                                    currentMonth = currentMonth.minusMonths(1)
-                                },
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.cardSoft)
-                            ) {
-                                Icon(Icons.Outlined.ChevronLeft, contentDescription = "Prev", tint = palette.inkPrimary, modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(
-                                onClick = {
-                                    haptics.calendarSelect()
-                                    currentMonth = currentMonth.plusMonths(1)
-                                },
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.cardSoft)
-                            ) {
-                                Icon(Icons.Outlined.ChevronRight, contentDescription = "Next", tint = palette.inkPrimary, modifier = Modifier.size(18.dp))
-                            }
-                        }
+            val vertexCalStyle = UniversalCalendarStyle(
+                containerBg = palette.cardBg,
+                containerBorder = palette.cardBorder,
+                containerCornerRadius = 20.dp,
+                titleColor = palette.inkPrimary,
+                weekdayColor = palette.inkMuted,
+                navButtonBg = palette.cardSoft,
+                navButtonIcon = palette.inkPrimary,
+                accent = palette.accent,
+                onAccent = palette.onAccent,
+                selectedBg = palette.accent,
+                selectedBorder = palette.inkPrimary,
+                selectedText = palette.onAccent,
+                todayBorder = palette.accent,
+                todayText = palette.accent,
+                defaultCellBg = palette.cardSoft,
+                defaultCellBorder = Color.Transparent,
+                defaultCellText = palette.inkPrimary,
+                futureMutedText = palette.inkSecondary,
+                allDoneBg = palette.accent,
+                allDoneText = palette.onAccent,
+                partialBg = palette.accent.copy(alpha = 0.42f),
+                missedBg = palette.cardSoft,
+                plannedBg = palette.accentSoft,
+                primaryDotColor = palette.accent,
+                secondaryDotColor = palette.flameOrange,
+                tertiaryDotColor = palette.inkPrimary,
+                cellCornerRadius = 10.dp,
+                cellAspectSquare = false,
+                cellHeight = 38.dp
+            )
+            UniversalExpandableCalendar(
+                controller = calendarController,
+                style = vertexCalStyle,
+                today = today,
+                dayVisualFor = { d ->
+                    val dLogs = logsByDate[d.toString()].orEmpty()
+                    val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val done = scheduled.count { dLogs[it.id]?.state == HabitDayState.COMPLETED }
+                    val ratio = if (scheduled.isEmpty()) 0f else done.toFloat() / scheduled.size.toFloat()
+                    val status = when {
+                        d.isAfter(today) && scheduled.isNotEmpty() -> CalendarCompletionStatus.PLANNED
+                        scheduled.isNotEmpty() && ratio >= 0.99f -> CalendarCompletionStatus.ALL_DONE
+                        ratio > 0f -> CalendarCompletionStatus.PARTIAL
+                        scheduled.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
+                        else -> CalendarCompletionStatus.NONE
                     }
-
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        listOf("M", "T", "W", "T", "F", "S", "S").forEach { wd ->
-                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Text(wd, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkMuted)
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (rowStart in 0 until totalCells step 7) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                for (col in 0 until 7) {
-                                    val dayNum = rowStart + col - leadingBlanks + 1
-                                    if (dayNum in 1..daysInMonth) {
-                                        val d = currentMonth.atDay(dayNum)
-                                        val isToday = d == today
-                                        val isSelected = d == selectedDate
-                                        val dLogs = logsByDate[d.toString()].orEmpty()
-                                        val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-                                        val done = scheduled.count { dLogs[it.id]?.state == HabitDayState.COMPLETED }
-                                        val ratio = if (scheduled.isEmpty()) 0f else done.toFloat() / scheduled.size.toFloat()
-
-                                        val cellBg = when {
-                                            d.isAfter(today) && scheduled.isNotEmpty() -> palette.accentSoft
-                                            d.isAfter(today) -> palette.cardSoft.copy(alpha = 0.5f)
-                                            ratio >= 0.99f && scheduled.isNotEmpty() -> palette.accent
-                                            ratio >= 0.5f -> palette.accent.copy(alpha = 0.45f)
-                                            ratio > 0f -> palette.accentSoft
-                                            else -> palette.cardSoft
-                                        }
-                                        val cellText = when {
-                                            !d.isAfter(today) && ratio >= 0.99f && scheduled.isNotEmpty() -> palette.onAccent
-                                            else -> palette.inkPrimary
-                                        }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(38.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(cellBg)
-                                                .then(
-                                                    when {
-                                                        isSelected -> Modifier.border(2.dp, palette.inkPrimary, RoundedCornerShape(10.dp))
-                                                        isToday -> Modifier.border(1.5.dp, palette.accent, RoundedCornerShape(10.dp))
-                                                        else -> Modifier
-                                                    }
-                                                )
-                                                .clickable {
-                                                    haptics.calendarSelect()
-                                                    selectedDate = d
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(
-                                                    text = "$dayNum",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
-                                                    color = cellText
-                                                )
-                                                if (scheduled.isNotEmpty()) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(4.dp)
-                                                            .clip(CircleShape)
-                                                            .background(
-                                                                if (!d.isAfter(today) && ratio >= 0.99f) palette.onAccent else palette.accent
-                                                            )
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        Spacer(modifier = Modifier.weight(1f).height(38.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    CalendarDayCellVisual(
+                        status = status,
+                        hasPrimaryDot = scheduled.isNotEmpty()
+                    )
                 }
-            }
+            )
         }
 
         // Selected Date Full Details (all scheduled tasks & habits)
@@ -1634,6 +1575,13 @@ private fun VertexCalendarTab(
                         }
                     }
                 }
+            }
+
+            item(key = "vertex_widgets_plan") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.PLAN,
+                    sectionTitle = "Plan Widgets"
+                )
             }
         }
     }
@@ -1911,6 +1859,13 @@ private fun VertexStatsTab(
                     }
                 }
             }
+
+            item(key = "vertex_widgets_insights") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.INSIGHTS,
+                    sectionTitle = "Insights Widgets"
+                )
+            }
         }
     }
 }
@@ -1938,7 +1893,7 @@ private fun VertexMainSettingsTab(
 
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var showProfileDialog by remember { mutableStateOf(false) }
+    var showProfileDialog by rememberSaveable { mutableStateOf(false) }
 
     var avatarBitmap by remember(settings.profilePhotoPath) {
         mutableStateOf<android.graphics.Bitmap?>(null)
@@ -1948,6 +1903,14 @@ private fun VertexMainSettingsTab(
             AvatarImageHelper.decodeSampledAvatarBitmap(settings.profilePhotoPath)
         }
     }
+
+    val vertexPhotoController = rememberUniversalProfilePhotoController(
+        currentPhotoPath = settings.profilePhotoPath,
+        avatarBitmap = avatarBitmap,
+        onPhotoUpdated = { savedPath ->
+            onUpdateSettings { it.copy(profilePhotoPath = savedPath) }
+        }
+    )
 
     val displayName = settings.userName.ifBlank { "Builder" }
     val initials = displayName.split(" ")
@@ -2066,7 +2029,8 @@ private fun VertexMainSettingsTab(
                             .size(56.dp)
                             .clip(CircleShape)
                             .background(palette.cardSoft)
-                            .border(1.5.dp, palette.accent.copy(alpha = 0.65f), CircleShape),
+                            .border(1.5.dp, palette.accent.copy(alpha = 0.65f), CircleShape)
+                            .clickable { vertexPhotoController.openActionMenu() },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = avatarBitmap
@@ -2198,36 +2162,7 @@ private fun VertexMainSettingsTab(
     }
 
     if (showProfileDialog) {
-        var nameInput by remember { mutableStateOf(settings.userName) }
-        var photoInput by remember { mutableStateOf(settings.profilePhotoPath) }
-
-        val pickMediaLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.PickVisualMedia()
-        ) { uri ->
-            if (uri != null) {
-                scope.launch {
-                    val savedPath = withContext(Dispatchers.IO) {
-                        AvatarImageHelper.saveDownsampledAvatar(context, uri)
-                    }
-                    if (savedPath != null) photoInput = savedPath
-                }
-            }
-        }
-        val legacyPickLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenDocument()
-        ) { uri ->
-            if (uri != null) {
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                scope.launch {
-                    val savedPath = withContext(Dispatchers.IO) {
-                        AvatarImageHelper.saveDownsampledAvatar(context, uri)
-                    }
-                    if (savedPath != null) photoInput = savedPath
-                }
-            }
-        }
+        var nameInput by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }
 
         AlertDialog(
             onDismissRequest = { showProfileDialog = false },
@@ -2238,21 +2173,10 @@ private fun VertexMainSettingsTab(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    pickMediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                } else {
-                                    legacyPickLauncher.launch(arrayOf("image/*"))
-                                }
-                            },
+                            onClick = { vertexPhotoController.openActionMenu() },
                             colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent)
                         ) {
-                            Text("Choose Photo")
-                        }
-                        if (photoInput.isNotBlank()) {
-                            TextButton(onClick = { photoInput = "" }) {
-                                Text("Remove", color = palette.inkSecondary)
-                            }
+                            Text(if (settings.profilePhotoPath.isNotBlank()) "Photo Options" else "Choose Photo")
                         }
                     }
                     OutlinedTextField(
@@ -2268,7 +2192,7 @@ private fun VertexMainSettingsTab(
                     onClick = {
                         haptics.saveSuccess()
                         onUpdateSettings {
-                            it.copy(userName = nameInput.trim(), profilePhotoPath = photoInput)
+                            it.copy(userName = nameInput.trim())
                         }
                         showProfileDialog = false
                     },

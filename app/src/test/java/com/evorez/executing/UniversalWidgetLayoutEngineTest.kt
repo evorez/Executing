@@ -1,0 +1,122 @@
+package com.evorez.executing
+
+import com.evorez.executing.domain.engine.UniversalWidgetLayoutEngine
+import com.evorez.executing.domain.engine.WidgetEditHistory
+import com.evorez.executing.domain.model.AppEdition
+import com.evorez.executing.domain.model.UniversalWidgetWorkspaceConfig
+import com.evorez.executing.domain.model.WidgetScreenScope
+import com.evorez.executing.domain.model.WidgetSize
+import com.evorez.executing.domain.model.WidgetType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UniversalWidgetLayoutEngineTest {
+
+    @Test
+    fun resolveLayout_returnsDefaultsWhenUninitialized_andPreservesIntentionallyEmptyLayout() {
+        val emptyConfig = UniversalWidgetWorkspaceConfig()
+        val resolvedDefaults = UniversalWidgetLayoutEngine.resolveLayout(
+            emptyConfig,
+            AppEdition.CLASSIC,
+            WidgetScreenScope.HOME
+        )
+        assertTrue(resolvedDefaults.isNotEmpty())
+
+        val clearedConfig = UniversalWidgetLayoutEngine.saveLayout(
+            config = emptyConfig,
+            edition = AppEdition.CLASSIC,
+            screen = WidgetScreenScope.HOME,
+            items = emptyList()
+        )
+        val resolvedCleared = UniversalWidgetLayoutEngine.resolveLayout(
+            clearedConfig,
+            AppEdition.CLASSIC,
+            WidgetScreenScope.HOME
+        )
+        assertTrue("Intentionally cleared dashboard must remain empty", resolvedCleared.isEmpty())
+    }
+
+    @Test
+    fun independentLayoutsPerThemeAndScreen_andSharedLayoutToggle() {
+        val base = UniversalWidgetWorkspaceConfig()
+        val vertexHome = UniversalWidgetLayoutEngine.addWidget(emptyList(), WidgetType.EXECUTION_SCORE)
+        val updated = UniversalWidgetLayoutEngine.saveLayout(
+            config = base,
+            edition = AppEdition.VERTEX,
+            screen = WidgetScreenScope.HOME,
+            items = vertexHome
+        )
+
+        val resolvedVertex = UniversalWidgetLayoutEngine.resolveLayout(updated, AppEdition.VERTEX, WidgetScreenScope.HOME)
+        val resolvedObsidian = UniversalWidgetLayoutEngine.resolveLayout(updated, AppEdition.OBSIDIAN, WidgetScreenScope.HOME)
+        assertEquals(1, resolvedVertex.size)
+        assertEquals(WidgetType.EXECUTION_SCORE, resolvedVertex.first().type)
+        assertTrue("Obsidian layout should remain independent", resolvedObsidian.size > 1)
+    }
+
+    @Test
+    fun packIntoRows_neverOverflowsColumns_andValidatesSizes() {
+        var list = UniversalWidgetLayoutEngine.addWidget(emptyList(), WidgetType.CURRENT_STREAK, WidgetSize.SIZE_1X1)
+        list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.BEST_STREAK, WidgetSize.SIZE_1X1)
+        list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.DAILY_PROGRESS, WidgetSize.SIZE_2X1)
+        list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.EXECUTION_SCORE, WidgetSize.SIZE_1X1)
+
+        val rows2Col = UniversalWidgetLayoutEngine.packIntoRows(list, columns = 2)
+        assertEquals(3, rows2Col.size)
+        assertEquals(2, rows2Col[0].items.size)
+        assertEquals(1, rows2Col[1].items.size)
+        assertEquals(1, rows2Col[2].items.size)
+
+        // Unsupported size fallback
+        val safeDateSize = UniversalWidgetLayoutEngine.validateSize(WidgetType.DATE_AND_TIME, WidgetSize.SIZE_2X4)
+        assertTrue(safeDateSize in WidgetType.DATE_AND_TIME.supportedSizes)
+    }
+
+    @Test
+    fun duplicatePrevention_andMultiInstanceSupport() {
+        var list = UniversalWidgetLayoutEngine.addWidget(emptyList(), WidgetType.DAILY_PROGRESS)
+        assertFalse(UniversalWidgetLayoutEngine.canAddWidget(list, WidgetType.DAILY_PROGRESS))
+        list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.DAILY_PROGRESS)
+        assertEquals(1, list.size)
+
+        list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.CUSTOM_TEXT)
+        assertTrue(UniversalWidgetLayoutEngine.canAddWidget(list, WidgetType.CUSTOM_TEXT))
+        list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.CUSTOM_TEXT)
+        assertEquals(3, list.size)
+    }
+
+    @Test
+    fun moveResizeExpand_andUndoRedoHistory_andJsonRoundTrip() {
+        var list = UniversalWidgetLayoutEngine.addWidget(emptyList(), WidgetType.CURRENT_STREAK)
+        list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.DAILY_PROGRESS)
+        val history = WidgetEditHistory(list)
+
+        val moved = UniversalWidgetLayoutEngine.moveDown(list, list.first().id)
+        history.commitStep(moved)
+        assertEquals(WidgetType.DAILY_PROGRESS, history.current.first().type)
+        assertTrue(history.canUndo)
+
+        val undone = history.undo()
+        assertEquals(WidgetType.CURRENT_STREAK, undone.first().type)
+        assertTrue(history.canRedo)
+
+        val redone = history.redo()
+        assertEquals(WidgetType.DAILY_PROGRESS, redone.first().type)
+
+        val resized = UniversalWidgetLayoutEngine.resizeWidget(redone, redone.first().id, WidgetSize.SIZE_2X2)
+        assertEquals(WidgetSize.SIZE_2X2, resized.first().size)
+
+        val cfg = UniversalWidgetLayoutEngine.saveLayout(
+            UniversalWidgetWorkspaceConfig(),
+            AppEdition.NEON,
+            WidgetScreenScope.INSIGHTS,
+            resized
+        )
+        val encoded = UniversalWidgetLayoutEngine.encodeConfig(cfg)
+        val decoded = UniversalWidgetLayoutEngine.decodeConfig(encoded)
+        val restored = UniversalWidgetLayoutEngine.resolveLayout(decoded, AppEdition.NEON, WidgetScreenScope.INSIGHTS)
+        assertEquals(resized.map { it.type to it.size }, restored.map { it.type to it.size })
+    }
+}

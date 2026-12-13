@@ -242,6 +242,7 @@ class PreferencesRepository(private val context: Context) {
         val AF_TASK_ID = longPreferencesKey("af_task_id")
         val AF_GOAL_ID = longPreferencesKey("af_goal_id")
         val AF_LABEL = stringPreferencesKey("af_label")
+        val UNIVERSAL_WIDGET_WORKSPACE_JSON = stringPreferencesKey("universal_widget_workspace_json")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -365,7 +366,8 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLinkedHabitId = p[Keys.AF_HABIT_ID] ?: -1L,
             activeFocusLinkedTaskId = p[Keys.AF_TASK_ID] ?: -1L,
             activeFocusLinkedGoalId = p[Keys.AF_GOAL_ID] ?: -1L,
-            activeFocusLabel = p[Keys.AF_LABEL] ?: ""
+            activeFocusLabel = p[Keys.AF_LABEL] ?: "",
+            universalWidgetWorkspaceJson = p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] ?: ""
         )
     }
 
@@ -508,6 +510,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_TASK_ID] = s.activeFocusLinkedTaskId
         p[Keys.AF_GOAL_ID] = s.activeFocusLinkedGoalId
         p[Keys.AF_LABEL] = s.activeFocusLabel
+        p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] = s.universalWidgetWorkspaceJson
     }
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {

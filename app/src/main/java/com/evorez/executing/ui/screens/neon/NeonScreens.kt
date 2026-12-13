@@ -101,11 +101,19 @@ import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -525,6 +533,13 @@ private fun NeonHomeTab(
             }
         }
 
+        item(key = "neon_widgets_home") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.HOME,
+                sectionTitle = "Neon Widgets"
+            )
+        }
+
         item { Spacer(Modifier.height(12.dp)) }
     }
 }
@@ -718,7 +733,13 @@ private fun NeonCalendarAndStreaksView(
     val selectedDate = remember(selectedDateIso) {
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
-    var visibleMonth by remember(selectedDate) { mutableStateOf(YearMonth.from(selectedDate)) }
+    val neonCalController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
+    LaunchedEffect(selectedDate) {
+        if (neonCalController.selectedDate != selectedDate) {
+            neonCalController.selectDate(selectedDate)
+        }
+    }
+    val visibleMonth = neonCalController.visibleMonth
 
     val logByHabitAndDate = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
 
@@ -760,136 +781,61 @@ private fun NeonCalendarAndStreaksView(
             }
         }
 
-        // Monthly Calendar Card (1123.png)
+        // Compact weekly calendar by default; expands smoothly into Neon Monthly Calendar
         item {
-            val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy")
-            NeonGlassCard(
-                cornerRadius = 22.dp,
-                borderBrush = Brush.verticalGradient(listOf(palette.violet.copy(alpha = 0.6f), palette.cardBorder))
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        NeonCircleIconButton(
-                            icon = Icons.Outlined.ChevronLeft,
-                            contentDescription = "Previous Month",
-                            onClick = {
-                                haptics.buttonPress()
-                                visibleMonth = visibleMonth.minusMonths(1)
-                            },
-                            size = 32.dp
-                        )
-                        Text(
-                            text = visibleMonth.format(monthFmt),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
-                        )
-                        NeonCircleIconButton(
-                            icon = Icons.Outlined.ChevronRight,
-                            contentDescription = "Next Month",
-                            onClick = {
-                                haptics.buttonPress()
-                                visibleMonth = visibleMonth.plusMonths(1)
-                            },
-                            size = 32.dp
-                        )
+            val neonCalStyle = UniversalCalendarStyle(
+                containerBg = palette.cardBg,
+                containerBorder = palette.cardBorder,
+                containerBorderBrush = Brush.verticalGradient(listOf(palette.violet.copy(alpha = 0.6f), palette.cardBorder)),
+                containerCornerRadius = 22.dp,
+                titleColor = palette.inkPrimary,
+                weekdayColor = palette.inkMuted,
+                navButtonBg = palette.cardSoft,
+                navButtonIcon = palette.inkPrimary,
+                accent = palette.cyan,
+                onAccent = Color(0xFF061020),
+                selectedBg = palette.violet.copy(alpha = 0.48f),
+                selectedBorder = palette.cyan,
+                selectedText = Color.White,
+                todayBorder = palette.cyan.copy(alpha = 0.65f),
+                todayText = palette.cyan,
+                defaultCellBg = Color.Transparent,
+                defaultCellBorder = Color.Transparent,
+                defaultCellText = palette.inkSecondary,
+                futureMutedText = palette.inkMuted,
+                allDoneBg = palette.cyan,
+                allDoneText = Color(0xFF061020),
+                partialBg = palette.cyan.copy(alpha = 0.25f),
+                missedBg = Color.Transparent,
+                plannedBg = palette.violet.copy(alpha = 0.18f),
+                primaryDotColor = palette.cyan,
+                secondaryDotColor = palette.violet,
+                tertiaryDotColor = Color.White,
+                cellCornerRadius = 11.dp,
+                cellAspectSquare = false,
+                cellHeight = 36.dp,
+                useShortWeekdayLabels = true
+            )
+            UniversalExpandableCalendar(
+                controller = neonCalController,
+                style = neonCalStyle,
+                today = today,
+                onDateSelected = { d -> onSelectDateIso(d.toString()) },
+                dayVisualFor = { d ->
+                    val iso = d.toString()
+                    val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val doneCount = scheduled.count {
+                        HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
                     }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN").forEach { lbl ->
-                            Text(
-                                text = lbl,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = palette.inkMuted,
-                                modifier = Modifier.weight(1f),
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                    val status = when {
+                        scheduled.isNotEmpty() && doneCount == scheduled.size -> CalendarCompletionStatus.ALL_DONE
+                        doneCount > 0 -> CalendarCompletionStatus.PARTIAL
+                        scheduled.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
+                        else -> CalendarCompletionStatus.NONE
                     }
-
-                    val firstOfMonth = visibleMonth.atDay(1)
-                    val leadingEmpty = (firstOfMonth.dayOfWeek.value - 1).coerceIn(0, 6)
-                    val totalDays = visibleMonth.lengthOfMonth()
-                    val cells = buildList<LocalDate?> {
-                        repeat(leadingEmpty) { add(null) }
-                        for (day in 1..totalDays) add(visibleMonth.atDay(day))
-                        while (size % 7 != 0) add(null)
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        cells.chunked(7).forEach { week ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                week.forEach { d ->
-                                    if (d == null) {
-                                        Box(modifier = Modifier.weight(1f).height(34.dp))
-                                    } else {
-                                        val iso = d.toString()
-                                        val isSelected = iso == selectedDateIso
-                                        val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-                                        val doneCount = scheduled.count {
-                                            HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
-                                        }
-                                        val allDone = scheduled.isNotEmpty() && doneCount == scheduled.size
-                                        val someDone = doneCount > 0 && !allDone
-
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(34.dp)
-                                                .clickable {
-                                                    haptics.calendarSelect()
-                                                    onSelectDateIso(iso)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (isSelected) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(32.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .background(palette.violet.copy(alpha = 0.45f))
-                                                        .border(1.5.dp, palette.cyan, RoundedCornerShape(10.dp)),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = d.dayOfMonth.toString(),
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = Color.White
-                                                    )
-                                                }
-                                            } else if (allDone || someDone) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(28.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (allDone) palette.cyan else palette.cyan.copy(alpha = 0.25f))
-                                                        .border(1.dp, palette.cyan, CircleShape),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = d.dayOfMonth.toString(),
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = if (allDone) Color(0xFF061020) else palette.inkPrimary
-                                                    )
-                                                }
-                                            } else {
-                                                Text(
-                                                    text = d.dayOfMonth.toString(),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = if (d.isAfter(today)) palette.inkMuted else palette.inkSecondary
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    CalendarDayCellVisual(status = status, hasPrimaryDot = doneCount > 0)
                 }
-            }
+            )
         }
 
         // Inline Selected Date Details Card (always shown for any tapped date!)
@@ -1048,6 +994,13 @@ private fun NeonCalendarAndStreaksView(
                     }
                 }
             }
+        }
+
+        item(key = "neon_widgets_plan") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.PLAN,
+                sectionTitle = "Plan Widgets"
+            )
         }
 
         item { Spacer(Modifier.height(12.dp)) }
@@ -1348,6 +1301,13 @@ private fun NeonStatsAndInsightsView(
             }
         }
 
+        item(key = "neon_widgets_insights") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.INSIGHTS,
+                sectionTitle = "Insights Widgets"
+            )
+        }
+
         item { Spacer(Modifier.height(12.dp)) }
     }
 }
@@ -1469,6 +1429,13 @@ private fun NeonGoalsTab(
                 }
             }
         }
+
+        item(key = "neon_widgets_tasks") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.TASKS,
+                sectionTitle = "Tasks & Goals Widgets"
+            )
+        }
     }
 }
 
@@ -1494,18 +1461,13 @@ private fun NeonProfileTab(
         }
     }
 
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val saved = withContext(Dispatchers.IO) {
-                    AvatarImageHelper.saveDownsampledAvatar(context, uri)
-                }
-                if (saved != null) onUpdateSettings { it.copy(profilePhotoPath = saved) }
-            }
+    val neonPhotoController = rememberUniversalProfilePhotoController(
+        currentPhotoPath = settings.profilePhotoPath,
+        avatarBitmap = avatarBitmap,
+        onPhotoUpdated = { saved ->
+            onUpdateSettings { it.copy(profilePhotoPath = saved) }
         }
-    }
+    )
 
     val notifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -1518,8 +1480,8 @@ private fun NeonProfileTab(
         }
     }
 
-    var showEditName by remember { mutableStateOf(false) }
-    var draftName by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var showEditName by rememberSaveable { mutableStateOf(false) }
+    var draftName by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1543,9 +1505,7 @@ private fun NeonProfileTab(
                             .clip(CircleShape)
                             .background(palette.cardSoft)
                             .border(1.5.dp, palette.cyan, CircleShape)
-                            .clickable {
-                                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
+                            .clickable { neonPhotoController.openActionMenu() },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = avatarBitmap

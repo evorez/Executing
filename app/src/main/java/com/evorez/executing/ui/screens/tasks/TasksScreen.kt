@@ -117,6 +117,14 @@ import com.evorez.executing.domain.engine.HabitStatsSummary
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.ScheduleType
+import com.evorez.executing.domain.model.WidgetScreenScope
+import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.defaultBasicCalendarStyle
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -195,11 +203,6 @@ fun TasksScreen(
     val selectedIso = selectedDate.toString()
     val isFutureSelected = selectedDate.isAfter(today)
     val friendlySelected = remember(selectedDate, today) { formatFriendlyDateWithDay(selectedDate, today) }
-
-    val weekDays = remember(selectedDate) {
-        val monday = selectedDate.minusDays(((selectedDate.dayOfWeek.value - 1).toLong()))
-        (0..6).map { monday.plusDays(it.toLong()) }
-    }
 
     var searchQuery by remember { mutableStateOf("") }
     var searchExpanded by remember { mutableStateOf(false) }
@@ -446,77 +449,44 @@ fun TasksScreen(
             )
         }
 
-        // Date / Day Selector (Mon–Sun week strip + week navigation; tapping a future date opens Add Task options)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = {
-                    haptics.buttonPress()
-                    selectedDate = selectedDate.minusWeeks(1)
-                },
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous week", tint = colors.textSecondary)
+        // Compact weekly calendar strip by default; expands smoothly into monthly picker
+        val tasksCalendarController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
+        LaunchedEffect(selectedDate) {
+            if (tasksCalendarController.selectedDate != selectedDate) {
+                tasksCalendarController.selectDate(selectedDate)
             }
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(weekDays) { day ->
-                    val isSel = day == selectedDate
-                    val isToday = day == today
-                    Column(
-                        modifier = Modifier
-                            .width(44.dp)
-                            .clip(RoundedCornerShape(ExecutingRadii.md))
-                            .background(if (isSel) colors.accent else colors.surface)
-                            .border(
-                                width = ExecutingBorders.hairline,
-                                color = when {
-                                    isSel -> colors.accent
-                                    isToday -> colors.accentBorder
-                                    else -> colors.borderSubtle
-                                },
-                                shape = RoundedCornerShape(ExecutingRadii.md)
-                            )
-                            .clickable {
-                                haptics.calendarSelect()
-                                selectedDate = day
-                                if (day.isAfter(today)) {
-                                    showFutureDateSheet = true
-                                }
-                            }
-                            .padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isSel) colors.onAccent else colors.textTertiary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "${day.dayOfMonth}",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                            color = if (isSel) colors.onAccent else colors.textPrimary
-                        )
+        }
+        val tasksCalLogsByHabitDate = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
+        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            UniversalExpandableCalendar(
+                controller = tasksCalendarController,
+                style = defaultBasicCalendarStyle().copy(
+                    cellAspectSquare = false,
+                    cellHeight = 36.dp,
+                    useShortWeekdayLabels = true
+                ),
+                today = today,
+                onDateSelected = { day ->
+                    selectedDate = day
+                    if (day.isAfter(today)) {
+                        showFutureDateSheet = true
                     }
-                }
-            }
-            IconButton(
-                onClick = {
-                    haptics.buttonPress()
-                    selectedDate = selectedDate.plusWeeks(1)
                 },
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next week", tint = colors.textSecondary)
-            }
+                dayVisualFor = { d ->
+                    val iso = d.toString()
+                    val sched = habits.filter { !it.archived && HabitScheduleEngine.isScheduledOn(it, d) }
+                    val done = sched.count {
+                        HabitScheduleEngine.resolveDayState(it, d, tasksCalLogsByHabitDate[it.id to iso], today) == HabitDayState.COMPLETED
+                    }
+                    val status = when {
+                        sched.isNotEmpty() && done == sched.size -> CalendarCompletionStatus.ALL_DONE
+                        done > 0 -> CalendarCompletionStatus.PARTIAL
+                        sched.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
+                        else -> CalendarCompletionStatus.NONE
+                    }
+                    CalendarDayCellVisual(status = status, hasPrimaryDot = done > 0 || sched.isNotEmpty())
+                }
+            )
         }
 
         // Quick navigation pills: Today (if off today) | Journal | Templates | Calendar | Goals
@@ -628,6 +598,13 @@ fun TasksScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "universal_widgets_tasks") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.TASKS,
+                    sectionTitle = "Tasks Widgets"
+                )
             }
 
             // Task List Section (Active/Archived + Category Filters + Star Auto-Sort + Drag-to-Reorder)

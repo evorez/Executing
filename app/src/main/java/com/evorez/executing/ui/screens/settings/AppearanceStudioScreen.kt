@@ -1,5 +1,6 @@
 package com.evorez.executing.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.LightMode
@@ -39,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withBaseAppearanceMode
@@ -434,76 +438,262 @@ fun AppearanceStudioScreen(
             }
 
             item(key = "appearance_styles") {
-                ExecutingCard(elevated = true) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("APPEARANCE STYLE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = colors.accent.copy(alpha = 0.14f)
+                val basicOption = editionOptions.first { it.edition == AppEdition.CLASSIC }
+                val specialOptions = editionOptions.filter { it.edition != AppEdition.CLASSIC }
+                var showExpandedPreview by remember { mutableStateOf(false) }
+                val previewTarget = specialOptions.firstOrNull { it.edition == settings.appEdition } ?: specialOptions.first()
+
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // 1. BASIC APPEARANCE — separate standalone card in its existing position
+                    ExecutingCard(elevated = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = settings.appEdition.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.accent,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                            )
+                            Text("BASIC APPEARANCE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Surface(
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = if (settings.appEdition == AppEdition.CLASSIC) colors.accent.copy(alpha = 0.14f) else colors.surfaceMuted
+                            ) {
+                                Text(
+                                    text = if (settings.appEdition == AppEdition.CLASSIC) "ACTIVE" else "MINIMAL",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (settings.appEdition == AppEdition.CLASSIC) colors.accent else colors.textTertiary,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val isBasicSelected = settings.appEdition == AppEdition.CLASSIC
+                        val basicTitleColor = if (basicOption.lightInk) Color(0xFF141322) else Color.White
+                        val basicSubColor = if (basicOption.lightInk) Color(0xFF4C4A63) else Color.White.copy(alpha = 0.80f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(Brush.linearGradient(basicOption.gradientColors))
+                                .border(
+                                    width = if (isBasicSelected) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isBasicSelected) basicOption.borderColor else colors.borderSubtle,
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.copy(appEdition = AppEdition.CLASSIC) }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = basicOption.title,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = basicTitleColor
+                                    )
+                                    Text(
+                                        text = basicOption.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = basicSubColor
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isBasicSelected) basicOption.badgeBg else colors.surfaceMuted
+                                ) {
+                                    Text(
+                                        text = if (isBasicSelected) "Active" else "Select",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isBasicSelected) basicOption.badgeText else colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        editionOptions.forEach { option ->
-                            val isSelected = settings.appEdition == option.edition
-                            val titleColor = if (option.lightInk) Color(0xFF141322) else Color.White
-                            val subColor = if (option.lightInk) Color(0xFF4C4A63) else Color.White.copy(alpha = 0.80f)
+
+                    // 2. SPECIAL EDITIONS — ONE cohesive parent card containing ONLY Vertex, Obsidian, Neon, Lumina
+                    ExecutingCard(elevated = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("SPECIAL EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text(
+                                    text = "4 distinct glass & visual suites",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = colors.surfaceRecessed,
+                                    modifier = Modifier.clickable {
+                                        haptics.buttonPress()
+                                        showExpandedPreview = !showExpandedPreview
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (showExpandedPreview) "Hide Preview" else "Preview",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                if (settings.appEdition != AppEdition.CLASSIC) {
+                                    Surface(
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        color = colors.accent.copy(alpha = 0.14f)
+                                    ) {
+                                        Text(
+                                            text = settings.appEdition.label.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.accent,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Compact 2x2 Grid inside ONE parent card (no nested shadows or duplicate glass borders)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            specialOptions.chunked(2).forEach { rowOptions ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowOptions.forEach { option ->
+                                        val isSelected = settings.appEdition == option.edition
+                                        val shortDesc = when (option.edition) {
+                                            AppEdition.VERTEX -> "Obsidian-lime glass"
+                                            AppEdition.OBSIDIAN -> "AMOLED royal violet"
+                                            AppEdition.NEON -> "Electric cyan-violet"
+                                            AppEdition.LUMINA -> "Pastel sunrise glass"
+                                            AppEdition.CLASSIC -> ""
+                                        }
+                                        val tileShape = RoundedCornerShape(ExecutingRadii.md)
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(tileShape)
+                                                .background(if (isSelected) option.borderColor.copy(alpha = 0.11f) else colors.surfaceRecessed)
+                                                .border(
+                                                    width = if (isSelected) 1.6.dp else ExecutingBorders.hairline,
+                                                    color = if (isSelected) option.borderColor else colors.borderSubtle,
+                                                    shape = tileShape
+                                                )
+                                                .clickable {
+                                                    haptics.segmentSwitch()
+                                                    onUpdateSettings { it.copy(appEdition = option.edition) }
+                                                }
+                                                .padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            // Small visual preview thumbnail
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(34.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(Brush.linearGradient(option.gradientColors))
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .width(24.dp)
+                                                            .height(4.dp)
+                                                            .clip(CircleShape)
+                                                            .background(option.badgeBg)
+                                                    )
+                                                    if (isSelected) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(16.dp)
+                                                                .clip(CircleShape)
+                                                                .background(option.badgeBg),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.Check,
+                                                                contentDescription = "Active",
+                                                                tint = option.badgeText,
+                                                                modifier = Modifier.size(11.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = option.title,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = colors.textPrimary,
+                                                    maxLines = 1
+                                                )
+                                                if (isSelected) {
+                                                    Text(
+                                                        text = "Active",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = option.borderColor
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = shortDesc,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Optional larger preview without expanding every edition by default
+                        AnimatedVisibility(visible = showExpandedPreview) {
+                            val titleColor = if (previewTarget.lightInk) Color(0xFF141322) else Color.White
+                            val subColor = if (previewTarget.lightInk) Color(0xFF4C4A63) else Color.White.copy(alpha = 0.85f)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .padding(top = 10.dp)
                                     .clip(RoundedCornerShape(ExecutingRadii.md))
-                                    .background(Brush.linearGradient(option.gradientColors))
-                                    .border(
-                                        width = if (isSelected) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                        color = if (isSelected) option.borderColor else option.borderColor.copy(alpha = 0.45f),
-                                        shape = RoundedCornerShape(ExecutingRadii.md)
-                                    )
-                                    .clickable {
-                                        haptics.segmentSwitch()
-                                        onUpdateSettings { it.copy(appEdition = option.edition) }
-                                    }
-                                    .padding(14.dp)
+                                    .background(Brush.linearGradient(previewTarget.gradientColors))
+                                    .border(1.dp, previewTarget.borderColor.copy(alpha = 0.5f), RoundedCornerShape(ExecutingRadii.md))
+                                    .padding(12.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(
-                                            text = option.title,
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = titleColor
-                                        )
-                                        Text(
-                                            text = option.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = subColor
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        color = if (isSelected) option.badgeBg else (if (option.lightInk) option.badgeBg.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.16f))
-                                    ) {
-                                        Text(
-                                            text = if (isSelected) "Active" else "Select",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = if (isSelected) option.badgeText else (if (option.lightInk) option.badgeBg else Color.White),
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "${previewTarget.title} — Highlights",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = titleColor
+                                    )
+                                    Text(
+                                        text = previewTarget.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = subColor
+                                    )
                                 }
                             }
                         }
