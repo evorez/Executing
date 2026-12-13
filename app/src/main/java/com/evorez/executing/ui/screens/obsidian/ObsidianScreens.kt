@@ -2518,6 +2518,7 @@ private fun ObsidianDesignEditionScreen(
         Triple(AppEdition.CLASSIC, "Classic", "Original EXECUTING style"),
         Triple(AppEdition.OBSIDIAN, "Obsidian", "Dark, cinematic and focused"),
         Triple(AppEdition.NEON, "Neon", "Futuristic and electric"),
+        Triple(AppEdition.LUMINA, "Lumina", "Pastel sunrise, calm & bright"),
         Triple(AppEdition.VERTEX, "Vertex", "Performance and discipline"),
         Triple(AppEdition.AURORA, "Aurora", "Calm, soft and expressive")
     )
@@ -2536,6 +2537,7 @@ private fun ObsidianDesignEditionScreen(
                             AppEdition.VERTEX -> Color(0xFF7CFF1B)
                             AppEdition.AURORA -> Color(0xFFD5B7FF)
                             AppEdition.NEON -> Color(0xFF00F0FF)
+                            AppEdition.LUMINA -> Color(0xFF7C3AED)
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> palette.accent
                         },
@@ -2551,6 +2553,7 @@ private fun ObsidianDesignEditionScreen(
                             text = when (previewEdition) {
                                 AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                                 AppEdition.NEON -> "Futuristic · Electric · Momentum"
+                                AppEdition.LUMINA -> "Pastel Sunrise · Calm · Insights"
                                 AppEdition.VERTEX -> "Performance & Discipline"
                                 AppEdition.AURORA -> "Sunrise Horizon & Momentum"
                                 AppEdition.CLASSIC -> "Clean Minimalist Workspace"
@@ -2613,6 +2616,12 @@ private fun ObsidianDesignEditionScreen(
                     "Summit flag peak visuals",
                     "Calendar & Streaks tracker",
                     "Inline Create Habit flow"
+                )
+                AppEdition.LUMINA -> listOf(
+                    "Pastel sunrise frosted glass",
+                    "Weekly & Monthly insights curve",
+                    "Calendar streaks & champion badges",
+                    "Integrated Focus timer tab"
                 )
                 AppEdition.VERTEX -> listOf(
                     "Obsidian-emerald glass cards",

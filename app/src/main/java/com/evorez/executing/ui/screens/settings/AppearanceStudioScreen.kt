@@ -125,6 +125,7 @@ fun AppearanceStudioScreen(
                     val isVertexActive = settings.appEdition == AppEdition.VERTEX
                     val isObsidianActive = settings.appEdition == AppEdition.OBSIDIAN
                     val isNeonActive = settings.appEdition == AppEdition.NEON
+                    val isLuminaActive = settings.appEdition == AppEdition.LUMINA
                     // Special Editions only (basic appearances stay strictly in Base Appearance)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(
@@ -345,6 +346,62 @@ fun AppearanceStudioScreen(
                                         text = if (isNeonActive) "Active · Tap to Exit" else "Activate",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = if (isNeonActive) Color(0xFF061020) else Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFFEEE8FF), Color(0xFFFFEDE4))
+                                    )
+                                )
+                                .border(
+                                    width = if (isLuminaActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isLuminaActive) Color(0xFF7C3AED) else Color(0xFFD6C7FA),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isLuminaActive) AppEdition.CLASSIC else AppEdition.LUMINA
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Lumina",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF1F1638)
+                                    )
+                                    Text(
+                                        text = "Pastel sunrise horizon · Streak calendar, smart insights & focus timer",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF564B7A)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isLuminaActive) Color(0xFF7C3AED) else Color(0xFF7C3AED).copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = if (isLuminaActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isLuminaActive) Color.White else Color(0xFF5B21B6),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }

@@ -2651,6 +2651,7 @@ private fun VertexDesignEditionScreen(
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> Color(0xFF9333EA)
                             AppEdition.NEON -> Color(0xFF00F0FF)
+                            AppEdition.LUMINA -> Color(0xFF7C3AED)
                             else -> palette.accent
                         }
                     )
@@ -2668,6 +2669,7 @@ private fun VertexDesignEditionScreen(
                             AppEdition.AURORA -> "Aurora Edition"
                             AppEdition.OBSIDIAN -> "Obsidian Edition"
                             AppEdition.NEON -> "Neon Edition"
+                            AppEdition.LUMINA -> "Lumina Edition"
                             AppEdition.CLASSIC -> "EXECUTING Classic"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -2679,6 +2681,7 @@ private fun VertexDesignEditionScreen(
                             AppEdition.AURORA -> "Sunrise Horizon & Momentum"
                             AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                             AppEdition.NEON -> "Futuristic & Electric"
+                            AppEdition.LUMINA -> "Pastel Sunrise & Clarity"
                             AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -2717,7 +2720,8 @@ private fun VertexDesignEditionScreen(
                         Triple(AppEdition.AURORA, "Aurora", listOf(Color(0xFF7B5AC8), Color(0xFF3E2975))),
                         Triple(AppEdition.VERTEX, "Vertex", listOf(Color(0xFF2B6018), Color(0xFF070C07))),
                         Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C))),
-                        Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658)))
+                        Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658))),
+                        Triple(AppEdition.LUMINA, "Lumina", listOf(Color(0xFF8B5CF6), Color(0xFFFFD8C2)))
                     )
                     cards.forEach { (edition, label, grad) ->
                         val selected = previewEdition == edition
@@ -2794,6 +2798,13 @@ private fun VertexDesignEditionScreen(
                             "Summit Flag Mountain Visuals",
                             "Calendar Streaks & Completion Trend",
                             "Dedicated Inline Create Habit Flow",
+                            "All 6 Schedule Frequencies"
+                        )
+                        AppEdition.LUMINA -> listOf(
+                            "Pastel Sunrise Frosted Glass UI",
+                            "Completion Trend & Consistency Grid",
+                            "Calendar Streaks & Champion Badges",
+                            "Built-in Focus Timer & Smart Insights",
                             "All 6 Schedule Frequencies"
                         )
                         AppEdition.CLASSIC -> listOf(
