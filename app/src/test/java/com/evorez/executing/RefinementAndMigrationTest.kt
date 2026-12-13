@@ -33,16 +33,17 @@ class RefinementAndMigrationTest {
 
     @Test
     fun specialEditions_migrateAndSeparateFromBaseAppearance() {
-        assertEquals(AppEdition.AURORA, migrateAppEdition("AURORA"))
-        assertEquals(AppEdition.AURORA, migrateAppEdition("STRIDE"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("AURORA"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("STRIDE"))
         assertEquals(AppEdition.VERTEX, migrateAppEdition("VERTEX"))
         assertEquals(AppEdition.OBSIDIAN, migrateAppEdition("OBSIDIAN"))
         assertEquals(AppEdition.NEON, migrateAppEdition("NEON"))
         assertEquals(AppEdition.LUMINA, migrateAppEdition("LUMINA"))
-        assertEquals(AppEdition.HALO, migrateAppEdition("HALO"))
-        assertEquals(AppEdition.NOVA, migrateAppEdition("NOVA"))
-        assertEquals(AppEdition.GLACIER, migrateAppEdition("GLACIER"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("HALO"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("NOVA"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("GLACIER"))
         assertEquals(AppEdition.CLASSIC, migrateAppEdition(null))
+        assertEquals(5, AppEdition.entries.size)
         assertEquals(3, BaseAppearance.entries.size)
 
         val amoled = buildExecutingColors(

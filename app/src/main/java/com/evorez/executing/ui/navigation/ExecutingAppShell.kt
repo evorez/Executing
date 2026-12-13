@@ -128,12 +128,8 @@ import com.evorez.executing.ui.screens.settings.PrivacySecurityScreen
 import com.evorez.executing.ui.screens.settings.SettingsScreen
 import com.evorez.executing.ui.screens.stats.StatsScreen
 import com.evorez.executing.ui.screens.stats.WeeklyReviewScreen
-import com.evorez.executing.ui.screens.aurora.AuroraEditionRoot
-import com.evorez.executing.ui.screens.glacier.GlacierEditionRoot
-import com.evorez.executing.ui.screens.halo.HaloEditionRoot
 import com.evorez.executing.ui.screens.lumina.LuminaEditionRoot
 import com.evorez.executing.ui.screens.neon.NeonEditionRoot
-import com.evorez.executing.ui.screens.nova.NovaEditionRoot
 import com.evorez.executing.ui.screens.obsidian.ObsidianEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.screens.vertex.VertexEditionRoot
@@ -606,26 +602,6 @@ fun ExecutingAppShell(
                                 composable(PrimaryTab.HOME.route) { entry ->
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
                                         when (liveSettings.appEdition) {
-                                            AppEdition.AURORA -> AuroraEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
-                                            )
-
                                             AppEdition.VERTEX -> VertexEditionRoot(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
@@ -711,95 +687,6 @@ fun ExecutingAppShell(
                                                 onOpenGoals = { navController.navigate(Routes.GOALS) },
                                                 onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
-                                            )
-
-                                            AppEdition.HALO -> HaloEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                focusSessions = liveFocusSessions,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it) },
-                                                onOpenGoalDetail = { id -> navController.navigate(Routes.goalDetail(id)) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenDailyDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
-                                                onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
-                                            )
-
-                                            AppEdition.NOVA -> NovaEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                focusSessions = liveFocusSessions,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onOpenGoalDetail = { id -> navController.navigate(Routes.goalDetail(id)) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenDailyDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
-                                                onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
-                                            )
-
-                                            AppEdition.GLACIER -> GlacierEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                archivedHabits = liveArchivedHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                focusSessions = liveFocusSessions,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenDailyDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                                onOpenExecutionScore = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
-                                                onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) }

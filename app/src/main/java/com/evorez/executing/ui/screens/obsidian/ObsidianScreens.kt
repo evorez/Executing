@@ -2547,15 +2547,11 @@ private fun ObsidianDesignEditionScreen(
     var previewEdition by remember(settings.appEdition) { mutableStateOf(settings.appEdition) }
 
     val editionOptions = listOf(
-        Triple(AppEdition.CLASSIC, "Classic", "Original EXECUTING style"),
+        Triple(AppEdition.CLASSIC, "Basic", "Original EXECUTING style"),
+        Triple(AppEdition.VERTEX, "Vertex", "Performance and discipline"),
         Triple(AppEdition.OBSIDIAN, "Obsidian", "Dark, cinematic and focused"),
         Triple(AppEdition.NEON, "Neon", "Futuristic and electric"),
-        Triple(AppEdition.LUMINA, "Lumina", "Pastel sunrise, calm & bright"),
-        Triple(AppEdition.HALO, "Halo", "Pearl-lavender skyline & rings"),
-        Triple(AppEdition.NOVA, "Nova", "Violet-coral glass bento & streaks"),
-        Triple(AppEdition.GLACIER, "Glacier", "Ice-blue & periwinkle structured clarity"),
-        Triple(AppEdition.VERTEX, "Vertex", "Performance and discipline"),
-        Triple(AppEdition.AURORA, "Aurora", "Calm, soft and expressive")
+        Triple(AppEdition.LUMINA, "Lumina", "Pastel sunrise, calm & bright")
     )
 
     LazyColumn(
@@ -2570,12 +2566,8 @@ private fun ObsidianDesignEditionScreen(
                         backdropStyle = settings.obsidianBackdropStyle,
                         accentOverride = when (previewEdition) {
                             AppEdition.VERTEX -> Color(0xFF7CFF1B)
-                            AppEdition.AURORA -> Color(0xFFD5B7FF)
                             AppEdition.NEON -> Color(0xFF00F0FF)
                             AppEdition.LUMINA -> Color(0xFF7C3AED)
-                            AppEdition.HALO -> Color(0xFF704BF2)
-                            AppEdition.NOVA -> Color(0xFFFF773D)
-                            AppEdition.GLACIER -> Color(0xFF1B5CFF)
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> palette.accent
                         },
@@ -2592,11 +2584,7 @@ private fun ObsidianDesignEditionScreen(
                                 AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                                 AppEdition.NEON -> "Futuristic · Electric · Momentum"
                                 AppEdition.LUMINA -> "Pastel Sunrise · Calm · Insights"
-                                AppEdition.HALO -> "Pearl-Lavender · Rings · Skyline"
-                                AppEdition.NOVA -> "Violet-Coral · Glass Bento · Streaks"
-                                AppEdition.GLACIER -> "Ice-Blue · Structured · Clarity"
                                 AppEdition.VERTEX -> "Performance & Discipline"
-                                AppEdition.AURORA -> "Sunrise Horizon & Momentum"
                                 AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -2664,33 +2652,10 @@ private fun ObsidianDesignEditionScreen(
                     "Calendar streaks & champion badges",
                     "Integrated Focus timer tab"
                 )
-                AppEdition.HALO -> listOf(
-                    "Pearl-white & lavender skyline art",
-                    "Compact ring, streak crest & weekly bars",
-                    "Structured Insights & Goals tabs",
-                    "Elevated center Create CTA"
-                )
-                AppEdition.NOVA -> listOf(
-                    "Purple-coral warm aura glass bento",
-                    "Flame streak card & emerald progress ring",
-                    "Color-coded habit accent rows",
-                    "Floating pill Liquid Glass navigation"
-                )
-                AppEdition.GLACIER -> listOf(
-                    "Ice-blue & periwinkle frost cards",
-                    "Weekly progress bar & area curve chart",
-                    "Pastel category Quick Add grid",
-                    "Clean calendar & reminders hub"
-                )
                 AppEdition.VERTEX -> listOf(
                     "Obsidian-emerald glass cards",
                     "Execution Score telemetry",
                     "Dedicated discipline settings"
-                )
-                AppEdition.AURORA -> listOf(
-                    "Sunrise horizon gradient art",
-                    "Streak crests & trend curve",
-                    "Lightweight editorial navigation"
                 )
                 AppEdition.CLASSIC -> listOf(
                     "Original floating navigation bar",

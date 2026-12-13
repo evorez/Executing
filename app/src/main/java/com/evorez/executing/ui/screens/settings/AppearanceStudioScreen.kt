@@ -128,16 +128,6 @@ fun AppearanceStudioScreen(
                 lightInk = !colors.isDark
             ),
             EditionOptionMeta(
-                edition = AppEdition.AURORA,
-                title = "Aurora",
-                subtitle = "Sunrise horizon UI, streak crests, trend curve & dedicated creator",
-                gradientColors = listOf(Color(0xFF5D42A6), Color(0xFF3E2975)),
-                borderColor = Color(0xFFD5B7FF),
-                badgeBg = Color(0xFFD5B7FF),
-                badgeText = Color(0xFF2B1A59),
-                lightInk = false
-            ),
-            EditionOptionMeta(
                 edition = AppEdition.VERTEX,
                 title = "Vertex",
                 subtitle = "Performance & discipline · Obsidian-lime glass, score suite & settings",
@@ -174,36 +164,6 @@ fun AppearanceStudioScreen(
                 gradientColors = listOf(Color(0xFFEEE8FF), Color(0xFFFFEDE4)),
                 borderColor = Color(0xFF7C3AED),
                 badgeBg = Color(0xFF7C3AED),
-                badgeText = Color.White,
-                lightInk = true
-            ),
-            EditionOptionMeta(
-                edition = AppEdition.HALO,
-                title = "Halo",
-                subtitle = "Pearl-lavender skyline · Completion ring, streak crest & weekly bars",
-                gradientColors = listOf(Color(0xFFEEEAFF), Color(0xFFE7EEFF)),
-                borderColor = Color(0xFF704BF2),
-                badgeBg = Color(0xFF704BF2),
-                badgeText = Color.White,
-                lightInk = true
-            ),
-            EditionOptionMeta(
-                edition = AppEdition.NOVA,
-                title = "Nova",
-                subtitle = "Violet-coral glass bento · Flame streak card, emerald bars & floating CTA",
-                gradientColors = listOf(Color(0xFFECE2FF), Color(0xFFFFE4D6)),
-                borderColor = Color(0xFFFF773D),
-                badgeBg = Color(0xFFFF773D),
-                badgeText = Color.White,
-                lightInk = true
-            ),
-            EditionOptionMeta(
-                edition = AppEdition.GLACIER,
-                title = "Glacier",
-                subtitle = "Ice-blue & periwinkle · Weekly progress bar, area curve & pastel categories",
-                gradientColors = listOf(Color(0xFFDAE7FF), Color(0xFFF3F7FF)),
-                borderColor = Color(0xFF1B5CFF),
-                badgeBg = Color(0xFF1B5CFF),
                 badgeText = Color.White,
                 lightInk = true
             )

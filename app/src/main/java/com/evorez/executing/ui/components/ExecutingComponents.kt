@@ -368,12 +368,9 @@ fun ExecutingCard(
     val settings = ExecutingTheme.settings
     val resolved = ExecutingTheme.resolved
     val density = settings.cardDensity
-    val isModernPack = settings.appEdition == AppEdition.HALO ||
-        settings.appEdition == AppEdition.NOVA ||
-        settings.appEdition == AppEdition.GLACIER
     val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
     val pad = customPadding ?: PaddingValues(defaultPad)
-    val cornerDp = if (isModernPack) 20.dp else ExecutingRadii.md
+    val cornerDp = ExecutingRadii.md
     val shape = RoundedCornerShape(cornerDp)
 
     val rawContainerColor = when {
@@ -411,7 +408,7 @@ fun ExecutingCard(
     }
 
     val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
-    val shadowElev = if (resolved.shadowsEnabled && (elevated || isModernPack) && !colors.isAmoled) {
+    val shadowElev = if (resolved.shadowsEnabled && elevated && !colors.isAmoled) {
         if (colors.isDark) 5.dp else 7.dp
     } else {
         0.dp

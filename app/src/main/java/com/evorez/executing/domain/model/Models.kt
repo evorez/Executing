@@ -82,26 +82,18 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
 
 @Serializable(with = AppEditionSerializer::class)
 enum class AppEdition(val label: String, val subtitle: String) {
-    CLASSIC("EXECUTING Classic", "Clean distraction-free execution workspace"),
-    AURORA("Aurora", "Special Edition · Sunrise horizon UI, streak crests & trend analytics"),
+    CLASSIC("Basic", "Clean minimal focus · Adaptive dark, light & system surfaces"),
     VERTEX("Vertex", "Special Edition · Obsidian-emerald glass UI, execution score & discipline suite"),
     OBSIDIAN("Obsidian", "Special Edition · Pure black AMOLED, royal purple & moonlit mountain visuals"),
     NEON("Neon", "Special Edition · Electric cyan-violet glass, summit art & streak calendar"),
-    LUMINA("Lumina", "Special Edition · Pastel sunrise horizon, streak calendar & smart insights"),
-    HALO("Halo", "Special Edition · Pearl-white & soft lavender, blue-purple gradients & mountain sunrise"),
-    NOVA("Nova", "Special Edition · Bold purple-orange aurora, bento streaks & vivid glass pills"),
-    GLACIER("Glacier", "Special Edition · Ice-blue & crisp periwinkle surfaces, structured analytics")
+    LUMINA("Lumina", "Special Edition · Pastel sunrise horizon, streak calendar & smart insights")
 }
 
 fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
-    "AURORA", "STRIDE" -> AppEdition.AURORA
     "VERTEX" -> AppEdition.VERTEX
     "OBSIDIAN" -> AppEdition.OBSIDIAN
     "NEON" -> AppEdition.NEON
     "LUMINA" -> AppEdition.LUMINA
-    "HALO" -> AppEdition.HALO
-    "NOVA" -> AppEdition.NOVA
-    "GLACIER" -> AppEdition.GLACIER
     else -> AppEdition.CLASSIC
 }
 
