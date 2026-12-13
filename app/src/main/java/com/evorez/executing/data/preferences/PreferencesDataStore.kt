@@ -314,7 +314,7 @@ class PreferencesRepository(private val context: Context) {
             enabledQuickActions = quick,
 
             disciplineModeEnabled = p[Keys.DISCIPLINE_MODE] ?: false,
-            defaultPomodoroWorkMin = p[Keys.POMO_WORK] ?: 25,
+            defaultPomodoroWorkMin = p[Keys.POMO_WORK] ?tPomodoroWorkMin = p[Keys.POMO_WORK] ?: 25,
             defaultShortBreakMin = p[Keys.POMO_SHORT] ?: 5,
             defaultLongBreakMin = p[Keys.POMO_LONG] ?: 15,
             focusSoundEnabled = p[Keys.FOCUS_SOUND] ?: true,
@@ -514,5 +514,8 @@ class PreferencesRepository(private val context: Context) {
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {
         return runCatching { enumValueOf<T>(raw) }.getOrDefault(fallback)
+    }
+}
+)
     }
 }

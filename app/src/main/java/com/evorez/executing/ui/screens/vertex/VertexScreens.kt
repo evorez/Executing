@@ -2650,6 +2650,7 @@ private fun VertexDesignEditionScreen(
                         accentOverride = when (previewEdition) {
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> Color(0xFF9333EA)
+                            AppEdition.NEON -> Color(0xFF00F0FF)
                             else -> palette.accent
                         }
                     )
@@ -2666,6 +2667,7 @@ private fun VertexDesignEditionScreen(
                             AppEdition.VERTEX -> "Vertex Edition"
                             AppEdition.AURORA -> "Aurora Edition"
                             AppEdition.OBSIDIAN -> "Obsidian Edition"
+                            AppEdition.NEON -> "Neon Edition"
                             AppEdition.CLASSIC -> "EXECUTING Classic"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -2676,6 +2678,7 @@ private fun VertexDesignEditionScreen(
                             AppEdition.VERTEX -> "Performance & Discipline"
                             AppEdition.AURORA -> "Sunrise Horizon & Momentum"
                             AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
+                            AppEdition.NEON -> "Futuristic & Electric"
                             AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -2713,7 +2716,8 @@ private fun VertexDesignEditionScreen(
                         Triple(AppEdition.CLASSIC, "Classic", listOf(Color(0xFF1F242D), Color(0xFF0A0C10))),
                         Triple(AppEdition.AURORA, "Aurora", listOf(Color(0xFF7B5AC8), Color(0xFF3E2975))),
                         Triple(AppEdition.VERTEX, "Vertex", listOf(Color(0xFF2B6018), Color(0xFF070C07))),
-                        Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C)))
+                        Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C))),
+                        Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658)))
                     )
                     cards.forEach { (edition, label, grad) ->
                         val selected = previewEdition == edition
@@ -2783,6 +2787,13 @@ private fun VertexDesignEditionScreen(
                             "Royal Purple Accent System",
                             "Cinematic Moonlit Mountain Visuals",
                             "Dedicated Focus Timer & Insights Suite",
+                            "All 6 Schedule Frequencies"
+                        )
+                        AppEdition.NEON -> listOf(
+                            "Electric Cyan & Violet Glass",
+                            "Summit Flag Mountain Visuals",
+                            "Calendar Streaks & Completion Trend",
+                            "Dedicated Inline Create Habit Flow",
                             "All 6 Schedule Frequencies"
                         )
                         AppEdition.CLASSIC -> listOf(

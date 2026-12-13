@@ -2517,6 +2517,7 @@ private fun ObsidianDesignEditionScreen(
     val editionOptions = listOf(
         Triple(AppEdition.CLASSIC, "Classic", "Original EXECUTING style"),
         Triple(AppEdition.OBSIDIAN, "Obsidian", "Dark, cinematic and focused"),
+        Triple(AppEdition.NEON, "Neon", "Futuristic and electric"),
         Triple(AppEdition.VERTEX, "Vertex", "Performance and discipline"),
         Triple(AppEdition.AURORA, "Aurora", "Calm, soft and expressive")
     )
@@ -2534,6 +2535,7 @@ private fun ObsidianDesignEditionScreen(
                         accentOverride = when (previewEdition) {
                             AppEdition.VERTEX -> Color(0xFF7CFF1B)
                             AppEdition.AURORA -> Color(0xFFD5B7FF)
+                            AppEdition.NEON -> Color(0xFF00F0FF)
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> palette.accent
                         },
@@ -2548,6 +2550,7 @@ private fun ObsidianDesignEditionScreen(
                         Text(
                             text = when (previewEdition) {
                                 AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
+                                AppEdition.NEON -> "Futuristic · Electric · Momentum"
                                 AppEdition.VERTEX -> "Performance & Discipline"
                                 AppEdition.AURORA -> "Sunrise Horizon & Momentum"
                                 AppEdition.CLASSIC -> "Clean Minimalist Workspace"
@@ -2604,6 +2607,12 @@ private fun ObsidianDesignEditionScreen(
                     "Royal purple accent system",
                     "Cinematic mountain visuals",
                     "Minimal and focused layout"
+                )
+                AppEdition.NEON -> listOf(
+                    "Electric cyan & violet glass",
+                    "Summit flag peak visuals",
+                    "Calendar & Streaks tracker",
+                    "Inline Create Habit flow"
                 )
                 AppEdition.VERTEX -> listOf(
                     "Obsidian-emerald glass cards",

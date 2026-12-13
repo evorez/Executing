@@ -124,6 +124,7 @@ fun AppearanceStudioScreen(
                     val isAuroraActive = settings.appEdition == AppEdition.AURORA
                     val isVertexActive = settings.appEdition == AppEdition.VERTEX
                     val isObsidianActive = settings.appEdition == AppEdition.OBSIDIAN
+                    val isNeonActive = settings.appEdition == AppEdition.NEON
                     // Special Editions only (basic appearances stay strictly in Base Appearance)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(
@@ -288,6 +289,62 @@ fun AppearanceStudioScreen(
                                         text = if (isObsidianActive) "Active · Tap to Exit" else "Activate",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF0A1228), Color(0xFF2D1658))
+                                    )
+                                )
+                                .border(
+                                    width = if (isNeonActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isNeonActive) Color(0xFF00F0FF) else Color(0xFF38BDF8),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isNeonActive) AppEdition.CLASSIC else AppEdition.NEON
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Neon",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Futuristic & electric · Cyan-violet glass, summit art & streak calendar",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFCDE9FF)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isNeonActive) Color(0xFF00F0FF) else Color.White.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = if (isNeonActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isNeonActive) Color(0xFF061020) else Color.White,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }

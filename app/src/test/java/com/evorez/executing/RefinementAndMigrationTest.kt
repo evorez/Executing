@@ -37,6 +37,7 @@ class RefinementAndMigrationTest {
         assertEquals(AppEdition.AURORA, migrateAppEdition("STRIDE"))
         assertEquals(AppEdition.VERTEX, migrateAppEdition("VERTEX"))
         assertEquals(AppEdition.OBSIDIAN, migrateAppEdition("OBSIDIAN"))
+        assertEquals(AppEdition.NEON, migrateAppEdition("NEON"))
         assertEquals(AppEdition.CLASSIC, migrateAppEdition(null))
         assertEquals(3, BaseAppearance.entries.size)
 

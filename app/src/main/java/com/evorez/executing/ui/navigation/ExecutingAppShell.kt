@@ -128,6 +128,7 @@ import com.evorez.executing.ui.screens.settings.SettingsScreen
 import com.evorez.executing.ui.screens.stats.StatsScreen
 import com.evorez.executing.ui.screens.stats.WeeklyReviewScreen
 import com.evorez.executing.ui.screens.aurora.AuroraEditionRoot
+import com.evorez.executing.ui.screens.neon.NeonEditionRoot
 import com.evorez.executing.ui.screens.obsidian.ObsidianEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.screens.vertex.VertexEditionRoot
@@ -644,6 +645,26 @@ fun ExecutingAppShell(
                                                 onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
                                                 onOpenGoals = { navController.navigate(Routes.GOALS) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                            )
+
+                                            AppEdition.NEON -> NeonEditionRoot(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                                onOpenNumericLog = { quickNumericHabit = it },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) }
                                             )
 

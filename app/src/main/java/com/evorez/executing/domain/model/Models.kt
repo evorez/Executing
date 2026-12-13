@@ -85,13 +85,15 @@ enum class AppEdition(val label: String, val subtitle: String) {
     CLASSIC("EXECUTING Classic", "Clean distraction-free execution workspace"),
     AURORA("Aurora", "Special Edition · Sunrise horizon UI, streak crests & trend analytics"),
     VERTEX("Vertex", "Special Edition · Obsidian-emerald glass UI, execution score & discipline suite"),
-    OBSIDIAN("Obsidian", "Special Edition · Pure black AMOLED, royal purple & moonlit mountain visuals")
+    OBSIDIAN("Obsidian", "Special Edition · Pure black AMOLED, royal purple & moonlit mountain visuals"),
+    NEON("Neon", "Special Edition · Electric cyan-violet glass, summit art & streak calendar")
 }
 
 fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
     "AURORA", "STRIDE" -> AppEdition.AURORA
     "VERTEX" -> AppEdition.VERTEX
     "OBSIDIAN" -> AppEdition.OBSIDIAN
+    "NEON" -> AppEdition.NEON
     else -> AppEdition.CLASSIC
 }
 

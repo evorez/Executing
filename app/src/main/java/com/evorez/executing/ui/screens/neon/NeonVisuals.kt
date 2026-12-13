@@ -1,0 +1,522 @@
+package com.evorez.executing.ui.screens.neon
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LaptopMac
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.evorez.executing.ui.components.executingTopSafePadding
+
+@Immutable
+data class NeonColors(
+    val isDark: Boolean,
+    val canvasBg: Color,
+    val cardBg: Color,
+    val cardSoft: Color,
+    val cardBorder: Color,
+    val cyan: Color,
+    val violet: Color,
+    val magenta: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val inkMuted: Color,
+    val flameOrange: Color,
+    val navBg: Color
+)
+
+fun neonColorsFor(isDark: Boolean): NeonColors {
+    return if (isDark) {
+        NeonColors(
+            isDark = true,
+            canvasBg = Color(0xFF070914),
+            cardBg = Color(0xFF0E1326).copy(alpha = 0.88f),
+            cardSoft = Color(0xFF151C36),
+            cardBorder = Color(0xFF28325C),
+            cyan = Color(0xFF00F0FF),
+            violet = Color(0xFF8B5CF6),
+            magenta = Color(0xFFD946EF),
+            inkPrimary = Color(0xFFF6F8FF),
+            inkSecondary = Color(0xFFA7B2D6),
+            inkMuted = Color(0xFF6B779E),
+            flameOrange = Color(0xFFFF8A2A),
+            navBg = Color(0xFF0B0E1D).copy(alpha = 0.96f)
+        )
+    } else {
+        NeonColors(
+            isDark = false,
+            canvasBg = Color(0xFFF3F7FF),
+            cardBg = Color.White.copy(alpha = 0.95f),
+            cardSoft = Color(0xFFE9EFFC),
+            cardBorder = Color(0xFFD0DBF5),
+            cyan = Color(0xFF00A6C4),
+            violet = Color(0xFF7C3AED),
+            magenta = Color(0xFFC026D3),
+            inkPrimary = Color(0xFF0D142B),
+            inkSecondary = Color(0xFF475579),
+            inkMuted = Color(0xFF7986A8),
+            flameOrange = Color(0xFFEA580C),
+            navBg = Color.White.copy(alpha = 0.96f)
+        )
+    }
+}
+
+val LocalNeonColors = compositionLocalOf { neonColorsFor(isDark = true) }
+
+enum class NeonTab(val label: String) {
+    HOME("Home"),
+    PROGRESS("Progress"),
+    ADD("Add"),
+    GOALS("Goals"),
+    PROFILE("Profile")
+}
+
+@Composable
+fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
+    val palette = LocalNeonColors.current
+    Canvas(modifier = modifier.fillMaxSize()) {
+        drawRect(color = palette.canvasBg)
+        val beamAlpha = if (palette.isDark) 0.16f else 0.08f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(palette.violet.copy(alpha = beamAlpha), Color.Transparent),
+                center = Offset(size.width * 0.15f, size.height * 0.12f),
+                radius = size.width * 0.85f
+            ),
+            radius = size.width * 0.85f,
+            center = Offset(size.width * 0.15f, size.height * 0.12f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(palette.cyan.copy(alpha = beamAlpha * 0.85f), Color.Transparent),
+                center = Offset(size.width * 0.90f, size.height * 0.42f),
+                radius = size.width * 0.80f
+            ),
+            radius = size.width * 0.80f,
+            center = Offset(size.width * 0.90f, size.height * 0.42f)
+        )
+    }
+}
+
+@Composable
+fun NeonSummitMountainArt(modifier: Modifier = Modifier) {
+    val palette = LocalNeonColors.current
+    Canvas(modifier = modifier) {
+        val peakX = size.width * 0.62f
+        val peakY = size.height * 0.24f
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(palette.violet.copy(alpha = 0.36f), Color.Transparent),
+                center = Offset(peakX, peakY),
+                radius = size.minDimension * 0.65f
+            ),
+            radius = size.minDimension * 0.65f,
+            center = Offset(peakX, peakY)
+        )
+
+        val mainPeak = Path().apply {
+            moveTo(0f, size.height)
+            lineTo(size.width * 0.18f, size.height * 0.72f)
+            lineTo(size.width * 0.34f, size.height * 0.82f)
+            lineTo(peakX, peakY)
+            lineTo(size.width * 0.88f, size.height * 0.74f)
+            lineTo(size.width, size.height * 0.68f)
+            lineTo(size.width, size.height)
+            close()
+        }
+        drawPath(
+            path = mainPeak,
+            brush = Brush.verticalGradient(
+                colors = listOf(palette.violet.copy(alpha = 0.85f), Color(0xFF141838).copy(alpha = 0.92f))
+            )
+        )
+
+        val cyanSlope = Path().apply {
+            moveTo(peakX, peakY)
+            lineTo(size.width * 0.44f, size.height * 0.95f)
+            lineTo(size.width * 0.68f, size.height * 0.95f)
+            close()
+        }
+        drawPath(
+            path = cyanSlope,
+            brush = Brush.verticalGradient(
+                colors = listOf(palette.cyan.copy(alpha = 0.55f), Color.Transparent)
+            )
+        )
+
+        // Glowing Summit Flagpole + Flag
+        val poleTop = Offset(peakX, peakY - size.height * 0.17f)
+        drawLine(
+            color = Color.White,
+            start = Offset(peakX, peakY),
+            end = poleTop,
+            strokeWidth = 1.8.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        val flag = Path().apply {
+            moveTo(poleTop.x, poleTop.y)
+            lineTo(poleTop.x + size.width * 0.10f, poleTop.y + size.height * 0.05f)
+            lineTo(poleTop.x, poleTop.y + size.height * 0.10f)
+            close()
+        }
+        drawPath(path = flag, color = Color.White)
+    }
+}
+
+@Composable
+fun NeonTopBrandBar(
+    isDark: Boolean,
+    onToggleTheme: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNeonColors.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .executingTopSafePadding()
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Brush.linearGradient(listOf(palette.violet, palette.cyan))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.TrendingUp,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = "EXECUTING",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp
+                ),
+                color = palette.inkPrimary
+            )
+            Text(
+                text = "Neon",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.cyan
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            NeonCircleIconButton(
+                icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                contentDescription = "Toggle Dark or Light Mode",
+                onClick = onToggleTheme
+            )
+            Box {
+                NeonCircleIconButton(
+                    icon = Icons.Outlined.Notifications,
+                    contentDescription = "Notifications",
+                    onClick = onOpenNotifications
+                )
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(palette.cyan)
+                        .align(Alignment.TopEnd)
+                )
+            }
+            NeonCircleIconButton(
+                icon = Icons.Outlined.Settings,
+                contentDescription = "Settings",
+                onClick = onOpenSettings
+            )
+        }
+    }
+}
+
+@Composable
+fun NeonCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    size: Dp = 36.dp
+) {
+    val palette = LocalNeonColors.current
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.cardSoft.copy(alpha = 0.85f))
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = palette.inkPrimary,
+            modifier = Modifier.size(size * 0.52f)
+        )
+    }
+}
+
+@Composable
+fun NeonGlassCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 20.dp,
+    borderBrush: Brush? = null,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val palette = LocalNeonColors.current
+    val shape = RoundedCornerShape(cornerRadius)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(
+                if (borderBrush != null) Modifier.border(1.2.dp, borderBrush, shape)
+                else Modifier.border(1.dp, palette.cardBorder, shape)
+            )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = shape,
+        color = palette.cardBg
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun NeonProgressRing(
+    percent: Int,
+    subtitle: String = "Progress",
+    size: Dp = 112.dp,
+    strokeDp: Dp = 10.dp,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNeonColors.current
+    val ratio = (percent.coerceIn(0, 100)) / 100f
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = strokeDp.toPx()
+            val pad = stroke / 2f + 2.dp.toPx()
+            val arcSize = Size(this.size.width - pad * 2f, this.size.height - pad * 2f)
+            val topLeft = Offset(pad, pad)
+
+            drawArc(
+                color = palette.cardSoft,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            if (ratio > 0f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(palette.cyan, palette.violet, palette.magenta, palette.cyan)
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 360f * ratio,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "$percent%",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = palette.inkSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NeonBottomNavBar(
+    selectedTab: NeonTab,
+    onSelectTab: (NeonTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNeonColors.current
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = palette.navBg,
+            border = BorderStroke(1.dp, palette.cardBorder),
+            shadowElevation = if (palette.isDark) 14.dp else 6.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NeonTab.entries.forEach { tab ->
+                    val selected = tab == selectedTab
+                    val icon = when (tab) {
+                        NeonTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+                        NeonTab.PROGRESS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
+                        NeonTab.ADD -> if (selected) Icons.Rounded.Add else Icons.Outlined.Add
+                        NeonTab.GOALS -> if (selected) Icons.Rounded.TrackChanges else Icons.Outlined.TrackChanges
+                        NeonTab.PROFILE -> if (selected) Icons.Rounded.Person else Icons.Outlined.Person
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(18.dp))
+                            .then(
+                                if (selected) {
+                                    Modifier
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    palette.violet.copy(alpha = 0.42f),
+                                                    palette.cyan.copy(alpha = 0.22f)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            1.dp,
+                                            palette.violet.copy(alpha = 0.7f),
+                                            RoundedCornerShape(18.dp)
+                                        )
+                                } else Modifier
+                            )
+                            .clickable { onSelectTab(tab) }
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) Color.White else palette.inkMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) Color.White else palette.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun neonIconForKey(key: String, category: String = ""): ImageVector = when {
+    key == "water" || category.equals("Hydration", true) -> Icons.Outlined.WaterDrop
+    key == "fitness" || category.equals("Fitness", true) -> Icons.Outlined.FitnessCenter
+    key == "reading" || category.equals("Learning", true) -> Icons.Outlined.AutoStories
+    key == "mindfulness" || category.equals("Mindfulness", true) -> Icons.Outlined.SelfImprovement
+    key == "sleep" || category.equals("Sleep", true) -> Icons.Outlined.Bedtime
+    key == "laptop" || category.equals("Productivity", true) -> Icons.Outlined.LaptopMac
+    key == "coding" -> Icons.Outlined.Code
+    key == "journal" -> Icons.Outlined.EditNote
+    key == "work" || category.equals("Work", true) -> Icons.Outlined.WorkOutline
+    else -> Icons.Outlined.Bolt
+}
