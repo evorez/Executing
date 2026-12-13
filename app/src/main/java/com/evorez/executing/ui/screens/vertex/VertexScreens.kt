@@ -3165,10 +3165,10 @@ private fun VertexWidgetsScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(meta.second.copy(alpha = 0.16f)),
+                                    .background(meta.third.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.Widgets, contentDescription = null, tint = meta.second, modifier = Modifier.size(19.dp))
+                                Icon(Icons.Outlined.Widgets, contentDescription = null, tint = meta.third, modifier = Modifier.size(19.dp))
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(meta.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
