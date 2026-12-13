@@ -219,13 +219,15 @@ class UnifiedAppearanceTest {
     }
 
     @Test
-    fun editionNavbarLayout_applies30pxEquivalentUpwardShiftAndConsistentClearance() {
-        val density = 2.75f // 1080x2400 reference device (~30px = 11.dp)
+    fun editionNavbarLayout_applies60pxEquivalentUpwardShiftWithoutStacking() {
+        val density = 2.75f // 1080x2400 reference device (~60px = 22.dp, replacing 11.dp)
         val navInsetPx = 66
         val baseMarginPx = kotlin.math.round(EditionNavbarLayout.BaseBottomMarginDp.value * density).toInt()
         val raisedMarginPx = EditionNavbarLayout.pillBottomMarginPx(navInsetPx, density)
         val shiftPx = raisedMarginPx - (navInsetPx + baseMarginPx)
-        assertTrue("Expected ~30px upward shift, got $shiftPx", shiftPx in 29..32)
+        assertEquals(22.dp, EditionNavbarLayout.UpwardShiftDp)
+        assertEquals(32.dp, EditionNavbarLayout.PillBottomMarginDp)
+        assertTrue("Expected ~60px upward shift, got $shiftPx", shiftPx in 58..63)
 
         val navInsetDp = (navInsetPx / density).dp
         val clearanceNoFab = EditionNavbarLayout.bottomClearanceDp(

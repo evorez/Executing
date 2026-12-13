@@ -112,7 +112,7 @@ data class SafeAreaInsets(
 )
 
 val LocalExecutingSafeInsets = staticCompositionLocalOf { SafeAreaInsets() }
-val LocalExecutingBottomClearance = staticCompositionLocalOf { 112.dp }
+val LocalExecutingBottomClearance = staticCompositionLocalOf { 124.dp }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }

@@ -26,8 +26,8 @@ import androidx.annotation.RequiresApi
 import kotlin.math.abs
 
 /**
- * Unclipped sibling shadow behind [LiquidGlassView] so the floating glass capsule
- * lifts cleanly off scrolling content without any colored ring or inner washout.
+ * Unclipped sibling shadow & accent-tinted exterior glow behind [LiquidGlassView] so the
+ * floating glass capsule lifts cleanly off scrolling content with zero interior washout.
  */
 class NavOuterHaloView @JvmOverloads constructor(
     context: Context,
@@ -36,8 +36,10 @@ class NavOuterHaloView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private var isDark = true
+    private var accentColor = Color.TRANSPARENT
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rimAmbientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val accentGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val haloRect = RectF()
     private var lastBlurPx = -1f
 
@@ -45,8 +47,9 @@ class NavOuterHaloView @JvmOverloads constructor(
         setWillNotDraw(false)
     }
 
-    fun updateStyle(isDarkTheme: Boolean, @Suppress("UNUSED_PARAMETER") accentArgb: Int) {
+    fun updateStyle(isDarkTheme: Boolean, accentArgb: Int) {
         isDark = isDarkTheme
+        accentColor = accentArgb
         lastBlurPx = -1f
         invalidate()
     }
@@ -64,10 +67,22 @@ class NavOuterHaloView @JvmOverloads constructor(
             lastBlurPx = blurPx
             shadowPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
             rimAmbientPaint.maskFilter = BlurMaskFilter(blurPx * 0.55f, BlurMaskFilter.Blur.OUTER)
+            accentGlowPaint.maskFilter = BlurMaskFilter(blurPx * 1.05f, BlurMaskFilter.Blur.OUTER)
         }
 
         haloRect.set(pad, pad, w - pad, h - pad)
         val r = minOf(haloRect.width(), haloRect.height()) * 0.5f
+
+        if (Color.alpha(accentColor) > 0) {
+            accentGlowPaint.strokeWidth = 3.2f * density
+            accentGlowPaint.color = Color.argb(
+                if (isDark) 44 else 28,
+                Color.red(accentColor),
+                Color.green(accentColor),
+                Color.blue(accentColor)
+            )
+            canvas.drawRoundRect(haloRect, r, r, accentGlowPaint)
+        }
 
         rimAmbientPaint.strokeWidth = 2.2f * density
         rimAmbientPaint.color = if (isDark) {

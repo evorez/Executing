@@ -38,15 +38,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Single centralized positioning configuration for ALL Special Edition floating bottom navbars.
+ * Single centralized positioning configuration for ALL floating bottom navbars
+ * across Basic Appearance and ALL 8 Special Editions.
  *
  * Baseline gap above Android's navigation bar inset was 10.dp. On a 1080x2400 reference display
- * (~2.625-3.0 density), shifting 30px upwards adds 11.dp -> 21.dp total above [WindowInsets.navigationBars].
+ * (~2.625-3.0 density, median 2.75), shifting 60px upwards replaces the prior 30px shift with
+ * +22.dp -> 32.dp total above [WindowInsets.navigationBars] (never stacked).
  */
 object EditionNavbarLayout {
     val BaseBottomMarginDp: Dp = 10.dp
-    val UpwardShiftDp: Dp = 11.dp
-    val PillBottomMarginDp: Dp = BaseBottomMarginDp + UpwardShiftDp // 21.dp
+    val UpwardShiftDp: Dp = 22.dp
+    val PillBottomMarginDp: Dp = BaseBottomMarginDp + UpwardShiftDp // 32.dp (~60px above 10.dp baseline)
     val HorizontalMarginDp: Dp = 18.dp
     val MaxWidthDp: Dp = 500.dp
     val ContentClearanceAbovePillDp: Dp = 14.dp
@@ -113,6 +115,7 @@ fun EditionFloatingPillShell(
 ) {
     val settings = ExecutingTheme.settings
     val resolved = ExecutingTheme.resolved
+    val themeColors = ExecutingTheme.colors
     val reduceMotion = resolved.reducedMotion
     val parentComposition = rememberCompositionContext()
     val composeDensity = LocalDensity.current
@@ -186,6 +189,7 @@ fun EditionFloatingPillShell(
     val bottomClearanceState = rememberUpdatedState(bottomClearance)
     val showLabelsState = rememberUpdatedState(settings.showNavLabels)
     val resolvedState = rememberUpdatedState(resolved)
+    val accentArgbState = rememberUpdatedState(themeColors.accent.toArgb())
     val liteBgState = rememberUpdatedState(litePillBackgroundColor)
     val liteBorderState = rememberUpdatedState(litePillBorderColor)
     val effectiveVisibleState = rememberUpdatedState(effectiveVisible)
@@ -201,6 +205,7 @@ fun EditionFloatingPillShell(
             var fabCompose: ComposeView? = null
             var navBarBottomInsetPx: Int = 0
             var lastIsDark: Boolean? = null
+            var lastAccentArgb: Int? = null
             var lastUseGlass: Boolean? = null
             var lastBlurDp: Float? = null
             var lastGlassIntensity: Float? = null
@@ -282,7 +287,7 @@ fun EditionFloatingPillShell(
                 ).apply {
                     bottomMargin = (pillBottomMarginPx - haloPadPx).coerceAtLeast(0)
                 }
-                updateStyle(initResolved.isDark, 0)
+                updateStyle(initResolved.isDark, accentArgbState.value)
                 visibility = if (initVisible && useGlassInit) View.VISIBLE else View.GONE
                 alpha = if (initVisible) 1f else 0f
                 translationY = if (initVisible) 0f else initHideOffsetPx
@@ -401,6 +406,7 @@ fun EditionFloatingPillShell(
             viewRefs.fabCompose = fabCompose
             viewRefs.navBarBottomInsetPx = navBarBottomInsetPx
             viewRefs.lastIsDark = initResolved.isDark
+            viewRefs.lastAccentArgb = accentArgbState.value
             viewRefs.lastUseGlass = useGlassInit
             viewRefs.lastBlurDp = initResolved.effectiveBlurDp
             viewRefs.lastGlassIntensity = initResolved.effectiveGlassIntensity
@@ -424,12 +430,14 @@ fun EditionFloatingPillShell(
             val haloPadPx = (12f * viewDensity).roundToInt()
 
             val useGlass = !resolved.liteMode && resolved.glassEnabled
+            val accentArgb = themeColors.accent.toArgb()
             val glassTintArgb = if (useGlass) glassTintColor.toArgb() else android.graphics.Color.TRANSPARENT
             val liteBgArgb = litePillBackgroundColor.toArgb()
             val liteBorderArgb = litePillBorderColor.toArgb()
 
             if (viewRefs.lastUseGlass != useGlass ||
                 viewRefs.lastIsDark != resolved.isDark ||
+                viewRefs.lastAccentArgb != accentArgb ||
                 viewRefs.lastBlurDp != resolved.effectiveBlurDp ||
                 viewRefs.lastGlassIntensity != resolved.effectiveGlassIntensity ||
                 viewRefs.lastGlassTintArgb != glassTintArgb ||
@@ -438,6 +446,7 @@ fun EditionFloatingPillShell(
             ) {
                 viewRefs.lastUseGlass = useGlass
                 viewRefs.lastIsDark = resolved.isDark
+                viewRefs.lastAccentArgb = accentArgb
                 viewRefs.lastBlurDp = resolved.effectiveBlurDp
                 viewRefs.lastGlassIntensity = resolved.effectiveGlassIntensity
                 viewRefs.lastGlassTintArgb = glassTintArgb
@@ -454,7 +463,7 @@ fun EditionFloatingPillShell(
                         glassIntensity = resolved.effectiveGlassIntensity,
                         tintColor = glassTintArgb
                     )
-                    haloView.updateStyle(resolved.isDark, 0)
+                    haloView.updateStyle(resolved.isDark, accentArgb)
                     haloView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
                 } else {
                     liquidGlass.attachOpaquePill(

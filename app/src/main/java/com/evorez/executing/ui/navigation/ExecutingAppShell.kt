@@ -368,9 +368,9 @@ fun ExecutingAppShell(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             val density = ctx.resources.displayMetrics.density
-            val horizMarginPx = (18f * density).roundToInt()
-            val maxWidthPx = (500f * density).roundToInt()
-            val vertMarginPx = (10f * density).roundToInt()
+            val horizMarginPx = (EditionNavbarLayout.HorizontalMarginDp.value * density).roundToInt()
+            val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * density).roundToInt()
+            val pillBottomMarginPx = EditionNavbarLayout.pillBottomMarginPx(navBarBottomInsetPx, density)
             val haloPadPx = (12f * density).roundToInt()
 
             val rootFrame = FrameLayout(ctx).apply {
@@ -436,9 +436,13 @@ fun ExecutingAppShell(
                         activeRoute == Routes.HABIT_DETAIL || prevCommittedRoute == Routes.HABIT_DETAIL
 
                     val hasBottomOverlay = liveUndoState != null || snackbarHostState.currentSnackbarData != null
-                    val dynamicBottomClearance = liveSafeInsets.bottom +
-                        (if (liveShowBottomBar && liveNavVisible) 92.dp else 16.dp) +
-                        (if (hasBottomOverlay) 68.dp else 16.dp)
+                    val dynamicBottomClearance = EditionNavbarLayout.bottomClearanceDp(
+                        navBarBottomInsetDp = liveSafeInsets.bottom,
+                        showNavLabels = liveSettings.showNavLabels,
+                        pillVisible = liveShowBottomBar && liveNavVisible,
+                        showNavBar = liveShowBottomBar,
+                        hasFab = false
+                    ) + (if (hasBottomOverlay) 68.dp else 16.dp)
 
                     val hideThresholdPx = with(LocalDensity.current) { 42.dp.toPx() }
                     val showThresholdPx = with(LocalDensity.current) { 24.dp.toPx() }
@@ -1221,9 +1225,15 @@ fun ExecutingAppShell(
                                 }
                             }
 
-                            // Undo Check-In Pill Bar (positioned cleanly above nav/gesture bar)
+                            // Undo Check-In Pill Bar (positioned cleanly above raised nav/gesture bar)
                             val overlayBottomPad = liveSafeInsets.bottom +
-                                if (liveShowBottomBar && liveNavVisible) 90.dp else 16.dp
+                                if (liveShowBottomBar && liveNavVisible) {
+                                    EditionNavbarLayout.PillBottomMarginDp +
+                                        EditionNavbarLayout.pillHeightDp(liveSettings.showNavLabels).dp +
+                                        12.dp
+                                } else {
+                                    16.dp
+                                }
                             AnimatedVisibility(
                                 visible = liveUndoState != null,
                                 enter = if (liveReduceMotion) EnterTransition.None else fadeIn() + slideInVertically { it / 2 },
@@ -1289,13 +1299,17 @@ fun ExecutingAppShell(
             rootFrame.addView(backdropSource)
 
             // 2. Unclipped outward halo sibling behind LiquidGlassView
-            val initialNavHeightDp = if (settingsState.value.showNavLabels) 64f else 54f
+            val initialNavHeightDp = EditionNavbarLayout.pillHeightDp(settingsState.value.showNavLabels)
             val initialW = minOf(
                 (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2).coerceAtLeast(1),
                 maxWidthPx
             )
             val initialH = (initialNavHeightDp * density).roundToInt()
-            val initialHideOffsetPx = (112f * density) + navBarBottomInsetPx
+            val initialHideOffsetPx = EditionNavbarLayout.hideOffsetPx(
+                navBarBottomInsetPx = navBarBottomInsetPx,
+                showNavLabels = settingsState.value.showNavLabels,
+                density = density
+            )
             val startNavVisible = showBottomBarState.value
 
             val initResolved = resolvedState.value
@@ -1309,8 +1323,7 @@ fun ExecutingAppShell(
                     initialH + haloPadPx * 2,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 ).apply {
-                    topMargin = (vertMarginPx - haloPadPx).coerceAtLeast(0)
-                    bottomMargin = (navBarBottomInsetPx + vertMarginPx - haloPadPx).coerceAtLeast(0)
+                    bottomMargin = (pillBottomMarginPx - haloPadPx).coerceAtLeast(0)
                 }
                 updateStyle(colorsState.value.isDark, colorsState.value.accent.toArgb())
                 visibility = if (startNavVisible && useGlassInit) View.VISIBLE else View.GONE
@@ -1326,8 +1339,7 @@ fun ExecutingAppShell(
                     initialH,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 ).apply {
-                    topMargin = vertMarginPx
-                    bottomMargin = navBarBottomInsetPx + vertMarginPx
+                    bottomMargin = pillBottomMarginPx
                 }
                 visibility = if (startNavVisible) View.VISIBLE else View.GONE
                 alpha = if (startNavVisible) 1f else 0f
@@ -1375,16 +1387,15 @@ fun ExecutingAppShell(
                     .takeIf { it > 0 }
                     ?: (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2)
                 val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
-                val navHeightDp = if (settingsState.value.showNavLabels) 64f else 54f
+                val navHeightDp = EditionNavbarLayout.pillHeightDp(settingsState.value.showNavLabels)
                 val targetH = (navHeightDp * density).roundToInt()
-                val targetBottomMargin = viewRefs.navBarBottomInsetPx + vertMarginPx
+                val targetBottomMargin = EditionNavbarLayout.pillBottomMarginPx(viewRefs.navBarBottomInsetPx, density)
 
                 val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
                 if (lp.width != targetW || lp.height != targetH || lp.bottomMargin != targetBottomMargin) {
                     lp.width = targetW
                     lp.height = targetH
                     lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                    lp.topMargin = vertMarginPx
                     lp.bottomMargin = targetBottomMargin
                     liquidGlass.layoutParams = lp
                 }
@@ -1427,9 +1438,8 @@ fun ExecutingAppShell(
             val liquidGlass = viewRefs.liquidGlass ?: return@AndroidView
             val haloView = viewRefs.haloView ?: return@AndroidView
             val viewDensity = rootFrame.resources.displayMetrics.density
-            val horizMarginPx = (18f * viewDensity).roundToInt()
-            val maxWidthPx = (500f * viewDensity).roundToInt()
-            val vertMarginPx = (10f * viewDensity).roundToInt()
+            val horizMarginPx = (EditionNavbarLayout.HorizontalMarginDp.value * viewDensity).roundToInt()
+            val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * viewDensity).roundToInt()
             val haloPadPx = (12f * viewDensity).roundToInt()
             val accentArgb = colors.accent.toArgb()
             val useGlass = !resolved.liteMode && resolved.glassEnabled
@@ -1481,9 +1491,9 @@ fun ExecutingAppShell(
                     .takeIf { it > 0 }
                     ?: (rootFrame.resources.displayMetrics.widthPixels - horizMarginPx * 2)
                 val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
-                val navHeightDp = if (settings.showNavLabels) 64f else 54f
+                val navHeightDp = EditionNavbarLayout.pillHeightDp(settings.showNavLabels)
                 val targetH = (navHeightDp * viewDensity).roundToInt()
-                val targetBottom = navBarBottomInsetPx + vertMarginPx
+                val targetBottom = EditionNavbarLayout.pillBottomMarginPx(navBarBottomInsetPx, viewDensity)
 
                 val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
                 lp.width = targetW
@@ -1500,7 +1510,11 @@ fun ExecutingAppShell(
 
             if (viewRefs.lastNavVisible != effectiveVisible) {
                 viewRefs.lastNavVisible = effectiveVisible
-                val hideOffsetPx = (112f * viewDensity) + navBarBottomInsetPx
+                val hideOffsetPx = EditionNavbarLayout.hideOffsetPx(
+                    navBarBottomInsetPx = navBarBottomInsetPx,
+                    showNavLabels = settings.showNavLabels,
+                    density = viewDensity
+                )
                 val targetTranslation = if (effectiveVisible) 0f else hideOffsetPx
                 val targetAlpha = if (effectiveVisible) 1f else 0f
                 val duration = if (reduceMotion) 0L else if (effectiveVisible) 240L else 220L

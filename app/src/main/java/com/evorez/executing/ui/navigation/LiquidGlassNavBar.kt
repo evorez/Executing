@@ -44,7 +44,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -56,6 +58,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -69,17 +73,13 @@ private class NavGestureState(initialPos: Float) {
     var isDragging: Boolean = false
     val dragPosition = mutableFloatStateOf(initialPos)
     val dragStretch = mutableFloatStateOf(0f)
+    val dragBend = mutableFloatStateOf(0f)
 }
 
 /**
- * EXECUTING Optical Liquid Glass Bottom Navigation Bar.
- *
- * - Single pure optical glass lens (no colored/red ring, no grey slab) that tracks the finger
- *   1:1 during drag, stretches subtly with horizontal velocity, scales the icon underneath it,
- *   and springs cleanly to the nearest destination tab on release.
- * - All high-frequency updates stay strictly inside transform (`graphicsLayer`) and draw
- *   (`drawBehind`) phases with zero Compose recomposition, zero layout invalidation, and zero
- *   per-frame draw allocations.
+ * EXECUTING Universal Liquid Glass Navigation Bar (Basic Appearance wrapper).
+ * Delegates directly to [SharedLiquidGlassPillEngine] so Basic and all 8 Special Editions
+ * share the single authoritative optical Liquid Glass engine.
  */
 @Composable
 fun ExecutingBottomNavBar(
@@ -90,24 +90,146 @@ fun ExecutingBottomNavBar(
     onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val settings = ExecutingTheme.settings
-    val reduceMotion = ExecutingTheme.reduceMotion
     val colors = ExecutingTheme.colors
     val tabs = PrimaryTab.entries
+    val items = remember(tabs) {
+        tabs.map { tab ->
+            EditionNavItem(
+                label = tab.label,
+                selectedIcon = tab.selectedIcon,
+                unselectedIcon = tab.unselectedIcon
+            )
+        }
+    }
+    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    val inactiveColor = if (colors.isDark) Color(0xFFB5BAC7) else Color(0xFF5A606E)
+    val capsuleShape = RoundedCornerShape(ExecutingRadii.pill)
+    val navHeight = EditionNavbarLayout.pillHeightDp(settings.showNavLabels).dp
+
+    val pillContent: @Composable (Modifier) -> Unit = { pillModifier ->
+        SharedLiquidGlassPillEngine(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+            accentColor = colors.accent,
+            activeContentColor = colors.textPrimary,
+            inactiveContentColor = inactiveColor,
+            liteLensFillColor = colors.accentSoft,
+            liteLensBorderColor = colors.accent.copy(alpha = 0.45f),
+            showLabels = settings.showNavLabels,
+            onInteractionChanged = onInteractionChanged,
+            modifier = pillModifier
+        )
+    }
+
+    if (useExternalGlassSurface) {
+        pillContent(
+            modifier
+                .fillMaxSize()
+                .background(Color.Transparent)
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(
+                    start = EditionNavbarLayout.HorizontalMarginDp,
+                    end = EditionNavbarLayout.HorizontalMarginDp,
+                    bottom = EditionNavbarLayout.PillBottomMarginDp
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            val blurFallbackMod = LiquidGlassShader.createBackdropBlurModifier(
+                enabled = !ExecutingTheme.resolved.liteMode && ExecutingTheme.resolved.glassEnabled,
+                radiusPx = 22f
+            )
+            pillContent(
+                Modifier
+                    .widthIn(max = EditionNavbarLayout.MaxWidthDp)
+                    .fillMaxWidth()
+                    .height(navHeight)
+                    .shadow(
+                        elevation = if (colors.isDark) 16.dp else 12.dp,
+                        shape = capsuleShape,
+                        ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.50f else 0.12f),
+                        spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.58f else 0.14f)
+                    )
+                    .clip(capsuleShape)
+                    .then(blurFallbackMod)
+                    .background(
+                        if (ExecutingTheme.resolved.liteMode) colors.surfaceElevated else Color.Transparent,
+                        shape = capsuleShape
+                    )
+                    .border(
+                        width = 0.85.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0x8CFFFFFF),
+                                Color(0x38FFFFFF),
+                                Color(0x4AFFFFFF)
+                            )
+                        ),
+                        shape = capsuleShape
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * Single authoritative Liquid Glass pill engine shared across Basic Appearance and ALL 8 Special Editions.
+ *
+ * Restores the original EXECUTING Liquid Glass experience:
+ * - Immediate 1:1 horizontal finger tracking ([NavPhysics]) without premature tab switching.
+ * - Velocity-aware spring settling with elastic squash-and-stretch + bendy directional shear.
+ * - AGSL RuntimeShader optical refraction over tab icons/labels on Android 13+ during interaction.
+ * - Multi-layer optical glass lens: exterior accent halo, translucent optical interior + optional
+ *   edition tint glaze, upper specular highlight dome, crisp accent-colored outer ring, and inner catchlight.
+ * - Clean Lite Mode bypass: lightweight opaque active capsule with zero blur/refraction/glow.
+ */
+@Composable
+internal fun SharedLiquidGlassPillEngine(
+    items: List<EditionNavItem>,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    accentColor: Color,
+    activeContentColor: Color,
+    inactiveContentColor: Color,
+    liteLensFillColor: Color,
+    liteLensBorderColor: Color,
+    modifier: Modifier = Modifier,
+    editionLensTintBrush: Brush? = null,
+    lensCornerRadius: Dp = 999.dp,
+    iconSize: Dp = 21.dp,
+    labelFontSize: TextUnit = 10.5.sp,
+    showLabels: Boolean = ExecutingTheme.settings.showNavLabels,
+    onInteractionChanged: (Boolean) -> Unit = {}
+) {
+    if (items.isEmpty()) return
+
+    val settings = ExecutingTheme.settings
+    val resolved = ExecutingTheme.resolved
+    val reduceMotion = resolved.reducedMotion
+    val useLitePill = resolved.liteMode || !resolved.glassEnabled
+    val isDark = resolved.isDark
 
     val haptics = LocalExecutingHaptics.current
     val scope = rememberCoroutineScope()
     val touchSlop = LocalViewConfiguration.current.touchSlop
+    val density = LocalDensity.current
 
-    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
-    val settledPosition = remember { Animatable(selectedIndex.toFloat()) }
+    val clampedSelected = selectedIndex.coerceIn(0, items.lastIndex)
+    val settledPosition = remember { Animatable(clampedSelected.toFloat()) }
     val lensExpansion = remember { Animatable(0f) }
     val releaseStretch = remember { Animatable(0f) }
-    val gestureState = remember { NavGestureState(selectedIndex.toFloat()) }
+    val releaseBend = remember { Animatable(0f) }
+    val gestureState = remember { NavGestureState(clampedSelected.toFloat()) }
 
-    val currentSelectedTab by rememberUpdatedState(selectedTab)
-    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
-    val currentOnSelectTab by rememberUpdatedState(onSelectTab)
+    val currentSelectedIndex by rememberUpdatedState(clampedSelected)
+    val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
     val currentReducedMotion by rememberUpdatedState(reduceMotion)
+    val currentItemCount by rememberUpdatedState(items.size)
     val currentOnInteractionChanged by rememberUpdatedState(onInteractionChanged)
 
     val springStiffness = when {
@@ -118,39 +240,138 @@ fun ExecutingBottomNavBar(
     }
     val springDamping = if (reduceMotion) 1.0f else ExecutingMotion.SharedSpringDamping
 
-    LaunchedEffect(selectedIndex, reduceMotion) {
+    LaunchedEffect(clampedSelected, reduceMotion) {
         if (!gestureState.isDragging) {
             if (reduceMotion) {
-                settledPosition.snapTo(selectedIndex.toFloat())
+                settledPosition.snapTo(clampedSelected.toFloat())
             } else {
                 settledPosition.animateTo(
-                    targetValue = selectedIndex.toFloat(),
+                    targetValue = clampedSelected.toFloat(),
                     animationSpec = spring(dampingRatio = springDamping, stiffness = springStiffness)
                 )
             }
         }
     }
 
-    val capsuleShape = RoundedCornerShape(ExecutingRadii.pill)
-    val navHeight = if (settings.showNavLabels) 64.dp else 54.dp
+    val visualPosProvider: () -> Float = {
+        if (gestureState.isDragging) gestureState.dragPosition.floatValue else settledPosition.value
+    }
+    val expansionProvider: () -> Float = { lensExpansion.value }
+    val stretchProvider: () -> Float = {
+        if (useLitePill || reduceMotion) 0f
+        else if (gestureState.isDragging) gestureState.dragStretch.floatValue else releaseStretch.value
+    }
+    val bendProvider: () -> Float = {
+        if (useLitePill || reduceMotion) 0f
+        else if (gestureState.isDragging) gestureState.dragBend.floatValue else releaseBend.value
+    }
 
-    val content: @Composable (Modifier) -> Unit = { pillModifier ->
-        ExecutingBottomNavPillContent(
-            tabs = tabs,
-            selectedTab = selectedTab,
-            visualPositionProvider = {
-                if (gestureState.isDragging) gestureState.dragPosition.floatValue else settledPosition.value
-            },
-            lensExpansionProvider = { lensExpansion.value },
-            velocityStretchProvider = {
-                if (gestureState.isDragging) gestureState.dragStretch.floatValue else releaseStretch.value
-            },
-            showNavLabels = settings.showNavLabels,
-            reducedMotion = reduceMotion,
-            modifier = pillModifier.pointerInput(tabs.size) {
-                val innerPadPx = 6.dp.toPx()
+    // Cached lens brushes & strokes (rebuilt only on theme/accent changes, zero per-frame allocs)
+    val lensFillBrush = remember(isDark, accentColor) {
+        Brush.verticalGradient(
+            colors = if (isDark) {
+                listOf(
+                    Color.White.copy(alpha = 0.14f),
+                    Color.White.copy(alpha = 0.03f),
+                    accentColor.copy(alpha = 0.12f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.68f),
+                    Color.White.copy(alpha = 0.24f),
+                    accentColor.copy(alpha = 0.09f)
+                )
+            }
+        )
+    }
+    val dropletDomeBrush = remember(isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark) 0.18f else 0.56f),
+                Color.Transparent
+            )
+        )
+    }
+    val ringStrokeBrush = remember(accentColor) {
+        Brush.verticalGradient(
+            colors = listOf(
+                accentColor,
+                accentColor.copy(alpha = 0.72f),
+                accentColor.copy(alpha = 0.92f)
+            )
+        )
+    }
+    val specularBrush = remember(isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark) 0.36f else 0.86f),
+                Color.Transparent
+            )
+        )
+    }
+
+    val ringStrokeWidthPx = with(density) { 1.5.dp.toPx() }
+    val outerHaloWidthPx = with(density) { 3.5.dp.toPx() }
+    val specStrokeWidthPx = with(density) { 0.75.dp.toPx() }
+    val liteBorderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
+    val ringStroke = remember(ringStrokeWidthPx) { Stroke(width = ringStrokeWidthPx) }
+    val haloStroke = remember(outerHaloWidthPx) { Stroke(width = outerHaloWidthPx) }
+    val specStroke = remember(specStrokeWidthPx) { Stroke(width = specStrokeWidthPx) }
+
+    val innerPadPx = with(density) { 6.dp.toPx() }
+    val vertPadPx = with(density) { 10.dp.toPx() }
+    val expHeightPx = with(density) { 2.5.dp.toPx() }
+    val haloExpandPx = with(density) { 1.75.dp.toPx() }
+    val domeInsetXPx = with(density) { 4.dp.toPx() }
+    val domeInsetYPx = with(density) { 1.5.dp.toPx() }
+    val maxLensRadiusPx = with(density) { lensCornerRadius.toPx() }
+
+    val composeSkewMatrix = remember { Matrix() }
+    val cachedLensShader = remember { LiquidGlassShader.createRefractionShaderOrNull() }
+
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(
+        fontSize = labelFontSize,
+        letterSpacing = 0.2.sp
+    )
+
+    val refractionModifier = LiquidGlassShader.createDynamicLensRefractionModifier(
+        enabled = !useLitePill && !reduceMotion,
+        cachedShader = cachedLensShader,
+        lensCenterXProvider = { sz ->
+            val usableW = (sz.width - innerPadPx * 2f).coerceAtLeast(1f)
+            val tabWidthPx = usableW / items.size
+            innerPadPx + tabWidthPx * (visualPosProvider() + 0.5f)
+        },
+        lensCenterYProvider = { sz -> sz.height / 2f },
+        lensHalfWidthProvider = { sz ->
+            val usableW = (sz.width - innerPadPx * 2f).coerceAtLeast(1f)
+            val tabWidthPx = usableW / items.size
+            val exp = expansionProvider()
+            val stretch = stretchProvider()
+            ((tabWidthPx * (0.91f + 0.06f * exp + stretch)).coerceAtMost(usableW)) * 0.5f
+        },
+        lensHalfHeightProvider = { sz ->
+            val exp = expansionProvider()
+            val stretch = stretchProvider()
+            val squashScale = (1f - stretch * 0.26f).coerceIn(0.84f, 1f)
+            (((sz.height - vertPadPx + expHeightPx * exp) * squashScale).coerceAtLeast(24f)) * 0.5f
+        },
+        strengthProvider = {
+            val exp = expansionProvider()
+            val stretch = stretchProvider()
+            ((0.36f * exp + stretch * 3.1f).coerceIn(0f, 1.0f)) *
+                resolved.effectiveGlassIntensity.coerceAtLeast(0.45f)
+        },
+        velocityTiltProvider = {
+            (bendProvider() * 1.15f).coerceIn(-0.24f, 0.24f)
+        }
+    )
+
+    Box(
+        modifier = modifier
+            .pointerInput(items.size) {
                 val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)
-                val tabWidthPx = usableW / tabs.size
+                val tabWidthPx = usableW / currentItemCount
 
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -164,14 +385,13 @@ fun ExecutingBottomNavBar(
                         settledPosition.value
                     }
                     val lensCenterX = innerPadPx + tabWidthPx * (startVisualPos + 0.5f)
-                    val downTab = (((down.position.x - innerPadPx) / tabWidthPx).toInt()).coerceIn(0, tabs.size - 1)
+                    val downTab = (((down.position.x - innerPadPx) / tabWidthPx).toInt())
+                        .coerceIn(0, currentItemCount - 1)
                     val startedOnLens = downTab == currentSelectedIndex ||
                         abs(down.position.x - lensCenterX) <= tabWidthPx * 0.65f
 
                     if (startedOnLens && !currentReducedMotion) {
-                        scope.launch {
-                            lensExpansion.animateTo(1f, tween(90))
-                        }
+                        scope.launch { lensExpansion.animateTo(1f, tween(90)) }
                     }
 
                     var totalDx = 0f
@@ -179,6 +399,7 @@ fun ExecutingBottomNavBar(
                     var canceled = false
                     var localPos = startVisualPos
                     var smoothedStretch = 0f
+                    var smoothedBend = 0f
 
                     while (true) {
                         val event = awaitPointerEvent()
@@ -200,6 +421,7 @@ fun ExecutingBottomNavBar(
                             localPos = settledPosition.value
                             gestureState.dragPosition.floatValue = localPos
                             gestureState.dragStretch.floatValue = 0f
+                            gestureState.dragBend.floatValue = 0f
                             gestureState.isDragging = true
                             if (!currentReducedMotion && lensExpansion.value < 0.8f) {
                                 scope.launch { lensExpansion.animateTo(1f, tween(90)) }
@@ -212,32 +434,51 @@ fun ExecutingBottomNavBar(
                                 currentPosition = localPos,
                                 deltaPx = delta.x,
                                 tabWidthPx = tabWidthPx,
-                                tabCount = tabs.size
+                                tabCount = currentItemCount
                             )
                             val targetStretch = if (currentReducedMotion) {
                                 0f
                             } else {
-                                (abs(delta.x) / 18f).coerceIn(0f, 0.18f)
+                                (abs(delta.x) / 15f).coerceIn(0f, 0.22f)
                             }
-                            smoothedStretch = smoothedStretch * 0.62f + targetStretch * 0.38f
+                            val targetBend = if (currentReducedMotion) {
+                                0f
+                            } else {
+                                (delta.x / 16f).coerceIn(-0.22f, 0.22f)
+                            }
+                            smoothedStretch = smoothedStretch * 0.60f + targetStretch * 0.40f
+                            smoothedBend = smoothedBend * 0.58f + targetBend * 0.42f
 
-                            // Synchronous state mutation in draw/layer phase only (zero recomposition)
                             gestureState.dragPosition.floatValue = localPos
                             gestureState.dragStretch.floatValue = smoothedStretch
+                            gestureState.dragBend.floatValue = smoothedBend
                         }
                     }
 
                     val velocity = velocityTracker.calculateVelocity().x
                     val releaseStretchStart = smoothedStretch
+                    val releaseBendStart = smoothedBend
 
                     if (canceled) {
                         scope.launch {
                             settledPosition.snapTo(localPos)
                             releaseStretch.snapTo(releaseStretchStart)
+                            releaseBend.snapTo(releaseBendStart)
                             gestureState.isDragging = false
                             currentOnInteractionChanged(false)
                             launch { lensExpansion.animateTo(0f, tween(150)) }
-                            launch { releaseStretch.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 380f)) }
+                            launch {
+                                releaseStretch.animateTo(
+                                    0f,
+                                    spring(dampingRatio = 0.64f, stiffness = 360f)
+                                )
+                            }
+                            launch {
+                                releaseBend.animateTo(
+                                    0f,
+                                    spring(dampingRatio = 0.56f, stiffness = 360f)
+                                )
+                            }
                             settledPosition.animateTo(
                                 currentSelectedIndex.toFloat(),
                                 spring(dampingRatio = springDamping, stiffness = springStiffness)
@@ -248,16 +489,16 @@ fun ExecutingBottomNavBar(
                             currentPosition = localPos,
                             velocityPxPerSec = velocity,
                             tabWidthPx = tabWidthPx,
-                            tabCount = tabs.size
+                            tabCount = currentItemCount
                         )
-                        val targetTab = tabs[targetIdx]
-                        if (targetTab != currentSelectedTab) {
+                        if (targetIdx != currentSelectedIndex) {
                             haptics.tabSettle()
-                            currentOnSelectTab(targetTab)
+                            currentOnSelectIndex(targetIdx)
                         }
                         scope.launch {
                             settledPosition.snapTo(localPos)
                             releaseStretch.snapTo(releaseStretchStart)
+                            releaseBend.snapTo(releaseBendStart)
                             gestureState.isDragging = false
                             currentOnInteractionChanged(false)
                             launch { lensExpansion.animateTo(0f, tween(170)) }
@@ -267,7 +508,17 @@ fun ExecutingBottomNavBar(
                                 } else {
                                     releaseStretch.animateTo(
                                         0f,
-                                        spring(dampingRatio = 0.68f, stiffness = 360f)
+                                        spring(dampingRatio = 0.60f, stiffness = 350f)
+                                    )
+                                }
+                            }
+                            launch {
+                                if (currentReducedMotion) {
+                                    releaseBend.snapTo(0f)
+                                } else {
+                                    releaseBend.animateTo(
+                                        0f,
+                                        spring(dampingRatio = 0.54f, stiffness = 360f)
                                     )
                                 }
                             }
@@ -287,267 +538,216 @@ fun ExecutingBottomNavBar(
                     } else {
                         gestureState.isDragging = false
                         currentOnInteractionChanged(false)
-                        val tappedIdx = (((down.position.x - innerPadPx) / tabWidthPx).toInt()).coerceIn(0, tabs.size - 1)
-                        val tappedTab = tabs[tappedIdx]
+                        val tappedIdx = (((down.position.x - innerPadPx) / tabWidthPx).toInt())
+                            .coerceIn(0, currentItemCount - 1)
                         scope.launch {
                             lensExpansion.animateTo(0f, tween(140))
                             releaseStretch.snapTo(0f)
+                            releaseBend.snapTo(0f)
                         }
-                        if (tappedTab != currentSelectedTab) {
+                        if (tappedIdx != currentSelectedIndex) {
                             haptics.tabSelect()
-                            currentOnSelectTab(tappedTab)
+                            currentOnSelectIndex(tappedIdx)
                         }
                     }
                 }
             }
-        )
-    }
+            .drawBehind {
+                val pos = visualPosProvider()
+                val exp = expansionProvider()
+                val stretch = stretchProvider()
+                val bend = bendProvider()
 
-    if (useExternalGlassSurface) {
-        content(
-            modifier
-                .fillMaxSize()
-                .background(Color.Transparent)
-        )
-    } else {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val blurFallbackMod = LiquidGlassShader.createBackdropBlurModifier(
-                enabled = true,
-                radiusPx = 22f
-            )
-            content(
-                Modifier
-                    .widthIn(max = 500.dp)
-                    .fillMaxWidth()
-                    .height(navHeight)
-                    .shadow(
-                        elevation = if (colors.isDark) 16.dp else 12.dp,
-                        shape = capsuleShape,
-                        ambientColor = Color.Black.copy(alpha = if (colors.isDark) 0.48f else 0.12f),
-                        spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.56f else 0.14f)
+                val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)
+                val tabWidthPx = usableW / items.size
+
+                val lensWidthPx = (tabWidthPx * (0.91f + 0.06f * exp + stretch))
+                    .coerceAtMost(usableW)
+                val lensCenterX = innerPadPx + tabWidthPx * (pos + 0.5f)
+                val lensCenterY = size.height / 2f
+                val squashScale = (1f - stretch * 0.26f).coerceIn(0.84f, 1f)
+                val lensHeightPx = ((size.height - vertPadPx + expHeightPx * exp) * squashScale)
+                    .coerceAtLeast(24f)
+
+                val left = (lensCenterX - lensWidthPx / 2f).coerceIn(
+                    innerPadPx,
+                    size.width - innerPadPx - lensWidthPx
+                )
+                val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(4f)
+                val radius = minOf(maxLensRadiusPx, lensHeightPx / 2f)
+                val cr = CornerRadius(radius, radius)
+                val topLeft = Offset(left, top)
+                val rectSize = Size(lensWidthPx, lensHeightPx)
+
+                if (useLitePill) {
+                    // Clean Lite Mode active capsule (no outer glow, no optical bend, same position)
+                    drawRoundRect(
+                        color = liteLensFillColor,
+                        topLeft = topLeft,
+                        size = rectSize,
+                        cornerRadius = cr
                     )
-                    .clip(capsuleShape)
-                    .then(blurFallbackMod)
-                    .background(Color.Transparent, shape = capsuleShape)
-                    .border(
-                        width = 0.85.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color(0x8CFFFFFF),
-                                Color(0x38FFFFFF),
-                                Color(0x4AFFFFFF)
-                            )
-                        ),
-                        shape = capsuleShape
+                    drawRoundRect(
+                        color = liteLensBorderColor,
+                        topLeft = topLeft,
+                        size = rectSize,
+                        cornerRadius = cr,
+                        style = liteBorderStroke
                     )
-            )
-        }
-    }
-}
+                    return@drawBehind
+                }
 
-@Composable
-private fun ExecutingBottomNavPillContent(
-    tabs: List<PrimaryTab>,
-    selectedTab: PrimaryTab,
-    visualPositionProvider: () -> Float,
-    lensExpansionProvider: () -> Float,
-    velocityStretchProvider: () -> Float,
-    showNavLabels: Boolean,
-    reducedMotion: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val colors = ExecutingTheme.colors
-    val density = LocalDensity.current
+                val skewX = (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
+                val drawLensLayers: () -> Unit = {
+                    val haloAlpha = ((if (isDark) 0.19f else 0.13f) + 0.08f * exp + stretch * 0.24f)
+                        .coerceIn(0f, 0.44f)
 
-    // Pre-allocated pure optical glass lens brushes & strokes (zero heap allocations per frame)
-    val lensBodyBrush = remember(colors.isDark) {
-        Brush.verticalGradient(
-            colors = if (colors.isDark) {
-                listOf(
-                    Color.White.copy(alpha = 0.18f),
-                    Color.White.copy(alpha = 0.02f),
-                    Color.White.copy(alpha = 0.08f)
-                )
-            } else {
-                listOf(
-                    Color.White.copy(alpha = 0.52f),
-                    Color.White.copy(alpha = 0.08f),
-                    Color.White.copy(alpha = 0.28f)
-                )
+                    // 1. Exterior accent halo / bloom around the liquid droplet
+                    drawRoundRect(
+                        color = accentColor.copy(alpha = haloAlpha),
+                        topLeft = Offset(left - haloExpandPx, top - haloExpandPx),
+                        size = Size(lensWidthPx + haloExpandPx * 2f, lensHeightPx + haloExpandPx * 2f),
+                        cornerRadius = CornerRadius(radius + haloExpandPx, radius + haloExpandPx),
+                        style = haloStroke
+                    )
+
+                    // 2. Translucent optical glass interior + optional subtle edition color glaze
+                    drawRoundRect(
+                        brush = lensFillBrush,
+                        topLeft = topLeft,
+                        size = rectSize,
+                        cornerRadius = cr
+                    )
+                    if (editionLensTintBrush != null) {
+                        drawRoundRect(
+                            brush = editionLensTintBrush,
+                            topLeft = topLeft,
+                            size = rectSize,
+                            cornerRadius = cr,
+                            alpha = if (isDark) 0.34f else 0.24f
+                        )
+                    }
+
+                    // 3. Upper droplet specular highlight dome
+                    val domeW = (lensWidthPx - domeInsetXPx * 2f).coerceAtLeast(1f)
+                    val domeH = (lensHeightPx * 0.44f).coerceAtLeast(1f)
+                    drawRoundRect(
+                        brush = dropletDomeBrush,
+                        topLeft = Offset(left + domeInsetXPx, top + domeInsetYPx),
+                        size = Size(domeW, domeH),
+                        cornerRadius = CornerRadius(domeH * 0.5f, domeH * 0.5f)
+                    )
+
+                    // 4. Crisp capsule-shaped accent optical outer ring
+                    drawRoundRect(
+                        brush = ringStrokeBrush,
+                        topLeft = topLeft,
+                        size = rectSize,
+                        cornerRadius = cr,
+                        style = ringStroke
+                    )
+
+                    // 5. Inner optical specular rim catchlight
+                    drawRoundRect(
+                        brush = specularBrush,
+                        topLeft = Offset(left + 1f, top + 1f),
+                        size = Size((lensWidthPx - 2f).coerceAtLeast(1f), (lensHeightPx - 2f).coerceAtLeast(1f)),
+                        cornerRadius = cr,
+                        style = specStroke
+                    )
+                }
+
+                if (abs(skewX) > 0.002f) {
+                    composeSkewMatrix.reset()
+                    composeSkewMatrix.values[Matrix.SkewX] = skewX
+                    composeSkewMatrix.values[Matrix.TranslateX] = -skewX * lensCenterY
+                    withTransform({ transform(composeSkewMatrix) }) {
+                        drawLensLayers()
+                    }
+                } else {
+                    drawLensLayers()
+                }
             }
-        )
-    }
-    val lensRimBrush = remember(colors.isDark) {
-        Brush.verticalGradient(
-            colors = if (colors.isDark) {
-                listOf(
-                    Color.White.copy(alpha = 0.52f),
-                    Color.White.copy(alpha = 0.14f),
-                    Color.White.copy(alpha = 0.30f)
-                )
-            } else {
-                listOf(
-                    Color.White.copy(alpha = 0.92f),
-                    Color.White.copy(alpha = 0.36f),
-                    Color.White.copy(alpha = 0.68f)
-                )
-            }
-        )
-    }
-    val lensSpecBrush = remember(colors.isDark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (colors.isDark) 0.38f else 0.88f),
-                Color.Transparent
-            )
-        )
-    }
-    val lightContrastColor = remember(colors.isDark) {
-        if (colors.isDark) Color.Transparent else Color.Black.copy(alpha = 0.09f)
-    }
-
-    val rimStroke = remember(density) { Stroke(width = with(density) { 1.15.dp.toPx() }) }
-    val specStroke = remember(density) { Stroke(width = with(density) { 0.75.dp.toPx() }) }
-    val contrastStroke = remember(density) { Stroke(width = with(density) { 0.75.dp.toPx() }) }
-
-    val innerPadPx = with(density) { 6.dp.toPx() }
-    val vertPadPx = with(density) { 10.dp.toPx() }
-    val expHeightPx = with(density) { 2.5.dp.toPx() }
-
-    val activeColor = colors.textPrimary
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(
-        letterSpacing = 0.2.sp,
-        fontWeight = FontWeight.Medium
-    )
-
-    Box(
-        modifier = modifier.drawBehind {
-            val pos = visualPositionProvider()
-            val exp = lensExpansionProvider()
-            val stretch = velocityStretchProvider()
-
-            val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)
-            val tabWidthPx = usableW / tabs.size
-
-            val lensWidthPx = (tabWidthPx * (0.90f + 0.06f * exp + stretch))
-                .coerceAtMost(usableW)
-            val lensCenterX = innerPadPx + tabWidthPx * (pos + 0.5f)
-            val lensCenterY = size.height / 2f
-            val squashScale = (1f - stretch * 0.25f).coerceIn(0.88f, 1f)
-            val lensHeightPx = ((size.height - vertPadPx + expHeightPx * exp) * squashScale)
-                .coerceAtLeast(24f)
-
-            val left = (lensCenterX - lensWidthPx / 2f).coerceIn(
-                innerPadPx,
-                size.width - innerPadPx - lensWidthPx
-            )
-            val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(4f)
-            val radius = lensHeightPx / 2f
-            val cr = CornerRadius(radius, radius)
-            val topLeft = Offset(left, top)
-            val rectSize = Size(lensWidthPx, lensHeightPx)
-
-            // 1. Subtle outer contrast hairline in light mode (zero red ring)
-            if (lightContrastColor.alpha > 0f) {
-                drawRoundRect(
-                    color = lightContrastColor,
-                    topLeft = Offset(left - 0.5f, top - 0.5f),
-                    size = Size(lensWidthPx + 1f, lensHeightPx + 1f),
-                    cornerRadius = cr,
-                    style = contrastStroke
-                )
-            }
-
-            // 2. Pure transparent convex glass interior sheen (zero grey fill)
-            drawRoundRect(
-                brush = lensBodyBrush,
-                topLeft = topLeft,
-                size = rectSize,
-                cornerRadius = cr
-            )
-
-            // 3. Crisp optical glass bevel rim (zero red ring)
-            drawRoundRect(
-                brush = lensRimBrush,
-                topLeft = topLeft,
-                size = rectSize,
-                cornerRadius = cr,
-                style = rimStroke
-            )
-
-            // 4. Inner upper specular highlight
-            drawRoundRect(
-                brush = lensSpecBrush,
-                topLeft = Offset(left + 1f, top + 1f),
-                size = Size((lensWidthPx - 2f).coerceAtLeast(1f), (lensHeightPx - 2f).coerceAtLeast(1f)),
-                cornerRadius = cr,
-                style = specStroke
-            )
-        }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 6.dp)
+                .then(refractionModifier),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEachIndexed { index, tab ->
-                val isSelected = tab == selectedTab
-
-                Column(
+            items.forEachIndexed { index, item ->
+                val isSelected = index == clampedSelected
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .semantics {
                             selected = isSelected
-                            contentDescription = "${tab.label} tab"
+                            contentDescription = "${item.label} tab"
                         },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = tab.selectedIcon,
-                        contentDescription = null,
-                        tint = activeColor,
-                        modifier = Modifier
-                            .size(21.dp)
-                            .graphicsLayer {
-                                val pos = visualPositionProvider()
-                                val exp = lensExpansionProvider()
-                                val prox = NavPhysics.tabProximityWeight(index, pos)
-                                val sc = if (reducedMotion) {
-                                    1f + 0.08f * prox
-                                } else {
-                                    1f + 0.18f * prox + 0.05f * exp * prox
-                                }
-                                scaleX = sc
-                                scaleY = sc
-                                alpha = 0.54f + 0.46f * prox
-                            }
-                    )
-                    if (showNavLabels) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = tab.label,
-                            style = labelStyle,
-                            color = activeColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.graphicsLayer {
-                                val pos = visualPositionProvider()
-                                val prox = NavPhysics.tabProximityWeight(index, pos)
-                                val sc = if (reducedMotion) 1f else (0.98f + 0.05f * prox)
-                                scaleX = sc
-                                scaleY = sc
-                                alpha = 0.56f + 0.44f * prox
-                            }
+                    // Inactive layer (crossfades cleanly as liquid lens slides over)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.graphicsLayer {
+                            val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
+                            val exp = expansionProvider()
+                            val sc = if (reduceMotion) 1f else (1f + 0.15f * prox + 0.05f * exp * prox)
+                            scaleX = sc
+                            scaleY = sc
+                            alpha = (1f - prox).coerceIn(0f, 1f)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = item.unselectedIcon,
+                            contentDescription = null,
+                            tint = inactiveContentColor,
+                            modifier = Modifier.size(iconSize)
                         )
+                        if (showLabels) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                style = labelStyle.copy(fontWeight = FontWeight.Medium),
+                                color = inactiveContentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Active layer (morphs in smoothly as liquid lens arrives)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.graphicsLayer {
+                            val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
+                            val exp = expansionProvider()
+                            val sc = if (reduceMotion) 1f else (1f + 0.15f * prox + 0.05f * exp * prox)
+                            scaleX = sc
+                            scaleY = sc
+                            alpha = prox.coerceIn(0f, 1f)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = item.selectedIcon,
+                            contentDescription = null,
+                            tint = activeContentColor,
+                            modifier = Modifier.size(iconSize)
+                        )
+                        if (showLabels) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                style = labelStyle.copy(fontWeight = FontWeight.Bold),
+                                color = activeContentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
