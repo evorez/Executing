@@ -111,6 +111,7 @@ import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
@@ -120,8 +121,8 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
-import com.evorez.executing.ui.navigation.BackdropSourceLayout
-import com.evorez.executing.ui.navigation.LiquidGlassView
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -162,7 +163,8 @@ fun HaloEditionRoot(
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
-    val palette = remember(settings.haloDarkMode) { buildHaloPalette(settings.haloDarkMode) }
+    val resolved = ExecutingTheme.resolved
+    val palette = remember(resolved.isDark) { buildHaloPalette(resolved.isDark) }
     var currentTab by rememberSaveable { mutableStateOf(HaloTab.HOME) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
@@ -184,316 +186,147 @@ fun HaloEditionRoot(
         }
     }
 
-    val parentComposition = rememberCompositionContext()
-    val composeDensity = LocalDensity.current
-    val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
-    val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
-    val bottomClearance = navBarBottomInsetDp + 96.dp
     val showBottomNav = !showCreateHabit
 
-    val paletteState = rememberUpdatedState(palette)
-    val settingsState = rememberUpdatedState(settings)
-    val activeHabitsState = rememberUpdatedState(activeHabits)
-    val allLogsState = rememberUpdatedState(allLogs)
-    val goalsState = rememberUpdatedState(goals)
-    val focusSessionsState = rememberUpdatedState(focusSessions)
-    val currentTabState = rememberUpdatedState(currentTab)
-    val selectedDateIsoState = rememberUpdatedState(selectedDateIso)
-    val showSearchState = rememberUpdatedState(showSearch)
-    val searchQueryState = rememberUpdatedState(searchQuery)
-    val showCreateHabitState = rememberUpdatedState(showCreateHabit)
-    val editingHabitState = rememberUpdatedState(editingHabit)
-    val hasPendingRemindersState = rememberUpdatedState(hasPendingReminders)
-    val bottomClearanceState = rememberUpdatedState(bottomClearance)
-
-    val viewRefs = remember {
-        object {
-            var backdropSource: BackdropSourceLayout? = null
-            var liquidGlass: LiquidGlassView? = null
-            var centerAddCompose: ComposeView? = null
-            var lastIsDark: Boolean? = null
-            var lastShowBottomNav: Boolean? = null
-            var lastBottomInsetPx: Int = -1
-        }
-    }
-
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            val viewDensity = ctx.resources.displayMetrics.density
-            val navBarH = (64f * viewDensity).roundToInt() + navBarBottomInsetPx
-
-            val rootFrame = FrameLayout(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                clipChildren = false
-                clipToPadding = false
-            }
-
-            val backdropSource = BackdropSourceLayout(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+    CompositionLocalProvider(LocalHaloColors provides palette) {
+        EditionFloatingPillShell(
+            showNavBar = showBottomNav,
+            litePillBackgroundColor = palette.cardBg.copy(alpha = 1f),
+            litePillBorderColor = palette.cardBorder,
+            glassTintColor = palette.cardBg.copy(alpha = if (palette.isDark) 0.42f else 0.44f),
+            resetKey = currentTab to showCreateHabit,
+            floatingActionContent = if (showBottomNav) {
+                {
+                    HaloCenterAddButton(
+                        onClick = {
+                            editingHabitId = null
+                            showCreateHabit = true
+                        }
+                    )
+                }
+            } else null,
+            navBarContent = { onInteractionChanged ->
+                HaloBottomNavBar(
+                    currentTab = currentTab,
+                    onSelectTab = { currentTab = it },
+                    useExternalGlassSurface = true,
+                    onInteractionChanged = onInteractionChanged
                 )
             }
+        ) { bottomClearance ->
+            CompositionLocalProvider(LocalHaloBottomClearance provides bottomClearance) {
+                HaloAtmosphericBackdrop {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        HaloBrandHeader(
+                            hasPendingReminders = hasPendingReminders,
+                            onToggleTheme = {
+                                onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
+                            },
+                            onLongPressThemeToggle = onOpenAppearanceStudio,
+                            onSearchClick = {
+                                showCreateHabit = false
+                                currentTab = HaloTab.HOME
+                                showSearch = !showSearch
+                                if (!showSearch) searchQuery = ""
+                            },
+                            onBellClick = onOpenNotifications
+                        )
 
-            val contentComposeView = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    val livePalette = paletteState.value
-                    val liveSettings = settingsState.value
-                    val liveHabits = activeHabitsState.value
-                    val liveLogs = allLogsState.value
-                    val liveGoals = goalsState.value
-                    val liveFocus = focusSessionsState.value
-                    val liveTab = currentTabState.value
-                    val liveDateIso = selectedDateIsoState.value
-                    val liveShowSearch = showSearchState.value
-                    val liveQuery = searchQueryState.value
-                    val liveShowCreate = showCreateHabitState.value
-                    val liveEditing = editingHabitState.value
-                    val livePending = hasPendingRemindersState.value
-                    val liveClearance = bottomClearanceState.value
-
-                    CompositionLocalProvider(
-                        LocalHaloColors provides livePalette,
-                        LocalHaloBottomClearance provides liveClearance
-                    ) {
-                        HaloAtmosphericBackdrop {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                HaloBrandHeader(
-                                    hasPendingReminders = livePending,
-                                    onSearchClick = {
-                                        showCreateHabit = false
-                                        currentTab = HaloTab.HOME
-                                        showSearch = !showSearch
-                                        if (!showSearch) searchQuery = ""
+                        if (showCreateHabit) {
+                            HaloCreateHabitScreen(
+                                initial = editingHabit,
+                                goals = goals,
+                                defaultDateIso = selectedDateIso,
+                                onBack = {
+                                    showCreateHabit = false
+                                    editingHabitId = null
+                                },
+                                onSave = { entity ->
+                                    onSaveHabit(entity)
+                                    showCreateHabit = false
+                                    editingHabitId = null
+                                }
+                            )
+                        } else {
+                            when (currentTab) {
+                                HaloTab.HOME -> HaloHomeTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    selectedDateIso = selectedDateIso,
+                                    showSearch = showSearch,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    onCloseSearch = {
+                                        showSearch = false
+                                        searchQuery = ""
                                     },
-                                    onBellClick = onOpenNotifications
+                                    onSelectDate = { selectedDateIso = it },
+                                    onToggleHabit = onToggleHabitOnDate,
+                                    onOpenNumericLog = onOpenNumericLog,
+                                    onOpenHabitDetail = onOpenHabitDetail,
+                                    onEditHabit = { h ->
+                                        editingHabitId = h.id
+                                        showCreateHabit = true
+                                    },
+                                    onDeleteHabit = onDeleteHabit,
+                                    onOpenInsights = { currentTab = HaloTab.INSIGHTS },
+                                    onOpenCreateHabit = {
+                                        editingHabitId = null
+                                        showCreateHabit = true
+                                    }
                                 )
 
-                                if (liveShowCreate) {
-                                    HaloCreateHabitScreen(
-                                        initial = liveEditing,
-                                        goals = liveGoals,
-                                        defaultDateIso = liveDateIso,
-                                        onBack = {
-                                            showCreateHabit = false
-                                            editingHabitId = null
-                                        },
-                                        onSave = { entity ->
-                                            onSaveHabit(entity)
-                                            showCreateHabit = false
-                                            editingHabitId = null
-                                        }
-                                    )
-                                } else {
-                                    when (liveTab) {
-                                        HaloTab.HOME -> HaloHomeTab(
-                                            settings = liveSettings,
-                                            activeHabits = liveHabits,
-                                            allLogs = liveLogs,
-                                            selectedDateIso = liveDateIso,
-                                            showSearch = liveShowSearch,
-                                            searchQuery = liveQuery,
-                                            onSearchQueryChange = { searchQuery = it },
-                                            onCloseSearch = {
-                                                showSearch = false
-                                                searchQuery = ""
-                                            },
-                                            onSelectDate = { selectedDateIso = it },
-                                            onToggleHabit = onToggleHabitOnDate,
-                                            onOpenNumericLog = onOpenNumericLog,
-                                            onOpenHabitDetail = onOpenHabitDetail,
-                                            onEditHabit = { h ->
-                                                editingHabitId = h.id
-                                                showCreateHabit = true
-                                            },
-                                            onDeleteHabit = onDeleteHabit,
-                                            onOpenInsights = { currentTab = HaloTab.INSIGHTS },
-                                            onOpenCreateHabit = {
-                                                editingHabitId = null
-                                                showCreateHabit = true
-                                            }
-                                        )
+                                HaloTab.INSIGHTS -> HaloInsightsTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    focusSessions = focusSessions,
+                                    onOpenHabitDetail = onOpenHabitDetail,
+                                    onOpenWeeklyReview = onOpenWeeklyReview,
+                                    onOpenDailyDebrief = onOpenDailyDebrief,
+                                    onOpenCalendar = onOpenCalendar
+                                )
 
-                                        HaloTab.INSIGHTS -> HaloInsightsTab(
-                                            settings = liveSettings,
-                                            activeHabits = liveHabits,
-                                            allLogs = liveLogs,
-                                            focusSessions = liveFocus,
-                                            onOpenHabitDetail = onOpenHabitDetail,
-                                            onOpenWeeklyReview = onOpenWeeklyReview,
-                                            onOpenDailyDebrief = onOpenDailyDebrief,
-                                            onOpenCalendar = onOpenCalendar
-                                        )
+                                HaloTab.GOALS -> HaloGoalsTab(
+                                    goals = goals,
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    onOpenGoalDetail = onOpenGoalDetail,
+                                    onOpenGoalsStudio = onOpenGoals,
+                                    onOpenRoutines = onOpenRoutines,
+                                    onOpenTrackers = onOpenTrackers,
+                                    onOpenFocus = onOpenFocus
+                                )
 
-                                        HaloTab.GOALS -> HaloGoalsTab(
-                                            goals = liveGoals,
-                                            activeHabits = liveHabits,
-                                            allLogs = liveLogs,
-                                            onOpenGoalDetail = onOpenGoalDetail,
-                                            onOpenGoalsStudio = onOpenGoals,
-                                            onOpenRoutines = onOpenRoutines,
-                                            onOpenTrackers = onOpenTrackers,
-                                            onOpenFocus = onOpenFocus
-                                        )
-
-                                        HaloTab.PROFILE -> HaloProfileTab(
-                                            settings = liveSettings,
-                                            activeHabits = liveHabits,
-                                            goals = liveGoals,
-                                            focusSessions = liveFocus,
-                                            onOpenFocus = onOpenFocus,
-                                            onOpenCalendar = onOpenCalendar,
-                                            onOpenRoutines = onOpenRoutines,
-                                            onOpenJournal = onOpenJournal,
-                                            onOpenDailyDebrief = onOpenDailyDebrief,
-                                            onOpenWeeklyReview = onOpenWeeklyReview,
-                                            onOpenTrackers = onOpenTrackers,
-                                            onOpenTemplates = onOpenTemplates,
-                                            onOpenNotifications = onOpenNotifications,
-                                            onOpenAppearanceStudio = onOpenAppearanceStudio,
-                                            onOpenFontStudio = onOpenFontStudio,
-                                            onOpenPrivacySecurity = onOpenPrivacySecurity,
-                                            onOpenBackup = onOpenBackup,
-                                            onOpenSettings = onOpenSettings,
-                                            onUpdateSettings = onUpdateSettings
-                                        )
-                                    }
-                                }
+                                HaloTab.PROFILE -> HaloProfileTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    goals = goals,
+                                    focusSessions = focusSessions,
+                                    onOpenFocus = onOpenFocus,
+                                    onOpenCalendar = onOpenCalendar,
+                                    onOpenRoutines = onOpenRoutines,
+                                    onOpenJournal = onOpenJournal,
+                                    onOpenDailyDebrief = onOpenDailyDebrief,
+                                    onOpenWeeklyReview = onOpenWeeklyReview,
+                                    onOpenTrackers = onOpenTrackers,
+                                    onOpenTemplates = onOpenTemplates,
+                                    onOpenNotifications = onOpenNotifications,
+                                    onOpenAppearanceStudio = onOpenAppearanceStudio,
+                                    onOpenFontStudio = onOpenFontStudio,
+                                    onOpenPrivacySecurity = onOpenPrivacySecurity,
+                                    onOpenBackup = onOpenBackup,
+                                    onOpenSettings = onOpenSettings,
+                                    onUpdateSettings = onUpdateSettings
+                                )
                             }
                         }
                     }
                 }
             }
-            backdropSource.addView(contentComposeView)
-            rootFrame.addView(backdropSource)
-
-            val liquidGlass = LiquidGlassView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    navBarH,
-                    Gravity.BOTTOM
-                )
-                visibility = if (!showCreateHabitState.value) View.VISIBLE else View.GONE
-            }
-
-            val navComposeView = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    CompositionLocalProvider(LocalHaloColors provides paletteState.value) {
-                        HaloBottomNavBar(
-                            currentTab = currentTabState.value,
-                            onSelectTab = { currentTab = it },
-                            useExternalGlassSurface = true
-                        )
-                    }
-                }
-            }
-            liquidGlass.addView(navComposeView)
-            rootFrame.addView(liquidGlass)
-
-            liquidGlass.attachGlass(
-                source = backdropSource,
-                isDarkTheme = paletteState.value.isDark,
-                cornerRadiusDp = 0f,
-                blurDp = 24f
-            )
-            liquidGlass.elevation = (if (paletteState.value.isDark) 12f else 8f) * viewDensity
-
-            // Center elevated '+' button sitting cleanly above LiquidGlassView without clipping
-            val centerAddSizePx = (56f * viewDensity).roundToInt()
-            val centerAddBottomMargin = navBarBottomInsetPx + (40f * viewDensity).roundToInt()
-            val centerAddCompose = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    centerAddSizePx,
-                    centerAddSizePx,
-                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                ).apply {
-                    bottomMargin = centerAddBottomMargin
-                }
-                visibility = if (!showCreateHabitState.value) View.VISIBLE else View.GONE
-                elevation = 16f * viewDensity
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    CompositionLocalProvider(LocalHaloColors provides paletteState.value) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            HaloCenterAddButton(
-                                onClick = {
-                                    editingHabitId = null
-                                    showCreateHabit = true
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-            rootFrame.addView(centerAddCompose)
-
-            viewRefs.backdropSource = backdropSource
-            viewRefs.liquidGlass = liquidGlass
-            viewRefs.centerAddCompose = centerAddCompose
-            viewRefs.lastIsDark = paletteState.value.isDark
-            viewRefs.lastShowBottomNav = !showCreateHabitState.value
-            viewRefs.lastBottomInsetPx = navBarBottomInsetPx
-
-            rootFrame
-        },
-        update = { rootFrame ->
-            val backdropSource = viewRefs.backdropSource ?: return@AndroidView
-            val liquidGlass = viewRefs.liquidGlass ?: return@AndroidView
-            val centerAdd = viewRefs.centerAddCompose ?: return@AndroidView
-            val viewDensity = rootFrame.resources.displayMetrics.density
-
-            if (viewRefs.lastIsDark != palette.isDark) {
-                viewRefs.lastIsDark = palette.isDark
-                liquidGlass.attachGlass(
-                    source = backdropSource,
-                    isDarkTheme = palette.isDark,
-                    cornerRadiusDp = 0f,
-                    blurDp = 24f
-                )
-                liquidGlass.elevation = (if (palette.isDark) 12f else 8f) * viewDensity
-            }
-
-            if (viewRefs.lastShowBottomNav != showBottomNav) {
-                viewRefs.lastShowBottomNav = showBottomNav
-                val vis = if (showBottomNav) View.VISIBLE else View.GONE
-                liquidGlass.visibility = vis
-                centerAdd.visibility = vis
-            }
-
-            if (viewRefs.lastBottomInsetPx != navBarBottomInsetPx) {
-                viewRefs.lastBottomInsetPx = navBarBottomInsetPx
-                val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
-                val targetH = (64f * viewDensity).roundToInt() + navBarBottomInsetPx
-                if (lp.height != targetH) {
-                    lp.height = targetH
-                    liquidGlass.layoutParams = lp
-                }
-                val clp = centerAdd.layoutParams as FrameLayout.LayoutParams
-                val targetBottom = navBarBottomInsetPx + (40f * viewDensity).roundToInt()
-                if (clp.bottomMargin != targetBottom) {
-                    clp.bottomMargin = targetBottom
-                    centerAdd.layoutParams = clp
-                }
-            }
         }
-    )
+    }
 }
 
 @Composable
@@ -1515,8 +1348,8 @@ private fun HaloProfileTab(
                         }
                     }
                     Switch(
-                        checked = settings.haloDarkMode,
-                        onCheckedChange = { dark -> onUpdateSettings { it.copy(haloDarkMode = dark) } },
+                        checked = palette.isDark,
+                        onCheckedChange = { dark -> onUpdateSettings { it.withUnifiedDarkMode(dark) } },
                         colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.purple)
                     )
                 }

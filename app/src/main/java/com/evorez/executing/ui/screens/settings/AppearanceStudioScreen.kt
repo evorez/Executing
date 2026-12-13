@@ -19,12 +19,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,13 +43,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withBaseAppearanceMode
 import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
@@ -50,39 +61,163 @@ import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
-import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
+
+private data class EditionOptionMeta(
+    val edition: AppEdition,
+    val title: String,
+    val subtitle: String,
+    val gradientColors: List<Color>,
+    val borderColor: Color,
+    val badgeBg: Color,
+    val badgeText: Color,
+    val lightInk: Boolean
+)
 
 @Composable
 fun AppearanceStudioScreen(
     settings: AppSettings,
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onResetAppearance: () -> Unit
+    onResetAppearance: () -> Unit,
+    onOpenFontStudio: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
+    val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
+    val bottomClearance = LocalExecutingBottomClearance.current
 
-    // Transient UI slider state: live preview inside the Studio without triggering DataStore writes
-    // or full root theme invalidation on every drag frame; persisted cleanly on release.
     var vibrancyDraft by remember(settings.accentIntensity) { mutableFloatStateOf(settings.accentIntensity) }
     var lastDetentBucket by remember(settings.accentIntensity) {
         mutableIntStateOf((settings.accentIntensity * 20f).roundToInt())
     }
+    var blurDraft by remember(settings.blurIntensity) { mutableFloatStateOf(settings.blurIntensity) }
+    var lastBlurBucket by remember(settings.blurIntensity) {
+        mutableIntStateOf((settings.blurIntensity * 20f).roundToInt())
+    }
+    var transparencyDraft by remember(settings.surfaceTransparency) { mutableFloatStateOf(settings.surfaceTransparency) }
+    var lastTransparencyBucket by remember(settings.surfaceTransparency) {
+        mutableIntStateOf((settings.surfaceTransparency * 20f).roundToInt())
+    }
+
     val previewAccent = remember(colors.accent, colors.surfaceMuted, settings.accentIntensity, vibrancyDraft) {
         val ratio = (vibrancyDraft - 0.65f) / (1.1f - 0.65f)
         val baseRatio = (settings.accentIntensity - 0.65f) / (1.1f - 0.65f)
         if (vibrancyDraft == settings.accentIntensity) colors.accent
-        else lerp(colors.surfaceMuted, colors.accent, (0.65f + ratio * 0.45f).coerceIn(0.55f, 1f) / (0.65f + baseRatio * 0.45f).coerceAtLeast(0.55f))
+        else lerp(
+            colors.surfaceMuted,
+            colors.accent,
+            ((0.65f + ratio * 0.45f).coerceIn(0.55f, 1f) / (0.65f + baseRatio * 0.45f).coerceAtLeast(0.55f)).coerceIn(0f, 1f)
+        )
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+    val editionOptions = remember(colors.background, colors.surfaceElevated, colors.accent, colors.isDark) {
+        listOf(
+            EditionOptionMeta(
+                edition = AppEdition.CLASSIC,
+                title = "Basic",
+                subtitle = "Clean minimal focus · Adaptive dark, light & system surfaces",
+                gradientColors = listOf(colors.surfaceElevated, colors.surfaceRecessed),
+                borderColor = colors.accent,
+                badgeBg = colors.accent,
+                badgeText = colors.onAccent,
+                lightInk = !colors.isDark
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.AURORA,
+                title = "Aurora",
+                subtitle = "Sunrise horizon UI, streak crests, trend curve & dedicated creator",
+                gradientColors = listOf(Color(0xFF5D42A6), Color(0xFF3E2975)),
+                borderColor = Color(0xFFD5B7FF),
+                badgeBg = Color(0xFFD5B7FF),
+                badgeText = Color(0xFF2B1A59),
+                lightInk = false
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.VERTEX,
+                title = "Vertex",
+                subtitle = "Performance & discipline · Obsidian-lime glass, score suite & settings",
+                gradientColors = listOf(Color(0xFF0A1408), Color(0xFF1A3311)),
+                borderColor = Color(0xFF7CFF1B),
+                badgeBg = Color(0xFF7CFF1B),
+                badgeText = Color(0xFF071204),
+                lightInk = false
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.OBSIDIAN,
+                title = "Obsidian",
+                subtitle = "Cinematic focus · Royal violet glass, insights & focus suite",
+                gradientColors = listOf(Color(0xFF090612), Color(0xFF28104B)),
+                borderColor = Color(0xFFA855F7),
+                badgeBg = Color(0xFFA855F7),
+                badgeText = Color.White,
+                lightInk = false
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.NEON,
+                title = "Neon",
+                subtitle = "Futuristic & electric · Cyan-violet glass, summit art & streak calendar",
+                gradientColors = listOf(Color(0xFF0A1228), Color(0xFF2D1658)),
+                borderColor = Color(0xFF00F0FF),
+                badgeBg = Color(0xFF00F0FF),
+                badgeText = Color(0xFF061020),
+                lightInk = false
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.LUMINA,
+                title = "Lumina",
+                subtitle = "Pastel sunrise horizon · Streak calendar, smart insights & focus timer",
+                gradientColors = listOf(Color(0xFFEEE8FF), Color(0xFFFFEDE4)),
+                borderColor = Color(0xFF7C3AED),
+                badgeBg = Color(0xFF7C3AED),
+                badgeText = Color.White,
+                lightInk = true
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.HALO,
+                title = "Halo",
+                subtitle = "Pearl-lavender skyline · Completion ring, streak crest & weekly bars",
+                gradientColors = listOf(Color(0xFFEEEAFF), Color(0xFFE7EEFF)),
+                borderColor = Color(0xFF704BF2),
+                badgeBg = Color(0xFF704BF2),
+                badgeText = Color.White,
+                lightInk = true
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.NOVA,
+                title = "Nova",
+                subtitle = "Violet-coral glass bento · Flame streak card, emerald bars & floating CTA",
+                gradientColors = listOf(Color(0xFFECE2FF), Color(0xFFFFE4D6)),
+                borderColor = Color(0xFFFF773D),
+                badgeBg = Color(0xFFFF773D),
+                badgeText = Color.White,
+                lightInk = true
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.GLACIER,
+                title = "Glacier",
+                subtitle = "Ice-blue & periwinkle · Weekly progress bar, area curve & pastel categories",
+                gradientColors = listOf(Color(0xFFDAE7FF), Color(0xFFF3F7FF)),
+                borderColor = Color(0xFF1B5CFF),
+                badgeBg = Color(0xFF1B5CFF),
+                badgeText = Color.White,
+                lightInk = true
+            )
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+    ) {
         ExecutingTopBar(
             title = "Appearance Studio",
-            subtitle = "Surface & accent palette",
+            subtitle = "Visuals, glass & palette",
             onBack = onBack,
             actions = {
                 TextButton(onClick = {
@@ -96,494 +231,32 @@ fun AppearanceStudioScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item(key = "special_editions") {
+            item(key = "live_preview") {
                 ExecutingCard(elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("SPECIAL EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = Color(0xFF6B3DF5).copy(alpha = 0.16f)
+                            color = previewAccent.copy(alpha = 0.14f)
                         ) {
+                            val modeTag = if (resolved.isDark) "Dark" else "Light"
+                            val liteTag = if (resolved.liteMode) " · Lite" else ""
                             Text(
-                                text = "NEW UI + FUNCTIONS",
+                                text = "${resolved.edition.label} · $modeTag$liteTag",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color(0xFF9B6BFF),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                color = previewAccent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    val isAuroraActive = settings.appEdition == AppEdition.AURORA
-                    val isVertexActive = settings.appEdition == AppEdition.VERTEX
-                    val isObsidianActive = settings.appEdition == AppEdition.OBSIDIAN
-                    val isNeonActive = settings.appEdition == AppEdition.NEON
-                    val isLuminaActive = settings.appEdition == AppEdition.LUMINA
-                    val isHaloActive = settings.appEdition == AppEdition.HALO
-                    val isNovaActive = settings.appEdition == AppEdition.NOVA
-                    val isGlacierActive = settings.appEdition == AppEdition.GLACIER
-                    // Special Editions only (basic appearances stay strictly in Base Appearance)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF5D42A6), Color(0xFF3E2975))
-                                    )
-                                )
-                                .border(
-                                    width = if (isAuroraActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isAuroraActive) Color(0xFFD5B7FF) else Color(0xFF7B5AC8),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isAuroraActive) AppEdition.CLASSIC else AppEdition.AURORA
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Aurora",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Sunrise horizon UI, streak crests, trend curve & dedicated creator",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.82f)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isAuroraActive) Color(0xFFD5B7FF) else Color.White.copy(alpha = 0.18f)
-                                ) {
-                                    Text(
-                                        text = if (isAuroraActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isAuroraActive) Color(0xFF2B1A59) else Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF0A1408), Color(0xFF1A3311))
-                                    )
-                                )
-                                .border(
-                                    width = if (isVertexActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isVertexActive) Color(0xFF7CFF1B) else Color(0xFF2F5E1E),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isVertexActive) AppEdition.CLASSIC else AppEdition.VERTEX
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Vertex",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Performance & discipline · Obsidian-lime glass, score suite & settings",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFFC5DEC0)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isVertexActive) Color(0xFF7CFF1B) else Color.White.copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (isVertexActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isVertexActive) Color(0xFF071204) else Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF090612), Color(0xFF28104B))
-                                    )
-                                )
-                                .border(
-                                    width = if (isObsidianActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isObsidianActive) Color(0xFFA855F7) else Color(0xFF5B21B6),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isObsidianActive) AppEdition.CLASSIC else AppEdition.OBSIDIAN
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Obsidian",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Dark, cinematic & focused · Royal purple AMOLED, insights & focus suite",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFFDCD0F8)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isObsidianActive) Color(0xFFA855F7) else Color.White.copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (isObsidianActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF0A1228), Color(0xFF2D1658))
-                                    )
-                                )
-                                .border(
-                                    width = if (isNeonActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isNeonActive) Color(0xFF00F0FF) else Color(0xFF38BDF8),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isNeonActive) AppEdition.CLASSIC else AppEdition.NEON
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Neon",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Futuristic & electric · Cyan-violet glass, summit art & streak calendar",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFFCDE9FF)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isNeonActive) Color(0xFF00F0FF) else Color.White.copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (isNeonActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isNeonActive) Color(0xFF061020) else Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFFEEE8FF), Color(0xFFFFEDE4))
-                                    )
-                                )
-                                .border(
-                                    width = if (isLuminaActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isLuminaActive) Color(0xFF7C3AED) else Color(0xFFD6C7FA),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isLuminaActive) AppEdition.CLASSIC else AppEdition.LUMINA
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Lumina",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(0xFF1F1638)
-                                    )
-                                    Text(
-                                        text = "Pastel sunrise horizon · Streak calendar, smart insights & focus timer",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF564B7A)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isLuminaActive) Color(0xFF7C3AED) else Color(0xFF7C3AED).copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (isLuminaActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isLuminaActive) Color.White else Color(0xFF5B21B6),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFFEEEAFF), Color(0xFFE7EEFF))
-                                    )
-                                )
-                                .border(
-                                    width = if (isHaloActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isHaloActive) Color(0xFF704BF2) else Color(0xFFD5C8FF),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isHaloActive) AppEdition.CLASSIC else AppEdition.HALO
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Halo",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(0xFF1A1532)
-                                    )
-                                    Text(
-                                        text = "Pearl-lavender skyline · Completion ring, streak crest & weekly bars",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF5E5485)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isHaloActive) Color(0xFF704BF2) else Color(0xFF704BF2).copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (isHaloActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isHaloActive) Color.White else Color(0xFF5634D1),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFFECE2FF), Color(0xFFFFE4D6))
-                                    )
-                                )
-                                .border(
-                                    width = if (isNovaActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isNovaActive) Color(0xFFFF773D) else Color(0xFFE3C8F8),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isNovaActive) AppEdition.CLASSIC else AppEdition.NOVA
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Nova",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(0xFF171329)
-                                    )
-                                    Text(
-                                        text = "Violet-coral glass bento · Flame streak card, emerald bars & floating CTA",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF61547A)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isNovaActive) Color(0xFFFF773D) else Color(0xFF805AF2).copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (isNovaActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isNovaActive) Color.White else Color(0xFF643FE0),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFFDAE7FF), Color(0xFFF3F7FF))
-                                    )
-                                )
-                                .border(
-                                    width = if (isGlacierActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isGlacierActive) Color(0xFF1B5CFF) else Color(0xFFC8DBFF),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = if (isGlacierActive) AppEdition.CLASSIC else AppEdition.GLACIER
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Glacier",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color(0xFF0E172E)
-                                    )
-                                    Text(
-                                        text = "Ice-blue & periwinkle · Weekly progress bar, area curve & pastel categories",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF51607D)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isGlacierActive) Color(0xFF1B5CFF) else Color(0xFF1B5CFF).copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (isGlacierActive) "Active · Tap to Exit" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isGlacierActive) Color.White else Color(0xFF1B5CFF),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "live_preview") {
-                ExecutingCard(elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -592,93 +265,247 @@ fun AppearanceStudioScreen(
                         ExecutingProgressRing(
                             progress = 0.78f,
                             centerLabel = "78%",
-                            centerSubLabel = "Live",
+                            centerSubLabel = "Sample",
                             size = 86.dp,
                             progressColor = previewAccent
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             Text("Execute the day.", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                             LinearProgressIndicator(
                                 progress = { 0.72f },
-                                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(99.dp)),
                                 color = previewAccent,
                                 trackColor = colors.surfaceMuted
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                UnifiedPreviewPill("Action", previewAccent, colors.onAccent)
-                                UnifiedPreviewPill("Selected", previewAccent, colors.onAccent)
+                                UnifiedPreviewPill("Sample Action", previewAccent, colors.onAccent)
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = colors.surfaceMuted
+                                ) {
+                                    Text(
+                                        text = if (resolved.liteMode) "Opaque" else "Blur ${(blurDraft * 100).roundToInt()}%",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Simplified Base Appearances: AMOLED (Dark), White (Light), System
-            item(key = "base_appearances") {
+            item(key = "theme_mode") {
                 ExecutingCard {
-                    Text("BASE APPEARANCE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("THEME MODE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        if (settings.baseAppearance == BaseAppearance.SYSTEM) {
+                            Text(
+                                text = "System (${if (resolved.isDark) "Dark" else "Light"})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BaseAppearance.entries.forEach { base ->
-                            val selected = settings.baseAppearance == base && settings.appEdition == AppEdition.CLASSIC
-                            val (previewBg, previewSurface, previewDot) = when (base) {
-                                BaseAppearance.AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161C), previewAccent)
-                                BaseAppearance.WHITE -> Triple(Color(0xFFF6F7FA), Color(0xFFFFFFFF), previewAccent)
-                                BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, previewAccent)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ThemeModeSegment(
+                            label = "Dark",
+                            icon = Icons.Outlined.DarkMode,
+                            selected = settings.baseAppearance == BaseAppearance.AMOLED,
+                            accent = colors.accent,
+                            onAccent = colors.onAccent,
+                            surface = colors.surfaceRecessed,
+                            borderSubtle = colors.borderSubtle,
+                            textColor = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            haptics.segmentSwitch()
+                            onUpdateSettings { it.withBaseAppearanceMode(BaseAppearance.AMOLED) }
+                        }
+                        ThemeModeSegment(
+                            label = "Light",
+                            icon = Icons.Outlined.LightMode,
+                            selected = settings.baseAppearance == BaseAppearance.WHITE,
+                            accent = colors.accent,
+                            onAccent = colors.onAccent,
+                            surface = colors.surfaceRecessed,
+                            borderSubtle = colors.borderSubtle,
+                            textColor = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            haptics.segmentSwitch()
+                            onUpdateSettings { it.withBaseAppearanceMode(BaseAppearance.WHITE) }
+                        }
+                        ThemeModeSegment(
+                            label = "System",
+                            icon = Icons.Outlined.SettingsBrightness,
+                            selected = settings.baseAppearance == BaseAppearance.SYSTEM,
+                            accent = colors.accent,
+                            onAccent = colors.onAccent,
+                            surface = colors.surfaceRecessed,
+                            borderSubtle = colors.borderSubtle,
+                            textColor = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            haptics.segmentSwitch()
+                            onUpdateSettings { it.withBaseAppearanceMode(BaseAppearance.SYSTEM) }
+                        }
+                    }
+                }
+            }
+
+            item(key = "lite_mode") {
+                ExecutingCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Bolt,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
-                            Row(
+                            Column {
+                                Text(
+                                    text = "Lite Mode",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = "Flat opaque surfaces, no blur or decorative blobs",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Switch(
+                            checked = settings.liteMode,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(liteMode = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = colors.onAccent,
+                                checkedTrackColor = colors.accent
+                            )
+                        )
+                    }
+                    if (settings.liteMode) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            color = colors.surfaceMuted
+                        ) {
+                            Text(
+                                text = "Active: glass blur, surface transparency & ambient decorations are bypassed for maximum clarity and speed.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "appearance_styles") {
+                ExecutingCard(elevated = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("APPEARANCE STYLE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = colors.accent.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = settings.appEdition.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accent,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        editionOptions.forEach { option ->
+                            val isSelected = settings.appEdition == option.edition
+                            val titleColor = if (option.lightInk) Color(0xFF141322) else Color.White
+                            val subColor = if (option.lightInk) Color(0xFF4C4A63) else Color.White.copy(alpha = 0.80f)
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
-                                    .background(if (selected) colors.surfaceMuted else colors.surfaceRecessed)
+                                    .clip(RoundedCornerShape(ExecutingRadii.md))
+                                    .background(Brush.linearGradient(option.gradientColors))
                                     .border(
-                                        width = if (selected) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                        color = if (selected) colors.accent else colors.borderSubtle,
-                                        shape = RoundedCornerShape(ExecutingRadii.sm)
+                                        width = if (isSelected) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                        color = if (isSelected) option.borderColor else option.borderColor.copy(alpha = 0.45f),
+                                        shape = RoundedCornerShape(ExecutingRadii.md)
                                     )
                                     .clickable {
                                         haptics.segmentSwitch()
-                                        onUpdateSettings {
-                                            it.copy(
-                                                appEdition = AppEdition.CLASSIC,
-                                                baseAppearance = base
-                                            )
-                                        }
+                                        onUpdateSettings { it.copy(appEdition = option.edition) }
                                     }
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(14.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(previewBg)
-                                        .border(ExecutingBorders.hairline, colors.border, RoundedCornerShape(9.dp)),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .background(previewSurface),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(previewDot)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = option.title,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = titleColor
+                                        )
+                                        Text(
+                                            text = option.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = subColor
                                         )
                                     }
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(base.label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                    Text(base.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                                }
-                                if (selected) {
-                                    Icon(Icons.Rounded.Check, contentDescription = "Active", tint = colors.accent, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        color = if (isSelected) option.badgeBg else (if (option.lightInk) option.badgeBg.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.16f))
+                                    ) {
+                                        Text(
+                                            text = if (isSelected) "Active" else "Select",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = if (isSelected) option.badgeText else (if (option.lightInk) option.badgeBg else Color.White),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -686,10 +513,121 @@ fun AppearanceStudioScreen(
                 }
             }
 
-            // Five Signature Vivid Accents + lag-free Vibrancy Slider
+            item(key = "glass_blur_surfaces") {
+                val controlsActive = !settings.liteMode
+                val glassSlidersActive = controlsActive && settings.glassEffectsEnabled
+                ExecutingCard {
+                    Text("GLASS, BLUR & BACKDROPS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (controlsActive) 1f else 0.45f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Glass & Blur Effects", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text("Translucent floating pill and glass surfaces", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Switch(
+                            checked = settings.glassEffectsEnabled,
+                            enabled = controlsActive,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(glassEffectsEnabled = enabled) }
+                            }
+                        )
+                    }
+
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+
+                    Column(modifier = Modifier.alpha(if (glassSlidersActive) 1f else 0.45f)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Blur Intensity", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(
+                                text = "${(blurDraft * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = colors.textPrimary
+                            )
+                        }
+                        Slider(
+                            value = blurDraft,
+                            enabled = glassSlidersActive,
+                            onValueChange = { v ->
+                                blurDraft = v
+                                val bucket = (v * 20f).roundToInt()
+                                if (bucket != lastBlurBucket) {
+                                    lastBlurBucket = bucket
+                                    haptics.sliderDetent()
+                                }
+                            },
+                            onValueChangeFinished = {
+                                onUpdateSettings {
+                                    it.copy(
+                                        blurIntensity = blurDraft,
+                                        glassIntensity = blurDraft
+                                    )
+                                }
+                            },
+                            valueRange = 0f..1f
+                        )
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Surface Transparency", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(
+                                text = "${(transparencyDraft * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = colors.textPrimary
+                            )
+                        }
+                        Slider(
+                            value = transparencyDraft,
+                            enabled = glassSlidersActive,
+                            onValueChange = { v ->
+                                transparencyDraft = v
+                                val bucket = (v * 20f).roundToInt()
+                                if (bucket != lastTransparencyBucket) {
+                                    lastTransparencyBucket = bucket
+                                    haptics.sliderDetent()
+                                }
+                            },
+                            onValueChangeFinished = {
+                                onUpdateSettings { it.copy(surfaceTransparency = transparencyDraft) }
+                            },
+                            valueRange = 0f..1f
+                        )
+                    }
+
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (controlsActive) 1f else 0.45f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Decorative Backdrops", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text("Ambient glows, waves & horizon artwork", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Switch(
+                            checked = settings.backgroundIllustrationEnabled,
+                            enabled = controlsActive,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(backgroundIllustrationEnabled = enabled) }
+                            }
+                        )
+                    }
+                }
+            }
+
             item(key = "signature_accents") {
                 ExecutingCard {
-                    Text("SIGNATURE ACCENT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text("ACCENT COLOR & VIBRANCY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -769,7 +707,89 @@ fun AppearanceStudioScreen(
                     )
                 }
             }
+
+            item(key = "typography_link") {
+                ExecutingCard(
+                    onClick = {
+                        haptics.buttonPress()
+                        onOpenFontStudio()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.FontDownload,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Column {
+                                Text("Typography & Fonts", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(
+                                    text = "${settings.fontChoice.label} · ${(settings.fontScaleMultiplier * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open Font Studio",
+                            tint = colors.textTertiary
+                        )
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ThemeModeSegment(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    accent: Color,
+    onAccent: Color,
+    surface: Color,
+    borderSubtle: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(ExecutingRadii.sm))
+            .background(if (selected) accent else surface)
+            .border(
+                width = if (selected) 1.5.dp else 0.75.dp,
+                color = if (selected) accent else borderSubtle,
+                shape = RoundedCornerShape(ExecutingRadii.sm)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) onAccent else textColor,
+            modifier = Modifier.size(17.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = if (selected) onAccent else textColor
+        )
     }
 }
 

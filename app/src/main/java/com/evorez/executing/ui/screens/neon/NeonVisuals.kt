@@ -2,9 +2,15 @@ package com.evorez.executing.ui.screens.neon
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -138,8 +144,10 @@ enum class NeonTab(val label: String) {
 @Composable
 fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
     val palette = LocalNeonColors.current
+    val resolved = ExecutingTheme.resolved
     Canvas(modifier = modifier.fillMaxSize()) {
         drawRect(color = palette.canvasBg)
+        if (resolved.liteMode || !resolved.illustrationsEnabled) return@Canvas
         val beamAlpha = if (palette.isDark) 0.16f else 0.08f
         drawCircle(
             brush = Brush.radialGradient(
@@ -232,11 +240,13 @@ fun NeonSummitMountainArt(modifier: Modifier = Modifier) {
 fun NeonTopBrandBar(
     isDark: Boolean,
     onToggleTheme: () -> Unit,
+    onLongPressThemeToggle: () -> Unit = {},
     onOpenNotifications: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNeonColors.current
+    val haptics = LocalExecutingHaptics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -284,8 +294,12 @@ fun NeonTopBrandBar(
         ) {
             NeonCircleIconButton(
                 icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                contentDescription = "Toggle Dark or Light Mode",
-                onClick = onToggleTheme
+                contentDescription = "Toggle Dark or Light Mode. Long press to open Appearance Studio",
+                onClick = onToggleTheme,
+                onLongClick = {
+                    haptics.segmentSwitch()
+                    onLongPressThemeToggle()
+                }
             )
             Box {
                 NeonCircleIconButton(
@@ -310,26 +324,36 @@ fun NeonTopBrandBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NeonCircleIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     size: Dp = 36.dp
 ) {
     val palette = LocalNeonColors.current
+    val resolved = ExecutingTheme.resolved
     Box(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.cardSoft.copy(alpha = 0.85f))
+            .background(if (resolved.liteMode) palette.cardSoft.copy(alpha = 1f) else palette.cardSoft.copy(alpha = 0.85f))
             .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            )
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = null,
             tint = palette.inkPrimary,
             modifier = Modifier.size(size * 0.52f)
         )
@@ -345,18 +369,40 @@ fun NeonGlassCard(
     content: @Composable () -> Unit
 ) {
     val palette = LocalNeonColors.current
+    val resolved = ExecutingTheme.resolved
+    val themeColors = ExecutingTheme.colors
     val shape = RoundedCornerShape(cornerRadius)
+    val cardColor = when {
+        resolved.liteMode -> palette.cardBg.copy(alpha = 1f)
+        resolved.glassEnabled -> palette.cardBg.copy(
+            alpha = (0.78f + 0.22f * (1f - resolved.effectiveTransparency)).coerceIn(0.68f, 0.96f)
+        )
+        else -> palette.cardBg.copy(alpha = 1f)
+    }
+    val effectiveBorder = when {
+        resolved.liteMode -> Modifier.border(1.dp, palette.cardBorder, shape)
+        borderBrush != null -> Modifier.border(1.2.dp, borderBrush, shape)
+        resolved.glassEnabled -> Modifier.border(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.24f else 0.70f),
+                    palette.cardBorder
+                )
+            ),
+            shape
+        )
+        else -> Modifier.border(1.dp, palette.cardBorder, shape)
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .then(
-                if (borderBrush != null) Modifier.border(1.2.dp, borderBrush, shape)
-                else Modifier.border(1.dp, palette.cardBorder, shape)
-            )
+            .then(effectiveBorder)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
-        color = palette.cardBg
+        color = cardColor,
+        shadowElevation = if (resolved.shadowsEnabled && !palette.isDark) 2.dp else 0.dp
     ) {
         content()
     }
@@ -426,7 +472,9 @@ fun NeonProgressRing(
 fun NeonBottomNavBar(
     selectedTab: NeonTab,
     onSelectTab: (NeonTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hostedInExternalPill: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val tabs = NeonTab.entries
@@ -454,16 +502,18 @@ fun NeonBottomNavBar(
             )
         ),
         lensBorderBrush = SolidColor(palette.violet.copy(alpha = 0.7f)),
-        activeContentColor = Color.White,
+        activeContentColor = if (palette.isDark) Color.White else palette.violet,
         inactiveContentColor = palette.inkMuted,
-        containerCornerRadius = 24.dp,
-        lensCornerRadius = 18.dp,
-        horizontalMargin = 14.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
         verticalMargin = 10.dp,
-        navHeight = 60.dp,
+        navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 14.dp else 6.dp,
         iconSize = 20.dp,
         labelFontSize = 10.sp,
+        hostedInExternalPill = hostedInExternalPill,
+        onInteractionChanged = onInteractionChanged,
         modifier = modifier
     )
 }

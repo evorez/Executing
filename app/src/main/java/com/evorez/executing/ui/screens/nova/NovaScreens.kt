@@ -103,6 +103,7 @@ import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
@@ -111,8 +112,8 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
-import com.evorez.executing.ui.navigation.BackdropSourceLayout
-import com.evorez.executing.ui.navigation.LiquidGlassView
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -157,7 +158,8 @@ fun NovaEditionRoot(
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
-    val palette = remember(settings.novaDarkMode) { buildNovaPalette(settings.novaDarkMode) }
+    val resolved = ExecutingTheme.resolved
+    val palette = remember(resolved.isDark) { buildNovaPalette(resolved.isDark) }
     var currentTab by rememberSaveable { mutableStateOf(NovaTab.HOME) }
     var homeSegment by rememberSaveable { mutableStateOf(NovaHomeSegment.TODAY) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
@@ -180,335 +182,155 @@ fun NovaEditionRoot(
         }
     }
 
-    val parentComposition = rememberCompositionContext()
-    val composeDensity = LocalDensity.current
-    val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
-    val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
-    val bottomClearance = navBarBottomInsetDp + 108.dp
     val showBottomNav = !showCreateHabit
 
-    val paletteState = rememberUpdatedState(palette)
-    val settingsState = rememberUpdatedState(settings)
-    val activeHabitsState = rememberUpdatedState(activeHabits)
-    val allLogsState = rememberUpdatedState(allLogs)
-    val goalsState = rememberUpdatedState(goals)
-    val focusSessionsState = rememberUpdatedState(focusSessions)
-    val currentTabState = rememberUpdatedState(currentTab)
-    val homeSegmentState = rememberUpdatedState(homeSegment)
-    val selectedDateIsoState = rememberUpdatedState(selectedDateIso)
-    val showSearchState = rememberUpdatedState(showSearch)
-    val searchQueryState = rememberUpdatedState(searchQuery)
-    val showCreateHabitState = rememberUpdatedState(showCreateHabit)
-    val editingHabitState = rememberUpdatedState(editingHabit)
-    val hasPendingRemindersState = rememberUpdatedState(hasPendingReminders)
-    val bottomClearanceState = rememberUpdatedState(bottomClearance)
-
-    val viewRefs = remember {
-        object {
-            var backdropSource: BackdropSourceLayout? = null
-            var liquidGlass: LiquidGlassView? = null
-            var fabCompose: ComposeView? = null
-            var lastIsDark: Boolean? = null
-            var lastShowBottomNav: Boolean? = null
-            var lastBottomInsetPx: Int = -1
-        }
-    }
-
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            val viewDensity = ctx.resources.displayMetrics.density
-            val horizMarginPx = (16f * viewDensity).roundToInt()
-            val bottomMarginPx = navBarBottomInsetPx + (10f * viewDensity).roundToInt()
-            val navBarH = (62f * viewDensity).roundToInt()
-
-            val rootFrame = FrameLayout(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                clipChildren = false
-                clipToPadding = false
-            }
-
-            val backdropSource = BackdropSourceLayout(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+    CompositionLocalProvider(LocalNovaColors provides palette) {
+        EditionFloatingPillShell(
+            showNavBar = showBottomNav,
+            litePillBackgroundColor = palette.glassBg.copy(alpha = 1f),
+            litePillBorderColor = palette.glassBorder,
+            glassTintColor = palette.glassBg.copy(alpha = if (palette.isDark) 0.40f else 0.42f),
+            resetKey = currentTab to showCreateHabit,
+            floatingActionContent = if (showBottomNav) {
+                {
+                    NovaFloatingAddButton(
+                        onClick = {
+                            editingHabitId = null
+                            showCreateHabit = true
+                        }
+                    )
+                }
+            } else null,
+            navBarContent = { onInteractionChanged ->
+                NovaBottomNavBar(
+                    currentTab = currentTab,
+                    onSelectTab = {
+                        if (it == NovaTab.HOME) homeSegment = NovaHomeSegment.TODAY
+                        currentTab = it
+                    },
+                    useExternalGlassSurface = true,
+                    onInteractionChanged = onInteractionChanged
                 )
             }
+        ) { bottomClearance ->
+            CompositionLocalProvider(LocalNovaBottomClearance provides bottomClearance) {
+                NovaAuraBackdrop {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        NovaBrandHeader(
+                            profilePhotoPath = settings.profilePhotoPath,
+                            hasPendingReminders = hasPendingReminders,
+                            onToggleTheme = {
+                                onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
+                            },
+                            onLongPressThemeToggle = onOpenAppearanceStudio,
+                            onSearchClick = {
+                                showCreateHabit = false
+                                currentTab = NovaTab.HOME
+                                showSearch = !showSearch
+                                if (!showSearch) searchQuery = ""
+                            },
+                            onBellClick = onOpenNotifications,
+                            onAvatarClick = {
+                                showCreateHabit = false
+                                currentTab = NovaTab.MORE
+                            }
+                        )
 
-            val contentComposeView = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    val livePalette = paletteState.value
-                    val liveSettings = settingsState.value
-                    val liveHabits = activeHabitsState.value
-                    val liveLogs = allLogsState.value
-                    val liveGoals = goalsState.value
-                    val liveFocus = focusSessionsState.value
-                    val liveTab = currentTabState.value
-                    val liveSeg = homeSegmentState.value
-                    val liveDateIso = selectedDateIsoState.value
-                    val liveShowSearch = showSearchState.value
-                    val liveQuery = searchQueryState.value
-                    val liveShowCreate = showCreateHabitState.value
-                    val liveEditing = editingHabitState.value
-                    val livePending = hasPendingRemindersState.value
-                    val liveClearance = bottomClearanceState.value
-
-                    CompositionLocalProvider(
-                        LocalNovaColors provides livePalette,
-                        LocalNovaBottomClearance provides liveClearance
-                    ) {
-                        NovaAuraBackdrop {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                NovaBrandHeader(
-                                    profilePhotoPath = liveSettings.profilePhotoPath,
-                                    hasPendingReminders = livePending,
-                                    onSearchClick = {
-                                        showCreateHabit = false
-                                        currentTab = NovaTab.HOME
-                                        showSearch = !showSearch
-                                        if (!showSearch) searchQuery = ""
+                        if (showCreateHabit) {
+                            NovaCreateHabitScreen(
+                                initial = editingHabit,
+                                goals = goals,
+                                defaultDateIso = selectedDateIso,
+                                onBack = {
+                                    showCreateHabit = false
+                                    editingHabitId = null
+                                },
+                                onSave = { entity ->
+                                    onSaveHabit(entity)
+                                    showCreateHabit = false
+                                    editingHabitId = null
+                                }
+                            )
+                        } else {
+                            when (currentTab) {
+                                NovaTab.HOME -> NovaHomeTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    selectedSegment = homeSegment,
+                                    onSelectSegment = { seg ->
+                                        when (seg) {
+                                            NovaHomeSegment.TODAY, NovaHomeSegment.THIS_WEEK -> homeSegment = seg
+                                            NovaHomeSegment.INSIGHTS -> currentTab = NovaTab.PROGRESS
+                                            NovaHomeSegment.GOALS -> currentTab = NovaTab.GOALS
+                                        }
                                     },
-                                    onBellClick = onOpenNotifications,
-                                    onAvatarClick = {
-                                        showCreateHabit = false
-                                        currentTab = NovaTab.MORE
+                                    selectedDateIso = selectedDateIso,
+                                    showSearch = showSearch,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    onCloseSearch = {
+                                        showSearch = false
+                                        searchQuery = ""
+                                    },
+                                    onSelectDate = { selectedDateIso = it },
+                                    onToggleHabit = onToggleHabitOnDate,
+                                    onOpenNumericLog = onOpenNumericLog,
+                                    onOpenHabitDetail = onOpenHabitDetail,
+                                    onOpenProgress = { currentTab = NovaTab.PROGRESS },
+                                    onOpenCreateHabit = {
+                                        editingHabitId = null
+                                        showCreateHabit = true
                                     }
                                 )
 
-                                if (liveShowCreate) {
-                                    NovaCreateHabitScreen(
-                                        initial = liveEditing,
-                                        goals = liveGoals,
-                                        defaultDateIso = liveDateIso,
-                                        onBack = {
-                                            showCreateHabit = false
-                                            editingHabitId = null
-                                        },
-                                        onSave = { entity ->
-                                            onSaveHabit(entity)
-                                            showCreateHabit = false
-                                            editingHabitId = null
-                                        }
-                                    )
-                                } else {
-                                    when (liveTab) {
-                                        NovaTab.HOME -> NovaHomeTab(
-                                            settings = liveSettings,
-                                            activeHabits = liveHabits,
-                                            allLogs = liveLogs,
-                                            selectedSegment = liveSeg,
-                                            onSelectSegment = { seg ->
-                                                when (seg) {
-                                                    NovaHomeSegment.TODAY, NovaHomeSegment.THIS_WEEK -> homeSegment = seg
-                                                    NovaHomeSegment.INSIGHTS -> currentTab = NovaTab.PROGRESS
-                                                    NovaHomeSegment.GOALS -> currentTab = NovaTab.GOALS
-                                                }
-                                            },
-                                            selectedDateIso = liveDateIso,
-                                            showSearch = liveShowSearch,
-                                            searchQuery = liveQuery,
-                                            onSearchQueryChange = { searchQuery = it },
-                                            onCloseSearch = {
-                                                showSearch = false
-                                                searchQuery = ""
-                                            },
-                                            onSelectDate = { selectedDateIso = it },
-                                            onToggleHabit = onToggleHabitOnDate,
-                                            onOpenNumericLog = onOpenNumericLog,
-                                            onOpenHabitDetail = onOpenHabitDetail,
-                                            onOpenProgress = { currentTab = NovaTab.PROGRESS },
-                                            onOpenCreateHabit = {
-                                                editingHabitId = null
-                                                showCreateHabit = true
-                                            }
-                                        )
+                                NovaTab.PROGRESS -> NovaProgressTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    focusSessions = focusSessions,
+                                    onOpenHabitDetail = onOpenHabitDetail,
+                                    onOpenWeeklyReview = onOpenWeeklyReview,
+                                    onOpenDailyDebrief = onOpenDailyDebrief,
+                                    onOpenCalendar = onOpenCalendar
+                                )
 
-                                        NovaTab.PROGRESS -> NovaProgressTab(
-                                            settings = liveSettings,
-                                            activeHabits = liveHabits,
-                                            allLogs = liveLogs,
-                                            focusSessions = liveFocus,
-                                            onOpenHabitDetail = onOpenHabitDetail,
-                                            onOpenWeeklyReview = onOpenWeeklyReview,
-                                            onOpenDailyDebrief = onOpenDailyDebrief,
-                                            onOpenCalendar = onOpenCalendar
-                                        )
+                                NovaTab.GOALS -> NovaGoalsTab(
+                                    goals = goals,
+                                    onOpenGoalDetail = onOpenGoalDetail,
+                                    onOpenGoalsStudio = onOpenGoals,
+                                    onOpenRoutines = onOpenRoutines,
+                                    onOpenTrackers = onOpenTrackers
+                                )
 
-                                        NovaTab.GOALS -> NovaGoalsTab(
-                                            goals = liveGoals,
-                                            onOpenGoalDetail = onOpenGoalDetail,
-                                            onOpenGoalsStudio = onOpenGoals,
-                                            onOpenRoutines = onOpenRoutines,
-                                            onOpenTrackers = onOpenTrackers
-                                        )
-
-                                        NovaTab.MORE -> NovaMoreTab(
-                                            settings = liveSettings,
-                                            activeHabits = liveHabits,
-                                            goals = liveGoals,
-                                            focusSessions = liveFocus,
-                                            onOpenFocus = onOpenFocus,
-                                            onOpenCalendar = onOpenCalendar,
-                                            onOpenRoutines = onOpenRoutines,
-                                            onOpenJournal = onOpenJournal,
-                                            onOpenDailyDebrief = onOpenDailyDebrief,
-                                            onOpenWeeklyReview = onOpenWeeklyReview,
-                                            onOpenTrackers = onOpenTrackers,
-                                            onOpenTemplates = onOpenTemplates,
-                                            onOpenNotifications = onOpenNotifications,
-                                            onOpenAppearanceStudio = onOpenAppearanceStudio,
-                                            onOpenFontStudio = onOpenFontStudio,
-                                            onOpenPrivacySecurity = onOpenPrivacySecurity,
-                                            onOpenBackup = onOpenBackup,
-                                            onOpenSettings = onOpenSettings,
-                                            onUpdateSettings = onUpdateSettings
-                                        )
-                                    }
-                                }
+                                NovaTab.MORE -> NovaMoreTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    goals = goals,
+                                    focusSessions = focusSessions,
+                                    onOpenFocus = onOpenFocus,
+                                    onOpenCalendar = onOpenCalendar,
+                                    onOpenRoutines = onOpenRoutines,
+                                    onOpenJournal = onOpenJournal,
+                                    onOpenDailyDebrief = onOpenDailyDebrief,
+                                    onOpenWeeklyReview = onOpenWeeklyReview,
+                                    onOpenTrackers = onOpenTrackers,
+                                    onOpenTemplates = onOpenTemplates,
+                                    onOpenNotifications = onOpenNotifications,
+                                    onOpenAppearanceStudio = onOpenAppearanceStudio,
+                                    onOpenFontStudio = onOpenFontStudio,
+                                    onOpenPrivacySecurity = onOpenPrivacySecurity,
+                                    onOpenBackup = onOpenBackup,
+                                    onOpenSettings = onOpenSettings,
+                                    onUpdateSettings = onUpdateSettings
+                                )
                             }
                         }
                     }
                 }
             }
-            backdropSource.addView(contentComposeView)
-            rootFrame.addView(backdropSource)
-
-            val liquidGlass = LiquidGlassView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    navBarH,
-                    Gravity.BOTTOM
-                ).apply {
-                    leftMargin = horizMarginPx
-                    rightMargin = horizMarginPx
-                    bottomMargin = bottomMarginPx
-                }
-                visibility = if (!showCreateHabitState.value) View.VISIBLE else View.GONE
-            }
-
-            val navComposeView = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    CompositionLocalProvider(LocalNovaColors provides paletteState.value) {
-                        NovaBottomNavBar(
-                            currentTab = currentTabState.value,
-                            onSelectTab = {
-                                if (it == NovaTab.HOME) homeSegment = NovaHomeSegment.TODAY
-                                currentTab = it
-                            },
-                            useExternalGlassSurface = true
-                        )
-                    }
-                }
-            }
-            liquidGlass.addView(navComposeView)
-            rootFrame.addView(liquidGlass)
-
-            liquidGlass.attachGlass(
-                source = backdropSource,
-                isDarkTheme = paletteState.value.isDark,
-                cornerRadiusDp = 28f,
-                blurDp = 24f
-            )
-            liquidGlass.elevation = (if (paletteState.value.isDark) 14f else 10f) * viewDensity
-
-            // Floating '+' rounded-square FAB on bottom-right matching Reference Image 2
-            val fabSizePx = (56f * viewDensity).roundToInt()
-            val fabBottomMargin = bottomMarginPx + navBarH + (12f * viewDensity).roundToInt()
-            val fabCompose = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    fabSizePx,
-                    fabSizePx,
-                    Gravity.BOTTOM or Gravity.END
-                ).apply {
-                    rightMargin = (20f * viewDensity).roundToInt()
-                    bottomMargin = fabBottomMargin
-                }
-                visibility = if (!showCreateHabitState.value) View.VISIBLE else View.GONE
-                elevation = 16f * viewDensity
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    CompositionLocalProvider(LocalNovaColors provides paletteState.value) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            NovaFloatingAddButton(
-                                onClick = {
-                                    editingHabitId = null
-                                    showCreateHabit = true
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-            rootFrame.addView(fabCompose)
-
-            viewRefs.backdropSource = backdropSource
-            viewRefs.liquidGlass = liquidGlass
-            viewRefs.fabCompose = fabCompose
-            viewRefs.lastIsDark = paletteState.value.isDark
-            viewRefs.lastShowBottomNav = !showCreateHabitState.value
-            viewRefs.lastBottomInsetPx = navBarBottomInsetPx
-
-            rootFrame
-        },
-        update = { rootFrame ->
-            val backdropSource = viewRefs.backdropSource ?: return@AndroidView
-            val liquidGlass = viewRefs.liquidGlass ?: return@AndroidView
-            val fabCompose = viewRefs.fabCompose ?: return@AndroidView
-            val viewDensity = rootFrame.resources.displayMetrics.density
-
-            if (viewRefs.lastIsDark != palette.isDark) {
-                viewRefs.lastIsDark = palette.isDark
-                liquidGlass.attachGlass(
-                    source = backdropSource,
-                    isDarkTheme = palette.isDark,
-                    cornerRadiusDp = 28f,
-                    blurDp = 24f
-                )
-                liquidGlass.elevation = (if (palette.isDark) 14f else 10f) * viewDensity
-            }
-
-            if (viewRefs.lastShowBottomNav != showBottomNav) {
-                viewRefs.lastShowBottomNav = showBottomNav
-                val vis = if (showBottomNav) View.VISIBLE else View.GONE
-                liquidGlass.visibility = vis
-                fabCompose.visibility = vis
-            }
-
-            if (viewRefs.lastBottomInsetPx != navBarBottomInsetPx) {
-                viewRefs.lastBottomInsetPx = navBarBottomInsetPx
-                val bottomMarginPx = navBarBottomInsetPx + (10f * viewDensity).roundToInt()
-                val navBarH = (62f * viewDensity).roundToInt()
-                val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
-                if (lp.bottomMargin != bottomMarginPx) {
-                    lp.bottomMargin = bottomMarginPx
-                    liquidGlass.layoutParams = lp
-                }
-                val flp = fabCompose.layoutParams as FrameLayout.LayoutParams
-                val targetFabBottom = bottomMarginPx + navBarH + (12f * viewDensity).roundToInt()
-                if (flp.bottomMargin != targetFabBottom) {
-                    flp.bottomMargin = targetFabBottom
-                    fabCompose.layoutParams = flp
-                }
-            }
         }
-    )
+    }
 }
 
 @Composable
@@ -1220,8 +1042,8 @@ private fun NovaMoreTab(
                         }
                     }
                     Switch(
-                        checked = settings.novaDarkMode,
-                        onCheckedChange = { dark -> onUpdateSettings { it.copy(novaDarkMode = dark) } },
+                        checked = palette.isDark,
+                        onCheckedChange = { dark -> onUpdateSettings { it.withUnifiedDarkMode(dark) } },
                         colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.purple)
                     )
                 }

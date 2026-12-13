@@ -1,0 +1,532 @@
+package com.evorez.executing.ui.navigation
+
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.evorez.executing.ui.theme.ExecutingTheme
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Authoritative floating pill navigation host shared across ALL Special Editions.
+ * Mirrors Basic Appearance's exact pill geometry, margins, system gesture clearance,
+ * Liquid Glass renderer, scroll auto-hide physics, and Lite Mode bypass.
+ */
+@Composable
+fun EditionFloatingPillShell(
+    showNavBar: Boolean,
+    litePillBackgroundColor: Color,
+    litePillBorderColor: Color,
+    glassTintColor: Color = Color.Transparent,
+    resetKey: Any? = Unit,
+    floatingActionContent: (@Composable () -> Unit)? = null,
+    navBarContent: @Composable (onInteractionChanged: (Boolean) -> Unit) -> Unit,
+    screenContent: @Composable (bottomClearance: Dp) -> Unit
+) {
+    val settings = ExecutingTheme.settings
+    val resolved = ExecutingTheme.resolved
+    val reduceMotion = resolved.reducedMotion
+    val parentComposition = rememberCompositionContext()
+    val composeDensity = LocalDensity.current
+    val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
+    val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
+    val navHeightDp = if (settings.showNavLabels) 64f else 54f
+    val hasFab = floatingActionContent != null
+
+    var isNavVisible by remember { mutableStateOf(true) }
+    var isNavInteracting by remember { mutableStateOf(false) }
+    val scrollAccum = remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(resetKey, settings.autoHideNavOnScroll, showNavBar) {
+        isNavVisible = true
+        scrollAccum.floatValue = 0f
+    }
+
+    val effectiveVisible = showNavBar && (isNavVisible || !settings.autoHideNavOnScroll)
+    val bottomClearance = navBarBottomInsetDp +
+        (if (effectiveVisible) (navHeightDp + 24f).dp else 16.dp) +
+        (if (hasFab && showNavBar) 68.dp else 8.dp)
+
+    val hideThresholdPx = with(composeDensity) { 42.dp.toPx() }
+    val showThresholdPx = with(composeDensity) { 24.dp.toPx() }
+
+    val showNavBarState = rememberUpdatedState(showNavBar)
+    val autoHideState = rememberUpdatedState(settings.autoHideNavOnScroll)
+    val isNavInteractingState = rememberUpdatedState(isNavInteracting)
+
+    val navScrollConnection = remember(hideThresholdPx, showThresholdPx) {
+        object : NestedScrollConnection {
+            private fun handleVerticalDelta(dy: Float, dx: Float) {
+                if (!autoHideState.value || !showNavBarState.value) return
+                if (isNavInteractingState.value) return
+                if (abs(dy) <= abs(dx) || abs(dy) < 0.5f) return
+
+                val prev = scrollAccum.floatValue
+                val next = if ((prev > 0f && dy < 0f) || (prev < 0f && dy > 0f)) {
+                    dy
+                } else {
+                    (prev + dy).coerceIn(-hideThresholdPx * 2f, showThresholdPx * 2f)
+                }
+                scrollAccum.floatValue = next
+
+                if (next <= -hideThresholdPx && isNavVisible) {
+                    isNavVisible = false
+                } else if (next >= showThresholdPx && !isNavVisible) {
+                    isNavVisible = true
+                }
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    handleVerticalDelta(consumed.y, consumed.x)
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val screenContentState = rememberUpdatedState(screenContent)
+    val navBarContentState = rememberUpdatedState(navBarContent)
+    val fabContentState = rememberUpdatedState(floatingActionContent)
+    val bottomClearanceState = rememberUpdatedState(bottomClearance)
+    val showLabelsState = rememberUpdatedState(settings.showNavLabels)
+    val resolvedState = rememberUpdatedState(resolved)
+    val liteBgState = rememberUpdatedState(litePillBackgroundColor)
+    val liteBorderState = rememberUpdatedState(litePillBorderColor)
+    val glassTintState = rememberUpdatedState(glassTintColor)
+    val effectiveVisibleState = rememberUpdatedState(effectiveVisible)
+    val showFabState = rememberUpdatedState(showNavBar && hasFab)
+
+    val navMotionInterpolator = remember { PathInterpolator(0.22f, 1f, 0.36f, 1f) }
+
+    val viewRefs = remember {
+        object {
+            var backdropSource: BackdropSourceLayout? = null
+            var liquidGlass: LiquidGlassView? = null
+            var haloView: NavOuterHaloView? = null
+            var fabCompose: ComposeView? = null
+            var navBarBottomInsetPx: Int = 0
+            var lastIsDark: Boolean? = null
+            var lastUseGlass: Boolean? = null
+            var lastBlurDp: Float? = null
+            var lastGlassIntensity: Float? = null
+            var lastLiteBgArgb: Int? = null
+            var lastLiteBorderArgb: Int? = null
+            var lastShowLabels: Boolean? = null
+            var lastNavVisible: Boolean? = null
+            var lastShowFab: Boolean? = null
+        }
+    }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx ->
+            val density = ctx.resources.displayMetrics.density
+            val horizMarginPx = (18f * density).roundToInt()
+            val maxWidthPx = (500f * density).roundToInt()
+            val vertMarginPx = (10f * density).roundToInt()
+            val haloPadPx = (12f * density).roundToInt()
+
+            val rootFrame = FrameLayout(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                clipChildren = false
+                clipToPadding = false
+            }
+
+            val backdropSource = BackdropSourceLayout(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+
+            val contentComposeView = ComposeView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setParentCompositionContext(parentComposition)
+                setContent {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(navScrollConnection)
+                    ) {
+                        screenContentState.value(bottomClearanceState.value)
+                    }
+                }
+            }
+            backdropSource.addView(contentComposeView)
+            rootFrame.addView(backdropSource)
+
+            val initNavH = ((if (showLabelsState.value) 64f else 54f) * density).roundToInt()
+            val initW = minOf(
+                (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2).coerceAtLeast(1),
+                maxWidthPx
+            )
+            val initHideOffsetPx = (112f * density) + navBarBottomInsetPx
+            val initVisible = effectiveVisibleState.value
+            val initResolved = resolvedState.value
+            val useGlassInit = !initResolved.liteMode && initResolved.glassEnabled
+
+            val haloView = NavOuterHaloView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    initW + haloPadPx * 2,
+                    initNavH + haloPadPx * 2,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                ).apply {
+                    topMargin = (vertMarginPx - haloPadPx).coerceAtLeast(0)
+                    bottomMargin = (navBarBottomInsetPx + vertMarginPx - haloPadPx).coerceAtLeast(0)
+                }
+                updateStyle(initResolved.isDark, 0)
+                visibility = if (initVisible && useGlassInit) View.VISIBLE else View.GONE
+                alpha = if (initVisible) 1f else 0f
+                translationY = if (initVisible) 0f else initHideOffsetPx
+            }
+            rootFrame.addView(haloView)
+
+            val liquidGlass = LiquidGlassView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    initW,
+                    initNavH,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                ).apply {
+                    topMargin = vertMarginPx
+                    bottomMargin = navBarBottomInsetPx + vertMarginPx
+                }
+                visibility = if (initVisible) View.VISIBLE else View.GONE
+                alpha = if (initVisible) 1f else 0f
+                translationY = if (initVisible) 0f else initHideOffsetPx
+            }
+
+            val navComposeView = ComposeView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setParentCompositionContext(parentComposition)
+                setContent {
+                    val tint = glassTintState.value
+                    val r = resolvedState.value
+                    val overlayBg = if (!r.liteMode && r.glassEnabled && tint != Color.Transparent) tint else Color.Transparent
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (overlayBg != Color.Transparent) {
+                            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawRect(overlayBg)
+                            }
+                        }
+                        navBarContentState.value { interacting -> isNavInteracting = interacting }
+                    }
+                }
+            }
+            liquidGlass.addView(navComposeView)
+            rootFrame.addView(liquidGlass)
+
+            if (useGlassInit) {
+                liquidGlass.attachGlass(
+                    source = backdropSource,
+                    isDarkTheme = initResolved.isDark,
+                    cornerRadiusDp = 999f,
+                    blurDp = initResolved.effectiveBlurDp.coerceAtLeast(1f),
+                    glassIntensity = initResolved.effectiveGlassIntensity
+                )
+                liquidGlass.elevation = (if (initResolved.isDark) 16f else 12f) * density
+            } else {
+                liquidGlass.attachOpaquePill(
+                    fillColor = liteBgState.value.toArgb(),
+                    borderColor = liteBorderState.value.toArgb(),
+                    cornerRadiusDp = 999f
+                )
+                liquidGlass.elevation = 0f
+            }
+
+            val fabBottomMarginInit = navBarBottomInsetPx + vertMarginPx + initNavH + (12f * density).roundToInt()
+            val fabCompose = ComposeView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.END
+                ).apply {
+                    rightMargin = horizMarginPx
+                    bottomMargin = fabBottomMarginInit
+                }
+                visibility = if (showFabState.value) View.VISIBLE else View.GONE
+                elevation = if (initResolved.shadowsEnabled) 10f * density else 0f
+                ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setParentCompositionContext(parentComposition)
+                setContent {
+                    fabContentState.value?.invoke()
+                }
+            }
+            rootFrame.addView(fabCompose)
+
+            fun syncGlassBounds() {
+                val availableW = (rootFrame.width - horizMarginPx * 2)
+                    .takeIf { it > 0 }
+                    ?: (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2)
+                val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
+                val targetH = ((if (showLabelsState.value) 64f else 54f) * density).roundToInt()
+                val targetBottom = viewRefs.navBarBottomInsetPx + vertMarginPx
+
+                val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
+                if (lp.width != targetW || lp.height != targetH || lp.bottomMargin != targetBottom) {
+                    lp.width = targetW
+                    lp.height = targetH
+                    lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    lp.topMargin = vertMarginPx
+                    lp.bottomMargin = targetBottom
+                    liquidGlass.layoutParams = lp
+                }
+
+                val hLp = haloView.layoutParams as FrameLayout.LayoutParams
+                val targetHaloW = targetW + haloPadPx * 2
+                val targetHaloH = targetH + haloPadPx * 2
+                val targetHaloBottom = (targetBottom - haloPadPx).coerceAtLeast(0)
+                if (hLp.width != targetHaloW || hLp.height != targetHaloH || hLp.bottomMargin != targetHaloBottom) {
+                    hLp.width = targetHaloW
+                    hLp.height = targetHaloH
+                    hLp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    hLp.bottomMargin = targetHaloBottom
+                    haloView.layoutParams = hLp
+                }
+            }
+
+            rootFrame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                syncGlassBounds()
+            }
+
+            viewRefs.backdropSource = backdropSource
+            viewRefs.liquidGlass = liquidGlass
+            viewRefs.haloView = haloView
+            viewRefs.fabCompose = fabCompose
+            viewRefs.navBarBottomInsetPx = navBarBottomInsetPx
+            viewRefs.lastIsDark = initResolved.isDark
+            viewRefs.lastUseGlass = useGlassInit
+            viewRefs.lastBlurDp = initResolved.effectiveBlurDp
+            viewRefs.lastGlassIntensity = initResolved.effectiveGlassIntensity
+            viewRefs.lastLiteBgArgb = liteBgState.value.toArgb()
+            viewRefs.lastLiteBorderArgb = liteBorderState.value.toArgb()
+            viewRefs.lastShowLabels = showLabelsState.value
+            viewRefs.lastNavVisible = initVisible
+            viewRefs.lastShowFab = showFabState.value
+
+            rootFrame
+        },
+        update = { rootFrame ->
+            val backdropSource = viewRefs.backdropSource ?: return@AndroidView
+            val liquidGlass = viewRefs.liquidGlass ?: return@AndroidView
+            val haloView = viewRefs.haloView ?: return@AndroidView
+            val fabCompose = viewRefs.fabCompose ?: return@AndroidView
+            val viewDensity = rootFrame.resources.displayMetrics.density
+            val horizMarginPx = (18f * viewDensity).roundToInt()
+            val maxWidthPx = (500f * viewDensity).roundToInt()
+            val vertMarginPx = (10f * viewDensity).roundToInt()
+            val haloPadPx = (12f * viewDensity).roundToInt()
+
+            val useGlass = !resolved.liteMode && resolved.glassEnabled
+            val liteBgArgb = litePillBackgroundColor.toArgb()
+            val liteBorderArgb = litePillBorderColor.toArgb()
+
+            if (viewRefs.lastUseGlass != useGlass ||
+                viewRefs.lastIsDark != resolved.isDark ||
+                viewRefs.lastBlurDp != resolved.effectiveBlurDp ||
+                viewRefs.lastGlassIntensity != resolved.effectiveGlassIntensity ||
+                viewRefs.lastLiteBgArgb != liteBgArgb ||
+                viewRefs.lastLiteBorderArgb != liteBorderArgb
+            ) {
+                viewRefs.lastUseGlass = useGlass
+                viewRefs.lastIsDark = resolved.isDark
+                viewRefs.lastBlurDp = resolved.effectiveBlurDp
+                viewRefs.lastGlassIntensity = resolved.effectiveGlassIntensity
+                viewRefs.lastLiteBgArgb = liteBgArgb
+                viewRefs.lastLiteBorderArgb = liteBorderArgb
+
+                if (useGlass) {
+                    liquidGlass.attachGlass(
+                        source = backdropSource,
+                        isDarkTheme = resolved.isDark,
+                        cornerRadiusDp = 999f,
+                        blurDp = resolved.effectiveBlurDp.coerceAtLeast(1f),
+                        glassIntensity = resolved.effectiveGlassIntensity
+                    )
+                    liquidGlass.elevation = (if (resolved.isDark) 16f else 12f) * viewDensity
+                    haloView.updateStyle(resolved.isDark, 0)
+                    haloView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
+                } else {
+                    liquidGlass.attachOpaquePill(
+                        fillColor = liteBgArgb,
+                        borderColor = liteBorderArgb,
+                        cornerRadiusDp = 999f
+                    )
+                    liquidGlass.elevation = 0f
+                    haloView.visibility = View.GONE
+                }
+            }
+
+            if (viewRefs.lastShowLabels != settings.showNavLabels || viewRefs.navBarBottomInsetPx != navBarBottomInsetPx) {
+                viewRefs.lastShowLabels = settings.showNavLabels
+                viewRefs.navBarBottomInsetPx = navBarBottomInsetPx
+                val availableW = (rootFrame.width - horizMarginPx * 2)
+                    .takeIf { it > 0 }
+                    ?: (rootFrame.resources.displayMetrics.widthPixels - horizMarginPx * 2)
+                val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
+                val targetH = ((if (settings.showNavLabels) 64f else 54f) * viewDensity).roundToInt()
+                val targetBottom = navBarBottomInsetPx + vertMarginPx
+
+                val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
+                lp.width = targetW
+                lp.height = targetH
+                lp.bottomMargin = targetBottom
+                liquidGlass.layoutParams = lp
+
+                val hLp = haloView.layoutParams as FrameLayout.LayoutParams
+                hLp.width = targetW + haloPadPx * 2
+                hLp.height = targetH + haloPadPx * 2
+                hLp.bottomMargin = (targetBottom - haloPadPx).coerceAtLeast(0)
+                haloView.layoutParams = hLp
+            }
+
+            val showFabNow = showNavBar && hasFab
+            if (viewRefs.lastShowFab != showFabNow || viewRefs.lastNavVisible != effectiveVisible) {
+                viewRefs.lastShowFab = showFabNow
+                fabCompose.visibility = if (showFabNow) View.VISIBLE else View.GONE
+            }
+            val fabTargetBottom = navBarBottomInsetPx + vertMarginPx +
+                (if (effectiveVisible) ((if (settings.showNavLabels) 64f else 54f) * viewDensity).roundToInt() + (12f * viewDensity).roundToInt() else (12f * viewDensity).roundToInt())
+            (fabCompose.layoutParams as? FrameLayout.LayoutParams)?.let { fLp ->
+                if (fLp.bottomMargin != fabTargetBottom) {
+                    fLp.bottomMargin = fabTargetBottom
+                    fabCompose.layoutParams = fLp
+                }
+            }
+            fabCompose.elevation = if (resolved.shadowsEnabled) 10f * viewDensity else 0f
+
+            if (viewRefs.lastNavVisible != effectiveVisible) {
+                viewRefs.lastNavVisible = effectiveVisible
+                val hideOffsetPx = (112f * viewDensity) + navBarBottomInsetPx
+                val targetTranslation = if (effectiveVisible) 0f else hideOffsetPx
+                val targetAlpha = if (effectiveVisible) 1f else 0f
+                val duration = if (reduceMotion) 0L else if (effectiveVisible) 240L else 220L
+
+                liquidGlass.animate().cancel()
+                haloView.animate().cancel()
+
+                if (duration == 0L) {
+                    liquidGlass.translationY = targetTranslation
+                    liquidGlass.alpha = targetAlpha
+                    haloView.translationY = targetTranslation
+                    haloView.alpha = targetAlpha
+                    liquidGlass.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
+                    haloView.visibility = if (effectiveVisible && useGlass) View.VISIBLE else View.GONE
+                    if (effectiveVisible && useGlass) {
+                        backdropSource.invalidate()
+                        haloView.invalidate()
+                        liquidGlass.invalidate()
+                    }
+                } else if (effectiveVisible) {
+                    if (liquidGlass.visibility != View.VISIBLE) {
+                        liquidGlass.translationY = hideOffsetPx
+                        liquidGlass.alpha = 0f
+                        liquidGlass.visibility = View.VISIBLE
+                    }
+                    if (useGlass && haloView.visibility != View.VISIBLE) {
+                        haloView.translationY = hideOffsetPx
+                        haloView.alpha = 0f
+                        haloView.visibility = View.VISIBLE
+                    }
+                    if (useGlass) {
+                        backdropSource.invalidate()
+                        haloView.invalidate()
+                    }
+                    liquidGlass.invalidate()
+
+                    liquidGlass.animate()
+                        .translationY(0f)
+                        .alpha(1f)
+                        .setDuration(duration)
+                        .setInterpolator(navMotionInterpolator)
+                        .withEndAction(null)
+                        .start()
+                    if (useGlass) {
+                        haloView.animate()
+                            .translationY(0f)
+                            .alpha(1f)
+                            .setDuration(duration)
+                            .setInterpolator(navMotionInterpolator)
+                            .withEndAction(null)
+                            .start()
+                    }
+                } else {
+                    liquidGlass.animate()
+                        .translationY(hideOffsetPx)
+                        .alpha(0f)
+                        .setDuration(duration)
+                        .setInterpolator(navMotionInterpolator)
+                        .withEndAction {
+                            liquidGlass.visibility = View.GONE
+                        }
+                        .start()
+                    if (useGlass) {
+                        haloView.animate()
+                            .translationY(hideOffsetPx)
+                            .alpha(0f)
+                            .setDuration(duration)
+                            .setInterpolator(navMotionInterpolator)
+                            .withEndAction {
+                                haloView.visibility = View.GONE
+                            }
+                            .start()
+                    } else {
+                        haloView.visibility = View.GONE
+                    }
+                }
+            }
+
+            if (useGlass) {
+                backdropSource.invalidate()
+            }
+        }
+    )
+}

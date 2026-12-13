@@ -495,8 +495,12 @@ class LiquidGlassView @JvmOverloads constructor(
     private var sourceLayout: BackdropSourceLayout? = null
     private var blurRadiusDp = 22f
     private var saturationBoost = 1.58f
+    private var glassAlphaScale = 1.0f
     private var cornerDp = 999f
     private var isDark = true
+    private var isOpaqueBypass = false
+    private var opaqueFillColor = Color.TRANSPARENT
+    private var opaqueBorderColor = Color.TRANSPARENT
     private var windowClearColor = Color.BLACK
     private var rimColor = Color.argb(0x38, 255, 255, 255)
     private var specTopColor = Color.argb(140, 255, 255, 255)
@@ -508,6 +512,7 @@ class LiquidGlassView @JvmOverloads constructor(
     private var lastY = Int.MIN_VALUE
     private var backdropDirty = true
 
+    private val opaqueFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shapePath = Path()
     private val rectF = RectF()
@@ -537,10 +542,40 @@ class LiquidGlassView @JvmOverloads constructor(
         setWillNotDraw(false)
     }
 
-    fun isActiveBlur(): Boolean = sourceLayout != null
+    fun isActiveBlur(): Boolean = !isOpaqueBypass && sourceLayout != null
 
     internal fun onBackdropInvalidated() {
+        if (isOpaqueBypass) return
         backdropDirty = true
+        invalidate()
+    }
+
+    fun attachOpaquePill(
+        fillColor: Int,
+        borderColor: Int,
+        cornerRadiusDp: Float = 999f
+    ) {
+        sourceLayout?.unregisterObserver(this)
+        sourceLayout = null
+        legacyBlurRenderer?.release()
+        isOpaqueBypass = true
+        opaqueFillColor = fillColor
+        opaqueBorderColor = borderColor
+        cornerDp = cornerRadiusDp
+        opaqueFillPaint.color = fillColor
+
+        val density = resources.displayMetrics.density
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                if (view.width > 0 && view.height > 0) {
+                    val maxR = minOf(view.width, view.height) * 0.5f
+                    val r = if (cornerDp >= 900f) maxR else (cornerDp * density).coerceAtMost(maxR)
+                    outline.setRoundRect(0, 0, view.width, view.height, r)
+                }
+            }
+        }
+        clipToOutline = true
+        rebuildCachedGeometry(width, height)
         invalidate()
     }
 
@@ -548,25 +583,29 @@ class LiquidGlassView @JvmOverloads constructor(
         source: BackdropSourceLayout,
         isDarkTheme: Boolean = true,
         cornerRadiusDp: Float = 999f,
-        blurDp: Float = 22f
+        blurDp: Float = 22f,
+        glassIntensity: Float = 1.0f
     ) {
         sourceLayout?.unregisterObserver(this)
+        isOpaqueBypass = false
         sourceLayout = source
         isDark = isDarkTheme
         cornerDp = cornerRadiusDp
-        blurRadiusDp = blurDp
+        blurRadiusDp = blurDp.coerceAtLeast(1f)
+        glassAlphaScale = glassIntensity.coerceIn(0.25f, 1.0f)
+        saturationBoost = 1.15f + 0.43f * glassAlphaScale
         backdropDirty = true
 
         if (isDarkTheme) {
             windowClearColor = Color.BLACK
-            rimColor = Color.argb(0x3C, 255, 255, 255)
-            specTopColor = Color.argb(150, 255, 255, 255)
-            specBotColor = Color.argb(80, 255, 255, 255)
+            rimColor = Color.argb((0x3C * glassAlphaScale).toInt().coerceIn(20, 80), 255, 255, 255)
+            specTopColor = Color.argb((150 * glassAlphaScale).toInt().coerceIn(50, 175), 255, 255, 255)
+            specBotColor = Color.argb((80 * glassAlphaScale).toInt().coerceIn(25, 110), 255, 255, 255)
         } else {
             windowClearColor = Color.parseColor("#F7F8FA")
-            rimColor = Color.argb(0x70, 255, 255, 255)
-            specTopColor = Color.argb(245, 255, 255, 255)
-            specBotColor = Color.argb(190, 255, 255, 255)
+            rimColor = Color.argb((0x70 * glassAlphaScale).toInt().coerceIn(36, 130), 255, 255, 255)
+            specTopColor = Color.argb((245 * glassAlphaScale).toInt().coerceIn(110, 255), 255, 255, 255)
+            specBotColor = Color.argb((190 * glassAlphaScale).toInt().coerceIn(80, 210), 255, 255, 255)
         }
 
         source.registerObserver(this)
@@ -611,12 +650,17 @@ class LiquidGlassView @JvmOverloads constructor(
         val bMaxR = minOf(borderRectF.width(), borderRectF.height()) * 0.5f
         cachedBorderR = if (cornerDp >= 900f) bMaxR else ((cornerDp * density) - half).coerceAtMost(bMaxR)
         borderPaint.strokeWidth = strokePx
-        borderPaint.shader = LinearGradient(
-            0f, 0f, wf * 0.35f, hf,
-            intArrayOf(specTopColor, rimColor, specBotColor),
-            floatArrayOf(0f, 0.45f, 1f),
-            Shader.TileMode.CLAMP
-        )
+        if (isOpaqueBypass) {
+            borderPaint.shader = null
+            borderPaint.color = opaqueBorderColor
+        } else {
+            borderPaint.shader = LinearGradient(
+                0f, 0f, wf * 0.35f, hf,
+                intArrayOf(specTopColor, rimColor, specBotColor),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -639,6 +683,12 @@ class LiquidGlassView @JvmOverloads constructor(
         if (cachedWidth != width || cachedHeight != height) {
             rebuildCachedGeometry(width, height)
         }
+
+        if (isOpaqueBypass) {
+            canvas.drawPath(shapePath, opaqueFillPaint)
+            return
+        }
+
         val density = resources.displayMetrics.density
         val maxR = minOf(w, h) * 0.5f
         val rPx = if (cornerDp >= 900f) maxR else (cornerDp * density).coerceAtMost(maxR)

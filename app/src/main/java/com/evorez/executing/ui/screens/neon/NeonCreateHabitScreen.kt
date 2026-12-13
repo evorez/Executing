@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.db.HabitEntity
@@ -107,6 +108,7 @@ private val NeonSwatches = listOf(
 fun NeonCreateHabitScreen(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
+    bottomClearance: Dp = 104.dp,
     onCancelEdit: (() -> Unit)? = null,
     onSave: (HabitEntity) -> Unit
 ) {
@@ -159,7 +161,7 @@ fun NeonCreateHabitScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

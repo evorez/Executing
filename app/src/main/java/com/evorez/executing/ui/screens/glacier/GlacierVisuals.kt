@@ -2,9 +2,11 @@ package com.evorez.executing.ui.screens.glacier
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -28,10 +30,12 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
@@ -43,6 +47,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -56,12 +61,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.theme.ExecutingTheme
 
 data class GlacierPalette(
     val isDark: Boolean,
@@ -149,6 +159,17 @@ fun GlacierFrostBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalGlacierColors.current
+    val resolved = ExecutingTheme.resolved
+    if (resolved.liteMode || !resolved.illustrationsEnabled) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.bgTop)
+        ) {
+            content()
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -207,17 +228,40 @@ fun GlacierCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalGlacierColors.current
+    val resolved = ExecutingTheme.resolved
     val shape = RoundedCornerShape(cornerRadius)
-    val bg = tint ?: palette.cardBg
     val border = borderColor ?: palette.cardBorder
+
+    if (resolved.liteMode || !resolved.glassEnabled) {
+        val solidColor = tint ?: if (!palette.isDark) Color.White else Color(0xFF13203F)
+        Surface(
+            modifier = modifier
+                .clip(shape)
+                .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m },
+            shape = shape,
+            color = solidColor,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, border)
+        ) {
+            Box(content = content)
+        }
+        return
+    }
+
+    val glassAlpha = (0.76f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.66f, 0.96f)
+    val bg = tint ?: palette.cardBg.copy(alpha = glassAlpha)
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (palette.isDark) 4.dp else 7.dp,
-                shape = shape,
-                ambientColor = palette.blue.copy(alpha = 0.08f),
-                spotColor = palette.blue.copy(alpha = 0.08f)
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(
+                        elevation = if (palette.isDark) 4.dp else 7.dp,
+                        shape = shape,
+                        ambientColor = palette.blue.copy(alpha = 0.08f),
+                        spotColor = palette.blue.copy(alpha = 0.08f)
+                    )
+                } else Modifier
             )
             .clip(shape)
             .background(bg)
@@ -227,17 +271,22 @@ fun GlacierCard(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlacierBrandHeader(
     hasPendingReminders: Boolean,
+    onToggleTheme: () -> Unit = {},
+    onLongPressThemeToggle: () -> Unit = {},
     onBellClick: () -> Unit,
     onProfileClick: () -> Unit
 ) {
     val palette = LocalGlacierColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .executingTopSafePadding()
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -249,7 +298,11 @@ fun GlacierBrandHeader(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .shadow(8.dp, RoundedCornerShape(13.dp), ambientColor = palette.blue.copy(alpha = 0.32f))
+                    .then(
+                        if (resolved.shadowsEnabled) {
+                            Modifier.shadow(8.dp, RoundedCornerShape(13.dp), ambientColor = palette.blue.copy(alpha = 0.32f))
+                        } else Modifier
+                    )
                     .clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(listOf(palette.blue, palette.blueBright))),
                 contentAlignment = Alignment.Center
@@ -275,8 +328,40 @@ fun GlacierBrandHeader(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(palette.iceSoft)
+                    .border(1.dp, palette.cardBorder, CircleShape)
+                    .combinedClickable(
+                        onClick = {
+                            haptics.segmentSwitch()
+                            onToggleTheme()
+                        },
+                        onLongClick = {
+                            haptics.segmentSwitch()
+                            onLongPressThemeToggle()
+                        }
+                    )
+                    .semantics {
+                        contentDescription = if (palette.isDark) {
+                            "Switch to Light mode. Long press to open Appearance Studio"
+                        } else {
+                            "Switch to Dark mode. Long press to open Appearance Studio"
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = null,
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(36.dp)
@@ -315,7 +400,8 @@ fun GlacierBrandHeader(
 fun GlacierBottomNavBar(
     currentTab: GlacierTab,
     onSelectTab: (GlacierTab) -> Unit,
-    useExternalGlassSurface: Boolean = false
+    useExternalGlassSurface: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalGlacierColors.current
     val tabs = GlacierTab.entries
@@ -326,11 +412,7 @@ fun GlacierBottomNavBar(
         items = items,
         selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
         onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
-        containerColor = if (useExternalGlassSurface) {
-            if (palette.isDark) Color(0xFF0D1833).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.42f)
-        } else {
-            palette.cardBg
-        },
+        containerColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBg,
         containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBorder,
         lensFillBrush = Brush.verticalGradient(
             listOf(palette.blue.copy(alpha = 0.16f), palette.blueBright.copy(alpha = 0.10f))
@@ -340,12 +422,16 @@ fun GlacierBottomNavBar(
         ),
         activeContentColor = palette.blue,
         inactiveContentColor = palette.inkSecondary,
-        lensCornerRadius = 16.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
+        verticalMargin = 10.dp,
         navHeight = 64.dp,
         shadowElevation = 0.dp,
-        iconSize = 20.dp,
+        iconSize = 19.dp,
         labelFontSize = 10.sp,
-        dockedFullWidth = true
+        hostedInExternalPill = useExternalGlassSurface,
+        onInteractionChanged = onInteractionChanged
     )
 }
 

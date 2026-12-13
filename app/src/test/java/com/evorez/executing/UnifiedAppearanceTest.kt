@@ -1,0 +1,190 @@
+package com.evorez.executing
+
+import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withBaseAppearanceMode
+import com.evorez.executing.data.preferences.withResetAppearance
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.domain.model.AccentPalette
+import com.evorez.executing.domain.model.AppEdition
+import com.evorez.executing.domain.model.BaseAppearance
+import com.evorez.executing.domain.model.GraphicsQuality
+import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
+import com.evorez.executing.ui.theme.buildAuroraExecutingColors
+import com.evorez.executing.ui.theme.buildExecutingColors
+import com.evorez.executing.ui.theme.buildGlacierExecutingColors
+import com.evorez.executing.ui.theme.buildHaloExecutingColors
+import com.evorez.executing.ui.theme.buildLuminaExecutingColors
+import com.evorez.executing.ui.theme.buildNeonExecutingColors
+import com.evorez.executing.ui.theme.buildNovaExecutingColors
+import com.evorez.executing.ui.theme.buildObsidianExecutingColors
+import com.evorez.executing.ui.theme.buildVertexExecutingColors
+import com.evorez.executing.ui.theme.resolveAppearance
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UnifiedAppearanceTest {
+
+    @Test
+    fun themeMode_resolvesIndependentlyAcrossAllNineAppearances() {
+        AppEdition.entries.forEach { edition ->
+            val forcedDark = resolveAppearance(
+                settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.AMOLED),
+                systemIsDark = false,
+                sdkInt = 34
+            )
+            assertTrue("Expected dark mode for $edition when AMOLED selected", forcedDark.isDark)
+
+            val forcedLight = resolveAppearance(
+                settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.WHITE),
+                systemIsDark = true,
+                sdkInt = 34
+            )
+            assertFalse("Expected light mode for $edition when WHITE selected", forcedLight.isDark)
+
+            val systemDark = resolveAppearance(
+                settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.SYSTEM),
+                systemIsDark = true,
+                sdkInt = 34
+            )
+            val systemLight = resolveAppearance(
+                settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.SYSTEM),
+                systemIsDark = false,
+                sdkInt = 34
+            )
+            assertEquals(edition, systemDark.edition)
+            assertTrue(systemDark.isDark)
+            assertFalse(systemLight.isDark)
+        }
+    }
+
+    @Test
+    fun liteMode_bypassesGlassBlurShadowsAndIllustrationsWithoutDestroyingStoredSettings() {
+        val base = AppSettings(
+            appEdition = AppEdition.AURORA,
+            baseAppearance = BaseAppearance.WHITE,
+            liteMode = true,
+            glassEffectsEnabled = true,
+            blurIntensity = 0.9f,
+            glassIntensity = 0.85f,
+            surfaceTransparency = 0.65f,
+            backgroundIllustrationEnabled = true
+        )
+
+        val resolvedLite = resolveAppearance(settings = base, systemIsDark = false, sdkInt = 34)
+        assertTrue(resolvedLite.liteMode)
+        assertTrue(resolvedLite.storedGlassEnabled)
+        assertFalse(resolvedLite.glassEnabled)
+        assertFalse(resolvedLite.blurEnabled)
+        assertEquals(0f, resolvedLite.effectiveBlurDp, 0.001f)
+        assertEquals(0f, resolvedLite.effectiveGlassIntensity, 0.001f)
+        assertEquals(1.0f, resolvedLite.effectiveTransparency, 0.001f)
+        assertFalse(resolvedLite.illustrationsEnabled)
+        assertFalse(resolvedLite.shadowsEnabled)
+        assertFalse(resolvedLite.glowEnabled)
+
+        val resolvedRestored = resolveAppearance(settings = base.copy(liteMode = false), systemIsDark = false, sdkInt = 34)
+        assertFalse(resolvedRestored.liteMode)
+        assertTrue(resolvedRestored.glassEnabled)
+        assertTrue(resolvedRestored.blurEnabled)
+        assertTrue(resolvedRestored.effectiveBlurDp > 0f)
+        assertEquals(0.85f, resolvedRestored.effectiveGlassIntensity, 0.001f)
+        assertEquals(0.65f, resolvedRestored.effectiveTransparency, 0.001f)
+        assertTrue(resolvedRestored.illustrationsEnabled)
+        assertTrue(resolvedRestored.shadowsEnabled)
+    }
+
+    @Test
+    fun runtimeBlur_respectsAndroidSdkBoundsAndGraphicsQuality() {
+        val settings = AppSettings(
+            liteMode = false,
+            glassEffectsEnabled = true,
+            blurIntensity = 1.0f,
+            graphicsQuality = GraphicsQuality.HIGH
+        )
+        val preAndroid12 = resolveAppearance(settings = settings, systemIsDark = true, sdkInt = 30)
+        assertFalse(preAndroid12.supportsRuntimeBlur)
+        assertFalse(preAndroid12.blurEnabled)
+        assertEquals(0f, preAndroid12.effectiveBlurDp, 0.001f)
+
+        val android14High = resolveAppearance(settings = settings, systemIsDark = true, sdkInt = 34)
+        val android14Battery = resolveAppearance(
+            settings = settings.copy(graphicsQuality = GraphicsQuality.BATTERY_SAVER),
+            systemIsDark = true,
+            sdkInt = 34
+        )
+        assertTrue(android14High.supportsRuntimeBlur)
+        assertTrue(android14High.blurEnabled)
+        assertTrue(android14High.effectiveBlurDp > android14Battery.effectiveBlurDp)
+    }
+
+    @Test
+    fun unifiedDarkModeAndResetAppearance_preserveNonVisualUserData() {
+        val user = AppSettings(
+            userName = "Aarav",
+            disciplineModeEnabled = true,
+            defaultPomodoroWorkMin = 45,
+            notificationsEnabled = false,
+            appEdition = AppEdition.OBSIDIAN,
+            liteMode = true,
+            blurIntensity = 0.25f,
+            surfaceTransparency = 0.55f,
+            accentPalette = AccentPalette.EMERALD
+        )
+
+        val toggledLight = user.withUnifiedDarkMode(false)
+        assertEquals(BaseAppearance.WHITE, toggledLight.baseAppearance)
+        assertFalse(toggledLight.obsidianDarkMode)
+        assertFalse(toggledLight.auroraDarkMode)
+        assertFalse(toggledLight.glacierDarkMode)
+        assertEquals("Aarav", toggledLight.userName)
+        assertTrue(toggledLight.disciplineModeEnabled)
+
+        val systemMode = toggledLight.withBaseAppearanceMode(BaseAppearance.SYSTEM)
+        assertEquals(BaseAppearance.SYSTEM, systemMode.baseAppearance)
+
+        val reset = user.withResetAppearance()
+        assertEquals(AppEdition.CLASSIC, reset.appEdition)
+        assertEquals(BaseAppearance.AMOLED, reset.baseAppearance)
+        assertEquals(AccentPalette.CRIMSON, reset.accentPalette)
+        assertFalse(reset.liteMode)
+        assertEquals(1.0f, reset.blurIntensity, 0.001f)
+        assertEquals(0.85f, reset.surfaceTransparency, 0.001f)
+        assertEquals("Aarav", reset.userName)
+        assertTrue(reset.disciplineModeEnabled)
+        assertEquals(45, reset.defaultPomodoroWorkMin)
+        assertFalse(reset.notificationsEnabled)
+    }
+
+    @Test
+    fun allEditions_lightAndDarkPalettesProduceValidContrastAndOpaqueLiteSurfaces() {
+        for (edition in AppEdition.entries) {
+            for (dark in listOf(false, true)) {
+                val settings = AppSettings(
+                    appEdition = edition,
+                    baseAppearance = if (dark) BaseAppearance.AMOLED else BaseAppearance.WHITE,
+                    liteMode = true
+                )
+                val resolved = resolveAppearance(settings = settings, systemIsDark = dark, sdkInt = 34)
+                val raw = when (edition) {
+                    AppEdition.CLASSIC -> buildExecutingColors(settings.baseAppearance, settings.accentPalette, dark)
+                    AppEdition.AURORA -> buildAuroraExecutingColors(dark)
+                    AppEdition.VERTEX -> buildVertexExecutingColors(dark, settings.vertexAccentHex)
+                    AppEdition.OBSIDIAN -> buildObsidianExecutingColors(dark, settings.obsidianAmoledBlack, settings.obsidianAccentHex)
+                    AppEdition.NEON -> buildNeonExecutingColors(dark)
+                    AppEdition.LUMINA -> buildLuminaExecutingColors(dark)
+                    AppEdition.HALO -> buildHaloExecutingColors(dark)
+                    AppEdition.NOVA -> buildNovaExecutingColors(dark)
+                    AppEdition.GLACIER -> buildGlacierExecutingColors(dark)
+                }
+                val finalColors = applyResolvedAppearanceToColors(raw, resolved)
+                assertEquals(dark, finalColors.isDark)
+                assertEquals(1f, finalColors.surface.alpha, 0.001f)
+                assertEquals(1f, finalColors.surfaceElevated.alpha, 0.001f)
+                assertNotEquals(finalColors.background, finalColors.textPrimary)
+            }
+        }
+    }
+}

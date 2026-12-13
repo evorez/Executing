@@ -71,8 +71,16 @@ fun SettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
     val bottomClearance = LocalExecutingBottomClearance.current
+    val modeLabel = if (resolved.isDark) "Dark" else "Light"
+    val appearanceSummary = buildString {
+        append(resolved.edition.label)
+        append(" · ")
+        append(modeLabel)
+        if (resolved.liteMode) append(" · Lite")
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -100,7 +108,7 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
+                                text = "$appearanceSummary · ${settings.accentPalette.label}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary
                             )
@@ -129,7 +137,7 @@ fun SettingsScreen(
                         SettingsNavRow(
                             icon = Icons.Outlined.Palette,
                             title = "Appearance",
-                            value = "${settings.baseAppearance.label} · ${settings.accentPalette.label}",
+                            value = appearanceSummary,
                             onClick = {
                                 haptics.buttonPress()
                                 onOpenAppearance()
@@ -145,6 +153,14 @@ fun SettingsScreen(
                                 onOpenFontStudio()
                             }
                         )
+                        ExecutingHairlineDivider()
+                        SettingsSwitchRow(
+                            title = "Lite Mode",
+                            checked = settings.liteMode
+                        ) { v ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(liteMode = v) }
+                        }
                         ExecutingHairlineDivider()
                         SettingsSwitchRow(
                             title = "Tab Labels",

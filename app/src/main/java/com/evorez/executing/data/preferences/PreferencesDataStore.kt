@@ -73,7 +73,10 @@ data class AppSettings(
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
+    val liteMode: Boolean = false,
     val glassEffectsEnabled: Boolean = true,
+    val blurIntensity: Float = 1.0f,
+    val surfaceTransparency: Float = 0.85f,
     val backgroundIllustrationEnabled: Boolean = true,
     val accentIntensity: Float = 1.0f,
     // Font Studio
@@ -172,7 +175,10 @@ class PreferencesRepository(private val context: Context) {
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
+        val LITE_MODE = booleanPreferencesKey("lite_mode")
         val GLASS_EFFECTS = booleanPreferencesKey("glass_effects")
+        val BLUR_INTENSITY = floatPreferencesKey("blur_intensity")
+        val SURFACE_TRANSPARENCY = floatPreferencesKey("surface_transparency")
         val BG_ILLUSTRATION = booleanPreferencesKey("bg_illustration")
         val ACCENT_INTENSITY = floatPreferencesKey("accent_intensity")
 
@@ -286,7 +292,10 @@ class PreferencesRepository(private val context: Context) {
                 ?: AccentPalette.CRIMSON,
             cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMPACT) }
                 ?: CardDensity.COMPACT,
+            liteMode = p[Keys.LITE_MODE] ?: false,
             glassEffectsEnabled = p[Keys.GLASS_EFFECTS] ?: true,
+            blurIntensity = p[Keys.BLUR_INTENSITY] ?: 1.0f,
+            surfaceTransparency = p[Keys.SURFACE_TRANSPARENCY] ?: 0.85f,
             backgroundIllustrationEnabled = p[Keys.BG_ILLUSTRATION] ?: true,
             accentIntensity = p[Keys.ACCENT_INTENSITY] ?: 1.0f,
 
@@ -397,30 +406,7 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun resetAppearance() = update {
-        it.copy(
-            appEdition = AppEdition.CLASSIC,
-            auroraDarkMode = false,
-            vertexDarkMode = true,
-            vertexAccentHex = "#7CFF1B",
-            vertexWidgetStyle = "MODERN",
-            obsidianDarkMode = true,
-            obsidianAmoledBlack = true,
-            obsidianAccentHex = "#9333EA",
-            obsidianBackdropStyle = "VIOLET_MOUNTAINS",
-            neonDarkMode = true,
-            luminaDarkMode = false,
-            haloDarkMode = false,
-            novaDarkMode = false,
-            glacierDarkMode = false,
-            baseAppearance = BaseAppearance.AMOLED,
-            accentPalette = AccentPalette.CRIMSON,
-            cardDensity = CardDensity.COMPACT,
-            glassEffectsEnabled = true,
-            backgroundIllustrationEnabled = true,
-            accentIntensity = 1.0f
-        )
-    }
+    suspend fun resetAppearance() = update { it.withResetAppearance() }
 
     suspend fun resetFonts() = update {
         it.copy(
@@ -463,7 +449,10 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name
+        p[Keys.LITE_MODE] = s.liteMode
         p[Keys.GLASS_EFFECTS] = s.glassEffectsEnabled
+        p[Keys.BLUR_INTENSITY] = s.blurIntensity
+        p[Keys.SURFACE_TRANSPARENCY] = s.surfaceTransparency
         p[Keys.BG_ILLUSTRATION] = s.backgroundIllustrationEnabled
         p[Keys.ACCENT_INTENSITY] = s.accentIntensity
 
@@ -541,3 +530,58 @@ class PreferencesRepository(private val context: Context) {
         return runCatching { enumValueOf<T>(raw) }.getOrDefault(fallback)
     }
 }
+
+fun AppSettings.withUnifiedDarkMode(dark: Boolean): AppSettings {
+    val base = if (dark) BaseAppearance.AMOLED else BaseAppearance.WHITE
+    return copy(
+        baseAppearance = base,
+        auroraDarkMode = dark,
+        vertexDarkMode = dark,
+        obsidianDarkMode = dark,
+        neonDarkMode = dark,
+        luminaDarkMode = dark,
+        haloDarkMode = dark,
+        novaDarkMode = dark,
+        glacierDarkMode = dark
+    )
+}
+
+fun AppSettings.withBaseAppearanceMode(base: BaseAppearance): AppSettings = when (base) {
+    BaseAppearance.AMOLED -> withUnifiedDarkMode(true)
+    BaseAppearance.WHITE -> withUnifiedDarkMode(false)
+    BaseAppearance.SYSTEM -> copy(baseAppearance = BaseAppearance.SYSTEM)
+}
+
+fun AppSettings.withResetAppearance(): AppSettings = copy(
+    appEdition = AppEdition.CLASSIC,
+    auroraDarkMode = false,
+    vertexDarkMode = true,
+    vertexAccentHex = "#7CFF1B",
+    vertexWidgetStyle = "MODERN",
+    obsidianDarkMode = true,
+    obsidianAmoledBlack = true,
+    obsidianAccentHex = "#9333EA",
+    obsidianBackdropStyle = "VIOLET_MOUNTAINS",
+    neonDarkMode = true,
+    luminaDarkMode = false,
+    haloDarkMode = false,
+    novaDarkMode = false,
+    glacierDarkMode = false,
+    baseAppearance = BaseAppearance.AMOLED,
+    accentPalette = AccentPalette.CRIMSON,
+    cardDensity = CardDensity.COMPACT,
+    liteMode = false,
+    glassEffectsEnabled = true,
+    glassIntensity = 0.85f,
+    blurIntensity = 1.0f,
+    surfaceTransparency = 0.85f,
+    backgroundIllustrationEnabled = true,
+    accentIntensity = 1.0f,
+    navStyle = NavStyle.MINIMAL_FLOATING,
+    showNavLabels = true,
+    autoHideNavOnScroll = true,
+    fontChoice = FontChoice.DEFAULT,
+    fontScaleMultiplier = 1.0f,
+    headingFontChoice = FontChoice.DEFAULT,
+    headingOnlyCustomFont = false
+)

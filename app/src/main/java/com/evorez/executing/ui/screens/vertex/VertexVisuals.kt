@@ -2,9 +2,15 @@ package com.evorez.executing.ui.screens.vertex
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -172,10 +178,12 @@ enum class VertexTab(
 @Composable
 fun VertexBackdropCanvas(modifier: Modifier = Modifier) {
     val palette = LocalVertexColors.current
+    val resolved = ExecutingTheme.resolved
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         drawRect(color = palette.canvasBg)
+        if (resolved.liteMode || !resolved.illustrationsEnabled) return@Canvas
 
         val glowAlphaTop = if (palette.isDark) 0.20f else 0.14f
         val glowAlphaEdge = if (palette.isDark) 0.14f else 0.08f
@@ -299,15 +307,19 @@ fun VertexSlantedBarsLogo(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VertexTopBrandBar(
     isDark: Boolean,
     hasNotificationAlert: Boolean,
     onToggleDarkMode: () -> Unit,
+    onLongPressThemeToggle: () -> Unit = {},
     onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
     val palette = LocalVertexColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -352,14 +364,27 @@ fun VertexTopBrandBar(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(palette.cardBg)
+                    .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
                     .border(1.dp, palette.cardBorder, CircleShape)
-                    .clickable(onClick = onToggleDarkMode),
+                    .combinedClickable(
+                        onClick = onToggleDarkMode,
+                        onLongClick = {
+                            haptics.segmentSwitch()
+                            onLongPressThemeToggle()
+                        }
+                    )
+                    .semantics {
+                        contentDescription = if (isDark) {
+                            "Switch to Light mode. Long press to open Appearance Studio"
+                        } else {
+                            "Switch to Dark mode. Long press to open Appearance Studio"
+                        }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = if (isDark) "Switch to Light mode" else "Switch to Dark mode",
+                    contentDescription = null,
                     tint = palette.accent,
                     modifier = Modifier.size(19.dp)
                 )
@@ -369,7 +394,7 @@ fun VertexTopBrandBar(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(palette.cardBg)
+                    .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
                     .border(1.dp, palette.cardBorder, CircleShape)
                     .clickable(onClick = onNotificationsClick),
                 contentAlignment = Alignment.Center
@@ -396,7 +421,7 @@ fun VertexTopBrandBar(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(palette.cardBg)
+                    .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
                     .border(1.dp, palette.cardBorder, CircleShape)
                     .clickable(onClick = onSettingsClick),
                 contentAlignment = Alignment.Center
@@ -420,17 +445,44 @@ fun VertexGlassCard(
     content: @Composable () -> Unit
 ) {
     val palette = LocalVertexColors.current
+    val resolved = ExecutingTheme.resolved
+    val themeColors = ExecutingTheme.colors
+    val cardColor = when {
+        resolved.liteMode -> palette.cardBg.copy(alpha = 1f)
+        resolved.glassEnabled -> palette.cardBg.copy(
+            alpha = (0.82f + 0.18f * (1f - resolved.effectiveTransparency)).coerceIn(0.72f, 0.96f)
+        )
+        else -> palette.cardBg.copy(alpha = 1f)
+    }
+    val borderStroke = when {
+        resolved.liteMode || !resolved.glassEnabled -> BorderStroke(
+            width = if (highlighted) 1.5.dp else 1.dp,
+            color = if (highlighted) palette.accent.copy(alpha = 0.72f) else palette.cardBorder
+        )
+        highlighted -> BorderStroke(
+            width = 1.5.dp,
+            brush = Brush.verticalGradient(
+                listOf(palette.accent.copy(alpha = 0.85f), palette.accent.copy(alpha = 0.35f))
+            )
+        )
+        else -> BorderStroke(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(
+                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.22f else 0.70f),
+                    palette.cardBorder
+                )
+            )
+        )
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(20.dp),
-        color = palette.cardBg,
-        shadowElevation = if (palette.isDark) 0.dp else 2.dp,
-        border = BorderStroke(
-            width = if (highlighted) 1.5.dp else 1.dp,
-            color = if (highlighted) palette.accent.copy(alpha = 0.72f) else palette.cardBorder
-        )
+        color = cardColor,
+        shadowElevation = if (resolved.shadowsEnabled && !palette.isDark) 2.dp else 0.dp,
+        border = borderStroke
     ) {
         content()
     }
@@ -667,7 +719,9 @@ fun VertexCategoryTile(
 fun VertexBottomNavBar(
     selectedTab: VertexTab,
     onSelectTab: (VertexTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hostedInExternalPill: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalVertexColors.current
     val tabs = VertexTab.entries
@@ -684,14 +738,16 @@ fun VertexBottomNavBar(
         lensBorderBrush = SolidColor(palette.accent.copy(alpha = 0.50f)),
         activeContentColor = palette.accent,
         inactiveContentColor = palette.inkSecondary,
-        containerCornerRadius = 28.dp,
-        lensCornerRadius = 20.dp,
-        horizontalMargin = 12.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
         verticalMargin = 10.dp,
-        navHeight = 60.dp,
+        navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 8.dp else 10.dp,
         iconSize = 20.dp,
         labelFontSize = 10.sp,
+        hostedInExternalPill = hostedInExternalPill,
+        onInteractionChanged = onInteractionChanged,
         modifier = modifier
     )
 }

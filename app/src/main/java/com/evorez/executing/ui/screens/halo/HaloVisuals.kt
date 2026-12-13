@@ -4,9 +4,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,15 +34,22 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Flag
@@ -161,6 +170,17 @@ fun HaloAtmosphericBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalHaloColors.current
+    val resolved = ExecutingTheme.resolved
+    if (resolved.liteMode || !resolved.illustrationsEnabled) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.bgTop)
+        ) {
+            content()
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -251,17 +271,36 @@ fun HaloCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalHaloColors.current
+    val resolved = ExecutingTheme.resolved
     val shape = RoundedCornerShape(cornerRadius)
-    val fillBrush = remember(palette.isDark, tint) {
+
+    if (resolved.liteMode || !resolved.glassEnabled) {
+        val solidColor = tint ?: if (!palette.isDark) Color.White else Color(0xFF171930)
+        Surface(
+            modifier = modifier
+                .clip(shape)
+                .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m },
+            shape = shape,
+            color = solidColor,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, borderColor ?: palette.cardBorder)
+        ) {
+            Box(content = content)
+        }
+        return
+    }
+
+    val glassAlpha = (0.76f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.66f, 0.96f)
+    val fillBrush = remember(palette.isDark, tint, glassAlpha) {
         if (tint != null) {
             Brush.linearGradient(listOf(tint, tint.copy(alpha = 0.86f)))
         } else if (!palette.isDark) {
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.96f), Color(0xFFFBFBFF).copy(alpha = 0.88f))
+                listOf(Color.White.copy(alpha = glassAlpha), Color(0xFFFBFBFF).copy(alpha = (glassAlpha * 0.90f)))
             )
         } else {
             Brush.linearGradient(
-                listOf(Color(0xFF212442).copy(alpha = 0.92f), Color(0xFF171930).copy(alpha = 0.86f))
+                listOf(Color(0xFF212442).copy(alpha = glassAlpha), Color(0xFF171930).copy(alpha = (glassAlpha * 0.92f)))
             )
         }
     }
@@ -269,7 +308,7 @@ fun HaloCard(
         val mid = borderColor ?: palette.cardBorder
         Brush.linearGradient(
             listOf(
-                if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color.White,
+                if (palette.isDark) Color.White.copy(alpha = 0.20f) else Color.White,
                 mid
             )
         )
@@ -277,11 +316,15 @@ fun HaloCard(
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (palette.isDark) 4.dp else 8.dp,
-                shape = shape,
-                ambientColor = palette.purple.copy(alpha = 0.10f),
-                spotColor = palette.purple.copy(alpha = 0.10f)
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(
+                        elevation = if (palette.isDark) 4.dp else 8.dp,
+                        shape = shape,
+                        ambientColor = palette.purple.copy(alpha = 0.10f),
+                        spotColor = palette.purple.copy(alpha = 0.10f)
+                    )
+                } else Modifier
             )
             .clip(shape)
             .background(fillBrush)
@@ -294,14 +337,18 @@ fun HaloCard(
 @Composable
 fun HaloBrandHeader(
     hasPendingReminders: Boolean,
+    onToggleTheme: () -> Unit = {},
+    onLongPressThemeToggle: () -> Unit = {},
     onSearchClick: () -> Unit,
     onBellClick: () -> Unit
 ) {
     val palette = LocalHaloColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .executingTopSafePadding()
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -313,11 +360,15 @@ fun HaloBrandHeader(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = RoundedCornerShape(13.dp),
-                        ambientColor = palette.purple.copy(alpha = 0.35f),
-                        spotColor = palette.purple.copy(alpha = 0.35f)
+                    .then(
+                        if (resolved.shadowsEnabled) {
+                            Modifier.shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(13.dp),
+                                ambientColor = palette.purple.copy(alpha = 0.35f),
+                                spotColor = palette.purple.copy(alpha = 0.35f)
+                            )
+                        } else Modifier
                     )
                     .clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(listOf(palette.blue, palette.purple))),
@@ -349,8 +400,24 @@ fun HaloBrandHeader(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            HaloCircleActionButton(
+                icon = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                contentDescription = if (palette.isDark) {
+                    "Switch to Light mode. Long press to open Appearance Studio"
+                } else {
+                    "Switch to Dark mode. Long press to open Appearance Studio"
+                },
+                onClick = {
+                    haptics.segmentSwitch()
+                    onToggleTheme()
+                },
+                onLongClick = {
+                    haptics.segmentSwitch()
+                    onLongPressThemeToggle()
+                }
+            )
             HaloCircleActionButton(
                 icon = Icons.Outlined.Search,
                 contentDescription = "Search habits",
@@ -377,31 +444,45 @@ fun HaloBrandHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HaloCircleActionButton(
     icon: ImageVector,
     contentDescription: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
     val palette = LocalHaloColors.current
+    val resolved = ExecutingTheme.resolved
     Box(
         modifier = Modifier
             .size(38.dp)
-            .shadow(
-                elevation = if (palette.isDark) 4.dp else 6.dp,
-                shape = CircleShape,
-                ambientColor = palette.purple.copy(alpha = 0.12f),
-                spotColor = palette.purple.copy(alpha = 0.12f)
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(
+                        elevation = if (palette.isDark) 4.dp else 6.dp,
+                        shape = CircleShape,
+                        ambientColor = palette.purple.copy(alpha = 0.12f),
+                        spotColor = palette.purple.copy(alpha = 0.12f)
+                    )
+                } else Modifier
             )
             .clip(CircleShape)
-            .background(palette.cardBg)
+            .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
             .border(1.dp, palette.cardBorder, CircleShape)
-            .clickable(onClick = onClick),
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            )
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = null,
             tint = palette.inkPrimary,
             modifier = Modifier.size(19.dp)
         )
@@ -595,7 +676,8 @@ fun HaloStreakBanner(
 fun HaloBottomNavBar(
     currentTab: HaloTab,
     onSelectTab: (HaloTab) -> Unit,
-    useExternalGlassSurface: Boolean = false
+    useExternalGlassSurface: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalHaloColors.current
     val tabs = HaloTab.entries
@@ -606,11 +688,7 @@ fun HaloBottomNavBar(
         items = items,
         selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
         onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
-        containerColor = if (useExternalGlassSurface) {
-            if (palette.isDark) Color(0xFF14152C).copy(alpha = 0.34f) else Color.White.copy(alpha = 0.34f)
-        } else {
-            palette.cardBg
-        },
+        containerColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBg,
         containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBorder,
         lensFillBrush = Brush.verticalGradient(
             listOf(palette.purple.copy(alpha = 0.16f), palette.blue.copy(alpha = 0.10f))
@@ -620,12 +698,16 @@ fun HaloBottomNavBar(
         ),
         activeContentColor = palette.purple,
         inactiveContentColor = palette.inkSecondary,
-        lensCornerRadius = 16.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
+        verticalMargin = 10.dp,
         navHeight = 64.dp,
         shadowElevation = 0.dp,
-        iconSize = 21.dp,
+        iconSize = 20.dp,
         labelFontSize = 10.5.sp,
-        dockedFullWidth = true
+        hostedInExternalPill = useExternalGlassSurface,
+        onInteractionChanged = onInteractionChanged
     )
 }
 

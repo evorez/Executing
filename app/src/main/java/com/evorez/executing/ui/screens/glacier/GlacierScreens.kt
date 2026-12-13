@@ -99,6 +99,7 @@ import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
@@ -108,8 +109,8 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
-import com.evorez.executing.ui.navigation.BackdropSourceLayout
-import com.evorez.executing.ui.navigation.LiquidGlassView
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -148,7 +149,8 @@ fun GlacierEditionRoot(
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
-    val palette = remember(settings.glacierDarkMode) { buildGlacierPalette(settings.glacierDarkMode) }
+    val resolved = ExecutingTheme.resolved
+    val palette = remember(resolved.isDark) { buildGlacierPalette(resolved.isDark) }
     var currentTab by rememberSaveable { mutableStateOf(GlacierTab.HOME) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
     var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -168,292 +170,133 @@ fun GlacierEditionRoot(
         }
     }
 
-    val parentComposition = rememberCompositionContext()
-    val composeDensity = LocalDensity.current
-    val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
-    val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
-    val bottomClearance = navBarBottomInsetDp + 100.dp
     val showBottomNav = !showCreateHabit
 
-    val paletteState = rememberUpdatedState(palette)
-    val settingsState = rememberUpdatedState(settings)
-    val activeHabitsState = rememberUpdatedState(activeHabits)
-    val archivedHabitsState = rememberUpdatedState(archivedHabits)
-    val allLogsState = rememberUpdatedState(allLogs)
-    val goalsState = rememberUpdatedState(goals)
-    val focusSessionsState = rememberUpdatedState(focusSessions)
-    val currentTabState = rememberUpdatedState(currentTab)
-    val showCreateHabitState = rememberUpdatedState(showCreateHabit)
-    val editingHabitState = rememberUpdatedState(editingHabit)
-    val hasPendingRemindersState = rememberUpdatedState(hasPendingReminders)
-    val bottomClearanceState = rememberUpdatedState(bottomClearance)
-
-    val viewRefs = remember {
-        object {
-            var backdropSource: BackdropSourceLayout? = null
-            var liquidGlass: LiquidGlassView? = null
-            var fabCompose: ComposeView? = null
-            var lastIsDark: Boolean? = null
-            var lastShowBottomNav: Boolean? = null
-            var lastBottomInsetPx: Int = -1
-        }
-    }
-
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            val viewDensity = ctx.resources.displayMetrics.density
-            val navBarH = (64f * viewDensity).roundToInt() + navBarBottomInsetPx
-            val fabMarginEndPx = (18f * viewDensity).roundToInt()
-            val fabMarginBottomPx = navBarH + (14f * viewDensity).roundToInt()
-
-            val rootFrame = FrameLayout(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                clipChildren = false
-                clipToPadding = false
-            }
-
-            val backdropSource = BackdropSourceLayout(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+    CompositionLocalProvider(LocalGlacierColors provides palette) {
+        EditionFloatingPillShell(
+            showNavBar = showBottomNav,
+            litePillBackgroundColor = palette.cardBg.copy(alpha = 1f),
+            litePillBorderColor = palette.cardBorder,
+            glassTintColor = palette.cardBg.copy(alpha = if (palette.isDark) 0.44f else 0.46f),
+            resetKey = currentTab to showCreateHabit,
+            floatingActionContent = if (showBottomNav) {
+                {
+                    GlacierFloatingAddButton(
+                        onClick = {
+                            editingHabitId = null
+                            showCreateHabit = true
+                        }
+                    )
+                }
+            } else null,
+            navBarContent = { onInteractionChanged ->
+                GlacierBottomNavBar(
+                    currentTab = currentTab,
+                    onSelectTab = { currentTab = it },
+                    useExternalGlassSurface = true,
+                    onInteractionChanged = onInteractionChanged
                 )
             }
-
-            val contentComposeView = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    val livePalette = paletteState.value
-                    val liveSettings = settingsState.value
-                    val liveHabits = activeHabitsState.value
-                    val liveArchived = archivedHabitsState.value
-                    val liveLogs = allLogsState.value
-                    val liveGoals = goalsState.value
-                    val liveTab = currentTabState.value
-                    val liveShowCreate = showCreateHabitState.value
-                    val liveEditHabit = editingHabitState.value
-                    val livePending = hasPendingRemindersState.value
-                    val liveClearance = bottomClearanceState.value
-
-                    CompositionLocalProvider(
-                        LocalGlacierColors provides livePalette,
-                        LocalGlacierBottomClearance provides liveClearance
-                    ) {
-                        if (liveShowCreate) {
-                            GlacierCreateHabitScreen(
-                                existingHabit = liveEditHabit,
-                                goals = liveGoals,
-                                onBack = {
-                                    showCreateHabit = false
-                                    editingHabitId = null
+        ) { bottomClearance ->
+            CompositionLocalProvider(LocalGlacierBottomClearance provides bottomClearance) {
+                if (showCreateHabit) {
+                    GlacierCreateHabitScreen(
+                        existingHabit = editingHabit,
+                        goals = goals,
+                        onBack = {
+                            showCreateHabit = false
+                            editingHabitId = null
+                        },
+                        onSave = { entity ->
+                            onSaveHabit(entity)
+                            showCreateHabit = false
+                            editingHabitId = null
+                        }
+                    )
+                } else {
+                    GlacierFrostBackdrop {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            GlacierBrandHeader(
+                                hasPendingReminders = hasPendingReminders,
+                                onToggleTheme = {
+                                    onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
                                 },
-                                onSave = { entity ->
-                                    onSaveHabit(entity)
-                                    showCreateHabit = false
-                                    editingHabitId = null
-                                }
+                                onLongPressThemeToggle = onOpenAppearanceStudio,
+                                onBellClick = { currentTab = GlacierTab.MORE },
+                                onProfileClick = onOpenAppearanceStudio
                             )
-                        } else {
-                            GlacierFrostBackdrop {
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    GlacierBrandHeader(
-                                        hasPendingReminders = livePending,
-                                        onBellClick = { currentTab = GlacierTab.MORE },
-                                        onProfileClick = onOpenAppearanceStudio
+                            Box(modifier = Modifier.weight(1f)) {
+                                when (currentTab) {
+                                    GlacierTab.HOME -> GlacierHomeTab(
+                                        activeHabits = activeHabits,
+                                        allLogs = allLogs,
+                                        onToggleHabit = onToggleHabitOnDate,
+                                        onOpenNumericLog = onOpenNumericLog,
+                                        onOpenHabitDetail = onOpenHabitDetail,
+                                        onViewAllHabits = { currentTab = GlacierTab.HABITS }
                                     )
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        when (liveTab) {
-                                            GlacierTab.HOME -> GlacierHomeTab(
-                                                activeHabits = liveHabits,
-                                                allLogs = liveLogs,
-                                                onToggleHabit = onToggleHabitOnDate,
-                                                onOpenNumericLog = onOpenNumericLog,
-                                                onOpenHabitDetail = onOpenHabitDetail,
-                                                onViewAllHabits = { currentTab = GlacierTab.HABITS }
-                                            )
 
-                                            GlacierTab.HABITS -> GlacierHabitsTab(
-                                                activeHabits = liveHabits,
-                                                archivedHabits = liveArchived,
-                                                allLogs = liveLogs,
-                                                onToggleHabit = onToggleHabitOnDate,
-                                                onOpenNumericLog = onOpenNumericLog,
-                                                onOpenHabitDetail = onOpenHabitDetail,
-                                                onEditHabit = { h ->
-                                                    editingHabitId = h.id
-                                                    showCreateHabit = true
-                                                },
-                                                onToggleArchive = { h ->
-                                                    onSaveHabit(h.copy(isArchived = !h.isArchived))
-                                                },
-                                                onDeleteHabit = onDeleteHabit
-                                            )
+                                    GlacierTab.HABITS -> GlacierHabitsTab(
+                                        activeHabits = activeHabits,
+                                        archivedHabits = archivedHabits,
+                                        allLogs = allLogs,
+                                        onToggleHabit = onToggleHabitOnDate,
+                                        onOpenNumericLog = onOpenNumericLog,
+                                        onOpenHabitDetail = onOpenHabitDetail,
+                                        onEditHabit = { h ->
+                                            editingHabitId = h.id
+                                            showCreateHabit = true
+                                        },
+                                        onToggleArchive = { h ->
+                                            onSaveHabit(h.copy(isArchived = !h.isArchived))
+                                        },
+                                        onDeleteHabit = onDeleteHabit
+                                    )
 
-                                            GlacierTab.INSIGHTS -> GlacierInsightsTab(
-                                                activeHabits = liveHabits,
-                                                allLogs = liveLogs,
-                                                onOpenHabitDetail = onOpenHabitDetail,
-                                                onOpenExecutionScore = onOpenExecutionScore
-                                            )
+                                    GlacierTab.INSIGHTS -> GlacierInsightsTab(
+                                        activeHabits = activeHabits,
+                                        allLogs = allLogs,
+                                        onOpenHabitDetail = onOpenHabitDetail,
+                                        onOpenExecutionScore = onOpenExecutionScore
+                                    )
 
-                                            GlacierTab.CALENDAR -> GlacierCalendarTab(
-                                                activeHabits = liveHabits,
-                                                allLogs = liveLogs,
-                                                onToggleHabit = onToggleHabitOnDate,
-                                                onOpenNumericLog = onOpenNumericLog,
-                                                onOpenHabitDetail = onOpenHabitDetail
-                                            )
+                                    GlacierTab.CALENDAR -> GlacierCalendarTab(
+                                        activeHabits = activeHabits,
+                                        allLogs = allLogs,
+                                        onToggleHabit = onToggleHabitOnDate,
+                                        onOpenNumericLog = onOpenNumericLog,
+                                        onOpenHabitDetail = onOpenHabitDetail
+                                    )
 
-                                            GlacierTab.MORE -> GlacierMoreTab(
-                                                settings = liveSettings,
-                                                activeHabits = liveHabits,
-                                                onSaveHabit = onSaveHabit,
-                                                onUpdateSettings = onUpdateSettings,
-                                                onOpenGoals = onOpenGoals,
-                                                onOpenFocus = onOpenFocus,
-                                                onOpenRoutines = onOpenRoutines,
-                                                onOpenJournal = onOpenJournal,
-                                                onOpenDailyDebrief = onOpenDailyDebrief,
-                                                onOpenWeeklyReview = onOpenWeeklyReview,
-                                                onOpenTrackers = onOpenTrackers,
-                                                onOpenExecutionScore = onOpenExecutionScore,
-                                                onOpenTemplates = onOpenTemplates,
-                                                onOpenNotifications = onOpenNotifications,
-                                                onOpenAppearanceStudio = onOpenAppearanceStudio,
-                                                onOpenFontStudio = onOpenFontStudio,
-                                                onOpenPrivacySecurity = onOpenPrivacySecurity,
-                                                onOpenBackup = onOpenBackup,
-                                                onOpenSettings = onOpenSettings
-                                            )
-                                        }
-                                    }
+                                    GlacierTab.MORE -> GlacierMoreTab(
+                                        settings = settings,
+                                        activeHabits = activeHabits,
+                                        onSaveHabit = onSaveHabit,
+                                        onUpdateSettings = onUpdateSettings,
+                                        onOpenGoals = onOpenGoals,
+                                        onOpenFocus = onOpenFocus,
+                                        onOpenRoutines = onOpenRoutines,
+                                        onOpenJournal = onOpenJournal,
+                                        onOpenDailyDebrief = onOpenDailyDebrief,
+                                        onOpenWeeklyReview = onOpenWeeklyReview,
+                                        onOpenTrackers = onOpenTrackers,
+                                        onOpenExecutionScore = onOpenExecutionScore,
+                                        onOpenTemplates = onOpenTemplates,
+                                        onOpenNotifications = onOpenNotifications,
+                                        onOpenAppearanceStudio = onOpenAppearanceStudio,
+                                        onOpenFontStudio = onOpenFontStudio,
+                                        onOpenPrivacySecurity = onOpenPrivacySecurity,
+                                        onOpenBackup = onOpenBackup,
+                                        onOpenSettings = onOpenSettings
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-
-            backdropSource.addView(contentComposeView)
-            rootFrame.addView(backdropSource)
-
-            val liquidGlass = LiquidGlassView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    navBarH,
-                    Gravity.BOTTOM
-                )
-            }
-
-            val navComposeView = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setPadding(0, 0, 0, navBarBottomInsetPx)
-                ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    val livePalette = paletteState.value
-                    val liveTab = currentTabState.value
-                    CompositionLocalProvider(LocalGlacierColors provides livePalette) {
-                        GlacierBottomNavBar(
-                            currentTab = liveTab,
-                            onSelectTab = { currentTab = it },
-                            useExternalGlassSurface = true
-                        )
-                    }
-                }
-            }
-            liquidGlass.addView(navComposeView)
-            rootFrame.addView(liquidGlass)
-
-            liquidGlass.attachGlass(
-                source = backdropSource,
-                isDarkTheme = paletteState.value.isDark,
-                cornerRadiusDp = 0f,
-                blurDp = 24f
-            )
-
-            val fabCompose = ComposeView(ctx).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.END
-                ).apply {
-                    rightMargin = fabMarginEndPx
-                    bottomMargin = fabMarginBottomPx
-                }
-                ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-                setParentCompositionContext(parentComposition)
-                setContent {
-                    val livePalette = paletteState.value
-                    CompositionLocalProvider(LocalGlacierColors provides livePalette) {
-                        GlacierFloatingAddButton(
-                            onClick = {
-                                editingHabitId = null
-                                showCreateHabit = true
-                            }
-                        )
-                    }
-                }
-            }
-            rootFrame.addView(fabCompose)
-
-            viewRefs.backdropSource = backdropSource
-            viewRefs.liquidGlass = liquidGlass
-            viewRefs.fabCompose = fabCompose
-            viewRefs.lastIsDark = palette.isDark
-            viewRefs.lastShowBottomNav = showBottomNav
-            viewRefs.lastBottomInsetPx = navBarBottomInsetPx
-            rootFrame
-        },
-        update = { rootFrame ->
-            val bs = viewRefs.backdropSource ?: return@AndroidView
-            val lg = viewRefs.liquidGlass ?: return@AndroidView
-            val fab = viewRefs.fabCompose ?: return@AndroidView
-            if (viewRefs.lastIsDark != palette.isDark) {
-                viewRefs.lastIsDark = palette.isDark
-                lg.attachGlass(
-                    source = bs,
-                    isDarkTheme = palette.isDark,
-                    cornerRadiusDp = 0f,
-                    blurDp = 24f
-                )
-            }
-            if (viewRefs.lastBottomInsetPx != navBarBottomInsetPx) {
-                viewRefs.lastBottomInsetPx = navBarBottomInsetPx
-                val viewDensity = rootFrame.resources.displayMetrics.density
-                val navBarH = (64f * viewDensity).roundToInt() + navBarBottomInsetPx
-                (lg.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                    lp.height = navBarH
-                    lg.layoutParams = lp
-                }
-                (lg.getChildAt(0) as? ComposeView)?.setPadding(0, 0, 0, navBarBottomInsetPx)
-                (fab.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                    lp.bottomMargin = navBarH + (14f * viewDensity).roundToInt()
-                    fab.layoutParams = lp
-                }
-            }
-            if (viewRefs.lastShowBottomNav != showBottomNav) {
-                viewRefs.lastShowBottomNav = showBottomNav
-                val vis = if (showBottomNav) View.VISIBLE else View.GONE
-                lg.visibility = vis
-                fab.visibility = vis
-            }
-            viewRefs.backdropSource?.invalidate()
         }
-    )
+    }
 }
 
 @Composable
@@ -1615,7 +1458,7 @@ private fun GlacierMoreTab(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(
-                            imageVector = if (settings.glacierDarkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+                            imageVector = if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
                             contentDescription = null,
                             tint = palette.blue
                         )
@@ -1625,8 +1468,8 @@ private fun GlacierMoreTab(
                         }
                     }
                     Switch(
-                        checked = settings.glacierDarkMode,
-                        onCheckedChange = { dark -> onUpdateSettings { it.copy(glacierDarkMode = dark) } },
+                        checked = palette.isDark,
+                        onCheckedChange = { dark -> onUpdateSettings { it.withUnifiedDarkMode(dark) } },
                         colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.blue)
                     )
                 }

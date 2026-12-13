@@ -13,10 +13,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +96,7 @@ import com.evorez.executing.data.db.ReviewRecordEntity
 import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
@@ -129,7 +132,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Suppress("UNUSED_PARAMETER")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     settings: AppSettings,
@@ -155,7 +158,8 @@ fun HomeScreen(
     onOpenGoals: () -> Unit,
     onOpenSettings: () -> Unit,
     onLogMood: (Int) -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenAppearanceStudio: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -306,24 +310,34 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IconButton(
-                    onClick = {
-                        haptics.segmentSwitch()
-                        onUpdateSettings {
-                            it.copy(
-                                baseAppearance = if (colors.isDark) BaseAppearance.WHITE else BaseAppearance.AMOLED
-                            )
-                        }
-                    },
+                Box(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
                         .background(colors.surfaceElevated)
                         .border(ExecutingBorders.hairline, colors.borderSubtle, CircleShape)
+                        .combinedClickable(
+                            onClick = {
+                                haptics.segmentSwitch()
+                                onUpdateSettings { it.withUnifiedDarkMode(!colors.isDark) }
+                            },
+                            onLongClick = {
+                                haptics.segmentSwitch()
+                                onOpenAppearanceStudio()
+                            }
+                        )
+                        .semantics {
+                            contentDescription = if (colors.isDark) {
+                                "Switch to Light mode. Long press to open Appearance Studio"
+                            } else {
+                                "Switch to Dark mode. Long press to open Appearance Studio"
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (colors.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = if (colors.isDark) "Switch to Light mode" else "Switch to Dark mode",
+                        contentDescription = null,
                         tint = if (colors.isDark) flameAmber else colors.accent,
                         modifier = Modifier.size(18.dp)
                     )

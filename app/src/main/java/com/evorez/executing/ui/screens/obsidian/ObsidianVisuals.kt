@@ -2,9 +2,15 @@ package com.evorez.executing.ui.screens.obsidian
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -179,8 +185,10 @@ fun ObsidianBackdropCanvas(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalObsidianColors.current
+    val resolved = ExecutingTheme.resolved
     Canvas(modifier = modifier.fillMaxSize()) {
         drawRect(color = palette.canvasBg)
+        if (resolved.liteMode || !resolved.illustrationsEnabled) return@Canvas
 
         val glowColor = when (backdropStyle) {
             "DEEP_BLUE" -> Color(0xFF2563EB)
@@ -345,12 +353,14 @@ fun ObsidianMountainHeroArt(
 fun ObsidianTopBrandBar(
     isDark: Boolean,
     onToggleTheme: () -> Unit,
+    onLongPressThemeToggle: () -> Unit = {},
     onOpenNotifications: () -> Unit,
     onQuickAdd: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalObsidianColors.current
+    val haptics = LocalExecutingHaptics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -412,8 +422,12 @@ fun ObsidianTopBrandBar(
         ) {
             ObsidianCircleIconButton(
                 icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                contentDescription = "Toggle Dark or Light Mode",
-                onClick = onToggleTheme
+                contentDescription = "Toggle Dark or Light Mode. Long press to open Appearance Studio",
+                onClick = onToggleTheme,
+                onLongClick = {
+                    haptics.segmentSwitch()
+                    onLongPressThemeToggle()
+                }
             )
             ObsidianCircleIconButton(
                 icon = Icons.Outlined.Notifications,
@@ -439,27 +453,37 @@ fun ObsidianTopBrandBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ObsidianCircleIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     tint: Color? = null,
     size: Dp = 34.dp
 ) {
     val palette = LocalObsidianColors.current
+    val resolved = ExecutingTheme.resolved
     Box(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(palette.cardSoft.copy(alpha = 0.86f))
+            .background(if (resolved.liteMode) palette.cardSoft.copy(alpha = 1f) else palette.cardSoft.copy(alpha = 0.86f))
             .border(1.dp, palette.cardBorder, CircleShape)
-            .clickable(onClick = onClick),
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            )
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = null,
             tint = tint ?: palette.inkPrimary,
             modifier = Modifier.size(size * 0.52f)
         )
@@ -475,18 +499,46 @@ fun ObsidianGlassCard(
     content: @Composable () -> Unit
 ) {
     val palette = LocalObsidianColors.current
+    val resolved = ExecutingTheme.resolved
+    val themeColors = ExecutingTheme.colors
     val shape = RoundedCornerShape(cornerRadius)
+    val cardColor = when {
+        resolved.liteMode -> palette.cardBg.copy(alpha = 1f)
+        resolved.glassEnabled -> palette.cardBg.copy(
+            alpha = (0.80f + 0.20f * (1f - resolved.effectiveTransparency)).coerceIn(0.68f, 0.96f)
+        )
+        else -> palette.cardBg.copy(alpha = 1f)
+    }
+    val borderStroke = when {
+        resolved.liteMode || !resolved.glassEnabled -> BorderStroke(
+            width = if (highlighted) 1.4.dp else 1.dp,
+            color = if (highlighted) palette.accent else palette.cardBorder
+        )
+        highlighted -> BorderStroke(
+            width = 1.4.dp,
+            brush = Brush.verticalGradient(
+                listOf(palette.accentBright.copy(alpha = 0.85f), palette.accent.copy(alpha = 0.40f))
+            )
+        )
+        else -> BorderStroke(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(
+                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.22f else 0.70f),
+                    palette.cardBorder
+                )
+            )
+        )
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
-        color = palette.cardBg,
-        border = BorderStroke(
-            width = if (highlighted) 1.4.dp else 1.dp,
-            color = if (highlighted) palette.accent else palette.cardBorder
-        )
+        color = cardColor,
+        shadowElevation = if (resolved.shadowsEnabled && !palette.isDark) 2.dp else 0.dp,
+        border = borderStroke
     ) {
         content()
     }
@@ -571,7 +623,9 @@ fun ObsidianProgressRing(
 fun ObsidianBottomNavBar(
     selectedTab: ObsidianTab,
     onSelectTab: (ObsidianTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hostedInExternalPill: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalObsidianColors.current
     val tabs = ObsidianTab.entries
@@ -601,14 +655,16 @@ fun ObsidianBottomNavBar(
         lensBorderBrush = SolidColor(palette.accent.copy(alpha = 0.35f)),
         activeContentColor = palette.accentBright,
         inactiveContentColor = palette.inkMuted,
-        containerCornerRadius = 24.dp,
-        lensCornerRadius = 18.dp,
-        horizontalMargin = 14.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
         verticalMargin = 10.dp,
-        navHeight = 60.dp,
+        navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 14.dp else 6.dp,
         iconSize = 20.dp,
         labelFontSize = 10.sp,
+        hostedInExternalPill = hostedInExternalPill,
+        onInteractionChanged = onInteractionChanged,
         modifier = modifier
     )
 }

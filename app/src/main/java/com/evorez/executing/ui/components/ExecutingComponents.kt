@@ -297,6 +297,7 @@ fun ExecutingCard(
 ) {
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
+    val resolved = ExecutingTheme.resolved
     val density = settings.cardDensity
     val isModernPack = settings.appEdition == AppEdition.HALO ||
         settings.appEdition == AppEdition.NOVA ||
@@ -305,24 +306,38 @@ fun ExecutingCard(
     val pad = customPadding ?: PaddingValues(defaultPad)
     val shape = RoundedCornerShape(if (isModernPack) 20.dp else ExecutingRadii.md)
 
-    val containerColor = when {
+    val rawContainerColor = when {
         elevated -> colors.surfaceElevated
         recessed -> colors.surfaceRecessed
         else -> colors.surface
     }
-    val borderBrush = if (accentBorder) {
-        Brush.verticalGradient(
+    val containerColor = if (resolved.liteMode) {
+        rawContainerColor.copy(alpha = 1f)
+    } else if (resolved.glassEnabled) {
+        val alphaBoost = (0.76f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.68f, 1f)
+        rawContainerColor.copy(alpha = (rawContainerColor.alpha * alphaBoost).coerceIn(0.62f, 1f))
+    } else {
+        rawContainerColor.copy(alpha = 1f)
+    }
+    val borderBrush = when {
+        resolved.liteMode -> Brush.verticalGradient(
+            listOf(
+                if (accentBorder) colors.accentBorder else colors.border,
+                if (accentBorder) colors.accentBorder else colors.border
+            )
+        )
+        accentBorder -> Brush.verticalGradient(
             listOf(colors.accentBorder, colors.accentBorder.copy(alpha = 0.45f))
         )
-    } else if (elevated) {
-        Brush.verticalGradient(
+        resolved.glassEnabled -> Brush.verticalGradient(
             listOf(
-                colors.glassHighlight.copy(alpha = if (colors.isDark) 0.22f else 0.7f),
+                colors.glassHighlight.copy(
+                    alpha = (if (colors.isDark) 0.24f else 0.72f) * resolved.effectiveGlassIntensity
+                ),
                 colors.borderSubtle
             )
         )
-    } else {
-        Brush.verticalGradient(
+        else -> Brush.verticalGradient(
             listOf(colors.borderSubtle, colors.borderSubtle)
         )
     }
@@ -346,7 +361,7 @@ fun ExecutingCard(
             ),
         shape = shape,
         color = containerColor,
-        shadowElevation = if ((elevated || isModernPack) && !colors.isAmoled) 6.dp else 0.dp,
+        shadowElevation = if (resolved.shadowsEnabled && (elevated || isModernPack) && !colors.isAmoled) 6.dp else 0.dp,
         border = BorderStroke(
             width = if (accentBorder) ExecutingBorders.standard else ExecutingBorders.hairline,
             brush = borderBrush

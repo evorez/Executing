@@ -88,6 +88,7 @@ import androidx.navigation.navArgument
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.TaskEntity
+import com.evorez.executing.data.preferences.withResetAppearance
 import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
@@ -228,6 +229,7 @@ fun ExecutingAppShell(
     val undoState by viewModel.undoState.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
+    val resolved = ExecutingTheme.resolved
     val reduceMotion = ExecutingTheme.reduceMotion
     val composeDensity = LocalDensity.current
     val layoutDir = LocalLayoutDirection.current
@@ -340,6 +342,7 @@ fun ExecutingAppShell(
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
     val selectedTabState = rememberUpdatedState(selectedTab)
     val colorsState = rememberUpdatedState(colors)
+    val resolvedState = rememberUpdatedState(resolved)
 
     val viewRefs = remember {
         object {
@@ -349,6 +352,11 @@ fun ExecutingAppShell(
             var navBarBottomInsetPx: Int = 0
             var lastIsDark: Boolean? = null
             var lastAccentArgb: Int? = null
+            var lastUseGlass: Boolean? = null
+            var lastBlurDp: Float? = null
+            var lastGlassIntensity: Float? = null
+            var lastLiteBgArgb: Int? = null
+            var lastLiteBorderArgb: Int? = null
             var lastNavVisible: Boolean? = null
             var lastShowLabels: Boolean? = null
         }
@@ -631,7 +639,8 @@ fun ExecutingAppShell(
                                                 onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenLicenses = { navController.navigate(Routes.LICENSES) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) }
                                             )
 
                                             AppEdition.OBSIDIAN -> ObsidianEditionRoot(
@@ -648,6 +657,7 @@ fun ExecutingAppShell(
                                                 onOpenJournal = { navController.navigate(Routes.JOURNAL) },
                                                 onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
                                                 onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) }
                                             )
@@ -824,7 +834,8 @@ fun ExecutingAppShell(
                                                         viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
                                                     }
                                                 },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) }
                                             )
                                         }
                                     }
@@ -1127,18 +1138,10 @@ fun ExecutingAppShell(
                                         AppearanceStudioScreen(
                                             settings = liveSettings,
                                             onBack = { navController.popBackStack() },
+                                            onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
                                             onUpdateSettings = { viewModel.updateSettings(it) },
                                             onResetAppearance = {
-                                                viewModel.updateSettings {
-                                                    it.copy(
-                                                        baseAppearance = BaseAppearance.AMOLED,
-                                                        accentPalette = AccentPalette.CRIMSON,
-                                                        cardDensity = CardDensity.COMPACT,
-                                                        glassEffectsEnabled = true,
-                                                        backgroundIllustrationEnabled = true,
-                                                        accentIntensity = 1.0f
-                                                    )
-                                                }
+                                                viewModel.updateSettings { it.withResetAppearance() }
                                             }
                                         )
                                     }
@@ -1295,6 +1298,11 @@ fun ExecutingAppShell(
             val initialHideOffsetPx = (112f * density) + navBarBottomInsetPx
             val startNavVisible = showBottomBarState.value
 
+            val initResolved = resolvedState.value
+            val useGlassInit = !initResolved.liteMode && initResolved.glassEnabled
+            val initLiteBg = colorsState.value.surfaceElevated.copy(alpha = 1f).toArgb()
+            val initLiteBorder = colorsState.value.border.toArgb()
+
             val haloView = NavOuterHaloView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
                     initialW + haloPadPx * 2,
@@ -1305,7 +1313,7 @@ fun ExecutingAppShell(
                     bottomMargin = (navBarBottomInsetPx + vertMarginPx - haloPadPx).coerceAtLeast(0)
                 }
                 updateStyle(colorsState.value.isDark, colorsState.value.accent.toArgb())
-                visibility = if (startNavVisible) View.VISIBLE else View.GONE
+                visibility = if (startNavVisible && useGlassInit) View.VISIBLE else View.GONE
                 alpha = if (startNavVisible) 1f else 0f
                 translationY = if (startNavVisible) 0f else initialHideOffsetPx
             }
@@ -1345,13 +1353,23 @@ fun ExecutingAppShell(
             liquidGlass.addView(navComposeView)
             rootFrame.addView(liquidGlass)
 
-            liquidGlass.attachGlass(
-                source = backdropSource,
-                isDarkTheme = colorsState.value.isDark,
-                cornerRadiusDp = 999f,
-                blurDp = 22f
-            )
-            liquidGlass.elevation = (if (colorsState.value.isDark) 16f else 12f) * density
+            if (useGlassInit) {
+                liquidGlass.attachGlass(
+                    source = backdropSource,
+                    isDarkTheme = colorsState.value.isDark,
+                    cornerRadiusDp = 999f,
+                    blurDp = initResolved.effectiveBlurDp.coerceAtLeast(1f),
+                    glassIntensity = initResolved.effectiveGlassIntensity
+                )
+                liquidGlass.elevation = (if (colorsState.value.isDark) 16f else 12f) * density
+            } else {
+                liquidGlass.attachOpaquePill(
+                    fillColor = initLiteBg,
+                    borderColor = initLiteBorder,
+                    cornerRadiusDp = 999f
+                )
+                liquidGlass.elevation = 0f
+            }
 
             fun syncGlassBounds() {
                 val availableW = (rootFrame.width - horizMarginPx * 2)
@@ -1395,6 +1413,11 @@ fun ExecutingAppShell(
             viewRefs.navBarBottomInsetPx = navBarBottomInsetPx
             viewRefs.lastIsDark = colorsState.value.isDark
             viewRefs.lastAccentArgb = colorsState.value.accent.toArgb()
+            viewRefs.lastUseGlass = useGlassInit
+            viewRefs.lastBlurDp = initResolved.effectiveBlurDp
+            viewRefs.lastGlassIntensity = initResolved.effectiveGlassIntensity
+            viewRefs.lastLiteBgArgb = initLiteBg
+            viewRefs.lastLiteBorderArgb = initLiteBorder
             viewRefs.lastNavVisible = startNavVisible
             viewRefs.lastShowLabels = settingsState.value.showNavLabels
 
@@ -1410,18 +1433,47 @@ fun ExecutingAppShell(
             val vertMarginPx = (10f * viewDensity).roundToInt()
             val haloPadPx = (12f * viewDensity).roundToInt()
             val accentArgb = colors.accent.toArgb()
+            val useGlass = !resolved.liteMode && resolved.glassEnabled
+            val liteBgArgb = colors.surfaceElevated.copy(alpha = 1f).toArgb()
+            val liteBorderArgb = colors.border.toArgb()
+            val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll)
 
-            if (viewRefs.lastIsDark != colors.isDark || viewRefs.lastAccentArgb != accentArgb) {
+            if (viewRefs.lastIsDark != colors.isDark ||
+                viewRefs.lastAccentArgb != accentArgb ||
+                viewRefs.lastUseGlass != useGlass ||
+                viewRefs.lastBlurDp != resolved.effectiveBlurDp ||
+                viewRefs.lastGlassIntensity != resolved.effectiveGlassIntensity ||
+                viewRefs.lastLiteBgArgb != liteBgArgb ||
+                viewRefs.lastLiteBorderArgb != liteBorderArgb
+            ) {
                 viewRefs.lastIsDark = colors.isDark
                 viewRefs.lastAccentArgb = accentArgb
-                liquidGlass.attachGlass(
-                    source = backdropSource,
-                    isDarkTheme = colors.isDark,
-                    cornerRadiusDp = 999f,
-                    blurDp = 22f
-                )
-                liquidGlass.elevation = (if (colors.isDark) 16f else 12f) * viewDensity
-                haloView.updateStyle(colors.isDark, accentArgb)
+                viewRefs.lastUseGlass = useGlass
+                viewRefs.lastBlurDp = resolved.effectiveBlurDp
+                viewRefs.lastGlassIntensity = resolved.effectiveGlassIntensity
+                viewRefs.lastLiteBgArgb = liteBgArgb
+                viewRefs.lastLiteBorderArgb = liteBorderArgb
+
+                if (useGlass) {
+                    liquidGlass.attachGlass(
+                        source = backdropSource,
+                        isDarkTheme = colors.isDark,
+                        cornerRadiusDp = 999f,
+                        blurDp = resolved.effectiveBlurDp.coerceAtLeast(1f),
+                        glassIntensity = resolved.effectiveGlassIntensity
+                    )
+                    liquidGlass.elevation = (if (colors.isDark) 16f else 12f) * viewDensity
+                    haloView.updateStyle(colors.isDark, accentArgb)
+                    haloView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
+                } else {
+                    liquidGlass.attachOpaquePill(
+                        fillColor = liteBgArgb,
+                        borderColor = liteBorderArgb,
+                        cornerRadiusDp = 999f
+                    )
+                    liquidGlass.elevation = 0f
+                    haloView.visibility = View.GONE
+                }
             }
 
             if (viewRefs.lastShowLabels != settings.showNavLabels || viewRefs.navBarBottomInsetPx != navBarBottomInsetPx) {
@@ -1448,7 +1500,6 @@ fun ExecutingAppShell(
                 haloView.layoutParams = hLp
             }
 
-            val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll)
             if (viewRefs.lastNavVisible != effectiveVisible) {
                 viewRefs.lastNavVisible = effectiveVisible
                 val hideOffsetPx = (112f * viewDensity) + navBarBottomInsetPx
@@ -1464,10 +1515,9 @@ fun ExecutingAppShell(
                     liquidGlass.alpha = targetAlpha
                     haloView.translationY = targetTranslation
                     haloView.alpha = targetAlpha
-                    val vis = if (effectiveVisible) View.VISIBLE else View.GONE
-                    liquidGlass.visibility = vis
-                    haloView.visibility = vis
-                    if (effectiveVisible) {
+                    liquidGlass.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
+                    haloView.visibility = if (effectiveVisible && useGlass) View.VISIBLE else View.GONE
+                    if (effectiveVisible && useGlass) {
                         backdropSource.invalidate()
                         haloView.invalidate()
                         liquidGlass.invalidate()
@@ -1478,13 +1528,15 @@ fun ExecutingAppShell(
                         liquidGlass.alpha = 0f
                         liquidGlass.visibility = View.VISIBLE
                     }
-                    if (haloView.visibility != View.VISIBLE) {
+                    if (useGlass && haloView.visibility != View.VISIBLE) {
                         haloView.translationY = hideOffsetPx
                         haloView.alpha = 0f
                         haloView.visibility = View.VISIBLE
                     }
-                    backdropSource.invalidate()
-                    haloView.invalidate()
+                    if (useGlass) {
+                        backdropSource.invalidate()
+                        haloView.invalidate()
+                    }
                     liquidGlass.invalidate()
 
                     liquidGlass.animate()
@@ -1494,13 +1546,15 @@ fun ExecutingAppShell(
                         .setInterpolator(navMotionInterpolator)
                         .withEndAction(null)
                         .start()
-                    haloView.animate()
-                        .translationY(0f)
-                        .alpha(1f)
-                        .setDuration(duration)
-                        .setInterpolator(navMotionInterpolator)
-                        .withEndAction(null)
-                        .start()
+                    if (useGlass) {
+                        haloView.animate()
+                            .translationY(0f)
+                            .alpha(1f)
+                            .setDuration(duration)
+                            .setInterpolator(navMotionInterpolator)
+                            .withEndAction(null)
+                            .start()
+                    }
                 } else {
                     if (liquidGlass.visibility == View.VISIBLE) {
                         liquidGlass.animate()
@@ -1515,7 +1569,7 @@ fun ExecutingAppShell(
                             }
                             .start()
                     }
-                    if (haloView.visibility == View.VISIBLE) {
+                    if (useGlass && haloView.visibility == View.VISIBLE) {
                         haloView.animate()
                             .translationY(hideOffsetPx)
                             .alpha(0f)
@@ -1527,6 +1581,8 @@ fun ExecutingAppShell(
                                 }
                             }
                             .start()
+                    } else {
+                        haloView.visibility = View.GONE
                     }
                 }
             }

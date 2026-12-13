@@ -102,11 +102,15 @@ fun EditionSlidingNavBar(
     shadowElevation: Dp = 10.dp,
     iconSize: Dp = 20.dp,
     labelFontSize: TextUnit = 10.5.sp,
-    dockedFullWidth: Boolean = false
+    dockedFullWidth: Boolean = false,
+    hostedInExternalPill: Boolean = false,
+    showLabels: Boolean = ExecutingTheme.settings.showNavLabels,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     if (items.isEmpty()) return
 
     val settings = ExecutingTheme.settings
+    val resolved = ExecutingTheme.resolved
     val reduceMotion = ExecutingTheme.reduceMotion
     val haptics = LocalExecutingHaptics.current
     val scope = rememberCoroutineScope()
@@ -123,6 +127,7 @@ fun EditionSlidingNavBar(
     val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
     val currentReducedMotion by rememberUpdatedState(reduceMotion)
     val currentItemCount by rememberUpdatedState(items.size)
+    val currentOnInteractionChanged by rememberUpdatedState(onInteractionChanged)
 
     val springStiffness = when {
         reduceMotion -> Spring.StiffnessHigh
@@ -161,12 +166,16 @@ fun EditionSlidingNavBar(
         Stroke(width = with(density) { lensBorderWidth.toPx() })
     }
 
-    val barShape = if (dockedFullWidth) RoundedCornerShape(0.dp) else RoundedCornerShape(containerCornerRadius)
+    val barShape = when {
+        hostedInExternalPill -> RoundedCornerShape(999.dp)
+        dockedFullWidth -> RoundedCornerShape(0.dp)
+        else -> RoundedCornerShape(containerCornerRadius)
+    }
 
-    val outerModifier = if (dockedFullWidth) {
-        modifier.fillMaxWidth()
-    } else {
-        modifier
+    val outerModifier = when {
+        hostedInExternalPill -> modifier.fillMaxSize()
+        dockedFullWidth -> modifier.fillMaxWidth()
+        else -> modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = horizontalMargin, vertical = verticalMargin)
@@ -174,11 +183,11 @@ fun EditionSlidingNavBar(
 
     Box(modifier = outerModifier) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = if (hostedInExternalPill) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
             shape = barShape,
-            color = containerColor,
-            shadowElevation = shadowElevation,
-            border = if (containerBorderColor == Color.Transparent) {
+            color = if (hostedInExternalPill) Color.Transparent else containerColor,
+            shadowElevation = if (hostedInExternalPill || resolved.liteMode) 0.dp else shadowElevation,
+            border = if (hostedInExternalPill || containerBorderColor == Color.Transparent) {
                 null
             } else {
                 BorderStroke(1.dp, containerBorderColor)
@@ -186,14 +195,15 @@ fun EditionSlidingNavBar(
         ) {
             val contentAreaModifier = Modifier
                 .fillMaxWidth()
-                .let { m -> if (dockedFullWidth) m.windowInsetsPadding(WindowInsets.navigationBars) else m }
-                .height(navHeight)
+                .let { m -> if (hostedInExternalPill) m.fillMaxHeight() else m.height(navHeight) }
+                .let { m -> if (!hostedInExternalPill && dockedFullWidth) m.windowInsetsPadding(WindowInsets.navigationBars) else m }
                 .pointerInput(items.size) {
                     val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)
                     val tabWidthPx = usableW / currentItemCount
 
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        currentOnInteractionChanged(true)
                         val velocityTracker = VelocityTracker()
                         velocityTracker.addPosition(down.uptimeMillis, down.position)
 
@@ -271,6 +281,7 @@ fun EditionSlidingNavBar(
                                 settledPosition.snapTo(localPos)
                                 releaseStretch.snapTo(releaseStretchStart)
                                 gestureState.isDragging = false
+                                currentOnInteractionChanged(false)
                                 launch { lensExpansion.animateTo(0f, tween(150)) }
                                 launch {
                                     releaseStretch.animateTo(
@@ -298,6 +309,7 @@ fun EditionSlidingNavBar(
                                 settledPosition.snapTo(localPos)
                                 releaseStretch.snapTo(releaseStretchStart)
                                 gestureState.isDragging = false
+                                currentOnInteractionChanged(false)
                                 launch { lensExpansion.animateTo(0f, tween(170)) }
                                 launch {
                                     if (currentReducedMotion) {
@@ -324,6 +336,7 @@ fun EditionSlidingNavBar(
                             }
                         } else {
                             gestureState.isDragging = false
+                            currentOnInteractionChanged(false)
                             val tappedIdx = (((down.position.x - innerPadPx) / tabWidthPx).toInt())
                                 .coerceIn(0, currentItemCount - 1)
                             scope.launch {
@@ -358,10 +371,8 @@ fun EditionSlidingNavBar(
                         size.width - innerPadPx - lensWidthPx
                     )
                     val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(4f)
-                    val cr = CornerRadius(
-                        minOf(lensRadiusPx, lensHeightPx / 2f),
-                        minOf(lensRadiusPx, lensHeightPx / 2f)
-                    )
+                    val effectiveLensRadiusPx = if (hostedInExternalPill) lensHeightPx / 2f else minOf(lensRadiusPx, lensHeightPx / 2f)
+                    val cr = CornerRadius(effectiveLensRadiusPx, effectiveLensRadiusPx)
                     val topLeft = Offset(left, top)
                     val rectSize = Size(lensWidthPx, lensHeightPx)
 
@@ -371,7 +382,7 @@ fun EditionSlidingNavBar(
                         size = rectSize,
                         cornerRadius = cr
                     )
-                    if (lensBorderBrush != null) {
+                    if (lensBorderBrush != null && !resolved.liteMode) {
                         drawRoundRect(
                             brush = lensBorderBrush,
                             topLeft = topLeft,
@@ -420,17 +431,19 @@ fun EditionSlidingNavBar(
                                     tint = inactiveContentColor,
                                     modifier = Modifier.size(iconSize)
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = labelFontSize,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    color = inactiveContentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                if (showLabels) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = item.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = labelFontSize,
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        color = inactiveContentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
 
                             // Active layer (morphs in smoothly as lens passes over)
@@ -452,17 +465,19 @@ fun EditionSlidingNavBar(
                                     tint = activeContentColor,
                                     modifier = Modifier.size(iconSize)
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = labelFontSize,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = activeContentColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                if (showLabels) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = item.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = labelFontSize,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = activeContentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }

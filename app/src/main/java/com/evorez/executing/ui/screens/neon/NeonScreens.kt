@@ -86,12 +86,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
@@ -102,6 +104,8 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -142,35 +146,43 @@ fun NeonEditionRoot(
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
-    val palette = remember(settings.neonDarkMode) { neonColorsFor(isDark = settings.neonDarkMode) }
+    val resolved = ExecutingTheme.resolved
+    val palette = remember(resolved.isDark) { neonColorsFor(isDark = resolved.isDark) }
     var selectedTab by rememberSaveable { mutableStateOf(NeonTab.HOME) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
     CompositionLocalProvider(LocalNeonColors provides palette) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            NeonBackdropCanvas()
+        EditionFloatingPillShell(
+            showNavBar = true,
+            litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
+            litePillBorderColor = palette.cardBorder,
+            glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.44f else 0.52f),
+            resetKey = selectedTab,
+            navBarContent = { onInteractionChanged ->
+                NeonBottomNavBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = { tab ->
+                        selectedTab = tab
+                        if (tab != NeonTab.ADD) editingHabit = null
+                    },
+                    hostedInExternalPill = true,
+                    onInteractionChanged = onInteractionChanged
+                )
+            }
+        ) { bottomClearance ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.canvasBg)
+            ) {
+                NeonBackdropCanvas()
 
-            Scaffold(
-                containerColor = Color.Transparent,
-                bottomBar = {
-                    NeonBottomNavBar(
-                        selectedTab = selectedTab,
-                        onSelectTab = { tab ->
-                            selectedTab = tab
-                            if (tab != NeonTab.ADD) editingHabit = null
-                        }
-                    )
-                }
-            ) { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = innerPadding.calculateBottomPadding())
-                ) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     NeonTopBrandBar(
                         isDark = palette.isDark,
-                        onToggleTheme = { onUpdateSettings { it.copy(neonDarkMode = !it.neonDarkMode) } },
+                        onToggleTheme = { onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) } },
+                        onLongPressThemeToggle = onOpenAppearanceStudio,
                         onOpenNotifications = onOpenNotifications,
                         onOpenSettings = onOpenSettings
                     )
@@ -182,6 +194,7 @@ fun NeonEditionRoot(
                                 activeHabits = activeHabits,
                                 allLogs = allLogs,
                                 selectedDateIso = selectedDateIso,
+                                bottomClearance = bottomClearance,
                                 onSelectDateIso = { selectedDateIso = it },
                                 onToggleHabitOnDate = onToggleHabitOnDate,
                                 onOpenNumericLog = onOpenNumericLog,
@@ -196,6 +209,7 @@ fun NeonEditionRoot(
                                 activeHabits = activeHabits,
                                 allLogs = allLogs,
                                 selectedDateIso = selectedDateIso,
+                                bottomClearance = bottomClearance,
                                 onSelectDateIso = { selectedDateIso = it },
                                 onToggleHabitOnDate = onToggleHabitOnDate,
                                 onOpenNumericLog = onOpenNumericLog,
@@ -209,6 +223,7 @@ fun NeonEditionRoot(
                             NeonTab.ADD -> NeonCreateHabitScreen(
                                 initial = editingHabit,
                                 defaultDateIso = selectedDateIso,
+                                bottomClearance = bottomClearance,
                                 onCancelEdit = if (editingHabit != null) {
                                     {
                                         editingHabit = null
@@ -225,6 +240,7 @@ fun NeonEditionRoot(
 
                             NeonTab.GOALS -> NeonGoalsTab(
                                 goals = goals,
+                                bottomClearance = bottomClearance,
                                 onOpenGoals = onOpenGoals,
                                 onOpenJournal = onOpenJournal,
                                 onOpenTemplates = onOpenTemplates
@@ -232,6 +248,7 @@ fun NeonEditionRoot(
 
                             NeonTab.PROFILE -> NeonProfileTab(
                                 settings = settings,
+                                bottomClearance = bottomClearance,
                                 onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                                 onOpenAppearanceStudio = onOpenAppearanceStudio,
                                 onOpenBackup = onOpenBackup,
@@ -256,6 +273,7 @@ private fun NeonHomeTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     selectedDateIso: String,
+    bottomClearance: Dp = 104.dp,
     onSelectDateIso: (String) -> Unit,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
@@ -305,7 +323,7 @@ private fun NeonHomeTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Greeting + Streak pill
@@ -615,6 +633,7 @@ private fun NeonProgressTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     selectedDateIso: String,
+    bottomClearance: Dp = 104.dp,
     onSelectDateIso: (String) -> Unit,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
@@ -665,6 +684,7 @@ private fun NeonProgressTab(
                 activeHabits = activeHabits,
                 allLogs = allLogs,
                 selectedDateIso = selectedDateIso,
+                bottomClearance = bottomClearance,
                 onSelectDateIso = onSelectDateIso,
                 onToggleHabitOnDate = onToggleHabitOnDate,
                 onOpenNumericLog = onOpenNumericLog,
@@ -673,7 +693,8 @@ private fun NeonProgressTab(
             )
             NeonProgressSubTab.INSIGHTS -> NeonStatsAndInsightsView(
                 activeHabits = activeHabits,
-                allLogs = allLogs
+                allLogs = allLogs,
+                bottomClearance = bottomClearance
             )
         }
     }
@@ -684,6 +705,7 @@ private fun NeonCalendarAndStreaksView(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     selectedDateIso: String,
+    bottomClearance: Dp = 104.dp,
     onSelectDateIso: (String) -> Unit,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
@@ -728,7 +750,7 @@ private fun NeonCalendarAndStreaksView(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1057,7 +1079,8 @@ private fun NeonBannerStat(
 @Composable
 private fun NeonStatsAndInsightsView(
     activeHabits: List<HabitEntity>,
-    allLogs: List<HabitLogEntity>
+    allLogs: List<HabitLogEntity>,
+    bottomClearance: Dp = 104.dp
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
@@ -1112,7 +1135,7 @@ private fun NeonStatsAndInsightsView(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1367,6 +1390,7 @@ private fun NeonInsightCard(
 @Composable
 private fun NeonGoalsTab(
     goals: List<GoalWithMilestones>,
+    bottomClearance: Dp = 104.dp,
     onOpenGoals: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenTemplates: () -> Unit
@@ -1376,7 +1400,7 @@ private fun NeonGoalsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1451,6 +1475,7 @@ private fun NeonGoalsTab(
 @Composable
 private fun NeonProfileTab(
     settings: AppSettings,
+    bottomClearance: Dp = 104.dp,
     onEnsureRemindersEnabled: () -> Unit,
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -1498,7 +1523,7 @@ private fun NeonProfileTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1552,10 +1577,10 @@ private fun NeonProfileTab(
                             }
                         }
                         Switch(
-                            checked = settings.neonDarkMode,
+                            checked = palette.isDark,
                             onCheckedChange = { v ->
                                 haptics.buttonPress()
-                                onUpdateSettings { it.copy(neonDarkMode = v) }
+                                onUpdateSettings { it.withUnifiedDarkMode(v) }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.cyan)
                         )

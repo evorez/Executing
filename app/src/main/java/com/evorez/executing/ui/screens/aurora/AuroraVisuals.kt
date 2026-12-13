@@ -2,9 +2,15 @@ package com.evorez.executing.ui.screens.aurora
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -166,12 +172,14 @@ enum class AuroraTab(
 @Composable
 fun AuroraSunriseBackdrop(modifier: Modifier = Modifier) {
     val palette = LocalAuroraColors.current
+    val resolved = ExecutingTheme.resolved
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val headerH = minOf(h, 250.dp.toPx())
 
         drawRect(color = palette.canvasBg)
+        if (resolved.liteMode || !resolved.illustrationsEnabled) return@Canvas
 
         // Pastel sunrise (Light) or deep twilight aurora (Dark)
         drawRect(
@@ -253,15 +261,19 @@ fun AuroraSunriseBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AuroraTopBrandBar(
     isDark: Boolean,
     hasNotificationAlert: Boolean,
     onToggleDarkMode: () -> Unit,
+    onLongPressThemeToggle: () -> Unit = {},
     onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
     val palette = LocalAuroraColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -328,16 +340,33 @@ fun AuroraTopBrandBar(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                    .then(
+                        if (resolved.shadowsEnabled) {
+                            Modifier.shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                        } else Modifier
+                    )
                     .clip(CircleShape)
-                    .background(palette.cardBg.copy(alpha = 0.94f))
+                    .background(if (resolved.liteMode) palette.cardBg else palette.cardBg.copy(alpha = 0.88f))
                     .border(1.dp, palette.cardBorder, CircleShape)
-                    .clickable(onClick = onToggleDarkMode),
+                    .combinedClickable(
+                        onClick = onToggleDarkMode,
+                        onLongClick = {
+                            haptics.segmentSwitch()
+                            onLongPressThemeToggle()
+                        }
+                    )
+                    .semantics {
+                        contentDescription = if (isDark) {
+                            "Switch to Light mode. Long press to open Appearance Studio"
+                        } else {
+                            "Switch to Dark mode. Long press to open Appearance Studio"
+                        }
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = if (isDark) "Switch to Light mode" else "Switch to Dark mode",
+                    contentDescription = null,
                     tint = if (isDark) palette.flameOrange else palette.purplePrimary,
                     modifier = Modifier.size(19.dp)
                 )
@@ -346,9 +375,13 @@ fun AuroraTopBrandBar(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                    .then(
+                        if (resolved.shadowsEnabled) {
+                            Modifier.shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                        } else Modifier
+                    )
                     .clip(CircleShape)
-                    .background(palette.cardBg.copy(alpha = 0.94f))
+                    .background(if (resolved.liteMode) palette.cardBg else palette.cardBg.copy(alpha = 0.88f))
                     .border(1.dp, palette.cardBorder, CircleShape)
                     .clickable(onClick = onNotificationsClick),
                 contentAlignment = Alignment.Center
@@ -374,9 +407,13 @@ fun AuroraTopBrandBar(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                    .then(
+                        if (resolved.shadowsEnabled) {
+                            Modifier.shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                        } else Modifier
+                    )
                     .clip(CircleShape)
-                    .background(palette.cardBg.copy(alpha = 0.94f))
+                    .background(if (resolved.liteMode) palette.cardBg else palette.cardBg.copy(alpha = 0.88f))
                     .border(1.dp, palette.cardBorder, CircleShape)
                     .clickable(onClick = onSettingsClick),
                 contentAlignment = Alignment.Center
@@ -399,14 +436,35 @@ fun AuroraCard(
     content: @Composable () -> Unit
 ) {
     val palette = LocalAuroraColors.current
+    val resolved = ExecutingTheme.resolved
+    val themeColors = ExecutingTheme.colors
+    val cardColor = when {
+        resolved.liteMode -> palette.cardBg.copy(alpha = 1f)
+        resolved.glassEnabled -> palette.cardBg.copy(
+            alpha = (0.80f + 0.20f * (1f - resolved.effectiveTransparency)).coerceIn(0.72f, 0.96f)
+        )
+        else -> palette.cardBg.copy(alpha = 1f)
+    }
+    val borderStroke = when {
+        resolved.liteMode || !resolved.glassEnabled -> BorderStroke(1.dp, palette.cardBorder)
+        else -> BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                listOf(
+                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.24f else 0.72f),
+                    palette.cardBorder
+                )
+            )
+        )
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(20.dp),
-        color = palette.cardBg,
-        shadowElevation = if (palette.isDark) 0.dp else 2.dp,
-        border = BorderStroke(1.dp, palette.cardBorder)
+        color = cardColor,
+        shadowElevation = if (resolved.shadowsEnabled && !palette.isDark) 2.dp else 0.dp,
+        border = borderStroke
     ) {
         content()
     }
@@ -618,7 +676,9 @@ fun AuroraLaurelCrestBadge(days: Int, modifier: Modifier = Modifier) {
 fun AuroraBottomNavBar(
     selectedTab: AuroraTab,
     onSelectTab: (AuroraTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hostedInExternalPill: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalAuroraColors.current
     val tabs = AuroraTab.entries
@@ -635,14 +695,16 @@ fun AuroraBottomNavBar(
         lensBorderBrush = SolidColor(palette.purplePrimary.copy(alpha = 0.28f)),
         activeContentColor = palette.purplePrimary,
         inactiveContentColor = palette.inkSecondary,
-        containerCornerRadius = 28.dp,
-        lensCornerRadius = 20.dp,
-        horizontalMargin = 14.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
         verticalMargin = 10.dp,
-        navHeight = 62.dp,
+        navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 6.dp else 10.dp,
-        iconSize = 21.dp,
-        labelFontSize = 11.sp,
+        iconSize = 20.dp,
+        labelFontSize = 10.5.sp,
+        hostedInExternalPill = hostedInExternalPill,
+        onInteractionChanged = onInteractionChanged,
         modifier = modifier
     )
 }

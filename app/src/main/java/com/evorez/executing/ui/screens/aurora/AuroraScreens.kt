@@ -91,12 +91,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
@@ -108,6 +110,8 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.notifications.NotificationChannels
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -140,8 +144,9 @@ fun AuroraEditionRoot(
 ) {
     val context = LocalContext.current
     val haptics = LocalExecutingHaptics.current
-    val palette = remember(settings.auroraDarkMode) {
-        auroraColorsFor(settings.auroraDarkMode)
+    val resolved = ExecutingTheme.resolved
+    val palette = remember(resolved.isDark) {
+        auroraColorsFor(resolved.isDark)
     }
 
     var selectedTab by rememberSaveable { mutableStateOf(AuroraTab.HOME) }
@@ -177,19 +182,14 @@ fun AuroraEditionRoot(
     }
 
     CompositionLocalProvider(LocalAuroraColors provides palette) {
-        Scaffold(
-            containerColor = palette.canvasBg,
-            bottomBar = {
-                AuroraBottomNavBar(
-                    selectedTab = selectedTab,
-                    onSelectTab = { tab ->
-                        haptics.tabSelect()
-                        selectedTab = tab
-                    }
-                )
-            },
-            floatingActionButton = {
-                if (selectedTab == AuroraTab.HOME || selectedTab == AuroraTab.CALENDAR) {
+        EditionFloatingPillShell(
+            showNavBar = true,
+            litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
+            litePillBorderColor = palette.cardBorder,
+            glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.42f else 0.50f),
+            resetKey = selectedTab,
+            floatingActionContent = if (selectedTab == AuroraTab.HOME || selectedTab == AuroraTab.CALENDAR) {
+                {
                     FloatingActionButton(
                         onClick = {
                             haptics.buttonPress()
@@ -201,7 +201,9 @@ fun AuroraEditionRoot(
                         shape = RoundedCornerShape(18.dp),
                         containerColor = palette.purplePrimary,
                         contentColor = Color.White,
-                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                        elevation = FloatingActionButtonDefaults.elevation(
+                            defaultElevation = if (resolved.shadowsEnabled) 6.dp else 0.dp
+                        )
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
@@ -210,23 +212,35 @@ fun AuroraEditionRoot(
                         )
                     }
                 }
+            } else null,
+            navBarContent = { onInteractionChanged ->
+                AuroraBottomNavBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = { tab ->
+                        haptics.tabSelect()
+                        selectedTab = tab
+                    },
+                    hostedInExternalPill = true,
+                    onInteractionChanged = onInteractionChanged
+                )
             }
-        ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize()) {
+        ) { bottomClearance ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.canvasBg)
+            ) {
                 AuroraSunriseBackdrop(modifier = Modifier.fillMaxSize())
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = innerPadding.calculateBottomPadding())
-                ) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     AuroraTopBrandBar(
-                        isDark = settings.auroraDarkMode,
+                        isDark = palette.isDark,
                         hasNotificationAlert = !notificationsGranted,
                         onToggleDarkMode = {
                             haptics.segmentSwitch()
-                            onUpdateSettings { it.copy(auroraDarkMode = !it.auroraDarkMode) }
+                            onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
                         },
+                        onLongPressThemeToggle = onOpenAppearanceStudio,
                         onNotificationsClick = {
                             haptics.buttonPress()
                             if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -247,6 +261,7 @@ fun AuroraEditionRoot(
                             logsByDate = logsByDate,
                             statsByHabit = statsByHabit,
                             today = today,
+                            bottomClearance = bottomClearance,
                             onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                 if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
                                     haptics.habitCheck(!isCurrentlyDone)
@@ -275,6 +290,7 @@ fun AuroraEditionRoot(
                             logsByDate = logsByDate,
                             statsByHabit = statsByHabit,
                             today = today,
+                            bottomClearance = bottomClearance,
                             onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                 if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
                                     haptics.habitCheck(!isCurrentlyDone)
@@ -299,6 +315,7 @@ fun AuroraEditionRoot(
                             logsByDate = logsByDate,
                             statsByHabit = statsByHabit,
                             today = today,
+                            bottomClearance = bottomClearance,
                             onOpenHabitDetail = onOpenHabitDetail
                         )
 
@@ -308,6 +325,7 @@ fun AuroraEditionRoot(
                             allLogs = allLogs,
                             goals = goals,
                             statsByHabit = statsByHabit,
+                            bottomClearance = bottomClearance,
                             onUpdateSettings = onUpdateSettings,
                             onOpenJournal = onOpenJournal,
                             onOpenTemplates = onOpenTemplates,
@@ -408,6 +426,7 @@ private fun AuroraHomeTab(
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, com.evorez.executing.domain.engine.HabitStatsSummary>,
     today: LocalDate,
+    bottomClearance: Dp = 104.dp,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
@@ -456,7 +475,7 @@ private fun AuroraHomeTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -915,6 +934,7 @@ private fun AuroraCalendarTab(
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, com.evorez.executing.domain.engine.HabitStatsSummary>,
     today: LocalDate,
+    bottomClearance: Dp = 104.dp,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onAddForDate: (LocalDate) -> Unit
@@ -950,7 +970,7 @@ private fun AuroraCalendarTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1499,6 +1519,7 @@ private fun AuroraStatsTab(
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, com.evorez.executing.domain.engine.HabitStatsSummary>,
     today: LocalDate,
+    bottomClearance: Dp = 104.dp,
     onOpenHabitDetail: (Long) -> Unit
 ) {
     val palette = LocalAuroraColors.current
@@ -1544,7 +1565,7 @@ private fun AuroraStatsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1906,6 +1927,7 @@ private fun AuroraProfileTab(
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     statsByHabit: Map<Long, com.evorez.executing.domain.engine.HabitStatsSummary>,
+    bottomClearance: Dp = 104.dp,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenJournal: () -> Unit,
     onOpenTemplates: () -> Unit,
@@ -1944,7 +1966,7 @@ private fun AuroraProfileTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2039,7 +2061,7 @@ private fun AuroraProfileTab(
                     AuroraSettingRow(
                         icon = Icons.Outlined.Palette,
                         title = "Appearance & Editions",
-                        subtitle = "Aurora (${if (settings.auroraDarkMode) "Dark" else "Light"}) · Switch edition",
+                        subtitle = "Aurora (${if (palette.isDark) "Dark" else "Light"}) · Switch edition",
                         onClick = onOpenAppearanceStudio
                     )
                     HorizontalDivider(color = palette.cardBorder, modifier = Modifier.padding(horizontal = 16.dp))

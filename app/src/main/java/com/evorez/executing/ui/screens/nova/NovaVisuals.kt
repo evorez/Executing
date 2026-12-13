@@ -5,10 +5,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,11 +32,13 @@ import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SelfImprovement
@@ -47,6 +51,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,13 +74,18 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -164,6 +174,17 @@ fun NovaAuraBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalNovaColors.current
+    val resolved = ExecutingTheme.resolved
+    if (resolved.liteMode || !resolved.illustrationsEnabled) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.bgBottom)
+        ) {
+            content()
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -259,17 +280,36 @@ fun NovaGlassCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalNovaColors.current
+    val resolved = ExecutingTheme.resolved
     val shape = RoundedCornerShape(cornerRadius)
-    val fillBrush = remember(palette.isDark, tint) {
+
+    if (resolved.liteMode || !resolved.glassEnabled) {
+        val solidColor = tint ?: if (!palette.isDark) Color.White else Color(0xFF1A1436)
+        Surface(
+            modifier = modifier
+                .clip(shape)
+                .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m },
+            shape = shape,
+            color = solidColor,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, borderColor ?: palette.glassBorder)
+        ) {
+            Box(content = content)
+        }
+        return
+    }
+
+    val glassAlpha = (0.74f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.64f, 0.94f)
+    val fillBrush = remember(palette.isDark, tint, glassAlpha) {
         if (tint != null) {
             Brush.linearGradient(listOf(tint, tint.copy(alpha = 0.86f)))
         } else if (!palette.isDark) {
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.86f), Color(0xFFF3F0FF).copy(alpha = 0.74f))
+                listOf(Color.White.copy(alpha = glassAlpha), Color(0xFFF3F0FF).copy(alpha = (glassAlpha * 0.88f)))
             )
         } else {
             Brush.linearGradient(
-                listOf(Color(0xFF28204D).copy(alpha = 0.84f), Color(0xFF1A1436).copy(alpha = 0.76f))
+                listOf(Color(0xFF28204D).copy(alpha = glassAlpha), Color(0xFF1A1436).copy(alpha = (glassAlpha * 0.90f)))
             )
         }
     }
@@ -284,11 +324,15 @@ fun NovaGlassCard(
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (palette.isDark) 6.dp else 10.dp,
-                shape = shape,
-                ambientColor = palette.purple.copy(alpha = 0.16f),
-                spotColor = palette.purple.copy(alpha = 0.16f)
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(
+                        elevation = if (palette.isDark) 6.dp else 10.dp,
+                        shape = shape,
+                        ambientColor = palette.purple.copy(alpha = 0.16f),
+                        spotColor = palette.purple.copy(alpha = 0.16f)
+                    )
+                } else Modifier
             )
             .clip(shape)
             .background(fillBrush)
@@ -298,14 +342,26 @@ fun NovaGlassCard(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NovaBrandHeader(
     profilePhotoPath: String,
     hasPendingReminders: Boolean,
+    onToggleTheme: () -> Unit = {},
+    onLongPressThemeToggle: () -> Unit = {},
     onSearchClick: () -> Unit,
     onBellClick: () -> Unit,
     onAvatarClick: () -> Unit
 ) {
+    val palette = LocalNovaColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
+    val onWaveBackdrop = !resolved.liteMode && resolved.illustrationsEnabled
+    val headerPrimary = if (onWaveBackdrop) Color.White else palette.inkPrimary
+    val headerSecondary = if (onWaveBackdrop) Color.White.copy(alpha = 0.80f) else palette.inkSecondary
+    val actionSurfaceBg = if (onWaveBackdrop) Color.White.copy(alpha = 0.18f) else palette.glassBg.copy(alpha = 1f)
+    val actionSurfaceBorder = if (onWaveBackdrop) Color.White.copy(alpha = 0.34f) else palette.glassBorder
+
     var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(profilePhotoPath) {
         avatarBitmap = if (profilePhotoPath.isNotBlank()) {
@@ -316,7 +372,7 @@ fun NovaBrandHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .executingTopSafePadding()
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -328,7 +384,11 @@ fun NovaBrandHeader(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .shadow(8.dp, RoundedCornerShape(13.dp), ambientColor = Color.Black.copy(alpha = 0.3f))
+                    .then(
+                        if (resolved.shadowsEnabled) {
+                            Modifier.shadow(8.dp, RoundedCornerShape(13.dp), ambientColor = Color.Black.copy(alpha = 0.3f))
+                        } else Modifier
+                    )
                     .clip(RoundedCornerShape(13.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF7B61FF), Color(0xFF5145FF))))
                     .border(1.dp, Color.White.copy(alpha = 0.38f), RoundedCornerShape(13.dp)),
@@ -348,31 +408,63 @@ fun NovaBrandHeader(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp
                     ),
-                    color = Color.White
+                    color = headerPrimary
                 )
                 Text(
                     text = "Habit Tracker",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.80f)
+                    color = headerSecondary
                 )
             }
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(actionSurfaceBg)
+                    .border(1.dp, actionSurfaceBorder, CircleShape)
+                    .combinedClickable(
+                        onClick = {
+                            haptics.segmentSwitch()
+                            onToggleTheme()
+                        },
+                        onLongClick = {
+                            haptics.segmentSwitch()
+                            onLongPressThemeToggle()
+                        }
+                    )
+                    .semantics {
+                        contentDescription = if (palette.isDark) {
+                            "Switch to Light mode. Long press to open Appearance Studio"
+                        } else {
+                            "Switch to Dark mode. Long press to open Appearance Studio"
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = null,
+                    tint = headerPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = "Search",
-                tint = Color.White,
+                tint = headerPrimary,
                 modifier = Modifier.size(22.dp).clickable(onClick = onSearchClick)
             )
             Box(modifier = Modifier.clickable(onClick = onBellClick)) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = "Reminders",
-                    tint = Color.White,
+                    tint = headerPrimary,
                     modifier = Modifier.size(22.dp)
                 )
                 if (hasPendingReminders) {
@@ -390,15 +482,15 @@ fun NovaBrandHeader(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.22f))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                    .background(actionSurfaceBg)
+                    .border(1.5.dp, actionSurfaceBorder, CircleShape)
                     .clickable(onClick = onAvatarClick),
                 contentAlignment = Alignment.Center
             ) {
                 if (avatarBitmap != null) {
                     Image(bitmap = avatarBitmap!!.asImageBitmap(), contentDescription = "Profile", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
-                    Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", tint = headerPrimary, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -470,7 +562,8 @@ fun NovaProgressRing(
 fun NovaBottomNavBar(
     currentTab: NovaTab,
     onSelectTab: (NovaTab) -> Unit,
-    useExternalGlassSurface: Boolean = false
+    useExternalGlassSurface: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalNovaColors.current
     val tabs = NovaTab.entries
@@ -481,11 +574,7 @@ fun NovaBottomNavBar(
         items = items,
         selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
         onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
-        containerColor = if (useExternalGlassSurface) {
-            if (palette.isDark) Color(0xFF1B1638).copy(alpha = 0.36f) else Color.White.copy(alpha = 0.34f)
-        } else {
-            palette.glassBg
-        },
+        containerColor = if (useExternalGlassSurface) Color.Transparent else palette.glassBg,
         containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.glassBorder,
         lensFillBrush = Brush.verticalGradient(
             listOf(palette.purple.copy(alpha = 0.18f), palette.indigo.copy(alpha = 0.10f))
@@ -495,15 +584,16 @@ fun NovaBottomNavBar(
         ),
         activeContentColor = palette.purple,
         inactiveContentColor = palette.inkSecondary,
-        containerCornerRadius = 28.dp,
-        lensCornerRadius = 20.dp,
-        horizontalMargin = 0.dp,
-        verticalMargin = 0.dp,
-        navHeight = 62.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
+        verticalMargin = 10.dp,
+        navHeight = 64.dp,
         shadowElevation = 0.dp,
-        iconSize = 21.dp,
+        iconSize = 20.dp,
         labelFontSize = 10.5.sp,
-        dockedFullWidth = true
+        hostedInExternalPill = useExternalGlassSurface,
+        onInteractionChanged = onInteractionChanged
     )
 }
 

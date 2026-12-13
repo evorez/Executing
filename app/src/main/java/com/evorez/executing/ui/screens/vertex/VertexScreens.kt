@@ -127,12 +127,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withBaseAppearanceMode
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.HabitStatsSummary
@@ -147,6 +150,8 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.notifications.NotificationChannels
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.widget.DailyProgressWidgetReceiver
 import com.evorez.executing.widget.HabitChecklistWidgetReceiver
@@ -191,15 +196,17 @@ fun VertexEditionRoot(
     onOpenFontStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenLicenses: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenAppearanceStudio: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = LocalExecutingHaptics.current
-    val palette = remember(settings.vertexDarkMode, settings.vertexAccentHex, settings.glassIntensity) {
+    val resolved = ExecutingTheme.resolved
+    val palette = remember(resolved.isDark, settings.vertexAccentHex, resolved.effectiveGlassIntensity) {
         vertexColorsFor(
-            isDark = settings.vertexDarkMode,
+            isDark = resolved.isDark,
             accentHex = settings.vertexAccentHex,
-            glassIntensity = settings.glassIntensity
+            glassIntensity = resolved.effectiveGlassIntensity
         )
     }
 
@@ -267,23 +274,18 @@ fun VertexEditionRoot(
     }
 
     CompositionLocalProvider(LocalVertexColors provides palette) {
-        Scaffold(
-            containerColor = palette.canvasBg,
-            bottomBar = {
-                if (activeSubScreen == VertexSettingsSubScreen.NONE) {
-                    VertexBottomNavBar(
-                        selectedTab = selectedTab,
-                        onSelectTab = { tab ->
-                            haptics.tabSelect()
-                            selectedTab = tab
-                        }
-                    )
-                }
-            },
-            floatingActionButton = {
-                if (activeSubScreen == VertexSettingsSubScreen.NONE &&
-                    (selectedTab == VertexTab.HOME || selectedTab == VertexTab.TASKS || selectedTab == VertexTab.CALENDAR)
-                ) {
+        val showNavBar = activeSubScreen == VertexSettingsSubScreen.NONE
+        val showFab = showNavBar &&
+            (selectedTab == VertexTab.HOME || selectedTab == VertexTab.TASKS || selectedTab == VertexTab.CALENDAR)
+
+        EditionFloatingPillShell(
+            showNavBar = showNavBar,
+            litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
+            litePillBorderColor = palette.cardBorder,
+            glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.44f else 0.52f),
+            resetKey = selectedTab to activeSubScreen,
+            floatingActionContent = if (showFab) {
+                {
                     FloatingActionButton(
                         onClick = {
                             haptics.buttonPress()
@@ -295,7 +297,9 @@ fun VertexEditionRoot(
                         shape = RoundedCornerShape(18.dp),
                         containerColor = palette.accent,
                         contentColor = palette.onAccent,
-                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                        elevation = FloatingActionButtonDefaults.elevation(
+                            defaultElevation = if (resolved.shadowsEnabled) 6.dp else 0.dp
+                        )
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
@@ -304,9 +308,24 @@ fun VertexEditionRoot(
                         )
                     }
                 }
+            } else null,
+            navBarContent = { onInteractionChanged ->
+                VertexBottomNavBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = { tab ->
+                        haptics.tabSelect()
+                        selectedTab = tab
+                    },
+                    hostedInExternalPill = true,
+                    onInteractionChanged = onInteractionChanged
+                )
             }
-        ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize()) {
+        ) { bottomClearance ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.canvasBg)
+            ) {
                 VertexBackdropCanvas(modifier = Modifier.fillMaxSize())
 
                 if (activeSubScreen != VertexSettingsSubScreen.NONE) {
@@ -335,18 +354,15 @@ fun VertexEditionRoot(
                         onUpdateSettings = onUpdateSettings
                     )
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = innerPadding.calculateBottomPadding())
-                    ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
                         VertexTopBrandBar(
-                            isDark = settings.vertexDarkMode,
+                            isDark = palette.isDark,
                             hasNotificationAlert = !notificationsGranted,
                             onToggleDarkMode = {
                                 haptics.segmentSwitch()
-                                onUpdateSettings { it.copy(vertexDarkMode = !it.vertexDarkMode) }
+                                onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
                             },
+                            onLongPressThemeToggle = onOpenAppearanceStudio,
                             onNotificationsClick = {
                                 haptics.buttonPress()
                                 if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -371,6 +387,7 @@ fun VertexEditionRoot(
                                 statsByHabit = statsByHabit,
                                 executionSummary = executionSummary,
                                 today = today,
+                                bottomClearance = bottomClearance,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                     if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
                                         haptics.habitCheck(!isCurrentlyDone)
@@ -399,6 +416,7 @@ fun VertexEditionRoot(
                                 logsByDate = logsByDate,
                                 statsByHabit = statsByHabit,
                                 today = today,
+                                bottomClearance = bottomClearance,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                     if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
                                         haptics.habitCheck(!isCurrentlyDone)
@@ -427,6 +445,7 @@ fun VertexEditionRoot(
                                 logsByDate = logsByDate,
                                 statsByHabit = statsByHabit,
                                 today = today,
+                                bottomClearance = bottomClearance,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                     if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
                                         haptics.habitCheck(!isCurrentlyDone)
@@ -452,6 +471,7 @@ fun VertexEditionRoot(
                                 statsByHabit = statsByHabit,
                                 executionSummary = executionSummary,
                                 today = today,
+                                bottomClearance = bottomClearance,
                                 onOpenHabitDetail = onOpenHabitDetail
                             )
 
@@ -459,6 +479,7 @@ fun VertexEditionRoot(
                                 settings = settings,
                                 goalsCount = goals.size,
                                 executionSummary = executionSummary,
+                                bottomClearance = bottomClearance,
                                 onUpdateSettings = onUpdateSettings,
                                 onOpenSubScreen = { activeSubScreen = it },
                                 onOpenJournal = onOpenJournal,
@@ -562,6 +583,7 @@ private fun VertexHomeTab(
     statsByHabit: Map<Long, HabitStatsSummary>,
     executionSummary: Triple<Int, String, List<Float>>,
     today: LocalDate,
+    bottomClearance: Dp = 104.dp,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
@@ -599,7 +621,7 @@ private fun VertexHomeTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -936,6 +958,7 @@ private fun VertexTasksTab(
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, HabitStatsSummary>,
     today: LocalDate,
+    bottomClearance: Dp = 104.dp,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
@@ -958,7 +981,7 @@ private fun VertexTasksTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1241,6 +1264,7 @@ private fun VertexCalendarTab(
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, HabitStatsSummary>,
     today: LocalDate,
+    bottomClearance: Dp = 104.dp,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onAddForDate: (LocalDate) -> Unit
@@ -1270,7 +1294,7 @@ private fun VertexCalendarTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1633,6 +1657,7 @@ private fun VertexStatsTab(
     statsByHabit: Map<Long, HabitStatsSummary>,
     executionSummary: Triple<Int, String, List<Float>>,
     today: LocalDate,
+    bottomClearance: Dp = 104.dp,
     onOpenHabitDetail: (Long) -> Unit
 ) {
     val palette = LocalVertexColors.current
@@ -1662,7 +1687,7 @@ private fun VertexStatsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1899,6 +1924,7 @@ private fun VertexMainSettingsTab(
     settings: AppSettings,
     goalsCount: Int,
     executionSummary: Triple<Int, String, List<Float>>,
+    bottomClearance: Dp = 104.dp,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenSubScreen: (VertexSettingsSubScreen) -> Unit,
     onOpenJournal: () -> Unit,
@@ -1968,7 +1994,7 @@ private fun VertexMainSettingsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2340,7 +2366,7 @@ private fun VertexSettingsSubScreenHost(
             IconButton(
                 onClick = {
                     haptics.segmentSwitch()
-                    onUpdateSettings { it.copy(vertexDarkMode = !it.vertexDarkMode) }
+                    onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
                 },
                 modifier = Modifier
                     .size(38.dp)
@@ -2349,7 +2375,7 @@ private fun VertexSettingsSubScreenHost(
                     .border(1.dp, palette.cardBorder, CircleShape)
             ) {
                 Icon(
-                    imageVector = if (settings.vertexDarkMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                     contentDescription = "Toggle Dark/Light mode",
                     tint = palette.accent,
                     modifier = Modifier.size(18.dp)
@@ -2429,14 +2455,14 @@ private fun VertexAppearanceScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val options = listOf(
-                        Triple("Light", !settings.vertexDarkMode && settings.baseAppearance == BaseAppearance.WHITE) {
-                            onUpdateSettings { it.copy(vertexDarkMode = false, baseAppearance = BaseAppearance.WHITE) }
+                        Triple("Light", settings.baseAppearance == BaseAppearance.WHITE) {
+                            onUpdateSettings { it.withBaseAppearanceMode(BaseAppearance.WHITE) }
                         },
-                        Triple("Dark", settings.vertexDarkMode) {
-                            onUpdateSettings { it.copy(vertexDarkMode = true, baseAppearance = BaseAppearance.AMOLED) }
+                        Triple("Dark", settings.baseAppearance == BaseAppearance.AMOLED) {
+                            onUpdateSettings { it.withBaseAppearanceMode(BaseAppearance.AMOLED) }
                         },
-                        Triple("System", !settings.vertexDarkMode && settings.baseAppearance == BaseAppearance.SYSTEM) {
-                            onUpdateSettings { it.copy(baseAppearance = BaseAppearance.SYSTEM) }
+                        Triple("System", settings.baseAppearance == BaseAppearance.SYSTEM) {
+                            onUpdateSettings { it.withBaseAppearanceMode(BaseAppearance.SYSTEM) }
                         }
                     )
                     options.forEach { (label, selected, onClick) ->

@@ -5,10 +5,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,15 +34,22 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LaptopMac
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -169,6 +178,17 @@ fun LuminaSunriseBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalLuminaColors.current
+    val resolved = ExecutingTheme.resolved
+    if (resolved.liteMode || !resolved.illustrationsEnabled) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.bgTop)
+        ) {
+            content()
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -391,7 +411,29 @@ fun LuminaGlassCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalLuminaColors.current
+    val resolved = ExecutingTheme.resolved
     val shape = RoundedCornerShape(cornerRadius)
+
+    if (resolved.liteMode || !resolved.glassEnabled) {
+        val solidColor = when {
+            tint != null -> if (!palette.isDark) Color.White else Color(0xFF191534)
+            !palette.isDark -> Color.White
+            else -> Color(0xFF191534)
+        }
+        val flatBorder = borderColor ?: palette.cardBorder
+        Surface(
+            modifier = modifier
+                .clip(shape)
+                .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m },
+            shape = shape,
+            color = solidColor,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, flatBorder)
+        ) {
+            Box(content = content)
+        }
+        return
+    }
 
     val fillBrush = remember(palette.isDark, tint) {
         if (tint != null) {
@@ -504,14 +546,19 @@ fun LuminaGlassCard(
     Box(modifier = baseMod, content = content)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LuminaTopHeader(
     profilePhotoPath: String,
     hasPendingReminders: Boolean,
+    onToggleTheme: () -> Unit = {},
+    onLongPressThemeToggle: () -> Unit = {},
     onBellClick: () -> Unit,
     onAvatarClick: () -> Unit
 ) {
     val palette = LocalLuminaColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(profilePhotoPath) {
         avatarBitmap = if (profilePhotoPath.isNotBlank()) {
@@ -526,7 +573,7 @@ fun LuminaTopHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .executingTopSafePadding()
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -598,8 +645,68 @@ fun LuminaTopHeader(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .then(
+                        if (resolved.shadowsEnabled) {
+                            Modifier.shadow(
+                                elevation = if (palette.isDark) 4.dp else 6.dp,
+                                shape = CircleShape,
+                                ambientColor = palette.violet.copy(alpha = 0.14f),
+                                spotColor = palette.violet.copy(alpha = 0.14f)
+                            )
+                        } else Modifier
+                    )
+                    .clip(CircleShape)
+                    .background(
+                        if (resolved.liteMode) {
+                            if (palette.isDark) Color(0xFF1F1940) else Color.White
+                        } else {
+                            Color.Transparent
+                        }
+                    )
+                    .let { m ->
+                        if (resolved.liteMode) m else m.background(
+                            Brush.linearGradient(
+                                if (!palette.isDark) {
+                                    listOf(Color.White.copy(alpha = 0.82f), Color.White.copy(alpha = 0.52f))
+                                } else {
+                                    listOf(Color(0xFF332B62).copy(alpha = 0.68f), Color(0xFF1E193D).copy(alpha = 0.52f))
+                                }
+                            )
+                        )
+                    }
+                    .border(1.dp, palette.cardBorder, CircleShape)
+                    .combinedClickable(
+                        onClick = {
+                            haptics.segmentSwitch()
+                            onToggleTheme()
+                        },
+                        onLongClick = {
+                            haptics.segmentSwitch()
+                            onLongPressThemeToggle()
+                        }
+                    )
+                    .semantics {
+                        contentDescription = if (palette.isDark) {
+                            "Switch to Light mode. Long press to open Appearance Studio"
+                        } else {
+                            "Switch to Dark mode. Long press to open Appearance Studio"
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = null,
+                    tint = palette.violet,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
             Box(
                 modifier = Modifier
                     .size(38.dp)
@@ -774,7 +881,8 @@ fun LuminaProgressRing(
 fun LuminaBottomNavBar(
     currentTab: LuminaTab,
     onSelectTab: (LuminaTab) -> Unit,
-    useExternalGlassSurface: Boolean = false
+    useExternalGlassSurface: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
 ) {
     val palette = LocalLuminaColors.current
     val tabs = LuminaTab.entries
@@ -810,22 +918,22 @@ fun LuminaBottomNavBar(
         items = items,
         selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
         onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
-        containerColor = if (useExternalGlassSurface) {
-            if (palette.isDark) Color(0xFF14102C).copy(alpha = 0.34f) else Color.White.copy(alpha = 0.28f)
-        } else {
-            palette.navBg
-        },
+        containerColor = if (useExternalGlassSurface) Color.Transparent else palette.navBg,
         containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBorder,
         lensFillBrush = lensFillBrush,
         lensBorderBrush = lensBorderBrush,
         activeContentColor = palette.violet,
         inactiveContentColor = palette.inkSecondary,
-        lensCornerRadius = 16.dp,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
+        verticalMargin = 10.dp,
         navHeight = 64.dp,
         shadowElevation = if (useExternalGlassSurface) 0.dp else 10.dp,
-        iconSize = 21.dp,
-        labelFontSize = 11.sp,
-        dockedFullWidth = true
+        iconSize = 20.dp,
+        labelFontSize = 10.5.sp,
+        hostedInExternalPill = useExternalGlassSurface,
+        onInteractionChanged = onInteractionChanged
     )
 }
 

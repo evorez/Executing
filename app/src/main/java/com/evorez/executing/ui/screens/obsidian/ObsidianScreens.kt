@@ -127,8 +127,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
@@ -210,21 +214,24 @@ fun ObsidianEditionRoot(
     onOpenTemplates: () -> Unit,
     onOpenGoals: () -> Unit,
     onOpenBackup: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenAppearanceStudio: () -> Unit = {}
 ) {
+    val resolved = ExecutingTheme.resolved
     val palette = remember(
-        settings.obsidianDarkMode,
+        resolved.isDark,
         settings.obsidianAmoledBlack,
+        settings.baseAppearance,
         settings.obsidianAccentHex,
-        settings.accentIntensity,
-        settings.glassIntensity
+        resolved.accentIntensity,
+        resolved.effectiveGlassIntensity
     ) {
         obsidianColorsFor(
-            isDark = settings.obsidianDarkMode,
-            amoledBlack = settings.obsidianAmoledBlack,
+            isDark = resolved.isDark,
+            amoledBlack = settings.obsidianAmoledBlack || settings.baseAppearance == BaseAppearance.AMOLED,
             accentHex = settings.obsidianAccentHex,
-            accentIntensity = settings.accentIntensity,
-            glassIntensity = settings.glassIntensity
+            accentIntensity = resolved.accentIntensity,
+            glassIntensity = resolved.effectiveGlassIntensity
         )
     }
 
@@ -260,137 +267,147 @@ fun ObsidianEditionRoot(
     }
 
     CompositionLocalProvider(LocalObsidianColors provides palette) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ObsidianBackdropCanvas(backdropStyle = settings.obsidianBackdropStyle)
+        EditionFloatingPillShell(
+            showNavBar = true,
+            litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
+            litePillBorderColor = palette.cardBorder,
+            glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.44f else 0.52f),
+            resetKey = selectedTab to settingsPage,
+            navBarContent = { onInteractionChanged ->
+                ObsidianBottomNavBar(
+                    selectedTab = selectedTab,
+                    onSelectTab = { tab ->
+                        selectedTab = tab
+                        if (tab == ObsidianTab.SETTINGS) {
+                            settingsPage = ObsidianSettingsPage.MAIN
+                        }
+                    },
+                    hostedInExternalPill = true,
+                    onInteractionChanged = onInteractionChanged
+                )
+            }
+        ) { bottomClearance ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palette.canvasBg)
+            ) {
+                ObsidianBackdropCanvas(backdropStyle = settings.obsidianBackdropStyle)
 
-            Scaffold(
-                containerColor = Color.Transparent,
-                bottomBar = {
-                    ObsidianBottomNavBar(
-                        selectedTab = selectedTab,
-                        onSelectTab = { tab ->
-                            selectedTab = tab
-                            if (tab == ObsidianTab.SETTINGS) {
-                                settingsPage = ObsidianSettingsPage.MAIN
+                when (selectedTab) {
+                    ObsidianTab.HOME -> ObsidianHomeTab(
+                        settings = settings,
+                        activeHabits = activeHabits,
+                        allLogs = allLogs,
+                        selectedDateIso = selectedDateIso,
+                        bottomClearance = bottomClearance,
+                        onSelectDateIso = { selectedDateIso = it },
+                        onToggleHabitOnDate = onToggleHabitOnDate,
+                        onOpenNumericLog = onOpenNumericLog,
+                        onOpenHabitDetail = onOpenHabitDetail,
+                        onQuickAdd = {
+                            editingHabit = null
+                            showCreatorSheet = true
+                        },
+                        onToggleTheme = {
+                            onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
+                        },
+                        onLongPressThemeToggle = onOpenAppearanceStudio,
+                        onOpenNotifications = {
+                            selectedTab = ObsidianTab.SETTINGS
+                            settingsPage = ObsidianSettingsPage.NOTIFICATIONS
+                        },
+                        onOpenSettings = {
+                            selectedTab = ObsidianTab.SETTINGS
+                            settingsPage = ObsidianSettingsPage.MAIN
+                        }
+                    )
+
+                    ObsidianTab.HABITS -> ObsidianHabitsTab(
+                        activeHabits = activeHabits,
+                        allLogs = allLogs,
+                        selectedDateIso = selectedDateIso,
+                        bottomClearance = bottomClearance,
+                        onToggleHabitOnDate = onToggleHabitOnDate,
+                        onOpenNumericLog = onOpenNumericLog,
+                        onOpenHabitDetail = onOpenHabitDetail,
+                        onEditHabit = {
+                            editingHabit = it
+                            showCreatorSheet = true
+                        },
+                        onDeleteHabit = onDeleteHabit,
+                        onQuickAdd = {
+                            editingHabit = null
+                            showCreatorSheet = true
+                        }
+                    )
+
+                    ObsidianTab.INSIGHTS -> ObsidianInsightsTab(
+                        activeHabits = activeHabits,
+                        allLogs = allLogs,
+                        bottomClearance = bottomClearance
+                    )
+
+                    ObsidianTab.FOCUS -> ObsidianFocusTab(
+                        settings = settings,
+                        mode = focusMode,
+                        isRunning = focusRunning,
+                        remainingSeconds = remainingSeconds,
+                        sessionsToday = sessionsCompletedToday,
+                        bottomClearance = bottomClearance,
+                        onSelectMode = { next ->
+                            focusMode = next
+                            focusRunning = false
+                            remainingSeconds = when (next) {
+                                ObsidianFocusMode.FOCUS -> settings.defaultPomodoroWorkMin * 60
+                                ObsidianFocusMode.SHORT_BREAK -> settings.defaultShortBreakMin * 60
+                                ObsidianFocusMode.LONG_BREAK -> settings.defaultLongBreakMin * 60
                             }
+                        },
+                        onToggleRun = { focusRunning = !focusRunning },
+                        onReset = {
+                            focusRunning = false
+                            remainingSeconds = when (focusMode) {
+                                ObsidianFocusMode.FOCUS -> settings.defaultPomodoroWorkMin * 60
+                                ObsidianFocusMode.SHORT_BREAK -> settings.defaultShortBreakMin * 60
+                                ObsidianFocusMode.LONG_BREAK -> settings.defaultLongBreakMin * 60
+                            }
+                        },
+                        onOpenSettings = {
+                            selectedTab = ObsidianTab.SETTINGS
+                            settingsPage = ObsidianSettingsPage.MAIN
+                        }
+                    )
+
+                    ObsidianTab.SETTINGS -> ObsidianSettingsSuite(
+                        settings = settings,
+                        activeHabits = activeHabits,
+                        allLogs = allLogs,
+                        page = settingsPage,
+                        bottomClearance = bottomClearance,
+                        onNavigatePage = { settingsPage = it },
+                        onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                        onOpenBackup = onOpenBackup,
+                        onUpdateSettings = onUpdateSettings
+                    )
+                }
+
+                if (showCreatorSheet) {
+                    ObsidianTaskCreatorSheet(
+                        initial = editingHabit,
+                        defaultDateIso = selectedDateIso,
+                        onDismiss = {
+                            showCreatorSheet = false
+                            editingHabit = null
+                        },
+                        onSave = { habit ->
+                            onSaveHabit(habit)
+                            if (habit.reminderEnabled) onEnsureRemindersEnabled()
+                            showCreatorSheet = false
+                            editingHabit = null
                         }
                     )
                 }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = innerPadding.calculateBottomPadding())
-                ) {
-                    when (selectedTab) {
-                        ObsidianTab.HOME -> ObsidianHomeTab(
-                            settings = settings,
-                            activeHabits = activeHabits,
-                            allLogs = allLogs,
-                            selectedDateIso = selectedDateIso,
-                            onSelectDateIso = { selectedDateIso = it },
-                            onToggleHabitOnDate = onToggleHabitOnDate,
-                            onOpenNumericLog = onOpenNumericLog,
-                            onOpenHabitDetail = onOpenHabitDetail,
-                            onQuickAdd = {
-                                editingHabit = null
-                                showCreatorSheet = true
-                            },
-                            onToggleTheme = {
-                                onUpdateSettings { it.copy(obsidianDarkMode = !it.obsidianDarkMode) }
-                            },
-                            onOpenNotifications = {
-                                selectedTab = ObsidianTab.SETTINGS
-                                settingsPage = ObsidianSettingsPage.NOTIFICATIONS
-                            },
-                            onOpenSettings = {
-                                selectedTab = ObsidianTab.SETTINGS
-                                settingsPage = ObsidianSettingsPage.MAIN
-                            }
-                        )
-
-                        ObsidianTab.HABITS -> ObsidianHabitsTab(
-                            activeHabits = activeHabits,
-                            allLogs = allLogs,
-                            selectedDateIso = selectedDateIso,
-                            onToggleHabitOnDate = onToggleHabitOnDate,
-                            onOpenNumericLog = onOpenNumericLog,
-                            onOpenHabitDetail = onOpenHabitDetail,
-                            onEditHabit = {
-                                editingHabit = it
-                                showCreatorSheet = true
-                            },
-                            onDeleteHabit = onDeleteHabit,
-                            onQuickAdd = {
-                                editingHabit = null
-                                showCreatorSheet = true
-                            }
-                        )
-
-                        ObsidianTab.INSIGHTS -> ObsidianInsightsTab(
-                            activeHabits = activeHabits,
-                            allLogs = allLogs
-                        )
-
-                        ObsidianTab.FOCUS -> ObsidianFocusTab(
-                            settings = settings,
-                            mode = focusMode,
-                            isRunning = focusRunning,
-                            remainingSeconds = remainingSeconds,
-                            sessionsToday = sessionsCompletedToday,
-                            onSelectMode = { next ->
-                                focusMode = next
-                                focusRunning = false
-                                remainingSeconds = when (next) {
-                                    ObsidianFocusMode.FOCUS -> settings.defaultPomodoroWorkMin * 60
-                                    ObsidianFocusMode.SHORT_BREAK -> settings.defaultShortBreakMin * 60
-                                    ObsidianFocusMode.LONG_BREAK -> settings.defaultLongBreakMin * 60
-                                }
-                            },
-                            onToggleRun = { focusRunning = !focusRunning },
-                            onReset = {
-                                focusRunning = false
-                                remainingSeconds = when (focusMode) {
-                                    ObsidianFocusMode.FOCUS -> settings.defaultPomodoroWorkMin * 60
-                                    ObsidianFocusMode.SHORT_BREAK -> settings.defaultShortBreakMin * 60
-                                    ObsidianFocusMode.LONG_BREAK -> settings.defaultLongBreakMin * 60
-                                }
-                            },
-                            onOpenSettings = {
-                                selectedTab = ObsidianTab.SETTINGS
-                                settingsPage = ObsidianSettingsPage.MAIN
-                            }
-                        )
-
-                        ObsidianTab.SETTINGS -> ObsidianSettingsSuite(
-                            settings = settings,
-                            activeHabits = activeHabits,
-                            allLogs = allLogs,
-                            page = settingsPage,
-                            onNavigatePage = { settingsPage = it },
-                            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
-                            onOpenBackup = onOpenBackup,
-                            onUpdateSettings = onUpdateSettings
-                        )
-                    }
-                }
-            }
-
-            if (showCreatorSheet) {
-                ObsidianTaskCreatorSheet(
-                    initial = editingHabit,
-                    defaultDateIso = selectedDateIso,
-                    onDismiss = {
-                        showCreatorSheet = false
-                        editingHabit = null
-                    },
-                    onSave = { habit ->
-                        onSaveHabit(habit)
-                        if (habit.reminderEnabled) onEnsureRemindersEnabled()
-                        showCreatorSheet = false
-                        editingHabit = null
-                    }
-                )
             }
         }
     }
@@ -406,12 +423,14 @@ private fun ObsidianHomeTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     selectedDateIso: String,
+    bottomClearance: Dp = 104.dp,
     onSelectDateIso: (String) -> Unit,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onQuickAdd: () -> Unit,
     onToggleTheme: () -> Unit,
+    onLongPressThemeToggle: () -> Unit = {},
     onOpenNotifications: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -499,6 +518,7 @@ private fun ObsidianHomeTab(
                 haptics.buttonPress()
                 onToggleTheme()
             },
+            onLongPressThemeToggle = onLongPressThemeToggle,
             onOpenNotifications = {
                 haptics.buttonPress()
                 onOpenNotifications()
@@ -512,7 +532,7 @@ private fun ObsidianHomeTab(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Greeting
@@ -932,6 +952,7 @@ private fun ObsidianHabitsTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     selectedDateIso: String,
+    bottomClearance: Dp = 104.dp,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
@@ -1040,7 +1061,7 @@ private fun ObsidianHabitsTab(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Filter pills
@@ -1236,7 +1257,8 @@ private fun ObsidianHabitsTab(
 @Composable
 private fun ObsidianInsightsTab(
     activeHabits: List<HabitEntity>,
-    allLogs: List<HabitLogEntity>
+    allLogs: List<HabitLogEntity>,
+    bottomClearance: Dp = 104.dp
 ) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
@@ -1309,7 +1331,7 @@ private fun ObsidianInsightsTab(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Segmented Tabs: Overview | Trends | Patterns
@@ -1662,6 +1684,7 @@ private fun ObsidianFocusTab(
     isRunning: Boolean,
     remainingSeconds: Int,
     sessionsToday: Int,
+    bottomClearance: Dp = 104.dp,
     onSelectMode: (ObsidianFocusMode) -> Unit,
     onToggleRun: () -> Unit,
     onReset: () -> Unit,
@@ -1896,6 +1919,7 @@ private fun ObsidianFocusTab(
         }
 
         Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(bottomClearance))
     }
 }
 
@@ -1909,6 +1933,7 @@ private fun ObsidianSettingsSuite(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     page: ObsidianSettingsPage,
+    bottomClearance: Dp = 104.dp,
     onNavigatePage: (ObsidianSettingsPage) -> Unit,
     onEnsureRemindersEnabled: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -1942,6 +1967,7 @@ private fun ObsidianSettingsSuite(
         when (page) {
             ObsidianSettingsPage.MAIN -> ObsidianMainSettingsScreen(
                 settings = settings,
+                bottomClearance = bottomClearance,
                 onNavigatePage = onNavigatePage,
                 onUpdateSettings = onUpdateSettings
             )
@@ -1984,6 +2010,7 @@ private fun ObsidianSubScreenTopBar(title: String, onBack: () -> Unit) {
 @Composable
 private fun ObsidianMainSettingsScreen(
     settings: AppSettings,
+    bottomClearance: Dp = 104.dp,
     onNavigatePage: (ObsidianSettingsPage) -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
@@ -2034,7 +2061,7 @@ private fun ObsidianMainSettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -2190,7 +2217,7 @@ private fun ObsidianAppearanceScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2215,13 +2242,13 @@ private fun ObsidianAppearanceScreen(
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Dark" to true, "Light" to false).forEach { (label, darkFlag) ->
-                    val selected = settings.obsidianDarkMode == darkFlag
+                    val selected = ExecutingTheme.resolved.isDark == darkFlag
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .clickable {
                                 haptics.segmentSwitch()
-                                onUpdateSettings { it.copy(obsidianDarkMode = darkFlag) }
+                                onUpdateSettings { it.withUnifiedDarkMode(darkFlag) }
                             },
                         shape = RoundedCornerShape(999.dp),
                         color = if (selected) palette.accent else palette.cardSoft,
@@ -2297,7 +2324,9 @@ private fun ObsidianAppearanceScreen(
                         Slider(
                             value = blurIntensity,
                             onValueChange = { blurIntensity = it },
-                            onValueChangeFinished = { onUpdateSettings { it.copy(glassIntensity = blurIntensity) } },
+                            onValueChangeFinished = {
+                                onUpdateSettings { it.copy(glassIntensity = blurIntensity, blurIntensity = blurIntensity) }
+                            },
                             colors = SliderDefaults.colors(thumbColor = palette.accentBright, activeTrackColor = palette.accent)
                         )
                     }
@@ -2333,7 +2362,7 @@ private fun ObsidianAccentColorScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2446,7 +2475,7 @@ private fun ObsidianTypographyScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -2528,7 +2557,7 @@ private fun ObsidianDesignEditionScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2718,7 +2747,7 @@ private fun ObsidianNotificationsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2795,7 +2824,7 @@ private fun ObsidianRemindersScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2960,7 +2989,7 @@ private fun ObsidianWidgetsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -3049,7 +3078,7 @@ private fun ObsidianDataBackupScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -3143,7 +3172,7 @@ private fun ObsidianPrivacySecurityScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -3189,7 +3218,7 @@ private fun ObsidianAppPreferencesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(18.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

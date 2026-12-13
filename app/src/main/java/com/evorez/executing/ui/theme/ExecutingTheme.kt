@@ -41,6 +41,11 @@ object ExecutingTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalReduceMotion.current
+
+    val resolved: ResolvedAppearance
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalResolvedAppearance.current
 }
 
 @Composable
@@ -50,18 +55,29 @@ fun ExecutingTheme(
 ) {
     val systemDark = isSystemInDarkTheme()
     val systemAnimationsDisabled = rememberSystemAnimationsDisabled()
-    val effectiveReduceMotion = systemAnimationsDisabled
-    val colors = when (settings.appEdition) {
-        AppEdition.HALO -> buildHaloExecutingColors(settings.haloDarkMode)
-        AppEdition.NOVA -> buildNovaExecutingColors(settings.novaDarkMode)
-        AppEdition.GLACIER -> buildGlacierExecutingColors(settings.glacierDarkMode)
-        else -> buildExecutingColors(
+    val resolved = resolveAppearance(
+        settings = settings,
+        systemIsDark = systemDark,
+        systemAnimationsDisabled = systemAnimationsDisabled
+    )
+    val effectiveReduceMotion = resolved.reducedMotion
+    val rawColors = when (resolved.edition) {
+        AppEdition.AURORA -> buildAuroraExecutingColors(resolved.isDark)
+        AppEdition.VERTEX -> buildVertexExecutingColors(resolved.isDark, settings.vertexAccentHex)
+        AppEdition.OBSIDIAN -> buildObsidianExecutingColors(resolved.isDark, settings.obsidianAmoledBlack, settings.obsidianAccentHex)
+        AppEdition.NEON -> buildNeonExecutingColors(resolved.isDark)
+        AppEdition.LUMINA -> buildLuminaExecutingColors(resolved.isDark)
+        AppEdition.HALO -> buildHaloExecutingColors(resolved.isDark)
+        AppEdition.NOVA -> buildNovaExecutingColors(resolved.isDark)
+        AppEdition.GLACIER -> buildGlacierExecutingColors(resolved.isDark)
+        AppEdition.CLASSIC -> buildExecutingColors(
             baseAppearance = settings.baseAppearance,
             accentPalette = settings.accentPalette,
             systemIsDark = systemDark,
             accentIntensity = settings.accentIntensity
         )
     }
+    val colors = applyResolvedAppearanceToColors(rawColors, resolved)
     val hapticsController = rememberExecutingHaptics(
         hapticsEnabled = settings.hapticsEnabled,
         intensity = if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
@@ -122,6 +138,7 @@ fun ExecutingTheme(
     CompositionLocalProvider(
         LocalExecutingColors provides colors,
         LocalAppSettings provides settings,
+        LocalResolvedAppearance provides resolved,
         LocalReduceMotion provides effectiveReduceMotion,
         LocalExecutingHaptics provides hapticsController
     ) {
