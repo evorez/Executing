@@ -387,7 +387,7 @@ private fun LuminaTodayTab(
     val prevWeekSummary = remember(activeHabits, allLogs, today) {
         ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(13), today.minusDays(7), today)
     }
-    val weekDelta = thisWeekSummary.ratePercent - prevWeekSummary.ratePercent
+    val weekDelta = (thisWeekSummary.ratePercent ?: 0) - (prevWeekSummary.ratePercent ?: 0)
 
     val greetingPrefix = remember {
         val hr = LocalTime.now().hour
@@ -1087,7 +1087,7 @@ private fun LuminaCalendarTab(
             visibleMonth.atDay(1),
             visibleMonth.atEndOfMonth().let { if (it.isAfter(today)) today else it },
             today
-        ).ratePercent
+        ).ratePercent ?: 0
     }
     val totalActiveDays = remember(allLogs) {
         allLogs.filter { it.state == HabitDayState.COMPLETED }.map { it.dateIso }.distinct().size
@@ -1580,7 +1580,8 @@ private fun LuminaInsightsTab(
     val previousSummary = remember(activeHabits, allLogs, prevStart, prevEnd, today) {
         ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, prevStart, prevEnd, today)
     }
-    val rateDelta = currentSummary.ratePercent - previousSummary.ratePercent
+    val currentRate = currentSummary.ratePercent ?: 0
+    val rateDelta = currentRate - (previousSummary.ratePercent ?: 0)
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val bestStreak = remember(activeHabits, logsByHabit, today) {
@@ -1604,21 +1605,21 @@ private fun LuminaInsightsTab(
             trackerLogs = emptyList(),
             weights = settings.scoreWeights,
             today = today
-        ).totalScore ?: currentSummary.ratePercent
+        ).totalScore ?: currentRate
     }
 
     val trendPoints = remember(activeHabits, allLogs, weeklyScope, today) {
         if (weeklyScope) {
             (6 downTo 0).map { offset ->
                 val d = today.minusDays(offset.toLong())
-                val rate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, d, d, today).ratePercent
+                val rate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, d, d, today).ratePercent ?: 0
                 d.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } to rate
             }
         } else {
             (3 downTo 0).map { w ->
                 val end = today.minusDays((w * 7).toLong())
                 val start = end.minusDays(6)
-                val rate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, start, end, today).ratePercent
+                val rate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, start, end, today).ratePercent ?: 0
                 "W${4 - w}" to rate
             }
         }
@@ -1626,7 +1627,7 @@ private fun LuminaInsightsTab(
 
     val categoryRates = remember(activeHabits, allLogs, periodStart, today) {
         activeHabits.groupBy { it.category.ifBlank { "General" } }.map { (cat, list) ->
-            val rate = ExecutionStatsCalculator.summarizeRange(list, allLogs, periodStart, today, today).ratePercent
+            val rate = ExecutionStatsCalculator.summarizeRange(list, allLogs, periodStart, today, today).ratePercent ?: 0
             Triple(cat, list.first(), rate)
         }.sortedByDescending { it.third }.take(4)
     }
@@ -1710,8 +1711,8 @@ private fun LuminaInsightsTab(
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         LuminaProgressRing(
-                            progress = currentSummary.ratePercent / 100f,
-                            percentText = "${currentSummary.ratePercent}%",
+                            progress = currentRate / 100f,
+                            percentText = "$currentRate%",
                             subtitleText = "Completion",
                             deltaText = if (rateDelta >= 0) "↑ +$rateDelta%" else "↓ $rateDelta%",
                             ringSize = 124.dp,
@@ -2000,12 +2001,12 @@ private fun LuminaInsightsTab(
                             )
                         }
                         Text(
-                            text = if (currentSummary.ratePercent >= 70) "You're building strong, consistent habits!" else "Small daily steps build lasting momentum.",
+                            text = if (currentRate >= 70) "You're building strong, consistent habits!" else "Small daily steps build lasting momentum.",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.violet
                         )
                         Text(
-                            text = "Completion rate is ${currentSummary.ratePercent}% (${if (rateDelta >= 0) "+$rateDelta%" else "$rateDelta%"} vs previous period) with $periodFocusMinutes focus minutes.",
+                            text = "Completion rate is $currentRate% (${if (rateDelta >= 0) "+$rateDelta%" else "$rateDelta%"} vs previous period) with $periodFocusMinutes focus minutes.",
                             style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
                             color = palette.inkSecondary
                         )
