@@ -1147,8 +1147,8 @@ private fun LuminaCalendarTab(
         // Compact weekly calendar by default; expands smoothly into Lumina Monthly Calendar
         item {
             val luminaCalStyle = UniversalCalendarStyle(
-                containerBg = palette.glassFill,
-                containerBorder = palette.glassBorder,
+                containerBg = palette.cardBg,
+                containerBorder = palette.cardBorder,
                 containerCornerRadius = 22.dp,
                 titleColor = palette.inkPrimary,
                 weekdayColor = palette.inkMuted,

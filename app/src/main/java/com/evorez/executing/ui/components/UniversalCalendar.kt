@@ -57,8 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.ui.theme.LocalExecutingHaptics
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -316,7 +316,7 @@ fun UniversalExpandableCalendar(
 ) {
     val haptics = LocalExecutingHaptics.current
     val resolved = ExecutingTheme.resolved
-    val reduceMotion = resolved.reducedMotion || !resolved.animationsEnabled || ExecutingTheme.settings.liteMode
+    val reduceMotion = resolved.reducedMotion || ExecutingTheme.settings.liteMode
     val firstDayOfWeek = remember(locale) { CalendarWeekMonthEngine.localeFirstDayOfWeek(locale) }
     val weekdays = remember(firstDayOfWeek) { CalendarWeekMonthEngine.orderedWeekdays(firstDayOfWeek) }
     val weekDays = remember(controller.visibleWeekAnchor, firstDayOfWeek) {

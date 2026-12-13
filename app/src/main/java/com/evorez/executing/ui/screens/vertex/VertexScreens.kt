@@ -1575,13 +1575,13 @@ private fun VertexCalendarTab(
                     }
                 }
             }
+        }
 
-            item(key = "vertex_widgets_plan") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.PLAN,
-                    sectionTitle = "Plan Widgets"
-                )
-            }
+        item(key = "vertex_widgets_plan") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.PLAN,
+                sectionTitle = "Plan Widgets"
+            )
         }
     }
 }
