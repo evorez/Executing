@@ -1,0 +1,664 @@
+package com.evorez.executing.ui.screens.obsidian
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.evorez.executing.ui.components.executingTopSafePadding
+
+val ObsidianAccentSwatches = listOf(
+    "#9333EA", // Royal Purple (Signature Obsidian)
+    "#A855F7", // Vivid Orchid
+    "#38BDF8", // Sky Blue
+    "#06B6D4", // Cyan
+    "#EC4899", // Hot Pink
+    "#34D399", // Mint Emerald
+    "#F59E0B", // Amber
+    "#FB7185", // Coral Rose
+    "#6366F1", // Electric Indigo
+    "#E879F9"  // Luminous Magenta
+)
+
+@Immutable
+data class ObsidianColors(
+    val isDark: Boolean,
+    val amoledBlack: Boolean,
+    val canvasBg: Color,
+    val cardBg: Color,
+    val cardSoft: Color,
+    val cardBorder: Color,
+    val accent: Color,
+    val accentBright: Color,
+    val accentDeep: Color,
+    val accentSoft: Color,
+    val onAccent: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val inkMuted: Color,
+    val flameOrange: Color,
+    val navBg: Color
+)
+
+fun obsidianColorsFor(
+    isDark: Boolean,
+    amoledBlack: Boolean = true,
+    accentHex: String = "#9333EA",
+    accentIntensity: Float = 1.0f,
+    glassIntensity: Float = 0.85f
+): ObsidianColors {
+    val parsedAccent = runCatching { Color(android.graphics.Color.parseColor(accentHex)) }
+        .getOrDefault(Color(0xFF9333EA))
+    val rawAccent = lerp(Color(0xFF7C3AED), parsedAccent, accentIntensity.coerceIn(0.35f, 1f))
+    val cardAlpha = (0.72f + glassIntensity.coerceIn(0f, 1f) * 0.24f)
+
+    return if (isDark) {
+        val baseCanvas = if (amoledBlack) Color(0xFF000000) else Color(0xFF07050E)
+        val borderTint = lerp(Color(0xFF231934), rawAccent, 0.38f)
+        ObsidianColors(
+            isDark = true,
+            amoledBlack = amoledBlack,
+            canvasBg = baseCanvas,
+            cardBg = Color(0xFF0E0B16).copy(alpha = cardAlpha),
+            cardSoft = Color(0xFF161124),
+            cardBorder = borderTint,
+            accent = rawAccent,
+            accentBright = lerp(rawAccent, Color.White, 0.26f),
+            accentDeep = lerp(rawAccent, Color(0xFF1D0B38), 0.55f),
+            accentSoft = rawAccent.copy(alpha = 0.18f),
+            onAccent = Color.White,
+            inkPrimary = Color(0xFFF6F4FB),
+            inkSecondary = Color(0xFFA99EC2),
+            inkMuted = Color(0xFF6F6586),
+            flameOrange = Color(0xFFFF8A2A),
+            navBg = Color(0xFF0B0812).copy(alpha = 0.96f)
+        )
+    } else {
+        val borderTint = lerp(Color(0xFFDCD3EE), rawAccent, 0.28f)
+        ObsidianColors(
+            isDark = false,
+            amoledBlack = false,
+            canvasBg = Color(0xFFF6F4FC),
+            cardBg = Color.White.copy(alpha = 0.94f),
+            cardSoft = Color(0xFFEEEAF8),
+            cardBorder = borderTint,
+            accent = lerp(rawAccent, Color(0xFF5B21B6), 0.22f),
+            accentBright = rawAccent,
+            accentDeep = lerp(rawAccent, Color(0xFF3B0764), 0.45f),
+            accentSoft = rawAccent.copy(alpha = 0.12f),
+            onAccent = Color.White,
+            inkPrimary = Color(0xFF140E24),
+            inkSecondary = Color(0xFF554A70),
+            inkMuted = Color(0xFF83789E),
+            flameOrange = Color(0xFFEA580C),
+            navBg = Color.White.copy(alpha = 0.96f)
+        )
+    }
+}
+
+val LocalObsidianColors = compositionLocalOf { obsidianColorsFor(isDark = true) }
+
+enum class ObsidianTab(val label: String) {
+    HOME("Home"),
+    HABITS("Habits"),
+    INSIGHTS("Insights"),
+    FOCUS("Focus"),
+    SETTINGS("Settings")
+}
+
+@Composable
+fun ObsidianBackdropCanvas(
+    backdropStyle: String = "VIOLET_MOUNTAINS",
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalObsidianColors.current
+    Canvas(modifier = modifier.fillMaxSize()) {
+        drawRect(color = palette.canvasBg)
+
+        val glowColor = when (backdropStyle) {
+            "DEEP_BLUE" -> Color(0xFF2563EB)
+            "VIOLET_NEBULA" -> Color(0xFFC026D3)
+            else -> palette.accent
+        }
+
+        val mistAlpha = if (palette.isDark) 0.22f else 0.11f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(glowColor.copy(alpha = mistAlpha), Color.Transparent),
+                center = Offset(size.width * 0.72f, size.height * 0.18f),
+                radius = size.width * 0.85f
+            ),
+            radius = size.width * 0.85f,
+            center = Offset(size.width * 0.72f, size.height * 0.18f)
+        )
+
+        if (backdropStyle == "VIOLET_NEBULA") {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(palette.accentBright.copy(alpha = mistAlpha * 0.95f), Color.Transparent),
+                    center = Offset(size.width * 0.22f, size.height * 0.48f),
+                    radius = size.width * 0.75f
+                ),
+                radius = size.width * 0.75f,
+                center = Offset(size.width * 0.22f, size.height * 0.48f)
+            )
+        } else {
+            val baseY = size.height * 0.56f
+            val farPeak = Path().apply {
+                moveTo(0f, baseY)
+                lineTo(size.width * 0.18f, baseY - size.height * 0.08f)
+                lineTo(size.width * 0.40f, baseY - size.height * 0.03f)
+                lineTo(size.width * 0.68f, baseY - size.height * 0.12f)
+                lineTo(size.width * 0.88f, baseY - size.height * 0.05f)
+                lineTo(size.width, baseY - size.height * 0.08f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(
+                path = farPeak,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        glowColor.copy(alpha = if (palette.isDark) 0.14f else 0.08f),
+                        Color.Transparent
+                    ),
+                    startY = baseY - size.height * 0.12f,
+                    endY = size.height
+                )
+            )
+
+            val nearPeak = Path().apply {
+                moveTo(0f, size.height * 0.65f)
+                lineTo(size.width * 0.26f, size.height * 0.56f)
+                lineTo(size.width * 0.54f, size.height * 0.63f)
+                lineTo(size.width * 0.80f, size.height * 0.54f)
+                lineTo(size.width, size.height * 0.61f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(
+                path = nearPeak,
+                color = if (palette.isDark) Color(0xFF07050C).copy(alpha = 0.88f)
+                else Color(0xFFEBE5F7).copy(alpha = 0.55f)
+            )
+        }
+    }
+}
+
+@Composable
+fun ObsidianMountainHeroArt(
+    backdropStyle: String = "VIOLET_MOUNTAINS",
+    accentOverride: Color? = null,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalObsidianColors.current
+    val accent = accentOverride ?: when (backdropStyle) {
+        "DEEP_BLUE" -> Color(0xFF38BDF8)
+        "VIOLET_NEBULA" -> Color(0xFFE879F9)
+        else -> palette.accent
+    }
+    Canvas(modifier = modifier) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    lerp(Color(0xFF090512), accent, 0.30f),
+                    lerp(Color(0xFF180D2E), accent, 0.22f),
+                    Color(0xFF07040C)
+                )
+            )
+        )
+
+        val moonCenter = Offset(size.width * 0.74f, size.height * 0.28f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.88f), accent.copy(alpha = 0.45f), Color.Transparent),
+                center = moonCenter,
+                radius = size.minDimension * 0.36f
+            ),
+            radius = size.minDimension * 0.36f,
+            center = moonCenter
+        )
+        if (backdropStyle != "VIOLET_NEBULA") {
+            drawCircle(
+                color = Color(0xFFF5EEFF),
+                radius = size.minDimension * 0.08f,
+                center = moonCenter
+            )
+        }
+
+        val backRidge = Path().apply {
+            moveTo(0f, size.height * 0.74f)
+            lineTo(size.width * 0.22f, size.height * 0.44f)
+            lineTo(size.width * 0.44f, size.height * 0.60f)
+            lineTo(size.width * 0.66f, size.height * 0.36f)
+            lineTo(size.width * 0.88f, size.height * 0.56f)
+            lineTo(size.width, size.height * 0.48f)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(
+            path = backRidge,
+            brush = Brush.verticalGradient(
+                colors = listOf(lerp(Color(0xFF21133A), accent, 0.32f), Color(0xFF0A0612))
+            )
+        )
+
+        val frontRidge = Path().apply {
+            moveTo(0f, size.height * 0.88f)
+            lineTo(size.width * 0.16f, size.height * 0.64f)
+            lineTo(size.width * 0.38f, size.height * 0.78f)
+            lineTo(size.width * 0.62f, size.height * 0.54f)
+            lineTo(size.width * 0.84f, size.height * 0.72f)
+            lineTo(size.width, size.height * 0.62f)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(
+            path = frontRidge,
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF110A1E), Color(0xFF050308))
+            )
+        )
+
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, accent.copy(alpha = 0.65f), Color.Transparent)
+            ),
+            start = Offset(size.width * 0.16f, size.height * 0.64f),
+            end = Offset(size.width * 0.62f, size.height * 0.54f),
+            strokeWidth = 1.6.dp.toPx()
+        )
+    }
+}
+
+@Composable
+fun ObsidianTopBrandBar(
+    isDark: Boolean,
+    onToggleTheme: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onQuickAdd: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalObsidianColors.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .executingTopSafePadding()
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(
+                        Brush.linearGradient(listOf(palette.accent, palette.accentDeep))
+                    )
+                    .border(1.dp, palette.accentBright.copy(alpha = 0.45f), RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = "Executing",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.3.sp
+                ),
+                color = palette.inkPrimary
+            )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = palette.accentSoft,
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
+            ) {
+                Text(
+                    text = "OBSIDIAN",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.sp,
+                        letterSpacing = 0.9.sp
+                    ),
+                    color = palette.accentBright,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ObsidianCircleIconButton(
+                icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                contentDescription = "Toggle Dark or Light Mode",
+                onClick = onToggleTheme
+            )
+            ObsidianCircleIconButton(
+                icon = Icons.Outlined.Notifications,
+                contentDescription = "Notifications",
+                onClick = onOpenNotifications
+            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(palette.accent, palette.accentDeep)))
+                    .clickable(onClick = onQuickAdd),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = "Add Task or Habit",
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ObsidianCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    tint: Color? = null,
+    size: Dp = 34.dp
+) {
+    val palette = LocalObsidianColors.current
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(palette.cardSoft.copy(alpha = 0.86f))
+            .border(1.dp, palette.cardBorder, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint ?: palette.inkPrimary,
+            modifier = Modifier.size(size * 0.52f)
+        )
+    }
+}
+
+@Composable
+fun ObsidianGlassCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 20.dp,
+    highlighted: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val palette = LocalObsidianColors.current
+    val shape = RoundedCornerShape(cornerRadius)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = shape,
+        color = palette.cardBg,
+        border = BorderStroke(
+            width = if (highlighted) 1.4.dp else 1.dp,
+            color = if (highlighted) palette.accent else palette.cardBorder
+        )
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun ObsidianProgressRing(
+    completed: Int,
+    total: Int,
+    size: Dp = 154.dp,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalObsidianColors.current
+    val ratio = if (total > 0) (completed.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokeWidth = 11.dp.toPx()
+            val pad = strokeWidth / 2f + 4.dp.toPx()
+            val arcSize = Size(this.size.width - pad * 2f, this.size.height - pad * 2f)
+            val topLeft = Offset(pad, pad)
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(palette.accent.copy(alpha = 0.22f), Color.Transparent)
+                )
+            )
+            drawArc(
+                color = palette.cardSoft,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            )
+            if (ratio > 0f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(palette.accentDeep, palette.accent, palette.accentBright, palette.accent)
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 360f * ratio,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Check,
+                contentDescription = null,
+                tint = palette.accentBright,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = "$completed / $total",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp
+                ),
+                color = palette.inkPrimary
+            )
+            Text(
+                text = "Habits Done",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.inkSecondary
+            )
+        }
+    }
+}
+
+@Composable
+fun ObsidianBottomNavBar(
+    selectedTab: ObsidianTab,
+    onSelectTab: (ObsidianTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalObsidianColors.current
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = palette.navBg,
+            border = BorderStroke(1.dp, palette.cardBorder),
+            shadowElevation = if (palette.isDark) 14.dp else 6.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ObsidianTab.entries.forEach { tab ->
+                    val selected = tab == selectedTab
+                    val icon = when (tab) {
+                        ObsidianTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+                        ObsidianTab.HABITS -> if (selected) Icons.Rounded.Layers else Icons.Outlined.Layers
+                        ObsidianTab.INSIGHTS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
+                        ObsidianTab.FOCUS -> if (selected) Icons.Rounded.Timer else Icons.Outlined.Timer
+                        ObsidianTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(18.dp))
+                            .then(
+                                if (selected) {
+                                    Modifier.background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                palette.accent.copy(alpha = 0.28f),
+                                                palette.accent.copy(alpha = 0.14f)
+                                            )
+                                        )
+                                    )
+                                } else Modifier
+                            )
+                            .clickable { onSelectTab(tab) }
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = tab.label,
+                                tint = if (selected) palette.accentBright else palette.inkMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) palette.accentBright else palette.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun obsidianCategoryIcon(category: String): ImageVector = when (category.lowercase()) {
+    "fitness", "health", "workout" -> Icons.Outlined.FitnessCenter
+    "learning", "reading", "study" -> Icons.Outlined.AutoStories
+    "coding", "tech", "deep work" -> Icons.Outlined.Code
+    "mindfulness", "meditation", "spirit" -> Icons.Outlined.SelfImprovement
+    "nutrition", "diet", "food" -> Icons.Outlined.Restaurant
+    "hydration", "water" -> Icons.Outlined.WaterDrop
+    "journal", "reflection" -> Icons.Outlined.EditNote
+    "work", "career", "focus" -> Icons.Outlined.WorkOutline
+    else -> Icons.Outlined.Bolt
+}
+
+fun obsidianGoalTitle(title: String, maxChars: Int = 14): String =
+    if (title.length <= maxChars) title else title.take(maxChars - 1) + "…"

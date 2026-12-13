@@ -2647,7 +2647,11 @@ private fun VertexDesignEditionScreen(
                 } else {
                     VertexMountainHeroArt(
                         modifier = Modifier.fillMaxSize(),
-                        accentOverride = if (previewEdition == AppEdition.CLASSIC) Color(0xFF64748B) else palette.accent
+                        accentOverride = when (previewEdition) {
+                            AppEdition.CLASSIC -> Color(0xFF64748B)
+                            AppEdition.OBSIDIAN -> Color(0xFF9333EA)
+                            else -> palette.accent
+                        }
                     )
                 }
 
@@ -2661,6 +2665,7 @@ private fun VertexDesignEditionScreen(
                         text = when (previewEdition) {
                             AppEdition.VERTEX -> "Vertex Edition"
                             AppEdition.AURORA -> "Aurora Edition"
+                            AppEdition.OBSIDIAN -> "Obsidian Edition"
                             AppEdition.CLASSIC -> "EXECUTING Classic"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -2670,6 +2675,7 @@ private fun VertexDesignEditionScreen(
                         text = when (previewEdition) {
                             AppEdition.VERTEX -> "Performance & Discipline"
                             AppEdition.AURORA -> "Sunrise Horizon & Momentum"
+                            AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                             AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -2706,7 +2712,8 @@ private fun VertexDesignEditionScreen(
                     val cards = listOf(
                         Triple(AppEdition.CLASSIC, "Classic", listOf(Color(0xFF1F242D), Color(0xFF0A0C10))),
                         Triple(AppEdition.AURORA, "Aurora", listOf(Color(0xFF7B5AC8), Color(0xFF3E2975))),
-                        Triple(AppEdition.VERTEX, "Vertex", listOf(Color(0xFF2B6018), Color(0xFF070C07)))
+                        Triple(AppEdition.VERTEX, "Vertex", listOf(Color(0xFF2B6018), Color(0xFF070C07))),
+                        Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C)))
                     )
                     cards.forEach { (edition, label, grad) ->
                         val selected = previewEdition == edition
@@ -2769,6 +2776,13 @@ private fun VertexDesignEditionScreen(
                             "Hero Ring & Streak Crests",
                             "Light & Dark Mode Toggle",
                             "Calendar Date Detail View",
+                            "All 6 Schedule Frequencies"
+                        )
+                        AppEdition.OBSIDIAN -> listOf(
+                            "Pure Black AMOLED Experience",
+                            "Royal Purple Accent System",
+                            "Cinematic Moonlit Mountain Visuals",
+                            "Dedicated Focus Timer & Insights Suite",
                             "All 6 Schedule Frequencies"
                         )
                         AppEdition.CLASSIC -> listOf(

@@ -123,6 +123,7 @@ fun AppearanceStudioScreen(
 
                     val isAuroraActive = settings.appEdition == AppEdition.AURORA
                     val isVertexActive = settings.appEdition == AppEdition.VERTEX
+                    val isObsidianActive = settings.appEdition == AppEdition.OBSIDIAN
                     // Special Editions only (basic appearances stay strictly in Base Appearance)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(
@@ -231,6 +232,62 @@ fun AppearanceStudioScreen(
                                         text = if (isVertexActive) "Active · Tap to Exit" else "Activate",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = if (isVertexActive) Color(0xFF071204) else Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF090612), Color(0xFF28104B))
+                                    )
+                                )
+                                .border(
+                                    width = if (isObsidianActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isObsidianActive) Color(0xFFA855F7) else Color(0xFF5B21B6),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isObsidianActive) AppEdition.CLASSIC else AppEdition.OBSIDIAN
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Obsidian",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Dark, cinematic & focused · Royal purple AMOLED, insights & focus suite",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFDCD0F8)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isObsidianActive) Color(0xFFA855F7) else Color.White.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = if (isObsidianActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }

@@ -84,12 +84,14 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
 enum class AppEdition(val label: String, val subtitle: String) {
     CLASSIC("EXECUTING Classic", "Clean distraction-free execution workspace"),
     AURORA("Aurora", "Special Edition · Sunrise horizon UI, streak crests & trend analytics"),
-    VERTEX("Vertex", "Special Edition · Obsidian-emerald glass UI, execution score & discipline suite")
+    VERTEX("Vertex", "Special Edition · Obsidian-emerald glass UI, execution score & discipline suite"),
+    OBSIDIAN("Obsidian", "Special Edition · Pure black AMOLED, royal purple & moonlit mountain visuals")
 }
 
 fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
     "AURORA", "STRIDE" -> AppEdition.AURORA
     "VERTEX" -> AppEdition.VERTEX
+    "OBSIDIAN" -> AppEdition.OBSIDIAN
     else -> AppEdition.CLASSIC
 }
 
