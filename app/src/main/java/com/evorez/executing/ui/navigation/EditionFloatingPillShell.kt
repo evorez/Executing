@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.evorez.executing.ui.components.LocalExecutingSafeInsets
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -119,7 +120,9 @@ fun EditionFloatingPillShell(
     val reduceMotion = resolved.reducedMotion
     val parentComposition = rememberCompositionContext()
     val composeDensity = LocalDensity.current
-    val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
+    val providedSafeBottomPx = with(composeDensity) { LocalExecutingSafeInsets.current.bottom.roundToPx() }
+    val localNavBottomPx = WindowInsets.navigationBars.getBottom(composeDensity)
+    val navBarBottomInsetPx = maxOf(providedSafeBottomPx, localNavBottomPx)
     val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
     val hasFab = floatingActionContent != null
 
