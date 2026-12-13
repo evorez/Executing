@@ -58,6 +58,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import com.evorez.executing.ui.navigation.EditionNavItem
+import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -571,81 +574,43 @@ fun ObsidianBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalObsidianColors.current
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = palette.navBg,
-            border = BorderStroke(1.dp, palette.cardBorder),
-            shadowElevation = if (palette.isDark) 14.dp else 6.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ObsidianTab.entries.forEach { tab ->
-                    val selected = tab == selectedTab
-                    val icon = when (tab) {
-                        ObsidianTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
-                        ObsidianTab.HABITS -> if (selected) Icons.Rounded.Layers else Icons.Outlined.Layers
-                        ObsidianTab.INSIGHTS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
-                        ObsidianTab.FOCUS -> if (selected) Icons.Rounded.Timer else Icons.Outlined.Timer
-                        ObsidianTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .then(
-                                if (selected) {
-                                    Modifier.background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                palette.accent.copy(alpha = 0.28f),
-                                                palette.accent.copy(alpha = 0.14f)
-                                            )
-                                        )
-                                    )
-                                } else Modifier
-                            )
-                            .clickable { onSelectTab(tab) }
-                            .padding(vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = tab.label,
-                                tint = if (selected) palette.accentBright else palette.inkMuted,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (selected) palette.accentBright else palette.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
+    val tabs = ObsidianTab.entries
+    val items = remember {
+        tabs.map { tab ->
+            when (tab) {
+                ObsidianTab.HOME -> EditionNavItem(tab.label, Icons.Rounded.Home, Icons.Outlined.Home)
+                ObsidianTab.HABITS -> EditionNavItem(tab.label, Icons.Rounded.Layers, Icons.Outlined.Layers)
+                ObsidianTab.INSIGHTS -> EditionNavItem(tab.label, Icons.Rounded.BarChart, Icons.Outlined.BarChart)
+                ObsidianTab.FOCUS -> EditionNavItem(tab.label, Icons.Rounded.Timer, Icons.Outlined.Timer)
+                ObsidianTab.SETTINGS -> EditionNavItem(tab.label, Icons.Rounded.Settings, Icons.Outlined.Settings)
             }
         }
     }
+    EditionSlidingNavBar(
+        items = items,
+        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
+        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        containerColor = palette.navBg,
+        containerBorderColor = palette.cardBorder,
+        lensFillBrush = Brush.verticalGradient(
+            listOf(
+                palette.accent.copy(alpha = 0.28f),
+                palette.accent.copy(alpha = 0.14f)
+            )
+        ),
+        lensBorderBrush = SolidColor(palette.accent.copy(alpha = 0.35f)),
+        activeContentColor = palette.accentBright,
+        inactiveContentColor = palette.inkMuted,
+        containerCornerRadius = 24.dp,
+        lensCornerRadius = 18.dp,
+        horizontalMargin = 14.dp,
+        verticalMargin = 10.dp,
+        navHeight = 60.dp,
+        shadowElevation = if (palette.isDark) 14.dp else 6.dp,
+        iconSize = 20.dp,
+        labelFontSize = 10.sp,
+        modifier = modifier
+    )
 }
 
 fun obsidianCategoryIcon(category: String): ImageVector = when (category.lowercase()) {

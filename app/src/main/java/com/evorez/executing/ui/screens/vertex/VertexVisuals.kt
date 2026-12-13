@@ -59,6 +59,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import com.evorez.executing.ui.navigation.EditionNavItem
+import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -667,64 +670,28 @@ fun VertexBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalVertexColors.current
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = palette.navBg,
-        shadowElevation = if (palette.isDark) 8.dp else 10.dp,
-        border = BorderStroke(1.dp, palette.cardBorder)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            VertexTab.entries.forEach { tab ->
-                val selected = tab == selectedTab
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) palette.accent.copy(alpha = 0.16f) else Color.Transparent)
-                        .then(
-                            if (selected) {
-                                Modifier.border(
-                                    width = 1.dp,
-                                    color = palette.accent.copy(alpha = 0.50f),
-                                    shape = RoundedCornerShape(20.dp)
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .clickable { onSelectTab(tab) }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label,
-                        tint = if (selected) palette.accent else palette.inkSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        ),
-                        color = if (selected) palette.accent else palette.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+    val tabs = VertexTab.entries
+    val items = remember(tabs) {
+        tabs.map { EditionNavItem(it.label, it.selectedIcon, it.unselectedIcon) }
     }
+    EditionSlidingNavBar(
+        items = items,
+        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
+        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        containerColor = palette.navBg,
+        containerBorderColor = palette.cardBorder,
+        lensFillBrush = SolidColor(palette.accent.copy(alpha = 0.16f)),
+        lensBorderBrush = SolidColor(palette.accent.copy(alpha = 0.50f)),
+        activeContentColor = palette.accent,
+        inactiveContentColor = palette.inkSecondary,
+        containerCornerRadius = 28.dp,
+        lensCornerRadius = 20.dp,
+        horizontalMargin = 12.dp,
+        verticalMargin = 10.dp,
+        navHeight = 60.dp,
+        shadowElevation = if (palette.isDark) 8.dp else 10.dp,
+        iconSize = 20.dp,
+        labelFontSize = 10.sp,
+        modifier = modifier
+    )
 }

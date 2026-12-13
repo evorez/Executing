@@ -62,6 +62,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import com.evorez.executing.ui.navigation.EditionNavItem
+import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -552,61 +555,27 @@ fun LuminaBottomNavBar(
     onSelectTab: (LuminaTab) -> Unit
 ) {
     val palette = LocalLuminaColors.current
-    val haptics = LocalExecutingHaptics.current
-
-    Surface(
-        color = palette.navBg,
-        shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, palette.cardBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LuminaTab.entries.forEach { tab ->
-                val selected = currentTab == tab
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) palette.violetSoft else Color.Transparent)
-                        .clickable {
-                            haptics.tabSelect()
-                            onSelectTab(tab)
-                        }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (selected) palette.violet else palette.inkSecondary,
-                            modifier = Modifier.size(21.dp)
-                        )
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp
-                            ),
-                            color = if (selected) palette.violet else palette.inkSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
+    val tabs = LuminaTab.entries
+    val items = remember(tabs) {
+        tabs.map { EditionNavItem(it.label, it.icon, it.icon) }
     }
+    EditionSlidingNavBar(
+        items = items,
+        selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
+        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        containerColor = palette.navBg,
+        containerBorderColor = palette.cardBorder,
+        lensFillBrush = SolidColor(palette.violetSoft),
+        lensBorderBrush = SolidColor(palette.violet.copy(alpha = 0.25f)),
+        activeContentColor = palette.violet,
+        inactiveContentColor = palette.inkSecondary,
+        lensCornerRadius = 16.dp,
+        navHeight = 64.dp,
+        shadowElevation = 10.dp,
+        iconSize = 21.dp,
+        labelFontSize = 11.sp,
+        dockedFullWidth = true
+    )
 }
 
 data class LuminaHabitVisual(

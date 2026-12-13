@@ -57,6 +57,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import com.evorez.executing.ui.navigation.EditionNavItem
+import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -618,52 +621,28 @@ fun AuroraBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAuroraColors.current
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = palette.navBg,
-        shadowElevation = if (palette.isDark) 6.dp else 10.dp,
-        border = BorderStroke(1.dp, palette.cardBorder)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AuroraTab.entries.forEach { tab ->
-                val selected = tab == selectedTab
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) palette.purpleSoft else Color.Transparent)
-                        .clickable { onSelectTab(tab) }
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                        contentDescription = tab.label,
-                        tint = if (selected) palette.purplePrimary else palette.inkSecondary,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        ),
-                        color = if (selected) palette.purplePrimary else palette.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+    val tabs = AuroraTab.entries
+    val items = remember(tabs) {
+        tabs.map { EditionNavItem(it.label, it.selectedIcon, it.unselectedIcon) }
     }
+    EditionSlidingNavBar(
+        items = items,
+        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
+        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        containerColor = palette.navBg,
+        containerBorderColor = palette.cardBorder,
+        lensFillBrush = SolidColor(palette.purpleSoft),
+        lensBorderBrush = SolidColor(palette.purplePrimary.copy(alpha = 0.28f)),
+        activeContentColor = palette.purplePrimary,
+        inactiveContentColor = palette.inkSecondary,
+        containerCornerRadius = 28.dp,
+        lensCornerRadius = 20.dp,
+        horizontalMargin = 14.dp,
+        verticalMargin = 10.dp,
+        navHeight = 62.dp,
+        shadowElevation = if (palette.isDark) 6.dp else 10.dp,
+        iconSize = 21.dp,
+        labelFontSize = 11.sp,
+        modifier = modifier
+    )
 }

@@ -56,6 +56,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import com.evorez.executing.ui.navigation.EditionNavItem
+import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -425,87 +428,43 @@ fun NeonBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNeonColors.current
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = palette.navBg,
-            border = BorderStroke(1.dp, palette.cardBorder),
-            shadowElevation = if (palette.isDark) 14.dp else 6.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                NeonTab.entries.forEach { tab ->
-                    val selected = tab == selectedTab
-                    val icon = when (tab) {
-                        NeonTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
-                        NeonTab.PROGRESS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
-                        NeonTab.ADD -> if (selected) Icons.Rounded.Add else Icons.Outlined.Add
-                        NeonTab.GOALS -> if (selected) Icons.Rounded.TrackChanges else Icons.Outlined.TrackChanges
-                        NeonTab.PROFILE -> if (selected) Icons.Rounded.Person else Icons.Outlined.Person
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(18.dp))
-                            .then(
-                                if (selected) {
-                                    Modifier
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(
-                                                    palette.violet.copy(alpha = 0.42f),
-                                                    palette.cyan.copy(alpha = 0.22f)
-                                                )
-                                            )
-                                        )
-                                        .border(
-                                            1.dp,
-                                            palette.violet.copy(alpha = 0.7f),
-                                            RoundedCornerShape(18.dp)
-                                        )
-                                } else Modifier
-                            )
-                            .clickable { onSelectTab(tab) }
-                            .padding(vertical = 7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = tab.label,
-                                tint = if (selected) Color.White else palette.inkMuted,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (selected) Color.White else palette.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
+    val tabs = NeonTab.entries
+    val items = remember {
+        tabs.map { tab ->
+            when (tab) {
+                NeonTab.HOME -> EditionNavItem(tab.label, Icons.Rounded.Home, Icons.Outlined.Home)
+                NeonTab.PROGRESS -> EditionNavItem(tab.label, Icons.Rounded.BarChart, Icons.Outlined.BarChart)
+                NeonTab.ADD -> EditionNavItem(tab.label, Icons.Rounded.Add, Icons.Outlined.Add)
+                NeonTab.GOALS -> EditionNavItem(tab.label, Icons.Rounded.TrackChanges, Icons.Outlined.TrackChanges)
+                NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Rounded.Person, Icons.Outlined.Person)
             }
         }
     }
+    EditionSlidingNavBar(
+        items = items,
+        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
+        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        containerColor = palette.navBg,
+        containerBorderColor = palette.cardBorder,
+        lensFillBrush = Brush.linearGradient(
+            listOf(
+                palette.violet.copy(alpha = 0.42f),
+                palette.cyan.copy(alpha = 0.22f)
+            )
+        ),
+        lensBorderBrush = SolidColor(palette.violet.copy(alpha = 0.7f)),
+        activeContentColor = Color.White,
+        inactiveContentColor = palette.inkMuted,
+        containerCornerRadius = 24.dp,
+        lensCornerRadius = 18.dp,
+        horizontalMargin = 14.dp,
+        verticalMargin = 10.dp,
+        navHeight = 60.dp,
+        shadowElevation = if (palette.isDark) 14.dp else 6.dp,
+        iconSize = 20.dp,
+        labelFontSize = 10.sp,
+        modifier = modifier
+    )
 }
 
 fun neonIconForKey(key: String, category: String = ""): ImageVector = when {
