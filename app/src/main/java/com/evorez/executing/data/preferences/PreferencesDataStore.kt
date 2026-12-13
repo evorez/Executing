@@ -65,6 +65,7 @@ data class AppSettings(
     val obsidianAmoledBlack: Boolean = true,
     val obsidianAccentHex: String = "#9333EA",
     val obsidianBackdropStyle: String = "VIOLET_MOUNTAINS",
+    val neonDarkMode: Boolean = true,
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
@@ -159,6 +160,7 @@ class PreferencesRepository(private val context: Context) {
         val OBSIDIAN_AMOLED_BLACK = booleanPreferencesKey("obsidian_amoled_black")
         val OBSIDIAN_ACCENT_HEX = stringPreferencesKey("obsidian_accent_hex")
         val OBSIDIAN_BACKDROP_STYLE = stringPreferencesKey("obsidian_backdrop_style")
+        val NEON_DARK_MODE = booleanPreferencesKey("neon_dark_mode")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -266,6 +268,7 @@ class PreferencesRepository(private val context: Context) {
             obsidianAmoledBlack = p[Keys.OBSIDIAN_AMOLED_BLACK] ?: true,
             obsidianAccentHex = p[Keys.OBSIDIAN_ACCENT_HEX] ?: "#9333EA",
             obsidianBackdropStyle = p[Keys.OBSIDIAN_BACKDROP_STYLE] ?: "VIOLET_MOUNTAINS",
+            neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -314,7 +317,7 @@ class PreferencesRepository(private val context: Context) {
             enabledQuickActions = quick,
 
             disciplineModeEnabled = p[Keys.DISCIPLINE_MODE] ?: false,
-            defaultPomodoroWorkMin = p[Keys.POMO_WORK] ?tPomodoroWorkMin = p[Keys.POMO_WORK] ?: 25,
+            defaultPomodoroWorkMin = p[Keys.POMO_WORK] ?: 25,
             defaultShortBreakMin = p[Keys.POMO_SHORT] ?: 5,
             defaultLongBreakMin = p[Keys.POMO_LONG] ?: 15,
             focusSoundEnabled = p[Keys.FOCUS_SOUND] ?: true,
@@ -393,6 +396,7 @@ class PreferencesRepository(private val context: Context) {
             obsidianAmoledBlack = true,
             obsidianAccentHex = "#9333EA",
             obsidianBackdropStyle = "VIOLET_MOUNTAINS",
+            neonDarkMode = true,
             baseAppearance = BaseAppearance.AMOLED,
             accentPalette = AccentPalette.CRIMSON,
             cardDensity = CardDensity.COMPACT,
@@ -435,6 +439,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.OBSIDIAN_AMOLED_BLACK] = s.obsidianAmoledBlack
         p[Keys.OBSIDIAN_ACCENT_HEX] = s.obsidianAccentHex
         p[Keys.OBSIDIAN_BACKDROP_STYLE] = s.obsidianBackdropStyle
+        p[Keys.NEON_DARK_MODE] = s.neonDarkMode
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name
@@ -514,8 +519,5 @@ class PreferencesRepository(private val context: Context) {
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {
         return runCatching { enumValueOf<T>(raw) }.getOrDefault(fallback)
-    }
-}
-)
     }
 }
