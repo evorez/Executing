@@ -121,92 +121,60 @@ fun AppearanceStudioScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    val isStrideActive = settings.appEdition == AppEdition.STRIDE
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Stride Edition showcase card
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF5D42A6), Color(0xFF3E2975))
-                                    )
+                    val isAuroraActive = settings.appEdition == AppEdition.AURORA
+                    // Aurora Special Edition card ONLY (basic appearances stay strictly in Base Appearance)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(ExecutingRadii.md))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF5D42A6), Color(0xFF3E2975))
                                 )
-                                .border(
-                                    width = if (isStrideActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isStrideActive) Color(0xFFD5B7FF) else Color(0xFF7B5AC8),
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = AppEdition.STRIDE,
-                                            baseAppearance = BaseAppearance.STRIDE_PURPLE,
-                                            accentPalette = AccentPalette.AMETHYST
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "Stride Edition",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Sunrise mountain UI, streak crests, trend curve & dedicated Stride creator",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.82f)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isStrideActive) Color(0xFFD5B7FF) else Color.White.copy(alpha = 0.18f)
-                                ) {
-                                    Text(
-                                        text = if (isStrideActive) "Active" else "Activate",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isStrideActive) Color(0xFF2B1A59) else Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                            .border(
+                                width = if (isAuroraActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                color = if (isAuroraActive) Color(0xFFD5B7FF) else Color(0xFF7B5AC8),
+                                shape = RoundedCornerShape(ExecutingRadii.md)
+                            )
+                            .clickable {
+                                haptics.segmentSwitch()
+                                onUpdateSettings {
+                                    it.copy(
+                                        appEdition = if (isAuroraActive) AppEdition.CLASSIC else AppEdition.AURORA
                                     )
                                 }
                             }
-                        }
-
-                        // EXECUTING Classic row
+                            .padding(14.dp)
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.sm))
-                                .background(if (!isStrideActive) colors.surfaceMuted else colors.surfaceRecessed)
-                                .border(
-                                    width = if (!isStrideActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (!isStrideActive) colors.accent else colors.borderSubtle,
-                                    shape = RoundedCornerShape(ExecutingRadii.sm)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings { it.copy(appEdition = AppEdition.CLASSIC) }
-                                }
-                                .padding(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("EXECUTING Classic", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text("Default 3-tab dark/light UI with multi-color semantic icons", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "Aurora",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "Sunrise horizon UI, streak crests, trend curve & dedicated creator",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.82f)
+                                )
                             }
-                            if (!isStrideActive) {
-                                Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = colors.accent)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = if (isAuroraActive) Color(0xFFD5B7FF) else Color.White.copy(alpha = 0.18f)
+                            ) {
+                                Text(
+                                    text = if (isAuroraActive) "Active · Tap to Exit" else "Activate",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isAuroraActive) Color(0xFF2B1A59) else Color.White,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
                             }
                         }
                     }
@@ -252,10 +220,9 @@ fun AppearanceStudioScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BaseAppearance.entries.forEach { base ->
-                            val selected = settings.baseAppearance == base
+                            val selected = settings.baseAppearance == base && settings.appEdition == AppEdition.CLASSIC
                             val (previewBg, previewSurface, previewDot) = when (base) {
                                 BaseAppearance.AMOLED -> Triple(Color(0xFF000000), Color(0xFF13161C), previewAccent)
-                                BaseAppearance.STRIDE_PURPLE -> Triple(Color(0xFF0B0914), Color(0xFF1F1A38), Color(0xFF9B6BFF))
                                 BaseAppearance.WHITE -> Triple(Color(0xFFF6F7FA), Color(0xFFFFFFFF), previewAccent)
                                 BaseAppearance.SYSTEM -> Triple(colors.background, colors.surfaceElevated, previewAccent)
                             }
@@ -272,11 +239,10 @@ fun AppearanceStudioScreen(
                                     .clickable {
                                         haptics.segmentSwitch()
                                         onUpdateSettings {
-                                            if (base == BaseAppearance.STRIDE_PURPLE) {
-                                                it.copy(baseAppearance = base, accentPalette = AccentPalette.AMETHYST)
-                                            } else {
-                                                it.copy(baseAppearance = base)
-                                            }
+                                            it.copy(
+                                                appEdition = AppEdition.CLASSIC,
+                                                baseAppearance = base
+                                            )
                                         }
                                     }
                                     .padding(12.dp),

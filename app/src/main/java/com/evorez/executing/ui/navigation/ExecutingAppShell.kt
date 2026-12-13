@@ -127,7 +127,7 @@ import com.evorez.executing.ui.screens.settings.PrivacySecurityScreen
 import com.evorez.executing.ui.screens.settings.SettingsScreen
 import com.evorez.executing.ui.screens.stats.StatsScreen
 import com.evorez.executing.ui.screens.stats.WeeklyReviewScreen
-import com.evorez.executing.ui.screens.stride.StrideEditionRoot
+import com.evorez.executing.ui.screens.aurora.AuroraEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -265,11 +265,11 @@ fun ExecutingAppShell(
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
     val showBottomBar = settings.onboardingCompleted &&
         currentRoute in primaryTabRoutes &&
-        settings.appEdition != AppEdition.STRIDE
+        settings.appEdition != AppEdition.AURORA
     val selectedTab = PrimaryTab.entries.firstOrNull { it.route == currentRoute } ?: PrimaryTab.HOME
 
     LaunchedEffect(settings.appEdition, currentRoute) {
-        if (settings.appEdition == AppEdition.STRIDE &&
+        if (settings.appEdition == AppEdition.AURORA &&
             (currentRoute == PrimaryTab.TASKS.route || currentRoute == PrimaryTab.STATS.route)
         ) {
             navController.navigate(PrimaryTab.HOME.route) {
@@ -586,8 +586,8 @@ fun ExecutingAppShell(
 
                                 composable(PrimaryTab.HOME.route) { entry ->
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        if (liveSettings.appEdition == AppEdition.STRIDE) {
-                                            StrideEditionRoot(
+                                        if (liveSettings.appEdition == AppEdition.AURORA) {
+                                            AuroraEditionRoot(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
                                                 allLogs = liveAllLogs,

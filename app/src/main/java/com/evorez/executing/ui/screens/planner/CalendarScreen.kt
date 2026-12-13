@@ -164,10 +164,15 @@ private class ParsedHabitSchedule(
 
         return when (habit.scheduleType) {
             ScheduleType.ONCE -> date == effectiveStart
+            ScheduleType.HOURLY -> true
             ScheduleType.DAILY -> true
             ScheduleType.SELECTED_WEEKDAYS -> HabitScheduleEngine.isDayInMask(habit.scheduleDaysMask, date.dayOfWeek)
             ScheduleType.WEEKLY_FREQUENCY -> true
             ScheduleType.MONTHLY_FREQUENCY -> true
+            ScheduleType.YEARLY -> {
+                date.month == effectiveStart.month &&
+                    date.dayOfMonth == minOf(effectiveStart.dayOfMonth, date.lengthOfMonth())
+            }
             ScheduleType.EVERY_N_DAYS -> {
                 val interval = habit.intervalDays.coerceAtLeast(1)
                 val diff = ChronoUnit.DAYS.between(effectiveStart, date)
@@ -605,9 +610,6 @@ fun CalendarScreen(
                                                 .clickable {
                                                     haptics.calendarSelect()
                                                     selectedDate = date
-                                                    if (date.isAfter(today)) {
-                                                        showFutureActionsSheet = true
-                                                    }
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {

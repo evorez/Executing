@@ -5,11 +5,11 @@ import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HapticIntensity
+import com.evorez.executing.domain.model.migrateAppEdition
 import com.evorez.executing.domain.model.migrateBaseAppearance
 import com.evorez.executing.ui.theme.buildExecutingColors
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,7 +22,7 @@ class RefinementAndMigrationTest {
         assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("AMOLED"))
         assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("OBSIDIAN_AMOLED"))
         assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("EVOREZ_DARK"))
-        assertEquals(BaseAppearance.STRIDE_PURPLE, migrateBaseAppearance("STRIDE_PURPLE"))
+        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("STRIDE_PURPLE"))
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("WHITE"))
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PORCELAIN_WHITE"))
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PAPER_LEDGER"))
@@ -32,20 +32,17 @@ class RefinementAndMigrationTest {
     }
 
     @Test
-    fun stridePurpleTheme_preservesExistingThemesAndBuildsPurplePalette() {
-        val stride = buildExecutingColors(
-            baseAppearance = BaseAppearance.STRIDE_PURPLE,
-            accentPalette = AccentPalette.AMETHYST,
-            systemIsDark = true
-        )
+    fun auroraEdition_migratesLegacyStrideValueAndSeparatesFromBaseAppearance() {
+        assertEquals(AppEdition.AURORA, migrateAppEdition("AURORA"))
+        assertEquals(AppEdition.AURORA, migrateAppEdition("STRIDE"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition(null))
+        assertEquals(3, BaseAppearance.entries.size)
+
         val amoled = buildExecutingColors(
             baseAppearance = BaseAppearance.AMOLED,
             accentPalette = AccentPalette.CRIMSON,
             systemIsDark = true
         )
-
-        assertTrue(stride.isDark)
-        assertFalse(stride.isAmoled)
         assertTrue(amoled.isAmoled)
     }
 

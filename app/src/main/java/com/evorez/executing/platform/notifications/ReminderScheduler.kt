@@ -101,12 +101,32 @@ object ReminderScheduler {
 
                 var nextTrigger: LocalDateTime? = null
                 var nextDate: LocalDate? = null
-                val maxDays = if (habit.scheduleType == ScheduleType.ONCE) 365 else 60
+                val maxDays = when (habit.scheduleType) {
+                    ScheduleType.ONCE -> 365
+                    ScheduleType.YEARLY -> 370
+                    else -> 60
+                }
                 for (offset in 0..maxDays) {
                     val candidateDate = today.plusDays(offset.toLong())
                     if (!HabitScheduleEngine.isScheduledOn(habit, candidateDate)) continue
-                    val candidateDt = LocalDateTime.of(candidateDate, triggerTime)
-                    if (!candidateDt.isAfter(now)) continue
+                    val candidateDt = if (habit.scheduleType == ScheduleType.HOURLY) {
+                        val stepHours = habit.intervalDays.coerceIn(1, 12)
+                        var slotMin = mins
+                        var found: LocalDateTime? = null
+                        while (slotMin < 24 * 60) {
+                            val dt = LocalDateTime.of(candidateDate, LocalTime.of(slotMin / 60, slotMin % 60))
+                            if (dt.isAfter(now)) {
+                                found = dt
+                                break
+                            }
+                            slotMin += stepHours * 60
+                        }
+                        found ?: continue
+                    } else {
+                        val dt = LocalDateTime.of(candidateDate, triggerTime)
+                        if (!dt.isAfter(now)) continue
+                        dt
+                    }
 
                     val log = habitLogs[candidateDate.toString()]
                     val state = HabitScheduleEngine.resolveDayState(habit, candidateDate, log, today)
@@ -122,7 +142,7 @@ object ReminderScheduler {
                 if (nextTrigger != null && nextDate != null) {
                     val triggerMs = nextTrigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     val code = (100_000 + habit.id).toInt()
-                    val timeLabel = formatTime12Hour(mins)
+                    val timeLabel = formatTime12Hour(nextTrigger.hour * 60 + nextTrigger.minute)
                     if (mode == ReminderMode.ALARM) {
                         scheduleAlarmClock(
                             context = context,

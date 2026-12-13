@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
+import com.evorez.executing.domain.model.migrateAppEdition
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.domain.model.ExecutionScoreWeights
 import com.evorez.executing.domain.model.FontChoice
@@ -56,6 +57,7 @@ data class AppSettings(
     val onboardingCompleted: Boolean = false,
     // Appearance Studio
     val appEdition: AppEdition = AppEdition.CLASSIC,
+    val auroraDarkMode: Boolean = false,
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
@@ -142,6 +144,7 @@ class PreferencesRepository(private val context: Context) {
     private object Keys {
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
         val APP_EDITION = stringPreferencesKey("app_edition")
+        val AURORA_DARK_MODE = booleanPreferencesKey("aurora_dark_mode")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -240,7 +243,8 @@ class PreferencesRepository(private val context: Context) {
 
         return AppSettings(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
-            appEdition = p[Keys.APP_EDITION]?.let { safeEnum(it, AppEdition.CLASSIC) } ?: AppEdition.CLASSIC,
+            appEdition = migrateAppEdition(p[Keys.APP_EDITION]),
+            auroraDarkMode = p[Keys.AURORA_DARK_MODE] ?: false,
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -360,6 +364,7 @@ class PreferencesRepository(private val context: Context) {
     suspend fun resetAppearance() = update {
         it.copy(
             appEdition = AppEdition.CLASSIC,
+            auroraDarkMode = false,
             baseAppearance = BaseAppearance.AMOLED,
             accentPalette = AccentPalette.CRIMSON,
             cardDensity = CardDensity.COMPACT,
@@ -394,6 +399,7 @@ class PreferencesRepository(private val context: Context) {
     private fun writeToPrefs(p: androidx.datastore.preferences.core.MutablePreferences, s: AppSettings) {
         p[Keys.ONBOARDING] = s.onboardingCompleted
         p[Keys.APP_EDITION] = s.appEdition.name
+        p[Keys.AURORA_DARK_MODE] = s.auroraDarkMode
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name

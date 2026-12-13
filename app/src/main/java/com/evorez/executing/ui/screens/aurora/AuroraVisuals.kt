@@ -1,4 +1,4 @@
-package com.evorez.executing.ui.screens.stride
+package com.evorez.executing.ui.screens.aurora
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,9 +26,11 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Nightlight
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
@@ -49,6 +47,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,33 +67,89 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.ui.components.executingTopSafePadding
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-object StridePalette {
-    val CanvasBg = Color(0xFFF4F1FA)
-    val CardWhite = Color(0xFFFFFFFF)
-    val CardSoftLavender = Color(0xFFF6F3FC)
-    val CardBorder = Color(0xFFE7E1F4)
-    val HeroTop = Color(0xFF5D42A6)
-    val HeroBottom = Color(0xFF432E7C)
-    val PurplePrimary = Color(0xFF6B3DF5)
-    val PurpleMid = Color(0xFF7D55FA)
-    val PurpleSoft = Color(0xFFEDE7FE)
-    val PurpleRingTrack = Color(0xFF7E66C2)
-    val PurpleRingActive = Color(0xFFC9A6FF)
-    val InkPrimary = Color(0xFF19152E)
-    val InkSecondary = Color(0xFF635D7C)
-    val InkMuted = Color(0xFF948DA9)
-    val FlameOrange = Color(0xFFFF8A2B)
-    val FlameSoft = Color(0xFFFFF1E4)
-    val SuccessGreen = Color(0xFF16A34A)
-    val SuccessSoft = Color(0xFFDCFCE7)
-    val GoldLaurel = Color(0xFFD99B4E)
+@Immutable
+data class AuroraColors(
+    val isDark: Boolean,
+    val canvasBg: Color,
+    val cardBg: Color,
+    val cardSoft: Color,
+    val cardBorder: Color,
+    val heroTop: Color,
+    val heroBottom: Color,
+    val purplePrimary: Color,
+    val purpleMid: Color,
+    val purpleSoft: Color,
+    val purpleRingTrack: Color,
+    val purpleRingActive: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val inkMuted: Color,
+    val flameOrange: Color,
+    val flameSoft: Color,
+    val successGreen: Color,
+    val successSoft: Color,
+    val goldLaurel: Color,
+    val navBg: Color
+)
+
+fun auroraColorsFor(isDark: Boolean): AuroraColors = if (!isDark) {
+    AuroraColors(
+        isDark = false,
+        canvasBg = Color(0xFFF4F1FA),
+        cardBg = Color(0xFFFFFFFF),
+        cardSoft = Color(0xFFF6F3FC),
+        cardBorder = Color(0xFFE7E1F4),
+        heroTop = Color(0xFF5D42A6),
+        heroBottom = Color(0xFF432E7C),
+        purplePrimary = Color(0xFF6B3DF5),
+        purpleMid = Color(0xFF7D55FA),
+        purpleSoft = Color(0xFFEDE7FE),
+        purpleRingTrack = Color(0xFF7E66C2),
+        purpleRingActive = Color(0xFFC9A6FF),
+        inkPrimary = Color(0xFF19152E),
+        inkSecondary = Color(0xFF635D7C),
+        inkMuted = Color(0xFF948DA9),
+        flameOrange = Color(0xFFFF8A2B),
+        flameSoft = Color(0xFFFFF1E4),
+        successGreen = Color(0xFF16A34A),
+        successSoft = Color(0xFFDCFCE7),
+        goldLaurel = Color(0xFFD99B4E),
+        navBg = Color(0xFFFDFCFF)
+    )
+} else {
+    AuroraColors(
+        isDark = true,
+        canvasBg = Color(0xFF0D0A18),
+        cardBg = Color(0xFF18132B),
+        cardSoft = Color(0xFF211A3A),
+        cardBorder = Color(0xFF332956),
+        heroTop = Color(0xFF6345B5),
+        heroBottom = Color(0xFF392670),
+        purplePrimary = Color(0xFF966BFF),
+        purpleMid = Color(0xFF8355F7),
+        purpleSoft = Color(0xFF2B214A),
+        purpleRingTrack = Color(0xFF4C3A85),
+        purpleRingActive = Color(0xFFD5B7FF),
+        inkPrimary = Color(0xFFF5F2FD),
+        inkSecondary = Color(0xFFBEB7D9),
+        inkMuted = Color(0xFF877FA8),
+        flameOrange = Color(0xFFFF9F43),
+        flameSoft = Color(0xFF332115),
+        successGreen = Color(0xFF34D399),
+        successSoft = Color(0xFF133325),
+        goldLaurel = Color(0xFFE6AC5D),
+        navBg = Color(0xFF161127)
+    )
 }
 
-enum class StrideTab(
+val LocalAuroraColors = compositionLocalOf { auroraColorsFor(false) }
+
+enum class AuroraTab(
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
@@ -105,37 +161,46 @@ enum class StrideTab(
 }
 
 @Composable
-fun StrideSunriseBackdrop(modifier: Modifier = Modifier) {
+fun AuroraSunriseBackdrop(modifier: Modifier = Modifier) {
+    val palette = LocalAuroraColors.current
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val headerH = minOf(h, 240.dp.toPx())
+        val headerH = minOf(h, 250.dp.toPx())
 
-        drawRect(color = StridePalette.CanvasBg)
+        drawRect(color = palette.canvasBg)
 
-        // Pastel sunrise sky wash
+        // Pastel sunrise (Light) or deep twilight aurora (Dark)
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xFFEAE3F8),
-                    Color(0xFFF5ECEB),
-                    StridePalette.CanvasBg
-                ),
+                colors = if (!palette.isDark) {
+                    listOf(Color(0xFFEAE3F8), Color(0xFFF5ECEB), palette.canvasBg)
+                } else {
+                    listOf(Color(0xFF241748), Color(0xFF1A1233), palette.canvasBg)
+                },
                 startY = 0f,
                 endY = headerH
             ),
             size = androidx.compose.ui.geometry.Size(w, headerH)
         )
 
-        // Warm sun glow on right horizon
+        // Horizon glow
         val sunCenter = Offset(w * 0.78f, headerH * 0.44f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFFF4D9).copy(alpha = 0.95f),
-                    Color(0xFFFDE0C8).copy(alpha = 0.50f),
-                    Color.Transparent
-                ),
+                colors = if (!palette.isDark) {
+                    listOf(
+                        Color(0xFFFFF4D9).copy(alpha = 0.95f),
+                        Color(0xFFFDE0C8).copy(alpha = 0.50f),
+                        Color.Transparent
+                    )
+                } else {
+                    listOf(
+                        Color(0xFF966BFF).copy(alpha = 0.38f),
+                        Color(0xFFE88A96).copy(alpha = 0.16f),
+                        Color.Transparent
+                    )
+                },
                 center = sunCenter,
                 radius = headerH * 0.55f
             ),
@@ -143,7 +208,6 @@ fun StrideSunriseBackdrop(modifier: Modifier = Modifier) {
             center = sunCenter
         )
 
-        // Layered lavender mountain silhouettes
         val farPath = Path().apply {
             moveTo(0f, headerH * 0.78f)
             cubicTo(w * 0.22f, headerH * 0.55f, w * 0.42f, headerH * 0.68f, w * 0.64f, headerH * 0.48f)
@@ -155,7 +219,10 @@ fun StrideSunriseBackdrop(modifier: Modifier = Modifier) {
         drawPath(
             path = farPath,
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFFD6CBEF).copy(alpha = 0.65f), StridePalette.CanvasBg),
+                colors = listOf(
+                    (if (!palette.isDark) Color(0xFFD6CBEF) else Color(0xFF2E1F59)).copy(alpha = 0.65f),
+                    palette.canvasBg
+                ),
                 startY = headerH * 0.36f,
                 endY = headerH
             )
@@ -172,7 +239,10 @@ fun StrideSunriseBackdrop(modifier: Modifier = Modifier) {
         drawPath(
             path = nearPath,
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFFC5B6E8).copy(alpha = 0.50f), StridePalette.CanvasBg),
+                colors = listOf(
+                    (if (!palette.isDark) Color(0xFFC5B6E8) else Color(0xFF221642)).copy(alpha = 0.52f),
+                    palette.canvasBg
+                ),
                 startY = headerH * 0.52f,
                 endY = headerH
             )
@@ -181,16 +251,19 @@ fun StrideSunriseBackdrop(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun StrideTopBrandBar(
+fun AuroraTopBrandBar(
+    isDark: Boolean,
     hasNotificationAlert: Boolean,
+    onToggleDarkMode: () -> Unit,
     onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val palette = LocalAuroraColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = statusTop + 8.dp, start = 18.dp, end = 18.dp, bottom = 6.dp),
+            .executingTopSafePadding()
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -198,7 +271,6 @@ fun StrideTopBrandBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Dual-pill purple Stride emblem
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -210,7 +282,7 @@ fun StrideTopBrandBar(
                         .rotate(18f)
                         .clip(RoundedCornerShape(99.dp))
                         .background(
-                            Brush.verticalGradient(listOf(Color(0xFF9C7AFF), StridePalette.PurplePrimary))
+                            Brush.verticalGradient(listOf(Color(0xFFAA8DFF), palette.purplePrimary))
                         )
                 )
                 Box(
@@ -220,21 +292,21 @@ fun StrideTopBrandBar(
                         .rotate(18f)
                         .clip(RoundedCornerShape(99.dp))
                         .background(
-                            Brush.verticalGradient(listOf(StridePalette.PurplePrimary, StridePalette.HeroBottom))
+                            Brush.verticalGradient(listOf(palette.purplePrimary, palette.heroBottom))
                         )
                 )
             }
             Text(
-                text = "Stride",
+                text = "Aurora",
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.3).sp
                 ),
-                color = StridePalette.InkPrimary
+                color = palette.inkPrimary
             )
             Surface(
                 shape = RoundedCornerShape(99.dp),
-                color = StridePalette.PurpleSoft
+                color = palette.purpleSoft
             ) {
                 Text(
                     text = "EXECUTING",
@@ -243,7 +315,7 @@ fun StrideTopBrandBar(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp
                     ),
-                    color = StridePalette.PurplePrimary,
+                    color = palette.purplePrimary,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
@@ -252,19 +324,37 @@ fun StrideTopBrandBar(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.92f))
-                    .border(1.dp, StridePalette.CardBorder, CircleShape)
+                    .background(palette.cardBg.copy(alpha = 0.94f))
+                    .border(1.dp, palette.cardBorder, CircleShape)
+                    .clickable(onClick = onToggleDarkMode),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = if (isDark) "Switch to Light mode" else "Switch to Dark mode",
+                    tint = if (isDark) palette.flameOrange else palette.purplePrimary,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                    .clip(CircleShape)
+                    .background(palette.cardBg.copy(alpha = 0.94f))
+                    .border(1.dp, palette.cardBorder, CircleShape)
                     .clickable(onClick = onNotificationsClick),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = "Notifications",
-                    tint = StridePalette.InkPrimary,
-                    modifier = Modifier.size(20.dp)
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(19.dp)
                 )
                 if (hasNotificationAlert) {
                     Box(
@@ -273,25 +363,26 @@ fun StrideTopBrandBar(
                             .offset(x = (-8).dp, y = 8.dp)
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(StridePalette.PurplePrimary)
+                            .background(palette.purplePrimary)
                     )
                 }
             }
+
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.92f))
-                    .border(1.dp, StridePalette.CardBorder, CircleShape)
+                    .background(palette.cardBg.copy(alpha = 0.94f))
+                    .border(1.dp, palette.cardBorder, CircleShape)
                     .clickable(onClick = onSettingsClick),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = "Settings",
-                    tint = StridePalette.InkPrimary,
-                    modifier = Modifier.size(20.dp)
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
@@ -299,93 +390,97 @@ fun StrideTopBrandBar(
 }
 
 @Composable
-fun StrideCard(
+fun AuroraCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val palette = LocalAuroraColors.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(20.dp),
-        color = StridePalette.CardWhite,
-        shadowElevation = 2.dp,
-        border = BorderStroke(1.dp, StridePalette.CardBorder)
+        color = palette.cardBg,
+        shadowElevation = if (palette.isDark) 0.dp else 2.dp,
+        border = BorderStroke(1.dp, palette.cardBorder)
     ) {
         content()
     }
 }
 
-data class StrideCategoryStyle(
+data class AuroraCategoryStyle(
     val icon: ImageVector,
     val bgColor: Color,
     val iconTint: Color
 )
 
-fun strideCategoryStyle(iconKey: String, category: String): StrideCategoryStyle {
+fun auroraCategoryStyle(iconKey: String, category: String, isDark: Boolean = false): AuroraCategoryStyle {
     val k = "${iconKey.lowercase()} ${category.lowercase()}"
     return when {
-        "water" in k || "hydrat" in k -> StrideCategoryStyle(
+        "water" in k || "hydrat" in k -> AuroraCategoryStyle(
             Icons.Outlined.WaterDrop,
-            Color(0xFFE6F3FF),
-            Color(0xFF0EA5E9)
+            if (isDark) Color(0xFF0E293D) else Color(0xFFE6F3FF),
+            if (isDark) Color(0xFF38BDF8) else Color(0xFF0EA5E9)
         )
-        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k -> StrideCategoryStyle(
+        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k -> AuroraCategoryStyle(
             Icons.Outlined.FitnessCenter,
-            Color(0xFFFFEAEB),
-            Color(0xFFEF4444)
+            if (isDark) Color(0xFF3B1821) else Color(0xFFFFEAEB),
+            if (isDark) Color(0xFFFB7185) else Color(0xFFEF4444)
         )
-        "read" in k || "book" in k || "study" in k -> StrideCategoryStyle(
+        "read" in k || "book" in k || "study" in k -> AuroraCategoryStyle(
             Icons.Outlined.AutoStories,
-            Color(0xFFE7F8EF),
-            Color(0xFF10B981)
+            if (isDark) Color(0xFF0E3124) else Color(0xFFE7F8EF),
+            if (isDark) Color(0xFF34D399) else Color(0xFF10B981)
         )
-        "medit" in k || "mind" in k || "breath" in k -> StrideCategoryStyle(
+        "medit" in k || "mind" in k || "breath" in k -> AuroraCategoryStyle(
             Icons.Outlined.SelfImprovement,
-            Color(0xFFF1EAFE),
-            Color(0xFF8B5CF6)
+            if (isDark) Color(0xFF281D47) else Color(0xFFF1EAFE),
+            if (isDark) Color(0xFFA78BFA) else Color(0xFF8B5CF6)
         )
-        "journal" in k || "write" in k || "note" in k -> StrideCategoryStyle(
+        "journal" in k || "write" in k || "note" in k -> AuroraCategoryStyle(
             Icons.Outlined.EditNote,
-            Color(0xFFF1EAFE),
-            Color(0xFF7C3AED)
+            if (isDark) Color(0xFF281D47) else Color(0xFFF1EAFE),
+            if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
         )
-        "sleep" in k || "night" in k || "rest" in k -> StrideCategoryStyle(
+        "sleep" in k || "night" in k || "rest" in k -> AuroraCategoryStyle(
             Icons.Outlined.Nightlight,
-            Color(0xFFFFF5DC),
-            Color(0xFFD97706)
+            if (isDark) Color(0xFF382912) else Color(0xFFFFF5DC),
+            if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
         )
-        "code" in k || "dev" in k || "build" in k -> StrideCategoryStyle(
+        "code" in k || "dev" in k || "build" in k -> AuroraCategoryStyle(
             Icons.Outlined.Code,
-            Color(0xFFE8F0FE),
-            Color(0xFF3B82F6)
+            if (isDark) Color(0xFF132645) else Color(0xFFE8F0FE),
+            if (isDark) Color(0xFF60A5FA) else Color(0xFF3B82F6)
         )
-        "work" in k || "deep" in k || "focus" in k -> StrideCategoryStyle(
+        "work" in k || "deep" in k || "focus" in k -> AuroraCategoryStyle(
             Icons.Outlined.WorkOutline,
-            Color(0xFFE8F0FE),
-            Color(0xFF4F46E5)
+            if (isDark) Color(0xFF17224B) else Color(0xFFE8F0FE),
+            if (isDark) Color(0xFF818CF8) else Color(0xFF4F46E5)
         )
-        "energy" in k || "habit" in k || "discipline" in k -> StrideCategoryStyle(
+        "energy" in k || "habit" in k || "discipline" in k -> AuroraCategoryStyle(
             Icons.Outlined.Bolt,
-            Color(0xFFEDE7FE),
-            Color(0xFF6B3DF5)
+            if (isDark) Color(0xFF2B214A) else Color(0xFFEDE7FE),
+            if (isDark) Color(0xFFA78BFA) else Color(0xFF6B3DF5)
         )
-        else -> StrideCategoryStyle(
+        else -> AuroraCategoryStyle(
             Icons.Outlined.CheckCircle,
-            Color(0xFFEDE7FE),
-            Color(0xFF6B3DF5)
+            if (isDark) Color(0xFF2B214A) else Color(0xFFEDE7FE),
+            if (isDark) Color(0xFFA78BFA) else Color(0xFF6B3DF5)
         )
     }
 }
 
 @Composable
-fun StrideCategoryTile(
+fun AuroraCategoryTile(
     iconKey: String,
     category: String,
     size: Dp = 42.dp
 ) {
-    val style = remember(iconKey, category) { strideCategoryStyle(iconKey, category) }
+    val palette = LocalAuroraColors.current
+    val style = remember(iconKey, category, palette.isDark) {
+        auroraCategoryStyle(iconKey, category, palette.isDark)
+    }
     Box(
         modifier = Modifier
             .size(size)
@@ -403,12 +498,13 @@ fun StrideCategoryTile(
 }
 
 @Composable
-fun StrideHeroRing(
+fun AuroraHeroRing(
     progress: Float,
     centerLabel: String,
     subLabel: String,
     size: Dp = 96.dp
 ) {
+    val palette = LocalAuroraColors.current
     Box(
         modifier = Modifier.size(size),
         contentAlignment = Alignment.Center
@@ -418,7 +514,7 @@ fun StrideHeroRing(
             val inset = strokePx / 2f
             val arcSize = androidx.compose.ui.geometry.Size(this.size.width - strokePx, this.size.height - strokePx)
             drawArc(
-                color = StridePalette.PurpleRingTrack.copy(alpha = 0.55f),
+                color = palette.purpleRingTrack.copy(alpha = 0.55f),
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -428,11 +524,7 @@ fun StrideHeroRing(
             )
             drawArc(
                 brush = Brush.sweepGradient(
-                    listOf(
-                        Color(0xFFD5B7FF),
-                        Color(0xFF9F7AEA),
-                        Color(0xFFD5B7FF)
-                    )
+                    listOf(Color(0xFFD5B7FF), Color(0xFF9F7AEA), Color(0xFFD5B7FF))
                 ),
                 startAngle = -90f,
                 sweepAngle = (progress.coerceIn(0f, 1f) * 360f),
@@ -461,7 +553,8 @@ fun StrideHeroRing(
 }
 
 @Composable
-fun StrideLaurelCrestBadge(days: Int, modifier: Modifier = Modifier) {
+fun AuroraLaurelCrestBadge(days: Int, modifier: Modifier = Modifier) {
+    val palette = LocalAuroraColors.current
     Box(
         modifier = modifier.size(54.dp),
         contentAlignment = Alignment.Center
@@ -471,7 +564,6 @@ fun StrideLaurelCrestBadge(days: Int, modifier: Modifier = Modifier) {
             val cy = size.height / 2f
             val wreathRadius = size.minDimension * 0.43f
 
-            // Gold laurel leaves on left & right
             for (side in listOf(-1f, 1f)) {
                 for (i in 0..4) {
                     val angleDeg = 125f + i * 24f
@@ -479,14 +571,13 @@ fun StrideLaurelCrestBadge(days: Int, modifier: Modifier = Modifier) {
                     val lx = cx + side * cos(rad) * wreathRadius * -0.95f
                     val ly = cy + sin(rad) * wreathRadius * 0.88f
                     drawCircle(
-                        color = StridePalette.GoldLaurel,
+                        color = palette.goldLaurel,
                         radius = 2.6.dp.toPx(),
                         center = Offset(lx, ly)
                     )
                 }
             }
 
-            // Purple hexagonal badge
             val hexPath = Path()
             val r = size.minDimension * 0.34f
             for (i in 0 until 6) {
@@ -498,7 +589,7 @@ fun StrideLaurelCrestBadge(days: Int, modifier: Modifier = Modifier) {
             hexPath.close()
             drawPath(
                 path = hexPath,
-                brush = Brush.verticalGradient(listOf(StridePalette.PurpleMid, StridePalette.HeroBottom))
+                brush = Brush.verticalGradient(listOf(palette.purpleMid, palette.heroBottom))
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -521,20 +612,21 @@ fun StrideLaurelCrestBadge(days: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun StrideBottomNavBar(
-    selectedTab: StrideTab,
-    onSelectTab: (StrideTab) -> Unit,
+fun AuroraBottomNavBar(
+    selectedTab: AuroraTab,
+    onSelectTab: (AuroraTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalAuroraColors.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp),
         shape = RoundedCornerShape(28.dp),
-        color = Color(0xFFFDFCFF),
-        shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, StridePalette.CardBorder)
+        color = palette.navBg,
+        shadowElevation = if (palette.isDark) 6.dp else 10.dp,
+        border = BorderStroke(1.dp, palette.cardBorder)
     ) {
         Row(
             modifier = Modifier
@@ -543,13 +635,13 @@ fun StrideBottomNavBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StrideTab.entries.forEach { tab ->
+            AuroraTab.entries.forEach { tab ->
                 val selected = tab == selectedTab
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) StridePalette.PurpleSoft else Color.Transparent)
+                        .background(if (selected) palette.purpleSoft else Color.Transparent)
                         .clickable { onSelectTab(tab) }
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -558,7 +650,7 @@ fun StrideBottomNavBar(
                     Icon(
                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                         contentDescription = tab.label,
-                        tint = if (selected) StridePalette.PurplePrimary else StridePalette.InkSecondary,
+                        tint = if (selected) palette.purplePrimary else palette.inkSecondary,
                         modifier = Modifier.size(21.dp)
                     )
                     Text(
@@ -566,7 +658,7 @@ fun StrideBottomNavBar(
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (selected) StridePalette.PurplePrimary else StridePalette.InkSecondary,
+                        color = if (selected) palette.purplePrimary else palette.inkSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

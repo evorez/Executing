@@ -145,13 +145,11 @@ fun OnboardingScreen(
                     val isSel = selectedBase == base
                     val swatchBg = when (base) {
                         BaseAppearance.AMOLED -> Color(0xFF000000)
-                        BaseAppearance.STRIDE_PURPLE -> Color(0xFF17132A)
                         BaseAppearance.WHITE -> Color(0xFFFFFFFF)
                         BaseAppearance.SYSTEM -> colors.surfaceElevated
                     }
                     val swatchDot = when (base) {
                         BaseAppearance.AMOLED -> Color(0xFFF3F5F8)
-                        BaseAppearance.STRIDE_PURPLE -> Color(0xFF9B6BFF)
                         BaseAppearance.WHITE -> Color(0xFF1D1B17)
                         BaseAppearance.SYSTEM -> colors.accent
                     }

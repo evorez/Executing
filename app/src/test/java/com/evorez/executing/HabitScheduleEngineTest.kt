@@ -80,4 +80,28 @@ class HabitScheduleEngineTest {
         val log = HabitLogEntity(habitId = 4, dateIso = "2026-12-10", state = HabitDayState.PARTIALLY_COMPLETED, recordedValue = 30.0)
         assertThat(HabitScheduleEngine.progressFraction(habit, log)).isWithin(0.01f).of(0.5f)
     }
+
+    @Test
+    fun `hourly and yearly schedules evaluate accurately including leap years`() {
+        val hourly = HabitEntity(
+            id = 5,
+            name = "Hydrate",
+            scheduleType = ScheduleType.HOURLY,
+            intervalDays = 2,
+            startDateIso = "2026-12-10"
+        )
+        assertThat(HabitScheduleEngine.isScheduledOn(hourly, LocalDate.parse("2026-12-09"))).isFalse()
+        assertThat(HabitScheduleEngine.isScheduledOn(hourly, LocalDate.parse("2026-12-10"))).isTrue()
+        assertThat(HabitScheduleEngine.isScheduledOn(hourly, LocalDate.parse("2026-12-12"))).isTrue()
+
+        val yearly = HabitEntity(
+            id = 6,
+            name = "Annual Checkup",
+            scheduleType = ScheduleType.YEARLY,
+            startDateIso = "2024-02-29"
+        )
+        assertThat(HabitScheduleEngine.isScheduledOn(yearly, LocalDate.parse("2024-02-29"))).isTrue()
+        assertThat(HabitScheduleEngine.isScheduledOn(yearly, LocalDate.parse("2025-02-28"))).isTrue()
+        assertThat(HabitScheduleEngine.isScheduledOn(yearly, LocalDate.parse("2025-03-01"))).isFalse()
+    }
 }

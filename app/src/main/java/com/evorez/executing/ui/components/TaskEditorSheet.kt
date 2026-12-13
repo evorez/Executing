@@ -107,6 +107,9 @@ fun TaskEditorSheet(
     var frequencyTarget by remember(initial) {
         mutableIntStateOf((initial?.frequencyTarget ?: 3).coerceIn(1, 7))
     }
+    var hourlyIntervalHours by remember(initial) {
+        mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12))
+    }
     var startTimeMinutes by remember(initial, defaultStartMinutes) {
         mutableStateOf(initial?.startTimeMinutes ?: initial?.reminderTimeMinutes ?: defaultStartMinutes)
     }
@@ -227,21 +230,28 @@ fun TaskEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ExecutingPillChip("Once", scheduleType == ScheduleType.ONCE, { scheduleType = ScheduleType.ONCE })
+                ExecutingPillChip("Hourly", scheduleType == ScheduleType.HOURLY, { scheduleType = ScheduleType.HOURLY })
+                ExecutingPillChip("Today", scheduleType == ScheduleType.ONCE, { scheduleType = ScheduleType.ONCE })
                 ExecutingPillChip("Daily", scheduleType == ScheduleType.DAILY, { scheduleType = ScheduleType.DAILY })
-                ExecutingPillChip(
-                    "Weekdays",
-                    scheduleType == ScheduleType.SELECTED_WEEKDAYS,
-                    { scheduleType = ScheduleType.SELECTED_WEEKDAYS }
-                )
-                ExecutingPillChip(
-                    "X/Week",
-                    scheduleType == ScheduleType.WEEKLY_FREQUENCY,
-                    { scheduleType = ScheduleType.WEEKLY_FREQUENCY }
-                )
+                ExecutingPillChip("Weekly", scheduleType == ScheduleType.WEEKLY_FREQUENCY, { scheduleType = ScheduleType.WEEKLY_FREQUENCY })
+                ExecutingPillChip("Weekdays", scheduleType == ScheduleType.SELECTED_WEEKDAYS, { scheduleType = ScheduleType.SELECTED_WEEKDAYS })
+                ExecutingPillChip("Monthly", scheduleType == ScheduleType.MONTHLY_FREQUENCY, { scheduleType = ScheduleType.MONTHLY_FREQUENCY })
+                ExecutingPillChip("Yearly", scheduleType == ScheduleType.YEARLY, { scheduleType = ScheduleType.YEARLY })
             }
 
-            if (scheduleType == ScheduleType.ONCE) {
+            if (scheduleType == ScheduleType.HOURLY) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1, 2, 3, 4, 6).forEach { hrs ->
+                        ExecutingPillChip(
+                            label = "Every ${hrs}h",
+                            selected = hourlyIntervalHours == hrs,
+                            onClick = { hourlyIntervalHours = hrs }
+                        )
+                    }
+                }
+            }
+
+            if (scheduleType == ScheduleType.ONCE || scheduleType == ScheduleType.YEARLY) {
                 val parsedDate = runCatching { LocalDate.parse(startDateIso) }.getOrDefault(LocalDate.now())
                 val today = LocalDate.now()
                 val dateLabel = formatFriendlyDate(parsedDate, today)
@@ -568,8 +578,9 @@ fun TaskEditorSheet(
                                 unit = unit.trim(),
                                 scheduleType = scheduleType,
                                 scheduleDaysMask = if (mask == 0) 0b1111111 else mask,
+                                intervalDays = if (scheduleType == ScheduleType.HOURLY) hourlyIntervalHours else base.intervalDays,
                                 frequencyTarget = frequencyTarget,
-                                startDateIso = if (scheduleType == ScheduleType.ONCE || initial == null) startDateIso else base.startDateIso,
+                                startDateIso = if (scheduleType == ScheduleType.ONCE || scheduleType == ScheduleType.YEARLY || initial == null) startDateIso else base.startDateIso,
                                 startTimeMinutes = effectiveStartTime,
                                 durationMinutes = durationMinutes,
                                 reminderEnabled = reminderMode != ReminderMode.NONE && effectiveStartTime != null,

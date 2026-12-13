@@ -33,10 +33,15 @@ object HabitScheduleEngine {
 
         return when (habit.scheduleType) {
             ScheduleType.ONCE -> date == start
+            ScheduleType.HOURLY -> true
             ScheduleType.DAILY -> true
             ScheduleType.SELECTED_WEEKDAYS -> isDayInMask(habit.scheduleDaysMask, date.dayOfWeek)
             ScheduleType.WEEKLY_FREQUENCY -> true // Flexible within week unless rest day
             ScheduleType.MONTHLY_FREQUENCY -> true // Flexible within month unless rest day
+            ScheduleType.YEARLY -> {
+                date.month == start.month &&
+                    date.dayOfMonth == minOf(start.dayOfMonth, date.lengthOfMonth())
+            }
             ScheduleType.EVERY_N_DAYS -> {
                 val interval = habit.intervalDays.coerceAtLeast(1)
                 val diff = ChronoUnit.DAYS.between(start, date)

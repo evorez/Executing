@@ -21,10 +21,12 @@ enum class HabitType {
 @Serializable
 enum class ScheduleType {
     ONCE,
+    HOURLY,
     DAILY,
     SELECTED_WEEKDAYS,
     WEEKLY_FREQUENCY,
     MONTHLY_FREQUENCY,
+    YEARLY,
     EVERY_N_DAYS,
     CUSTOM
 }
@@ -78,23 +80,38 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
     WEEKLY_REVIEW("Weekly Review", "What defined this week, and what deserves focus next?")
 }
 
-@Serializable
+@Serializable(with = AppEditionSerializer::class)
 enum class AppEdition(val label: String, val subtitle: String) {
     CLASSIC("EXECUTING Classic", "Clean distraction-free execution workspace"),
-    STRIDE("Stride Edition", "Special Edition · Atmospheric gradient UI, streak crests & trend analytics")
+    AURORA("Aurora", "Special Edition · Sunrise horizon UI, streak crests & trend analytics")
+}
+
+fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
+    "AURORA", "STRIDE" -> AppEdition.AURORA
+    else -> AppEdition.CLASSIC
+}
+
+object AppEditionSerializer : KSerializer<AppEdition> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("AppEdition", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: AppEdition) {
+        encoder.encodeString(value.name)
+    }
+
+    override fun deserialize(decoder: Decoder): AppEdition =
+        migrateAppEdition(decoder.decodeString())
 }
 
 @Serializable(with = BaseAppearanceSerializer::class)
 enum class BaseAppearance(val label: String, val subtitle: String) {
     AMOLED("AMOLED", "True black background with refined charcoal surfaces"),
-    STRIDE_PURPLE("Stride Purple", "Deep twilight canvas with soft purple elevation"),
     WHITE("White", "Clean white canvas with crisp high-contrast ink"),
     SYSTEM("System", "Automatically follow Android light or dark mode")
 }
 
 fun migrateBaseAppearance(raw: String?): BaseAppearance = when (raw?.uppercase()) {
-    "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK" -> BaseAppearance.AMOLED
-    "STRIDE_PURPLE", "PURPLE_TWILIGHT" -> BaseAppearance.STRIDE_PURPLE
+    "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK", "STRIDE_PURPLE", "PURPLE_TWILIGHT" -> BaseAppearance.AMOLED
     "WHITE", "PORCELAIN_WHITE", "PAPER_LEDGER" -> BaseAppearance.WHITE
     "SYSTEM" -> BaseAppearance.SYSTEM
     else -> BaseAppearance.AMOLED
