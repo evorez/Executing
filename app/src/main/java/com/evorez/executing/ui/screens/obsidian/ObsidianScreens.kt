@@ -2659,7 +2659,7 @@ private fun ObsidianDesignEditionScreen(
                 )
                 AppEdition.CLASSIC -> listOf(
                     "Original floating navigation bar",
-                    "Classic AMOLED, White & System themes",
+                    "Basic AMOLED, White & System themes",
                     "Full multi-hub workspace"
                 )
             }
