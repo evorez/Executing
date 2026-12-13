@@ -83,11 +83,13 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
 @Serializable(with = AppEditionSerializer::class)
 enum class AppEdition(val label: String, val subtitle: String) {
     CLASSIC("EXECUTING Classic", "Clean distraction-free execution workspace"),
-    AURORA("Aurora", "Special Edition · Sunrise horizon UI, streak crests & trend analytics")
+    AURORA("Aurora", "Special Edition · Sunrise horizon UI, streak crests & trend analytics"),
+    VERTEX("Vertex", "Special Edition · Obsidian-emerald glass UI, execution score & discipline suite")
 }
 
 fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
     "AURORA", "STRIDE" -> AppEdition.AURORA
+    "VERTEX" -> AppEdition.VERTEX
     else -> AppEdition.CLASSIC
 }
 

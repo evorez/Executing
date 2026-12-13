@@ -122,59 +122,118 @@ fun AppearanceStudioScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     val isAuroraActive = settings.appEdition == AppEdition.AURORA
-                    // Aurora Special Edition card ONLY (basic appearances stay strictly in Base Appearance)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(ExecutingRadii.md))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF5D42A6), Color(0xFF3E2975))
+                    val isVertexActive = settings.appEdition == AppEdition.VERTEX
+                    // Special Editions only (basic appearances stay strictly in Base Appearance)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF5D42A6), Color(0xFF3E2975))
+                                    )
                                 )
-                            )
-                            .border(
-                                width = if (isAuroraActive) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                color = if (isAuroraActive) Color(0xFFD5B7FF) else Color(0xFF7B5AC8),
-                                shape = RoundedCornerShape(ExecutingRadii.md)
-                            )
-                            .clickable {
-                                haptics.segmentSwitch()
-                                onUpdateSettings {
-                                    it.copy(
-                                        appEdition = if (isAuroraActive) AppEdition.CLASSIC else AppEdition.AURORA
+                                .border(
+                                    width = if (isAuroraActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isAuroraActive) Color(0xFFD5B7FF) else Color(0xFF7B5AC8),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isAuroraActive) AppEdition.CLASSIC else AppEdition.AURORA
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Aurora",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Sunrise horizon UI, streak crests, trend curve & dedicated creator",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.82f)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isAuroraActive) Color(0xFFD5B7FF) else Color.White.copy(alpha = 0.18f)
+                                ) {
+                                    Text(
+                                        text = if (isAuroraActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isAuroraActive) Color(0xFF2B1A59) else Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
                             }
-                            .padding(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF0A1408), Color(0xFF1A3311))
+                                    )
+                                )
+                                .border(
+                                    width = if (isVertexActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isVertexActive) Color(0xFF7CFF1B) else Color(0xFF2F5E1E),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isVertexActive) AppEdition.CLASSIC else AppEdition.VERTEX
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "Aurora",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "Sunrise horizon UI, streak crests, trend curve & dedicated creator",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.82f)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = if (isAuroraActive) Color(0xFFD5B7FF) else Color.White.copy(alpha = 0.18f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = if (isAuroraActive) "Active · Tap to Exit" else "Activate",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isAuroraActive) Color(0xFF2B1A59) else Color.White,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Vertex",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Performance & discipline · Obsidian-lime glass, score suite & settings",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFC5DEC0)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isVertexActive) Color(0xFF7CFF1B) else Color.White.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = if (isVertexActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isVertexActive) Color(0xFF071204) else Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }

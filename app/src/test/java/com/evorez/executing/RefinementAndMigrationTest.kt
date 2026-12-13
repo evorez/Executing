@@ -32,9 +32,10 @@ class RefinementAndMigrationTest {
     }
 
     @Test
-    fun auroraEdition_migratesLegacyStrideValueAndSeparatesFromBaseAppearance() {
+    fun specialEditions_migrateAndSeparateFromBaseAppearance() {
         assertEquals(AppEdition.AURORA, migrateAppEdition("AURORA"))
         assertEquals(AppEdition.AURORA, migrateAppEdition("STRIDE"))
+        assertEquals(AppEdition.VERTEX, migrateAppEdition("VERTEX"))
         assertEquals(AppEdition.CLASSIC, migrateAppEdition(null))
         assertEquals(3, BaseAppearance.entries.size)
 

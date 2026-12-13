@@ -58,6 +58,9 @@ data class AppSettings(
     // Appearance Studio
     val appEdition: AppEdition = AppEdition.CLASSIC,
     val auroraDarkMode: Boolean = false,
+    val vertexDarkMode: Boolean = true,
+    val vertexAccentHex: String = "#7CFF1B",
+    val vertexWidgetStyle: String = "MODERN",
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
@@ -145,6 +148,9 @@ class PreferencesRepository(private val context: Context) {
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
         val APP_EDITION = stringPreferencesKey("app_edition")
         val AURORA_DARK_MODE = booleanPreferencesKey("aurora_dark_mode")
+        val VERTEX_DARK_MODE = booleanPreferencesKey("vertex_dark_mode")
+        val VERTEX_ACCENT_HEX = stringPreferencesKey("vertex_accent_hex")
+        val VERTEX_WIDGET_STYLE = stringPreferencesKey("vertex_widget_style")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -245,6 +251,9 @@ class PreferencesRepository(private val context: Context) {
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
             appEdition = migrateAppEdition(p[Keys.APP_EDITION]),
             auroraDarkMode = p[Keys.AURORA_DARK_MODE] ?: false,
+            vertexDarkMode = p[Keys.VERTEX_DARK_MODE] ?: true,
+            vertexAccentHex = p[Keys.VERTEX_ACCENT_HEX] ?: "#7CFF1B",
+            vertexWidgetStyle = p[Keys.VERTEX_WIDGET_STYLE] ?: "MODERN",
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -365,6 +374,9 @@ class PreferencesRepository(private val context: Context) {
         it.copy(
             appEdition = AppEdition.CLASSIC,
             auroraDarkMode = false,
+            vertexDarkMode = true,
+            vertexAccentHex = "#7CFF1B",
+            vertexWidgetStyle = "MODERN",
             baseAppearance = BaseAppearance.AMOLED,
             accentPalette = AccentPalette.CRIMSON,
             cardDensity = CardDensity.COMPACT,
@@ -400,6 +412,9 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.ONBOARDING] = s.onboardingCompleted
         p[Keys.APP_EDITION] = s.appEdition.name
         p[Keys.AURORA_DARK_MODE] = s.auroraDarkMode
+        p[Keys.VERTEX_DARK_MODE] = s.vertexDarkMode
+        p[Keys.VERTEX_ACCENT_HEX] = s.vertexAccentHex
+        p[Keys.VERTEX_WIDGET_STYLE] = s.vertexWidgetStyle
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name

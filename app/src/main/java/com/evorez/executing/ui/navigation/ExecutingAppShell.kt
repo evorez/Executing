@@ -129,6 +129,7 @@ import com.evorez.executing.ui.screens.stats.StatsScreen
 import com.evorez.executing.ui.screens.stats.WeeklyReviewScreen
 import com.evorez.executing.ui.screens.aurora.AuroraEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
+import com.evorez.executing.ui.screens.vertex.VertexEditionRoot
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -265,11 +266,11 @@ fun ExecutingAppShell(
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
     val showBottomBar = settings.onboardingCompleted &&
         currentRoute in primaryTabRoutes &&
-        settings.appEdition != AppEdition.AURORA
+        settings.appEdition == AppEdition.CLASSIC
     val selectedTab = PrimaryTab.entries.firstOrNull { it.route == currentRoute } ?: PrimaryTab.HOME
 
     LaunchedEffect(settings.appEdition, currentRoute) {
-        if (settings.appEdition == AppEdition.AURORA &&
+        if (settings.appEdition != AppEdition.CLASSIC &&
             (currentRoute == PrimaryTab.TASKS.route || currentRoute == PrimaryTab.STATS.route)
         ) {
             navController.navigate(PrimaryTab.HOME.route) {
@@ -586,8 +587,8 @@ fun ExecutingAppShell(
 
                                 composable(PrimaryTab.HOME.route) { entry ->
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        if (liveSettings.appEdition == AppEdition.AURORA) {
-                                            AuroraEditionRoot(
+                                        when (liveSettings.appEdition) {
+                                            AppEdition.AURORA -> AuroraEditionRoot(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
                                                 allLogs = liveAllLogs,
@@ -606,8 +607,28 @@ fun ExecutingAppShell(
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) }
                                             )
-                                        } else {
-                                            HomeScreen(
+
+                                            AppEdition.VERTEX -> VertexEditionRoot(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                                onOpenNumericLog = { quickNumericHabit = it },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onDeleteHabit = { viewModel.deleteHabit(it) },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
+                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onOpenLicenses = { navController.navigate(Routes.LICENSES) },
+                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                            )
+
+                                            AppEdition.CLASSIC -> HomeScreen(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
                                                 allLogs = liveAllLogs,
