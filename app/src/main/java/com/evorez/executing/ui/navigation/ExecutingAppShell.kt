@@ -486,11 +486,9 @@ fun ExecutingAppShell(
                         }
                     }
 
-                    val liveAvatarBitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(
-                        initialValue = null,
-                        key1 = liveSettings.profilePhotoPath
-                    ) {
-                        value = if (liveSettings.profilePhotoPath.isNotBlank()) {
+                    var liveAvatarBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+                    LaunchedEffect(liveSettings.profilePhotoPath) {
+                        liveAvatarBitmap = if (liveSettings.profilePhotoPath.isNotBlank()) {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 AvatarImageHelper.decodeSampledAvatarBitmap(liveSettings.profilePhotoPath)
                             }
