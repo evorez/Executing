@@ -2652,6 +2652,9 @@ private fun VertexDesignEditionScreen(
                             AppEdition.OBSIDIAN -> Color(0xFF9333EA)
                             AppEdition.NEON -> Color(0xFF00F0FF)
                             AppEdition.LUMINA -> Color(0xFF7C3AED)
+                            AppEdition.HALO -> Color(0xFF704BF2)
+                            AppEdition.NOVA -> Color(0xFFFF773D)
+                            AppEdition.GLACIER -> Color(0xFF1B5CFF)
                             else -> palette.accent
                         }
                     )
@@ -2670,6 +2673,9 @@ private fun VertexDesignEditionScreen(
                             AppEdition.OBSIDIAN -> "Obsidian Edition"
                             AppEdition.NEON -> "Neon Edition"
                             AppEdition.LUMINA -> "Lumina Edition"
+                            AppEdition.HALO -> "Halo Edition"
+                            AppEdition.NOVA -> "Nova Edition"
+                            AppEdition.GLACIER -> "Glacier Edition"
                             AppEdition.CLASSIC -> "EXECUTING Classic"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -2682,6 +2688,9 @@ private fun VertexDesignEditionScreen(
                             AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                             AppEdition.NEON -> "Futuristic & Electric"
                             AppEdition.LUMINA -> "Pastel Sunrise & Clarity"
+                            AppEdition.HALO -> "Pearl-Lavender & Rings"
+                            AppEdition.NOVA -> "Violet-Coral Glass Bento"
+                            AppEdition.GLACIER -> "Ice-Blue Structured Frost"
                             AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -2721,7 +2730,10 @@ private fun VertexDesignEditionScreen(
                         Triple(AppEdition.VERTEX, "Vertex", listOf(Color(0xFF2B6018), Color(0xFF070C07))),
                         Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C))),
                         Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658))),
-                        Triple(AppEdition.LUMINA, "Lumina", listOf(Color(0xFF8B5CF6), Color(0xFFFFD8C2)))
+                        Triple(AppEdition.LUMINA, "Lumina", listOf(Color(0xFF8B5CF6), Color(0xFFFFD8C2))),
+                        Triple(AppEdition.HALO, "Halo", listOf(Color(0xFF704BF2), Color(0xFFDCD3FF))),
+                        Triple(AppEdition.NOVA, "Nova", listOf(Color(0xFF805AF2), Color(0xFFFF773D))),
+                        Triple(AppEdition.GLACIER, "Glacier", listOf(Color(0xFF1B5CFF), Color(0xFFDCE7FF)))
                     )
                     cards.forEach { (edition, label, grad) ->
                         val selected = previewEdition == edition
@@ -2805,6 +2817,27 @@ private fun VertexDesignEditionScreen(
                             "Completion Trend & Consistency Grid",
                             "Calendar Streaks & Champion Badges",
                             "Built-in Focus Timer & Smart Insights",
+                            "All 6 Schedule Frequencies"
+                        )
+                        AppEdition.HALO -> listOf(
+                            "Pearl-White & Lavender Skyline Art",
+                            "Compact Ring, Streak Crest & Weekly Bars",
+                            "Structured Insights & Goals Tabs",
+                            "Elevated Center Create Habit CTA",
+                            "All 6 Schedule Frequencies"
+                        )
+                        AppEdition.NOVA -> listOf(
+                            "Purple-Coral Warm Aura Glass Bento",
+                            "Flame Streak Card & Emerald Progress Ring",
+                            "Color-Coded Habit Accent Rows",
+                            "Floating Pill Liquid Glass Navigation",
+                            "All 6 Schedule Frequencies"
+                        )
+                        AppEdition.GLACIER -> listOf(
+                            "Ice-Blue & Periwinkle Frost Cards",
+                            "Weekly Progress Bar & Area Curve Chart",
+                            "Pastel Category Quick Add Grid",
+                            "Clean Calendar & Reminders Hub",
                             "All 6 Schedule Frequencies"
                         )
                         AppEdition.CLASSIC -> listOf(

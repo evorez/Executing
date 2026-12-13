@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.haptics.rememberExecutingHaptics
@@ -50,12 +51,17 @@ fun ExecutingTheme(
     val systemDark = isSystemInDarkTheme()
     val systemAnimationsDisabled = rememberSystemAnimationsDisabled()
     val effectiveReduceMotion = systemAnimationsDisabled
-    val colors = buildExecutingColors(
-        baseAppearance = settings.baseAppearance,
-        accentPalette = settings.accentPalette,
-        systemIsDark = systemDark,
-        accentIntensity = settings.accentIntensity
-    )
+    val colors = when (settings.appEdition) {
+        AppEdition.HALO -> buildHaloExecutingColors(settings.haloDarkMode)
+        AppEdition.NOVA -> buildNovaExecutingColors(settings.novaDarkMode)
+        AppEdition.GLACIER -> buildGlacierExecutingColors(settings.glacierDarkMode)
+        else -> buildExecutingColors(
+            baseAppearance = settings.baseAppearance,
+            accentPalette = settings.accentPalette,
+            systemIsDark = systemDark,
+            accentIntensity = settings.accentIntensity
+        )
+    }
     val hapticsController = rememberExecutingHaptics(
         hapticsEnabled = settings.hapticsEnabled,
         intensity = if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF

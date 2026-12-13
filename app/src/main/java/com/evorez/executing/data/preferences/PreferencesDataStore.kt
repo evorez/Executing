@@ -67,6 +67,9 @@ data class AppSettings(
     val obsidianBackdropStyle: String = "VIOLET_MOUNTAINS",
     val neonDarkMode: Boolean = true,
     val luminaDarkMode: Boolean = false,
+    val haloDarkMode: Boolean = false,
+    val novaDarkMode: Boolean = false,
+    val glacierDarkMode: Boolean = false,
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
@@ -163,6 +166,9 @@ class PreferencesRepository(private val context: Context) {
         val OBSIDIAN_BACKDROP_STYLE = stringPreferencesKey("obsidian_backdrop_style")
         val NEON_DARK_MODE = booleanPreferencesKey("neon_dark_mode")
         val LUMINA_DARK_MODE = booleanPreferencesKey("lumina_dark_mode")
+        val HALO_DARK_MODE = booleanPreferencesKey("halo_dark_mode")
+        val NOVA_DARK_MODE = booleanPreferencesKey("nova_dark_mode")
+        val GLACIER_DARK_MODE = booleanPreferencesKey("glacier_dark_mode")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -272,6 +278,9 @@ class PreferencesRepository(private val context: Context) {
             obsidianBackdropStyle = p[Keys.OBSIDIAN_BACKDROP_STYLE] ?: "VIOLET_MOUNTAINS",
             neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
             luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
+            haloDarkMode = p[Keys.HALO_DARK_MODE] ?: false,
+            novaDarkMode = p[Keys.NOVA_DARK_MODE] ?: false,
+            glacierDarkMode = p[Keys.GLACIER_DARK_MODE] ?: false,
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -401,6 +410,9 @@ class PreferencesRepository(private val context: Context) {
             obsidianBackdropStyle = "VIOLET_MOUNTAINS",
             neonDarkMode = true,
             luminaDarkMode = false,
+            haloDarkMode = false,
+            novaDarkMode = false,
+            glacierDarkMode = false,
             baseAppearance = BaseAppearance.AMOLED,
             accentPalette = AccentPalette.CRIMSON,
             cardDensity = CardDensity.COMPACT,
@@ -445,6 +457,9 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.OBSIDIAN_BACKDROP_STYLE] = s.obsidianBackdropStyle
         p[Keys.NEON_DARK_MODE] = s.neonDarkMode
         p[Keys.LUMINA_DARK_MODE] = s.luminaDarkMode
+        p[Keys.HALO_DARK_MODE] = s.haloDarkMode
+        p[Keys.NOVA_DARK_MODE] = s.novaDarkMode
+        p[Keys.GLACIER_DARK_MODE] = s.glacierDarkMode
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name

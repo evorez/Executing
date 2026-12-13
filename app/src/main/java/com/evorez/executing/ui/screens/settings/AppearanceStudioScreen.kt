@@ -126,6 +126,9 @@ fun AppearanceStudioScreen(
                     val isObsidianActive = settings.appEdition == AppEdition.OBSIDIAN
                     val isNeonActive = settings.appEdition == AppEdition.NEON
                     val isLuminaActive = settings.appEdition == AppEdition.LUMINA
+                    val isHaloActive = settings.appEdition == AppEdition.HALO
+                    val isNovaActive = settings.appEdition == AppEdition.NOVA
+                    val isGlacierActive = settings.appEdition == AppEdition.GLACIER
                     // Special Editions only (basic appearances stay strictly in Base Appearance)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(
@@ -402,6 +405,174 @@ fun AppearanceStudioScreen(
                                         text = if (isLuminaActive) "Active · Tap to Exit" else "Activate",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = if (isLuminaActive) Color.White else Color(0xFF5B21B6),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFFEEEAFF), Color(0xFFE7EEFF))
+                                    )
+                                )
+                                .border(
+                                    width = if (isHaloActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isHaloActive) Color(0xFF704BF2) else Color(0xFFD5C8FF),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isHaloActive) AppEdition.CLASSIC else AppEdition.HALO
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Halo",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF1A1532)
+                                    )
+                                    Text(
+                                        text = "Pearl-lavender skyline · Completion ring, streak crest & weekly bars",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF5E5485)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isHaloActive) Color(0xFF704BF2) else Color(0xFF704BF2).copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = if (isHaloActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isHaloActive) Color.White else Color(0xFF5634D1),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFFECE2FF), Color(0xFFFFE4D6))
+                                    )
+                                )
+                                .border(
+                                    width = if (isNovaActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isNovaActive) Color(0xFFFF773D) else Color(0xFFE3C8F8),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isNovaActive) AppEdition.CLASSIC else AppEdition.NOVA
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Nova",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF171329)
+                                    )
+                                    Text(
+                                        text = "Violet-coral glass bento · Flame streak card, emerald bars & floating CTA",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF61547A)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isNovaActive) Color(0xFFFF773D) else Color(0xFF805AF2).copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = if (isNovaActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isNovaActive) Color.White else Color(0xFF643FE0),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFFDAE7FF), Color(0xFFF3F7FF))
+                                    )
+                                )
+                                .border(
+                                    width = if (isGlacierActive) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isGlacierActive) Color(0xFF1B5CFF) else Color(0xFFC8DBFF),
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = if (isGlacierActive) AppEdition.CLASSIC else AppEdition.GLACIER
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Glacier",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF0E172E)
+                                    )
+                                    Text(
+                                        text = "Ice-blue & periwinkle · Weekly progress bar, area curve & pastel categories",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF51607D)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isGlacierActive) Color(0xFF1B5CFF) else Color(0xFF1B5CFF).copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = if (isGlacierActive) "Active · Tap to Exit" else "Activate",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isGlacierActive) Color.White else Color(0xFF1B5CFF),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }

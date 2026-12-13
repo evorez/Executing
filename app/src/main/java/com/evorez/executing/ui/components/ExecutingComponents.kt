@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.theme.ExecutingBorders
@@ -295,10 +296,14 @@ fun ExecutingCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val density = ExecutingTheme.settings.cardDensity
+    val settings = ExecutingTheme.settings
+    val density = settings.cardDensity
+    val isModernPack = settings.appEdition == AppEdition.HALO ||
+        settings.appEdition == AppEdition.NOVA ||
+        settings.appEdition == AppEdition.GLACIER
     val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
     val pad = customPadding ?: PaddingValues(defaultPad)
-    val shape = RoundedCornerShape(ExecutingRadii.md)
+    val shape = RoundedCornerShape(if (isModernPack) 20.dp else ExecutingRadii.md)
 
     val containerColor = when {
         elevated -> colors.surfaceElevated
@@ -341,7 +346,7 @@ fun ExecutingCard(
             ),
         shape = shape,
         color = containerColor,
-        shadowElevation = if (elevated && !colors.isAmoled) 6.dp else 0.dp,
+        shadowElevation = if ((elevated || isModernPack) && !colors.isAmoled) 6.dp else 0.dp,
         border = BorderStroke(
             width = if (accentBorder) ExecutingBorders.standard else ExecutingBorders.hairline,
             brush = borderBrush
