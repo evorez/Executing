@@ -80,6 +80,8 @@ import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.domain.model.WidgetInstance
 import com.evorez.executing.domain.model.WidgetSize
 import com.evorez.executing.domain.model.WidgetType
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
@@ -252,17 +254,16 @@ private fun UniversalWidgetBody(
     val isExpanded = instance.isExpanded || instance.size.isExpandedLayout
 
     val todayStats = remember(data.activeHabits, data.allLogs, data.allTasks, data.journalEntries, data.trackerLogs, data.settings.scoreWeights, today) {
-        ExecutionStatsCalculator.computeUnifiedStats(
+        ExecutionStatsCalculator.computeStats(
             habits = data.activeHabits,
             logs = data.allLogs,
+            startDate = today,
+            endDate = today,
             tasks = data.allTasks,
             journalEntries = data.journalEntries,
             trackerLogs = data.trackerLogs,
-            startDate = today,
-            endDate = today,
             weights = data.settings.scoreWeights,
-            today = today,
-            includePendingAsScheduled = true
+            today = today
         )
     }
 
@@ -530,30 +531,69 @@ private fun UniversalWidgetBody(
 
         WidgetType.MINI_CALENDAR -> {
             val calendarController = rememberUniversalCalendarController(
-                initialDate = data.selectedDate,
+                initialSelectedDate = data.selectedDate,
                 initialExpanded = isExpanded
             )
+            val logsByHabitDate = remember(data.allLogs) {
+                data.allLogs.associateBy { it.habitId to it.dateIso }
+            }
             UniversalExpandableCalendar(
                 controller = calendarController,
-                activeHabits = data.activeHabits,
-                allLogs = data.allLogs,
                 style = UniversalCalendarStyle(
-                    surfaceColor = Color.Transparent,
-                    borderColor = Color.Transparent,
-                    elevatedChipColor = tokens.surfaceRecessedColor,
-                    accentColor = tokens.accentColor,
-                    onAccentColor = tokens.accentColor.contrastOnAccent(),
-                    inkPrimary = tokens.inkPrimary,
-                    inkSecondary = tokens.inkSecondary,
-                    inkTertiary = tokens.inkTertiary,
-                    positiveColor = tokens.positiveColor,
-                    warningColor = tokens.warningColor,
-                    cornerRadius = tokens.cornerRadius
+                    containerBg = Color.Transparent,
+                    containerBorder = Color.Transparent,
+                    containerCornerRadius = tokens.cornerRadius,
+                    titleColor = tokens.inkPrimary,
+                    weekdayColor = tokens.inkTertiary,
+                    navButtonBg = tokens.surfaceRecessedColor,
+                    navButtonIcon = tokens.inkPrimary,
+                    accent = tokens.accentColor,
+                    onAccent = tokens.accentColor.contrastOnAccent(),
+                    selectedBg = tokens.accentColor,
+                    selectedBorder = tokens.accentColor,
+                    selectedText = tokens.accentColor.contrastOnAccent(),
+                    todayBorder = tokens.accentColor,
+                    todayText = tokens.accentColor,
+                    defaultCellBg = tokens.surfaceRecessedColor,
+                    defaultCellBorder = tokens.borderColor,
+                    defaultCellText = tokens.inkPrimary,
+                    futureMutedText = tokens.inkTertiary,
+                    allDoneBg = tokens.positiveColor.copy(alpha = 0.20f),
+                    allDoneText = tokens.inkPrimary,
+                    partialBg = tokens.accentColor.copy(alpha = 0.16f),
+                    missedBg = tokens.warningColor.copy(alpha = 0.16f),
+                    plannedBg = tokens.accentColor.copy(alpha = 0.12f),
+                    primaryDotColor = tokens.positiveColor,
+                    secondaryDotColor = tokens.accentColor,
+                    tertiaryDotColor = tokens.warningColor,
+                    showContainerCard = false,
+                    useShortWeekdayLabels = true
                 ),
+                today = today,
+                dayVisualFor = { d ->
+                    val iso = d.toString()
+                    val scheduled = data.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val done = scheduled.count {
+                        HabitScheduleEngine.resolveDayState(it, d, logsByHabitDate[it.id to iso], today) == HabitDayState.COMPLETED
+                    }
+                    val missed = scheduled.count {
+                        HabitScheduleEngine.resolveDayState(it, d, logsByHabitDate[it.id to iso], today) == HabitDayState.MISSED
+                    }
+                    val status = when {
+                        scheduled.isNotEmpty() && done == scheduled.size -> CalendarCompletionStatus.ALL_DONE
+                        done > 0 -> CalendarCompletionStatus.PARTIAL
+                        missed > 0 && d.isBefore(today) -> CalendarCompletionStatus.MISSED
+                        scheduled.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
+                        else -> CalendarCompletionStatus.NONE
+                    }
+                    CalendarDayCellVisual(
+                        status = status,
+                        hasPrimaryDot = done > 0
+                    )
+                },
                 onDateSelected = { picked ->
                     if (interactive) actions.onSelectCalendarDate(picked)
-                },
-                onOpenFullCalendar = if (interactive) actions.onOpenCalendar else null
+                }
             )
         }
 

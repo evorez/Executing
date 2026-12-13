@@ -2,14 +2,13 @@ package com.evorez.executing.ui.widgets
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.WidgetInstanceOverrides
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.ui.theme.LocalExecutingResolvedAppearance
-import com.evorez.executing.ui.theme.luminanceContrastSafeDark
 
 data class UniversalWidgetThemeTokens(
     val edition: AppEdition,
@@ -41,19 +40,19 @@ fun rememberUniversalWidgetThemeTokens(
     globalCornerRadiusOverrideDp: Int? = null,
     overrides: WidgetInstanceOverrides = WidgetInstanceOverrides()
 ): UniversalWidgetThemeTokens {
-    val resolved = LocalExecutingResolvedAppearance.current
+    val resolved = ExecutingTheme.resolved
     val basicColors = ExecutingTheme.colors
 
     val edition = settings.appEdition
-    val liteMode = resolved.liteMode || settings.performanceLiteMode
-    val reducedMotion = resolved.reducedMotion || settings.reduceMotion
+    val liteMode = resolved.liteMode || settings.liteMode
+    val reducedMotion = resolved.reducedMotion || settings.reducedMotion
 
     val isDark = when (edition) {
         AppEdition.CLASSIC -> basicColors.isDark
         AppEdition.VERTEX -> settings.vertexDarkMode
         AppEdition.OBSIDIAN -> settings.obsidianDarkMode
         AppEdition.NEON -> settings.neonDarkMode
-        AppEdition.LUMINA -> !settings.luminaLightMode
+        AppEdition.LUMINA -> settings.luminaDarkMode
     }
 
     val defaultBase = when (edition) {
@@ -204,4 +203,4 @@ fun parseHexColorOrNull(hex: String?): Color? {
 }
 
 fun Color.contrastOnAccent(): Color =
-    if (luminanceContrastSafeDark(this)) Color(0xFF0B0E11) else Color(0xFFFFFFFF)
+    if (this.luminance() > 0.55f) Color(0xFF0B0E11) else Color(0xFFFFFFFF)
