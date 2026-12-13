@@ -149,7 +149,7 @@ fun ObsidianTaskCreatorSheet(
             when (initial?.scheduleType) {
                 ScheduleType.HOURLY -> ObsidianScheduleChoice.HOURLY
                 ScheduleType.ONCE -> ObsidianScheduleChoice.TODAY
-                ScheduleType.WEEKLY_FREQUENCY, ScheduleType.SPECIFIC_DAYS, ScheduleType.WEEKDAYS -> ObsidianScheduleChoice.WEEKLY
+                ScheduleType.WEEKLY_FREQUENCY, ScheduleType.SELECTED_WEEKDAYS -> ObsidianScheduleChoice.WEEKLY
                 ScheduleType.MONTHLY_FREQUENCY -> ObsidianScheduleChoice.MONTHLY
                 ScheduleType.YEARLY -> ObsidianScheduleChoice.YEARLY
                 else -> ObsidianScheduleChoice.DAILY

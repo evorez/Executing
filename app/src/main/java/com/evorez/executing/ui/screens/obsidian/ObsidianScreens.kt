@@ -204,7 +204,7 @@ fun ObsidianEditionRoot(
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onSaveHabit: (HabitEntity) -> Unit,
-    onDeleteHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit,
     onEnsureRemindersEnabled: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenTemplates: () -> Unit,
@@ -431,22 +431,22 @@ private fun ObsidianHomeTab(
         allLogs.associateBy { it.habitId to it.dateIso }
     }
 
-    val scheduledForDate = remember(activeHabits, allLogs, selectedDate) {
+    val scheduledForDate = remember(activeHabits, selectedDate) {
         activeHabits.filter { habit ->
-            HabitScheduleEngine.isScheduledOn(habit, selectedDate, allLogs)
+            HabitScheduleEngine.isScheduledOn(habit, selectedDate)
         }
     }
 
-    val completedForDate = remember(scheduledForDate, logByHabitAndDate, selectedDateIso) {
+    val completedForDate = remember(scheduledForDate, logByHabitAndDate, selectedDateIso, selectedDate, today) {
         scheduledForDate.count { habit ->
             val log = logByHabitAndDate[habit.id to selectedDateIso]
-            HabitScheduleEngine.isCompleted(habit, log)
+            HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
         }
     }
 
     val bestStreak = remember(activeHabits, allLogs, today) {
         activeHabits.maxOfOrNull { habit ->
-            StreakCalculator.calculateHabitStreak(habit, allLogs, today).currentStreak
+            StreakCalculator.calculate(habit, allLogs, today).currentStreak
         } ?: 0
     }
 
@@ -464,17 +464,22 @@ private fun ObsidianHomeTab(
                 endDate = today,
                 today = today
             )
-            summary.completionPercent
+            summary.ratePercent
         }
     }
 
     val totalCompletions = remember(allLogs) {
-        allLogs.count { it.state == HabitDayState.DONE }
+        allLogs.count { it.state == HabitDayState.COMPLETED }
     }
 
-    val nextUpHabit = remember(scheduledForDate, logByHabitAndDate, selectedDateIso) {
+    val nextUpHabit = remember(scheduledForDate, logByHabitAndDate, selectedDateIso, selectedDate, today) {
         scheduledForDate.firstOrNull { habit ->
-            !HabitScheduleEngine.isCompleted(habit, logByHabitAndDate[habit.id to selectedDateIso])
+            HabitScheduleEngine.resolveDayState(
+                habit,
+                selectedDate,
+                logByHabitAndDate[habit.id to selectedDateIso],
+                today
+            ) != HabitDayState.COMPLETED
         } ?: scheduledForDate.firstOrNull()
     }
 
@@ -626,14 +631,16 @@ private fun ObsidianHomeTab(
             // Next Up card
             if (nextUpHabit != null) {
                 item {
-                    val isDone = HabitScheduleEngine.isCompleted(
+                    val isDone = HabitScheduleEngine.resolveDayState(
                         nextUpHabit,
-                        logByHabitAndDate[nextUpHabit.id to selectedDateIso]
-                    )
+                        selectedDate,
+                        logByHabitAndDate[nextUpHabit.id to selectedDateIso],
+                        today
+                    ) == HabitDayState.COMPLETED
                     ObsidianGlassCard(
                         cornerRadius = 18.dp,
                         onClick = {
-                            haptics.habitCheck()
+                            haptics.habitCheck(!isDone)
                             if (nextUpHabit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
                                 onOpenNumericLog(nextUpHabit)
                             } else {
@@ -760,12 +767,12 @@ private fun ObsidianHomeTab(
             } else {
                 items(scheduledForDate, key = { it.id }) { habit ->
                     val log = logByHabitAndDate[habit.id to selectedDateIso]
-                    val done = HabitScheduleEngine.isCompleted(habit, log)
+                    val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
                     ObsidianHabitCheckRow(
                         habit = habit,
                         done = done,
                         onToggle = {
-                            haptics.habitCheck()
+                            haptics.habitCheck(!done)
                             if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
                                 onOpenNumericLog(habit)
                             } else {
@@ -929,7 +936,7 @@ private fun ObsidianHabitsTab(
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
-    onDeleteHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit,
     onQuickAdd: () -> Unit
 ) {
     val palette = LocalObsidianColors.current
@@ -948,13 +955,12 @@ private fun ObsidianHabitsTab(
         allLogs.associateBy { it.habitId to it.dateIso }
     }
 
-    val filteredHabits = remember(activeHabits, allLogs, selectedFilter, searchQuery, selectedDate) {
+    val filteredHabits = remember(activeHabits, selectedFilter, searchQuery, selectedDate) {
         activeHabits.filter { habit ->
             val matchesFilter = when (selectedFilter) {
-                ObsidianHabitFilter.TODAY -> HabitScheduleEngine.isScheduledOn(habit, selectedDate, allLogs)
+                ObsidianHabitFilter.TODAY -> HabitScheduleEngine.isScheduledOn(habit, selectedDate)
                 ObsidianHabitFilter.WEEKLY -> habit.scheduleType == ScheduleType.WEEKLY_FREQUENCY ||
-                    habit.scheduleType == ScheduleType.SPECIFIC_DAYS ||
-                    habit.scheduleType == ScheduleType.WEEKDAYS
+                    habit.scheduleType == ScheduleType.SELECTED_WEEKDAYS
                 ObsidianHabitFilter.MONTHLY -> habit.scheduleType == ScheduleType.MONTHLY_FREQUENCY ||
                     habit.scheduleType == ScheduleType.YEARLY
                 ObsidianHabitFilter.ALL -> true
@@ -966,8 +972,10 @@ private fun ObsidianHabitsTab(
         }
     }
 
-    val doneCount = remember(filteredHabits, logByHabitAndDate, selectedDateIso) {
-        filteredHabits.count { HabitScheduleEngine.isCompleted(it, logByHabitAndDate[it.id to selectedDateIso]) }
+    val doneCount = remember(filteredHabits, logByHabitAndDate, selectedDateIso, selectedDate, today) {
+        filteredHabits.count {
+            HabitScheduleEngine.resolveDayState(it, selectedDate, logByHabitAndDate[it.id to selectedDateIso], today) == HabitDayState.COMPLETED
+        }
     }
 
     val consistencyWeekDays = remember(today, showLastWeek) {
@@ -1104,12 +1112,12 @@ private fun ObsidianHabitsTab(
             } else {
                 items(filteredHabits, key = { it.id }) { habit ->
                     val log = logByHabitAndDate[habit.id to selectedDateIso]
-                    val done = HabitScheduleEngine.isCompleted(habit, log)
+                    val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
                     ObsidianHabitCheckRow(
                         habit = habit,
                         done = done,
                         onToggle = {
-                            haptics.habitCheck()
+                            haptics.habitCheck(!done)
                             if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
                                 onOpenNumericLog(habit)
                             } else {
@@ -1178,7 +1186,12 @@ private fun ObsidianHabitsTab(
                                     ) {
                                         consistencyWeekDays.forEach { d ->
                                             val iso = d.toString()
-                                            val done = HabitScheduleEngine.isCompleted(habit, logByHabitAndDate[habit.id to iso])
+                                            val done = HabitScheduleEngine.resolveDayState(
+                                                habit,
+                                                d,
+                                                logByHabitAndDate[habit.id to iso],
+                                                today
+                                            ) == HabitDayState.COMPLETED
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
@@ -1248,10 +1261,12 @@ private fun ObsidianInsightsTab(
         weekDays.map { d ->
             if (d.isAfter(today)) 0f
             else {
-                val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d, allLogs) }
+                val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
                 if (scheduled.isEmpty()) 0f
                 else {
-                    val done = scheduled.count { HabitScheduleEngine.isCompleted(it, logByHabitAndDate[it.id to d.toString()]) }
+                    val done = scheduled.count {
+                        HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to d.toString()], today) == HabitDayState.COMPLETED
+                    }
                     (done.toFloat() / scheduled.size.toFloat()).coerceIn(0f, 1f)
                 }
             }
@@ -1259,7 +1274,7 @@ private fun ObsidianInsightsTab(
     }
 
     val bestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculateHabitStreak(it, allLogs, today).currentStreak } ?: 0
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
     }
 
     val hasHistory = remember(activeHabits, allLogs, today) {
@@ -1466,7 +1481,7 @@ private fun ObsidianInsightsTab(
                     ObsidianMetricCard(
                         icon = Icons.Outlined.TrackChanges,
                         iconTint = palette.accentBright,
-                        value = if (hasHistory) "${weekSummary.completionPercent}%" else "—",
+                        value = if (hasHistory && weekSummary.ratePercent != null) "${weekSummary.ratePercent}%" else "—",
                         label = "Completion",
                         modifier = Modifier.weight(1f)
                     )
@@ -1521,10 +1536,12 @@ private fun ObsidianInsightsTab(
                                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
                                                 weekDays.forEach { d ->
-                                                    val done = HabitScheduleEngine.isCompleted(
+                                                    val done = HabitScheduleEngine.resolveDayState(
                                                         habit,
-                                                        logByHabitAndDate[habit.id to d.toString()]
-                                                    )
+                                                        d,
+                                                        logByHabitAndDate[habit.id to d.toString()],
+                                                        today
+                                                    ) == HabitDayState.COMPLETED
                                                     Box(
                                                         modifier = Modifier
                                                             .weight(1f)
@@ -1559,7 +1576,7 @@ private fun ObsidianInsightsTab(
                                     color = palette.inkPrimary
                                 )
                                 activeHabits.forEach { habit ->
-                                    val streak = StreakCalculator.calculateHabitStreak(habit, allLogs, today).currentStreak
+                                    val streak = StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                     val hSummary = ExecutionStatsCalculator.summarizeRange(
                                         habits = listOf(habit),
                                         logs = allLogs,
@@ -1578,9 +1595,9 @@ private fun ObsidianInsightsTab(
                                             Text("${streak}d streak · 30d window", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                                         }
                                         Text(
-                                            text = if (sufficient) "${hSummary.completionPercent}%" else "< 4 days",
+                                            text = if (sufficient && hSummary.ratePercent != null) "${hSummary.ratePercent}%" else "< 4 days",
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = if (sufficient) palette.accentBright else palette.inkMuted
+                                            color = if (sufficient && hSummary.ratePercent != null) palette.accentBright else palette.inkMuted
                                         )
                                     }
                                 }
@@ -2420,10 +2437,10 @@ private fun ObsidianTypographyScreen(
     val haptics = LocalExecutingHaptics.current
     val fonts = listOf(
         Triple("Inter", "Clean, modern and highly readable.", FontChoice.DEFAULT),
-        Triple("Manrope", "Geometric and elegant.", FontChoice.SYSTEM_SANS),
-        Triple("Poppins", "Friendly and modern.", FontChoice.ROUNDED),
-        Triple("Outfit", "Minimal and premium.", FontChoice.SERIF),
-        Triple("Sora", "Modern with a bold presence.", FontChoice.MONOSPACE)
+        Triple("Manrope", "Geometric and elegant.", FontChoice.NEO),
+        Triple("Poppins", "Friendly and modern.", FontChoice.NOTEBOOK),
+        Triple("Outfit", "Minimal and premium.", FontChoice.EDITORIAL),
+        Triple("Sora", "Modern with a bold presence.", FontChoice.TERMINAL)
     )
     var scale by remember(settings.fontScaleMultiplier) { mutableFloatStateOf(settings.fontScaleMultiplier) }
 
@@ -2868,11 +2885,13 @@ private fun ObsidianWidgetsScreen(
     val today = remember { LocalDate.now() }
     val todayIso = remember { today.toString() }
     val logMap = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
-    val scheduled = remember(activeHabits, allLogs) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today, allLogs) }
+    val scheduled = remember(activeHabits) {
+        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
     }
-    val completed = remember(scheduled, logMap) {
-        scheduled.count { HabitScheduleEngine.isCompleted(it, logMap[it.id to todayIso]) }
+    val completed = remember(scheduled, logMap, todayIso) {
+        scheduled.count {
+            HabitScheduleEngine.resolveDayState(it, today, logMap[it.id to todayIso], today) == HabitDayState.COMPLETED
+        }
     }
 
     fun pinWidget(receiver: Class<*>, title: String) {
@@ -2917,7 +2936,7 @@ private fun ObsidianWidgetsScreen(
                             Text("No habits yet", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                         } else {
                             preview.forEach { h ->
-                                val done = HabitScheduleEngine.isCompleted(h, logMap[h.id to todayIso])
+                                val done = HabitScheduleEngine.resolveDayState(h, today, logMap[h.id to todayIso], today) == HabitDayState.COMPLETED
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
