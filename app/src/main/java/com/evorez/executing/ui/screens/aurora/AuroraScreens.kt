@@ -66,9 +66,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1922,8 +1922,11 @@ private fun AuroraProfileTab(
 
     var showProfileDialog by remember { mutableStateOf(false) }
 
-    val avatarBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, key1 = settings.profilePhotoPath) {
-        value = withContext(Dispatchers.IO) {
+    var avatarBitmap by remember(settings.profilePhotoPath) {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+    LaunchedEffect(settings.profilePhotoPath) {
+        avatarBitmap = withContext(Dispatchers.IO) {
             AvatarImageHelper.decodeSampledAvatarBitmap(settings.profilePhotoPath)
         }
     }
