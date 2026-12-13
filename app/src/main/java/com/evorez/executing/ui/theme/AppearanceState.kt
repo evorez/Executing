@@ -67,8 +67,9 @@ fun resolveAppearance(
     val clampedGlass = settings.glassIntensity.coerceIn(0.25f, 1.0f)
     val clampedTransparency = settings.surfaceTransparency.coerceIn(0.35f, 1.0f)
     val qualityBlurScale = when (settings.graphicsQuality) {
-        GraphicsQuality.BATTERY_SAVER -> 0.65f
+        GraphicsQuality.REDUCED -> 0.65f
         GraphicsQuality.BALANCED -> 0.85f
+        GraphicsQuality.AUTO -> 0.90f
         GraphicsQuality.HIGH -> 1.0f
     }
 

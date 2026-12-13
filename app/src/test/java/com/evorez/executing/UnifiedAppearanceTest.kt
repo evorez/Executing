@@ -111,7 +111,7 @@ class UnifiedAppearanceTest {
 
         val android14High = resolveAppearance(settings = settings, systemIsDark = true, sdkInt = 34)
         val android14Battery = resolveAppearance(
-            settings = settings.copy(graphicsQuality = GraphicsQuality.BATTERY_SAVER),
+            settings = settings.copy(graphicsQuality = GraphicsQuality.REDUCED),
             systemIsDark = true,
             sdkInt = 34
         )

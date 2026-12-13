@@ -149,6 +149,7 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.widget.DailyProgressWidgetReceiver
 import com.evorez.executing.widget.HabitChecklistWidgetReceiver
@@ -287,6 +288,7 @@ fun ObsidianEditionRoot(
                 )
             }
         ) { bottomClearance ->
+            CompositionLocalProvider(LocalExecutingBottomClearance provides bottomClearance) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -408,6 +410,7 @@ fun ObsidianEditionRoot(
                         }
                     )
                 }
+            }
             }
         }
     }
@@ -2217,7 +2220,7 @@ private fun ObsidianAppearanceScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2362,7 +2365,7 @@ private fun ObsidianAccentColorScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -2475,7 +2478,7 @@ private fun ObsidianTypographyScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -2557,7 +2560,7 @@ private fun ObsidianDesignEditionScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2747,7 +2750,7 @@ private fun ObsidianNotificationsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2824,7 +2827,7 @@ private fun ObsidianRemindersScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2989,7 +2992,7 @@ private fun ObsidianWidgetsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -3078,7 +3081,7 @@ private fun ObsidianDataBackupScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -3172,7 +3175,7 @@ private fun ObsidianPrivacySecurityScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -3218,7 +3221,7 @@ private fun ObsidianAppPreferencesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalObsidianBottomClearance.current),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

@@ -449,8 +449,8 @@ fun HaloBrandHeader(
 fun HaloCircleActionButton(
     icon: ImageVector,
     contentDescription: String,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
 ) {
     val palette = LocalHaloColors.current
     val resolved = ExecutingTheme.resolved
