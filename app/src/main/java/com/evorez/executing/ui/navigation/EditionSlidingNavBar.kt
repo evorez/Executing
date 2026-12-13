@@ -178,7 +178,11 @@ fun EditionSlidingNavBar(
             shape = barShape,
             color = containerColor,
             shadowElevation = shadowElevation,
-            border = BorderStroke(1.dp, containerBorderColor)
+            border = if (containerBorderColor == Color.Transparent) {
+                null
+            } else {
+                BorderStroke(1.dp, containerBorderColor)
+            }
         ) {
             val contentAreaModifier = Modifier
                 .fillMaxWidth()

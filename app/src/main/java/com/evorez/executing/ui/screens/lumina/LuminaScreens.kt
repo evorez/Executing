@@ -4,6 +4,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -23,6 +27,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,7 +76,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -84,7 +89,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -102,7 +109,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -128,6 +139,9 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.navigation.BackdropSourceLayout
+import com.evorez.executing.ui.navigation.LiquidGlassView
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -185,126 +199,266 @@ fun LuminaEditionRoot(
         }
     }
 
-    CompositionLocalProvider(LocalLuminaColors provides palette) {
-        LuminaSunriseBackdrop {
-            Scaffold(
-                containerColor = Color.Transparent,
-                bottomBar = {
-                    if (!showCreateHabit) {
-                        LuminaBottomNavBar(
-                            currentTab = currentTab,
-                            onSelectTab = { currentTab = it }
-                        )
-                    }
-                }
-            ) { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = innerPadding.calculateBottomPadding())
-                ) {
-                    LuminaTopHeader(
-                        profilePhotoPath = settings.profilePhotoPath,
-                        hasPendingReminders = hasPendingReminders,
-                        onBellClick = onOpenNotifications,
-                        onAvatarClick = {
-                            showCreateHabit = false
-                            currentTab = LuminaTab.PROFILE
-                        }
-                    )
+    val parentComposition = rememberCompositionContext()
+    val composeDensity = LocalDensity.current
+    val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
+    val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
+    val bottomClearance = navBarBottomInsetDp + 86.dp
+    val showBottomNav = !showCreateHabit
 
-                    if (showCreateHabit) {
-                        LuminaCreateHabitScreen(
-                            initial = editingHabit,
-                            defaultDateIso = selectedDateIso,
-                            onBack = {
-                                showCreateHabit = false
-                                editingHabitId = null
-                            },
-                            onSave = { entity ->
-                                onSaveHabit(entity)
-                                showCreateHabit = false
-                                editingHabitId = null
-                            }
-                        )
-                    } else {
-                        when (currentTab) {
-                            LuminaTab.TODAY -> LuminaTodayTab(
-                                settings = settings,
-                                activeHabits = activeHabits,
-                                allLogs = allLogs,
-                                focusSessions = focusSessions,
-                                selectedDateIso = selectedDateIso,
-                                onSelectDate = { selectedDateIso = it },
-                                onToggleHabit = onToggleHabitOnDate,
-                                onOpenNumericLog = onOpenNumericLog,
-                                onOpenHabitDetail = onOpenHabitDetail,
-                                onEditHabit = { h ->
-                                    editingHabitId = h.id
-                                    showCreateHabit = true
-                                },
-                                onDeleteHabit = onDeleteHabit,
-                                onOpenCreateHabit = {
-                                    editingHabitId = null
-                                    showCreateHabit = true
-                                },
-                                onOpenInsights = { currentTab = LuminaTab.INSIGHTS }
-                            )
+    val paletteState = rememberUpdatedState(palette)
+    val settingsState = rememberUpdatedState(settings)
+    val activeHabitsState = rememberUpdatedState(activeHabits)
+    val allLogsState = rememberUpdatedState(allLogs)
+    val goalsState = rememberUpdatedState(goals)
+    val focusSessionsState = rememberUpdatedState(focusSessions)
+    val currentTabState = rememberUpdatedState(currentTab)
+    val selectedDateIsoState = rememberUpdatedState(selectedDateIso)
+    val showCreateHabitState = rememberUpdatedState(showCreateHabit)
+    val editingHabitState = rememberUpdatedState(editingHabit)
+    val hasPendingRemindersState = rememberUpdatedState(hasPendingReminders)
+    val bottomClearanceState = rememberUpdatedState(bottomClearance)
 
-                            LuminaTab.CALENDAR -> LuminaCalendarTab(
-                                activeHabits = activeHabits,
-                                allLogs = allLogs,
-                                selectedDateIso = selectedDateIso,
-                                onSelectDate = { selectedDateIso = it },
-                                onToggleHabit = onToggleHabitOnDate,
-                                onOpenNumericLog = onOpenNumericLog,
-                                onOpenHabitDetail = onOpenHabitDetail,
-                                onAddHabitForDate = {
-                                    editingHabitId = null
-                                    showCreateHabit = true
+    val viewRefs = remember {
+        object {
+            var backdropSource: BackdropSourceLayout? = null
+            var liquidGlass: LiquidGlassView? = null
+            var lastIsDark: Boolean? = null
+            var lastShowBottomNav: Boolean? = null
+            var lastBottomInsetPx: Int = -1
+        }
+    }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx ->
+            val viewDensity = ctx.resources.displayMetrics.density
+            val navBarH = (64f * viewDensity).roundToInt() + navBarBottomInsetPx
+
+            val rootFrame = FrameLayout(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+
+            val backdropSource = BackdropSourceLayout(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+
+            val contentComposeView = ComposeView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setParentCompositionContext(parentComposition)
+                setContent {
+                    val livePalette = paletteState.value
+                    val liveSettings = settingsState.value
+                    val liveActiveHabits = activeHabitsState.value
+                    val liveAllLogs = allLogsState.value
+                    val liveGoals = goalsState.value
+                    val liveFocusSessions = focusSessionsState.value
+                    val liveTab = currentTabState.value
+                    val liveSelectedDateIso = selectedDateIsoState.value
+                    val liveShowCreate = showCreateHabitState.value
+                    val liveEditingHabit = editingHabitState.value
+                    val liveHasPending = hasPendingRemindersState.value
+                    val liveBottomClearance = bottomClearanceState.value
+
+                    CompositionLocalProvider(
+                        LocalLuminaColors provides livePalette,
+                        LocalLuminaBottomClearance provides liveBottomClearance
+                    ) {
+                        LuminaSunriseBackdrop {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                LuminaTopHeader(
+                                    profilePhotoPath = liveSettings.profilePhotoPath,
+                                    hasPendingReminders = liveHasPending,
+                                    onBellClick = onOpenNotifications,
+                                    onAvatarClick = {
+                                        showCreateHabit = false
+                                        currentTab = LuminaTab.PROFILE
+                                    }
+                                )
+
+                                if (liveShowCreate) {
+                                    LuminaCreateHabitScreen(
+                                        initial = liveEditingHabit,
+                                        defaultDateIso = liveSelectedDateIso,
+                                        onBack = {
+                                            showCreateHabit = false
+                                            editingHabitId = null
+                                        },
+                                        onSave = { entity ->
+                                            onSaveHabit(entity)
+                                            showCreateHabit = false
+                                            editingHabitId = null
+                                        }
+                                    )
+                                } else {
+                                    when (liveTab) {
+                                        LuminaTab.TODAY -> LuminaTodayTab(
+                                            settings = liveSettings,
+                                            activeHabits = liveActiveHabits,
+                                            allLogs = liveAllLogs,
+                                            focusSessions = liveFocusSessions,
+                                            selectedDateIso = liveSelectedDateIso,
+                                            onSelectDate = { selectedDateIso = it },
+                                            onToggleHabit = onToggleHabitOnDate,
+                                            onOpenNumericLog = onOpenNumericLog,
+                                            onOpenHabitDetail = onOpenHabitDetail,
+                                            onEditHabit = { h ->
+                                                editingHabitId = h.id
+                                                showCreateHabit = true
+                                            },
+                                            onDeleteHabit = onDeleteHabit,
+                                            onOpenCreateHabit = {
+                                                editingHabitId = null
+                                                showCreateHabit = true
+                                            },
+                                            onOpenInsights = { currentTab = LuminaTab.INSIGHTS }
+                                        )
+
+                                        LuminaTab.CALENDAR -> LuminaCalendarTab(
+                                            activeHabits = liveActiveHabits,
+                                            allLogs = liveAllLogs,
+                                            selectedDateIso = liveSelectedDateIso,
+                                            onSelectDate = { selectedDateIso = it },
+                                            onToggleHabit = onToggleHabitOnDate,
+                                            onOpenNumericLog = onOpenNumericLog,
+                                            onOpenHabitDetail = onOpenHabitDetail,
+                                            onAddHabitForDate = {
+                                                editingHabitId = null
+                                                showCreateHabit = true
+                                            }
+                                        )
+
+                                        LuminaTab.INSIGHTS -> LuminaInsightsTab(
+                                            settings = liveSettings,
+                                            activeHabits = liveActiveHabits,
+                                            allLogs = liveAllLogs,
+                                            focusSessions = liveFocusSessions,
+                                            onJumpToCalendar = { currentTab = LuminaTab.CALENDAR },
+                                            onOpenHabitDetail = onOpenHabitDetail
+                                        )
+
+                                        LuminaTab.FOCUS -> LuminaFocusTab(
+                                            settings = liveSettings,
+                                            activeHabits = liveActiveHabits,
+                                            focusSessions = liveFocusSessions,
+                                            onStartOrResumeFocus = onStartOrResumeFocus,
+                                            onPauseFocus = onPauseFocus,
+                                            onFinishFocus = onFinishFocus,
+                                            onCancelFocus = onCancelFocus
+                                        )
+
+                                        LuminaTab.PROFILE -> LuminaProfileTab(
+                                            settings = liveSettings,
+                                            activeHabits = liveActiveHabits,
+                                            goals = liveGoals,
+                                            focusSessions = liveFocusSessions,
+                                            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                                            onOpenGoals = onOpenGoals,
+                                            onOpenJournal = onOpenJournal,
+                                            onOpenTemplates = onOpenTemplates,
+                                            onOpenNotifications = onOpenNotifications,
+                                            onOpenAppearanceStudio = onOpenAppearanceStudio,
+                                            onOpenBackup = onOpenBackup,
+                                            onOpenSettings = onOpenSettings,
+                                            onUpdateSettings = onUpdateSettings
+                                        )
+                                    }
                                 }
-                            )
-
-                            LuminaTab.INSIGHTS -> LuminaInsightsTab(
-                                settings = settings,
-                                activeHabits = activeHabits,
-                                allLogs = allLogs,
-                                focusSessions = focusSessions,
-                                onJumpToCalendar = { currentTab = LuminaTab.CALENDAR },
-                                onOpenHabitDetail = onOpenHabitDetail
-                            )
-
-                            LuminaTab.FOCUS -> LuminaFocusTab(
-                                settings = settings,
-                                activeHabits = activeHabits,
-                                focusSessions = focusSessions,
-                                onStartOrResumeFocus = onStartOrResumeFocus,
-                                onPauseFocus = onPauseFocus,
-                                onFinishFocus = onFinishFocus,
-                                onCancelFocus = onCancelFocus
-                            )
-
-                            LuminaTab.PROFILE -> LuminaProfileTab(
-                                settings = settings,
-                                activeHabits = activeHabits,
-                                goals = goals,
-                                focusSessions = focusSessions,
-                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
-                                onOpenGoals = onOpenGoals,
-                                onOpenJournal = onOpenJournal,
-                                onOpenTemplates = onOpenTemplates,
-                                onOpenNotifications = onOpenNotifications,
-                                onOpenAppearanceStudio = onOpenAppearanceStudio,
-                                onOpenBackup = onOpenBackup,
-                                onOpenSettings = onOpenSettings,
-                                onUpdateSettings = onUpdateSettings
-                            )
+                            }
                         }
                     }
                 }
             }
+            backdropSource.addView(contentComposeView)
+            rootFrame.addView(backdropSource)
+
+            val liquidGlass = LiquidGlassView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    navBarH,
+                    Gravity.BOTTOM
+                )
+                visibility = if (!showCreateHabitState.value) View.VISIBLE else View.GONE
+            }
+
+            val navComposeView = ComposeView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setParentCompositionContext(parentComposition)
+                setContent {
+                    CompositionLocalProvider(LocalLuminaColors provides paletteState.value) {
+                        LuminaBottomNavBar(
+                            currentTab = currentTabState.value,
+                            onSelectTab = { currentTab = it },
+                            useExternalGlassSurface = true
+                        )
+                    }
+                }
+            }
+            liquidGlass.addView(navComposeView)
+            rootFrame.addView(liquidGlass)
+
+            liquidGlass.attachGlass(
+                source = backdropSource,
+                isDarkTheme = paletteState.value.isDark,
+                cornerRadiusDp = 0f,
+                blurDp = 26f
+            )
+            liquidGlass.elevation = (if (paletteState.value.isDark) 14f else 10f) * viewDensity
+
+            viewRefs.backdropSource = backdropSource
+            viewRefs.liquidGlass = liquidGlass
+            viewRefs.lastIsDark = paletteState.value.isDark
+            viewRefs.lastShowBottomNav = !showCreateHabitState.value
+            viewRefs.lastBottomInsetPx = navBarBottomInsetPx
+
+            rootFrame
+        },
+        update = { rootFrame ->
+            val backdropSource = viewRefs.backdropSource ?: return@AndroidView
+            val liquidGlass = viewRefs.liquidGlass ?: return@AndroidView
+            val viewDensity = rootFrame.resources.displayMetrics.density
+
+            if (viewRefs.lastIsDark != palette.isDark) {
+                viewRefs.lastIsDark = palette.isDark
+                liquidGlass.attachGlass(
+                    source = backdropSource,
+                    isDarkTheme = palette.isDark,
+                    cornerRadiusDp = 0f,
+                    blurDp = 26f
+                )
+                liquidGlass.elevation = (if (palette.isDark) 14f else 10f) * viewDensity
+            }
+
+            if (viewRefs.lastShowBottomNav != showBottomNav) {
+                viewRefs.lastShowBottomNav = showBottomNav
+                liquidGlass.visibility = if (showBottomNav) View.VISIBLE else View.GONE
+            }
+
+            if (viewRefs.lastBottomInsetPx != navBarBottomInsetPx) {
+                viewRefs.lastBottomInsetPx = navBarBottomInsetPx
+                val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
+                val targetH = (64f * viewDensity).roundToInt() + navBarBottomInsetPx
+                if (lp.height != targetH) {
+                    lp.height = targetH
+                    liquidGlass.layoutParams = lp
+                }
+            }
         }
-    }
+    )
 }
 
 @Composable
@@ -417,7 +571,7 @@ private fun LuminaTodayTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Hero Greeting
@@ -841,7 +995,7 @@ private fun LuminaTodayTab(
 
             // Subtle actions hint bar (matches 1166.png)
             item {
-                LuminaGlassCard(cornerRadius = 16.dp, tint = palette.cardBg.copy(alpha = 0.72f)) {
+                LuminaGlassCard(cornerRadius = 16.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1102,7 +1256,7 @@ private fun LuminaCalendarTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -1494,8 +1648,7 @@ private fun LuminaCalendarTab(
         item {
             LuminaGlassCard(
                 cornerRadius = 22.dp,
-                tint = palette.cardBg,
-                borderColor = palette.violet.copy(alpha = 0.25f)
+                borderColor = palette.violet.copy(alpha = 0.28f)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -1642,7 +1795,7 @@ private fun LuminaInsightsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -2066,7 +2219,7 @@ private fun LuminaFocusTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2305,7 +2458,7 @@ private fun LuminaProfileTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

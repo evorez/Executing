@@ -14,16 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,13 +55,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
-import com.evorez.executing.ui.navigation.EditionNavItem
-import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -73,12 +69,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.navigation.EditionNavItem
+import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -109,54 +105,55 @@ data class LuminaPalette(
 fun buildLuminaPalette(darkMode: Boolean): LuminaPalette = if (!darkMode) {
     LuminaPalette(
         isDark = false,
-        bgTop = Color(0xFFEDE8FF),
-        bgMid = Color(0xFFFBF5FF),
-        bgBottom = Color(0xFFFFF4EC),
-        cardBg = Color(0xEBFFFFFF),
-        cardSoft = Color(0xFFF3EEFF),
-        cardBorder = Color(0xFFE5DCFA),
-        navBg = Color(0xF5FFFFFF),
+        bgTop = Color(0xFFDAD3FF),
+        bgMid = Color(0xFFF3ECFF),
+        bgBottom = Color(0xFFFFEAD9),
+        cardBg = Color(0x9EFFFFFF),
+        cardSoft = Color(0x88EEE8FF),
+        cardBorder = Color(0xD8FFFFFF),
+        navBg = Color(0x68FFFFFF),
         inkPrimary = Color(0xFF1A152E),
-        inkSecondary = Color(0xFF5D5678),
-        inkMuted = Color(0xFF968EB2),
+        inkSecondary = Color(0xFF564F73),
+        inkMuted = Color(0xFF8C84AA),
         violet = Color(0xFF7C3AED),
-        violetSoft = Color(0xFFEDE6FF),
+        violetSoft = Color(0xAEE9E1FF),
         indigo = Color(0xFF6366F1),
         emerald = Color(0xFF16A34A),
-        emeraldSoft = Color(0xFFE6FAEE),
+        emeraldSoft = Color(0x9CD6FCE5),
         orange = Color(0xFFF97316),
-        peachSoft = Color(0xFFFFF1E6),
+        peachSoft = Color(0x9CFFE7D6),
         sky = Color(0xFF2563EB),
         pink = Color(0xFFEC4899),
-        divider = Color(0xFFEAE3F8)
+        divider = Color(0x80DCD3F5)
     )
 } else {
     LuminaPalette(
         isDark = true,
-        bgTop = Color(0xFF13102B),
-        bgMid = Color(0xFF0E0C20),
-        bgBottom = Color(0xFF171126),
-        cardBg = Color(0xEB1B1736),
-        cardSoft = Color(0xFF252047),
-        cardBorder = Color(0xFF342D5C),
-        navBg = Color(0xF515122B),
+        bgTop = Color(0xFF161136),
+        bgMid = Color(0xFF0F0C24),
+        bgBottom = Color(0xFF201336),
+        cardBg = Color(0x8E231D46),
+        cardSoft = Color(0x842C2558),
+        cardBorder = Color(0x4CFFFFFF),
+        navBg = Color(0x6C161130),
         inkPrimary = Color(0xFFF8F6FF),
-        inkSecondary = Color(0xFFC2B9E0),
-        inkMuted = Color(0xFF837BA6),
+        inkSecondary = Color(0xFFC5BCE3),
+        inkMuted = Color(0xFF8980AC),
         violet = Color(0xFF8B5CF6),
-        violetSoft = Color(0xFF2D2457),
+        violetSoft = Color(0x88352968),
         indigo = Color(0xFF818CF8),
         emerald = Color(0xFF22C55E),
-        emeraldSoft = Color(0xFF153427),
+        emeraldSoft = Color(0x78153C2C),
         orange = Color(0xFFFB923C),
-        peachSoft = Color(0xFF33211D),
+        peachSoft = Color(0x783E231D),
         sky = Color(0xFF60A5FA),
         pink = Color(0xFFF472B6),
-        divider = Color(0xFF2B244D)
+        divider = Color(0x4D473C78)
     )
 }
 
 val LocalLuminaColors = compositionLocalOf { buildLuminaPalette(false) }
+val LocalLuminaBottomClearance = compositionLocalOf { 104.dp }
 
 enum class LuminaTab(val label: String, val icon: ImageVector) {
     TODAY("Today", Icons.Outlined.Home),
@@ -181,6 +178,74 @@ fun LuminaSunriseBackdrop(
                 )
             )
     ) {
+        // Full-screen atmospheric aurora & sunrise pastel mesh so frosted glass cards
+        // visibly catch and refract soft ambient color at every scroll depth.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            // Cool periwinkle-sky glow on upper-left
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = if (!palette.isDark) {
+                        listOf(Color(0x99C3D4FF), Color(0x44C7D2FE), Color.Transparent)
+                    } else {
+                        listOf(Color(0x523B4CCA), Color(0x223B4CCA), Color.Transparent)
+                    },
+                    center = Offset(w * 0.14f, h * 0.24f),
+                    radius = w * 0.65f
+                ),
+                center = Offset(w * 0.14f, h * 0.24f),
+                radius = w * 0.65f
+            )
+
+            // Warm sunrise rose-apricot glow on mid-right
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = if (!palette.isDark) {
+                        listOf(Color(0x99FFD2C2), Color(0x44FBCFE8), Color.Transparent)
+                    } else {
+                        listOf(Color(0x457C3AED), Color(0x22EC4899), Color.Transparent)
+                    },
+                    center = Offset(w * 0.88f, h * 0.44f),
+                    radius = w * 0.62f
+                ),
+                center = Offset(w * 0.88f, h * 0.44f),
+                radius = w * 0.62f
+            )
+
+            // Soft iris-lavender & sky mist behind lower cards
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = if (!palette.isDark) {
+                        listOf(Color(0x94D6D4FF), Color(0x38BAE6FD), Color.Transparent)
+                    } else {
+                        listOf(Color(0x484F46E5), Color(0x1E2563EB), Color.Transparent)
+                    },
+                    center = Offset(w * 0.18f, h * 0.72f),
+                    radius = w * 0.68f
+                ),
+                center = Offset(w * 0.18f, h * 0.72f),
+                radius = w * 0.68f
+            )
+
+            // Warm golden-peach bloom near bottom-right / navbar
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = if (!palette.isDark) {
+                        listOf(Color(0x99FFE0C4), Color(0x44FDE68A), Color.Transparent)
+                    } else {
+                        listOf(Color(0x3DF97316), Color(0x208B5CF6), Color.Transparent)
+                    },
+                    center = Offset(w * 0.84f, h * 0.90f),
+                    radius = w * 0.60f
+                ),
+                center = Offset(w * 0.84f, h * 0.90f),
+                radius = w * 0.60f
+            )
+        }
+
+        // Top mountain sunrise silhouette
         Canvas(modifier = Modifier.fillMaxWidth().height(300.dp)) {
             val w = size.width
             val h = size.height
@@ -190,22 +255,22 @@ fun LuminaSunriseBackdrop(
                 brush = Brush.radialGradient(
                     colors = if (!palette.isDark) {
                         listOf(
-                            Color(0xCCFFE5A3),
-                            Color(0x70FFD0B5),
+                            Color(0xE0FFE6A3),
+                            Color(0x88FFCDB2),
                             Color.Transparent
                         )
                     } else {
                         listOf(
-                            Color(0x558B5CF6),
-                            Color(0x33F97316),
+                            Color(0x668B5CF6),
+                            Color(0x3DF97316),
                             Color.Transparent
                         )
                     },
                     center = Offset(w * 0.68f, h * 0.44f),
-                    radius = w * 0.45f
+                    radius = w * 0.46f
                 ),
                 center = Offset(w * 0.68f, h * 0.44f),
-                radius = w * 0.45f
+                radius = w * 0.46f
             )
 
             // Back pastel ridge
@@ -224,9 +289,9 @@ fun LuminaSunriseBackdrop(
                 path = backRidge,
                 brush = Brush.verticalGradient(
                     if (!palette.isDark) {
-                        listOf(Color(0x66C4B5FD), Color(0x00F6F2FF))
+                        listOf(Color(0x78C4B5FD), Color(0x00F6F2FF))
                     } else {
-                        listOf(Color(0x554C3A85), Color(0x00120F28))
+                        listOf(Color(0x604C3A85), Color(0x00120F28))
                     }
                 )
             )
@@ -246,9 +311,9 @@ fun LuminaSunriseBackdrop(
                 path = frontRidge,
                 brush = Brush.verticalGradient(
                     if (!palette.isDark) {
-                        listOf(Color(0x55DDD6FE), Color(0x00FAF5FF))
+                        listOf(Color(0x66DDD6FE), Color(0x00FAF5FF))
                     } else {
-                        listOf(Color(0x443B2D6E), Color(0x00100D22))
+                        listOf(Color(0x4D3B2D6E), Color(0x00100D22))
                     }
                 )
             )
@@ -327,18 +392,113 @@ fun LuminaGlassCard(
 ) {
     val palette = LocalLuminaColors.current
     val shape = RoundedCornerShape(cornerRadius)
-    val bg = tint ?: palette.cardBg
-    val border = borderColor ?: palette.cardBorder
+
+    val fillBrush = remember(palette.isDark, tint) {
+        if (tint != null) {
+            if (!palette.isDark) {
+                Brush.linearGradient(
+                    listOf(
+                        tint.copy(alpha = 0.64f),
+                        Color.White.copy(alpha = 0.52f),
+                        tint.copy(alpha = 0.44f)
+                    )
+                )
+            } else {
+                Brush.linearGradient(
+                    listOf(
+                        tint.copy(alpha = 0.62f),
+                        Color(0xFF231D46).copy(alpha = 0.50f),
+                        tint.copy(alpha = 0.38f)
+                    )
+                )
+            }
+        } else {
+            if (!palette.isDark) {
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.76f),
+                        Color.White.copy(alpha = 0.54f),
+                        Color(0xFFF2EBFF).copy(alpha = 0.44f)
+                    )
+                )
+            } else {
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF332B62).copy(alpha = 0.62f),
+                        Color(0xFF221C44).copy(alpha = 0.48f),
+                        Color(0xFF191534).copy(alpha = 0.40f)
+                    )
+                )
+            }
+        }
+    }
+
+    val specularBorderBrush = remember(palette.isDark, borderColor) {
+        if (!palette.isDark) {
+            val mid = borderColor?.copy(alpha = 0.62f) ?: Color(0xFFDCD3F8).copy(alpha = 0.55f)
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.96f),
+                    mid,
+                    Color.White.copy(alpha = 0.74f)
+                )
+            )
+        } else {
+            val mid = borderColor?.copy(alpha = 0.34f) ?: palette.violet.copy(alpha = 0.24f)
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.32f),
+                    mid,
+                    Color.White.copy(alpha = 0.16f)
+                )
+            )
+        }
+    }
+
     val baseMod = modifier
         .shadow(
-            elevation = if (palette.isDark) 0.dp else 4.dp,
+            elevation = if (palette.isDark) 5.dp else 9.dp,
             shape = shape,
-            ambientColor = palette.violet.copy(alpha = 0.08f),
-            spotColor = palette.violet.copy(alpha = 0.08f)
+            ambientColor = if (palette.isDark) Color.Black.copy(alpha = 0.45f) else palette.violet.copy(alpha = 0.14f),
+            spotColor = if (palette.isDark) Color.Black.copy(alpha = 0.45f) else palette.violet.copy(alpha = 0.14f)
         )
         .clip(shape)
-        .background(bg)
-        .border(BorderStroke(1.dp, border), shape)
+        .background(fillBrush)
+        .drawBehind {
+            val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
+            // Upper caustic glass gloss sheen
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = if (!palette.isDark) {
+                        listOf(Color.White.copy(alpha = 0.38f), Color.Transparent)
+                    } else {
+                        listOf(Color.White.copy(alpha = 0.11f), Color.Transparent)
+                    },
+                    startY = 0f,
+                    endY = size.height * 0.48f
+                ),
+                cornerRadius = CornerRadius(rPx, rPx)
+            )
+            // Subtle inner top-edge glass bevel highlight
+            val inset = 1.dp.toPx()
+            val bevelR = (rPx - inset).coerceAtLeast(0f)
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = if (!palette.isDark) {
+                        listOf(Color.White.copy(alpha = 0.70f), Color.Transparent)
+                    } else {
+                        listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)
+                    },
+                    startY = 0f,
+                    endY = size.height * 0.32f
+                ),
+                topLeft = Offset(inset, inset),
+                size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
+                cornerRadius = CornerRadius(bevelR, bevelR),
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+        .border(BorderStroke(1.dp, specularBorderBrush), shape)
         .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m }
 
     Box(modifier = baseMod, content = content)
@@ -378,9 +538,24 @@ fun LuminaTopHeader(
             Box(
                 modifier = Modifier
                     .size(34.dp)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(10.dp),
+                        ambientColor = palette.violet.copy(alpha = 0.35f),
+                        spotColor = palette.violet.copy(alpha = 0.35f)
+                    )
                     .clip(RoundedCornerShape(10.dp))
                     .background(
                         Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF5B5CE6)))
+                    )
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(Color.White.copy(alpha = 0.65f), Color.White.copy(alpha = 0.15f))
+                            )
+                        ),
+                        RoundedCornerShape(10.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -402,7 +577,15 @@ fun LuminaTopHeader(
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = palette.violetSoft,
-                border = BorderStroke(1.dp, palette.violet.copy(alpha = 0.25f))
+                border = BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (palette.isDark) 0.28f else 0.85f),
+                            palette.violet.copy(alpha = 0.28f)
+                        )
+                    )
+                )
             ) {
                 Text(
                     text = "Lumina",
@@ -420,9 +603,32 @@ fun LuminaTopHeader(
             Box(
                 modifier = Modifier
                     .size(38.dp)
+                    .shadow(
+                        elevation = if (palette.isDark) 4.dp else 6.dp,
+                        shape = CircleShape,
+                        ambientColor = palette.violet.copy(alpha = 0.14f),
+                        spotColor = palette.violet.copy(alpha = 0.14f)
+                    )
                     .clip(CircleShape)
-                    .background(palette.cardBg)
-                    .border(1.dp, palette.cardBorder, CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            if (!palette.isDark) {
+                                listOf(Color.White.copy(alpha = 0.82f), Color.White.copy(alpha = 0.52f))
+                            } else {
+                                listOf(Color(0xFF332B62).copy(alpha = 0.68f), Color(0xFF1E193D).copy(alpha = 0.52f))
+                            }
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (palette.isDark) 0.32f else 0.95f),
+                                Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.45f)
+                            )
+                        ),
+                        CircleShape
+                    )
                     .clickable(onClick = onBellClick),
                 contentAlignment = Alignment.Center
             ) {
@@ -447,9 +653,24 @@ fun LuminaTopHeader(
             Box(
                 modifier = Modifier
                     .size(38.dp)
+                    .shadow(
+                        elevation = if (palette.isDark) 4.dp else 6.dp,
+                        shape = CircleShape,
+                        ambientColor = palette.violet.copy(alpha = 0.18f),
+                        spotColor = palette.violet.copy(alpha = 0.18f)
+                    )
                     .clip(CircleShape)
                     .background(palette.violetSoft)
-                    .border(1.5.dp, palette.violet.copy(alpha = 0.4f), CircleShape)
+                    .border(
+                        1.5.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (palette.isDark) 0.45f else 0.95f),
+                                palette.violet.copy(alpha = 0.45f)
+                            )
+                        ),
+                        CircleShape
+                    )
                     .clickable(onClick = onAvatarClick),
                 contentAlignment = Alignment.Center
             ) {
@@ -552,26 +773,56 @@ fun LuminaProgressRing(
 @Composable
 fun LuminaBottomNavBar(
     currentTab: LuminaTab,
-    onSelectTab: (LuminaTab) -> Unit
+    onSelectTab: (LuminaTab) -> Unit,
+    useExternalGlassSurface: Boolean = false
 ) {
     val palette = LocalLuminaColors.current
     val tabs = LuminaTab.entries
     val items = remember(tabs) {
         tabs.map { EditionNavItem(it.label, it.icon, it.icon) }
     }
+    val lensFillBrush = remember(palette.isDark, useExternalGlassSurface) {
+        if (useExternalGlassSurface) {
+            Brush.verticalGradient(
+                if (!palette.isDark) {
+                    listOf(palette.violet.copy(alpha = 0.18f), palette.indigo.copy(alpha = 0.10f))
+                } else {
+                    listOf(palette.violet.copy(alpha = 0.34f), palette.indigo.copy(alpha = 0.18f))
+                }
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(palette.violetSoft, palette.violetSoft.copy(alpha = 0.72f))
+            )
+        }
+    }
+    val lensBorderBrush = remember(palette.isDark) {
+        Brush.linearGradient(
+            if (!palette.isDark) {
+                listOf(Color.White.copy(alpha = 0.88f), palette.violet.copy(alpha = 0.28f))
+            } else {
+                listOf(Color.White.copy(alpha = 0.32f), palette.violet.copy(alpha = 0.38f))
+            }
+        )
+    }
+
     EditionSlidingNavBar(
         items = items,
         selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
         onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
-        containerColor = palette.navBg,
-        containerBorderColor = palette.cardBorder,
-        lensFillBrush = SolidColor(palette.violetSoft),
-        lensBorderBrush = SolidColor(palette.violet.copy(alpha = 0.25f)),
+        containerColor = if (useExternalGlassSurface) {
+            if (palette.isDark) Color(0xFF14102C).copy(alpha = 0.34f) else Color.White.copy(alpha = 0.28f)
+        } else {
+            palette.navBg
+        },
+        containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBorder,
+        lensFillBrush = lensFillBrush,
+        lensBorderBrush = lensBorderBrush,
         activeContentColor = palette.violet,
         inactiveContentColor = palette.inkSecondary,
         lensCornerRadius = 16.dp,
         navHeight = 64.dp,
-        shadowElevation = 10.dp,
+        shadowElevation = if (useExternalGlassSurface) 0.dp else 10.dp,
         iconSize = 21.dp,
         labelFontSize = 11.sp,
         dockedFullWidth = true

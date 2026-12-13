@@ -233,24 +233,22 @@ fun LuminaCreateHabitScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(palette.cardBg)
-                        .border(1.dp, palette.cardBorder, CircleShape)
-                        .clickable {
-                            haptics.buttonPress()
-                            onBack()
-                        },
-                    contentAlignment = Alignment.Center
+                LuminaGlassCard(
+                    modifier = Modifier.size(36.dp),
+                    cornerRadius = 999.dp,
+                    onClick = {
+                        haptics.buttonPress()
+                        onBack()
+                    }
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                        contentDescription = "Back",
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                            contentDescription = "Back",
+                            tint = palette.inkPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
                 Column {
                     Text(
