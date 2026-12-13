@@ -881,7 +881,7 @@ private fun NeonCalendarAndStreaksView(
                     ) {
                         Column {
                             Text(
-                                text = formatFriendlyDateWithDay(selectedDateIso),
+                                text = formatFriendlyDateWithDay(selectedDate),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
@@ -1411,7 +1411,7 @@ private fun NeonGoalsTab(
         } else {
             items(goals, key = { it.goal.id }) { gwm ->
                 val totalM = gwm.milestones.size.coerceAtLeast(1)
-                val doneM = gwm.milestones.count { it.completed }
+                val doneM = gwm.milestones.count { it.isCompleted }
                 val ratio = (doneM.toFloat() / totalM.toFloat()).coerceIn(0f, 1f)
                 NeonGlassCard(cornerRadius = 18.dp, onClick = onOpenGoals) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
