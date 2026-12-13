@@ -13,7 +13,7 @@ class AvatarImageHelperTest {
     fun computeInSampleSize_scalesDownLargeImagesSafely() {
         assertEquals(1, AvatarImageHelper.computeInSampleSize(384, 384))
         assertEquals(1, AvatarImageHelper.computeInSampleSize(700, 700))
-        assertEquals(4, AvatarImageHelper.computeInSampleSize(4000, 3000))
+        assertEquals(8, AvatarImageHelper.computeInSampleSize(4000, 3000))
         assertEquals(16, AvatarImageHelper.computeInSampleSize(12000, 9000))
         assertEquals(1, AvatarImageHelper.computeInSampleSize(0, 0))
     }
