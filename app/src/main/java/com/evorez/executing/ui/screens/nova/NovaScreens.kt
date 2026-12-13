@@ -983,19 +983,19 @@ private fun NovaProgressTab(
         ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, periodStart, today, today)
     }
     val rate = summary.ratePercent ?: 0
-    val focusMin = remember(focusSessions) { focusSessions.sumOf { it.durationSeconds } / 60 }
+    val focusMin = remember(focusSessions) { focusSessions.sumOf { it.elapsedSeconds } / 60 }
     val execScore = remember(activeHabits, allLogs, periodStart, today, settings.scoreWeights, rate) {
         ExecutionScoreCalculator.calculateForRange(
             startDate = periodStart,
             endDate = today,
             habits = activeHabits,
-            allLogs = allLogs,
-            allTasks = emptyList(),
+            logs = allLogs,
+            tasks = emptyList(),
             journalEntries = emptyList(),
             trackerLogs = emptyList(),
             weights = settings.scoreWeights,
             today = today
-        ).averageScore ?: rate
+        ).totalScore ?: rate
     }
     val trendPoints = remember(activeHabits, allLogs, today) {
         (0 until 7).map { i ->

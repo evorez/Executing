@@ -1144,19 +1144,19 @@ private fun HaloInsightsTab(
     val bestStreak = remember(activeHabits, logsByHabit, today) {
         activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak } ?: 0
     }
-    val focusMin = remember(focusSessions) { focusSessions.sumOf { it.durationSeconds } / 60 }
+    val focusMin = remember(focusSessions) { focusSessions.sumOf { it.elapsedSeconds } / 60 }
     val execScore = remember(activeHabits, allLogs, periodStart, today, settings.scoreWeights, rate) {
         ExecutionScoreCalculator.calculateForRange(
             startDate = periodStart,
             endDate = today,
             habits = activeHabits,
-            allLogs = allLogs,
-            allTasks = emptyList(),
+            logs = allLogs,
+            tasks = emptyList(),
             journalEntries = emptyList(),
             trackerLogs = emptyList(),
             weights = settings.scoreWeights,
             today = today
-        ).averageScore ?: rate
+        ).totalScore ?: rate
     }
 
     val trendPoints = remember(activeHabits, allLogs, periodDays, today) {

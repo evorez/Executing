@@ -123,7 +123,7 @@ private enum class GlacierScheduleChoice(val label: String, val type: ScheduleTy
     DAILY("Daily", ScheduleType.DAILY),
     WEEKLY("Weekly", ScheduleType.SELECTED_WEEKDAYS),
     MONTHLY("Monthly", ScheduleType.MONTHLY_FREQUENCY),
-    YEARLY("Yearly", ScheduleType.YEARLY_FREQUENCY)
+    YEARLY("Yearly", ScheduleType.YEARLY)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -398,7 +398,7 @@ fun GlacierCreateHabitScreen(
                                     "Checkoff" to HabitType.BOOLEAN,
                                     "Duration" to HabitType.DURATION,
                                     "Count" to HabitType.NUMERICAL,
-                                    "Avoid" to HabitType.NEGATIVE
+                                    "Avoid" to HabitType.AVOIDANCE
                                 ).forEach { (label, t) ->
                                     val selected = habitType == t
                                     Box(
@@ -475,14 +475,15 @@ fun GlacierCreateHabitScreen(
                             if (scheduleChoice == GlacierScheduleChoice.WEEKLY) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     DayOfWeek.entries.forEach { day ->
-                                        val active = HabitScheduleEngine.isDaySelected(selectedDaysMask, day)
+                                        val active = HabitScheduleEngine.isDayInMask(selectedDaysMask, day)
                                         Box(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .clip(CircleShape)
                                                 .background(if (active) palette.blue else palette.iceSoft)
                                                 .clickable {
-                                                    selectedDaysMask = HabitScheduleEngine.toggleDayMask(selectedDaysMask, day)
+                                                    val next = selectedDaysMask xor HabitScheduleEngine.dayBit(day)
+                                                    if (next != 0) selectedDaysMask = next
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {

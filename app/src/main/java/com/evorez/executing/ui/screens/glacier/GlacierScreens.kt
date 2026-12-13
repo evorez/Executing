@@ -351,13 +351,6 @@ fun GlacierEditionRoot(
                     navBarH,
                     Gravity.BOTTOM
                 )
-                cornerRadiusDp = 0f
-                setBackdropSource(backdropSource)
-                setDarkMode(palette.isDark)
-                setBackgroundTint(
-                    if (palette.isDark) android.graphics.Color.argb(145, 13, 24, 51)
-                    else android.graphics.Color.argb(190, 255, 255, 255)
-                )
             }
 
             val navComposeView = ComposeView(ctx).apply {
@@ -383,6 +376,13 @@ fun GlacierEditionRoot(
             }
             liquidGlass.addView(navComposeView)
             rootFrame.addView(liquidGlass)
+
+            liquidGlass.attachGlass(
+                source = backdropSource,
+                isDarkTheme = paletteState.value.isDark,
+                cornerRadiusDp = 0f,
+                blurDp = 24f
+            )
 
             val fabCompose = ComposeView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -419,14 +419,16 @@ fun GlacierEditionRoot(
             rootFrame
         },
         update = { rootFrame ->
+            val bs = viewRefs.backdropSource ?: return@AndroidView
             val lg = viewRefs.liquidGlass ?: return@AndroidView
             val fab = viewRefs.fabCompose ?: return@AndroidView
             if (viewRefs.lastIsDark != palette.isDark) {
                 viewRefs.lastIsDark = palette.isDark
-                lg.setDarkMode(palette.isDark)
-                lg.setBackgroundTint(
-                    if (palette.isDark) android.graphics.Color.argb(145, 13, 24, 51)
-                    else android.graphics.Color.argb(190, 255, 255, 255)
+                lg.attachGlass(
+                    source = bs,
+                    isDarkTheme = palette.isDark,
+                    cornerRadiusDp = 0f,
+                    blurDp = 24f
                 )
             }
             if (viewRefs.lastBottomInsetPx != navBarBottomInsetPx) {
@@ -487,7 +489,7 @@ private fun GlacierHomeTab(
         }
     }
     val currentStreak = streaksById.values.maxOfOrNull { it.currentStreak } ?: 0
-    val bestStreak = streaksById.values.maxOfOrNull { it.bestStreak } ?: 0
+    val bestStreak = streaksById.values.maxOfOrNull { it.longestStreak } ?: 0
 
     val weekStart = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
     val weeklySummary = remember(activeHabits, allLogs, weekStart, today) {
@@ -808,7 +810,7 @@ private fun GlacierHabitsTab(
                 "DAILY" -> h.scheduleType == ScheduleType.DAILY || h.scheduleType == ScheduleType.HOURLY
                 "WEEKLY" -> h.scheduleType == ScheduleType.SELECTED_WEEKDAYS
                 "MONTHLY" -> h.scheduleType == ScheduleType.MONTHLY_FREQUENCY
-                "YEARLY" -> h.scheduleType == ScheduleType.YEARLY_FREQUENCY
+                "YEARLY" -> h.scheduleType == ScheduleType.YEARLY
                 else -> true
             }
             matchesQuery && matchesFilter
@@ -1018,8 +1020,8 @@ private fun GlacierInsightsTab(
         }
     }
     val maxCurrent = streaks.maxOfOrNull { it.second.currentStreak } ?: 0
-    val maxBest = streaks.maxOfOrNull { it.second.bestStreak } ?: 0
-    val totalCompletions = remember(allLogs) { allLogs.count { it.isCompleted } }
+    val maxBest = streaks.maxOfOrNull { it.second.longestStreak } ?: 0
+    val totalCompletions = remember(allLogs) { allLogs.count { it.state == HabitDayState.COMPLETED } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
