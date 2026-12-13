@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
@@ -290,13 +291,18 @@ fun HaloCard(
         return
     }
 
-    val glassAlpha = (0.76f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.66f, 0.96f)
+    val glassAlpha = resolved.effectiveTransparency.coerceIn(0.42f, 0.99f)
     val fillBrush = remember(palette.isDark, tint, glassAlpha) {
         if (tint != null) {
-            Brush.linearGradient(listOf(tint, tint.copy(alpha = 0.86f)))
+            Brush.linearGradient(
+                listOf(
+                    tint.copy(alpha = (tint.alpha * glassAlpha).coerceIn(0.32f, 0.98f)),
+                    tint.copy(alpha = (tint.alpha * glassAlpha * 0.88f).coerceIn(0.28f, 0.94f))
+                )
+            )
         } else if (!palette.isDark) {
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = glassAlpha), Color(0xFFFBFBFF).copy(alpha = (glassAlpha * 0.90f)))
+                listOf(Color.White.copy(alpha = glassAlpha), Color(0xFFFBFBFF).copy(alpha = (glassAlpha * 0.92f)))
             )
         } else {
             Brush.linearGradient(
@@ -316,15 +322,10 @@ fun HaloCard(
 
     Box(
         modifier = modifier
-            .then(
-                if (resolved.shadowsEnabled) {
-                    Modifier.shadow(
-                        elevation = if (palette.isDark) 4.dp else 8.dp,
-                        shape = shape,
-                        ambientColor = palette.purple.copy(alpha = 0.10f),
-                        spotColor = palette.purple.copy(alpha = 0.10f)
-                    )
-                } else Modifier
+            .outwardGlassShadow(
+                cornerRadius = cornerRadius,
+                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 8.dp) else 0.dp,
+                shadowColor = palette.purple.copy(alpha = 0.11f)
             )
             .clip(shape)
             .background(fillBrush)
@@ -457,15 +458,10 @@ fun HaloCircleActionButton(
     Box(
         modifier = Modifier
             .size(38.dp)
-            .then(
-                if (resolved.shadowsEnabled) {
-                    Modifier.shadow(
-                        elevation = if (palette.isDark) 4.dp else 6.dp,
-                        shape = CircleShape,
-                        ambientColor = palette.purple.copy(alpha = 0.12f),
-                        spotColor = palette.purple.copy(alpha = 0.12f)
-                    )
-                } else Modifier
+            .outwardGlassShadow(
+                cornerRadius = 19.dp,
+                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
+                shadowColor = palette.purple.copy(alpha = 0.12f)
             )
             .clip(CircleShape)
             .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
@@ -556,15 +552,20 @@ fun HaloStreakBanner(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val resolved = ExecutingTheme.resolved
     val shape = RoundedCornerShape(22.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 10.dp,
-                shape = shape,
-                ambientColor = Color(0xFF6B4EFF).copy(alpha = 0.28f),
-                spotColor = Color(0xFF6B4EFF).copy(alpha = 0.28f)
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        ambientColor = Color(0xFF6B4EFF).copy(alpha = 0.28f),
+                        spotColor = Color(0xFF6B4EFF).copy(alpha = 0.28f)
+                    )
+                } else Modifier
             )
             .clip(shape)
             .background(
@@ -717,14 +718,19 @@ fun HaloCenterAddButton(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalHaloColors.current
+    val resolved = ExecutingTheme.resolved
     Box(
         modifier = modifier
             .size(52.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = CircleShape,
-                ambientColor = palette.purple.copy(alpha = 0.45f),
-                spotColor = palette.purple.copy(alpha = 0.45f)
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(
+                        elevation = 12.dp,
+                        shape = CircleShape,
+                        ambientColor = palette.purple.copy(alpha = 0.45f),
+                        spotColor = palette.purple.copy(alpha = 0.45f)
+                    )
+                } else Modifier
             )
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(palette.blue, palette.purple)))

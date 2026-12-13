@@ -1353,22 +1353,21 @@ fun ExecutingAppShell(
             liquidGlass.addView(navComposeView)
             rootFrame.addView(liquidGlass)
 
+            liquidGlass.elevation = 0f
             if (useGlassInit) {
                 liquidGlass.attachGlass(
                     source = backdropSource,
                     isDarkTheme = colorsState.value.isDark,
                     cornerRadiusDp = 999f,
-                    blurDp = initResolved.effectiveBlurDp.coerceAtLeast(1f),
+                    blurDp = initResolved.effectiveBlurDp,
                     glassIntensity = initResolved.effectiveGlassIntensity
                 )
-                liquidGlass.elevation = (if (colorsState.value.isDark) 16f else 12f) * density
             } else {
                 liquidGlass.attachOpaquePill(
                     fillColor = initLiteBg,
                     borderColor = initLiteBorder,
                     cornerRadiusDp = 999f
                 )
-                liquidGlass.elevation = 0f
             }
 
             fun syncGlassBounds() {
@@ -1454,15 +1453,15 @@ fun ExecutingAppShell(
                 viewRefs.lastLiteBgArgb = liteBgArgb
                 viewRefs.lastLiteBorderArgb = liteBorderArgb
 
+                liquidGlass.elevation = 0f
                 if (useGlass) {
                     liquidGlass.attachGlass(
                         source = backdropSource,
                         isDarkTheme = colors.isDark,
                         cornerRadiusDp = 999f,
-                        blurDp = resolved.effectiveBlurDp.coerceAtLeast(1f),
+                        blurDp = resolved.effectiveBlurDp,
                         glassIntensity = resolved.effectiveGlassIntensity
                     )
-                    liquidGlass.elevation = (if (colors.isDark) 16f else 12f) * viewDensity
                     haloView.updateStyle(colors.isDark, accentArgb)
                     haloView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
                 } else {
@@ -1471,7 +1470,6 @@ fun ExecutingAppShell(
                         borderColor = liteBorderArgb,
                         cornerRadiusDp = 999f
                     )
-                    liquidGlass.elevation = 0f
                     haloView.visibility = View.GONE
                 }
             }

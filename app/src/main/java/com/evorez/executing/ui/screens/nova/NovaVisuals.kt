@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -299,17 +300,22 @@ fun NovaGlassCard(
         return
     }
 
-    val glassAlpha = (0.74f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.64f, 0.94f)
+    val glassAlpha = resolved.effectiveTransparency.coerceIn(0.42f, 0.99f)
     val fillBrush = remember(palette.isDark, tint, glassAlpha) {
         if (tint != null) {
-            Brush.linearGradient(listOf(tint, tint.copy(alpha = 0.86f)))
+            Brush.linearGradient(
+                listOf(
+                    tint.copy(alpha = (tint.alpha * glassAlpha).coerceIn(0.32f, 0.98f)),
+                    tint.copy(alpha = (tint.alpha * glassAlpha * 0.88f).coerceIn(0.28f, 0.94f))
+                )
+            )
         } else if (!palette.isDark) {
             Brush.linearGradient(
-                listOf(Color.White.copy(alpha = glassAlpha), Color(0xFFF3F0FF).copy(alpha = (glassAlpha * 0.88f)))
+                listOf(Color.White.copy(alpha = glassAlpha), Color(0xFFF3F0FF).copy(alpha = (glassAlpha * 0.90f)))
             )
         } else {
             Brush.linearGradient(
-                listOf(Color(0xFF28204D).copy(alpha = glassAlpha), Color(0xFF1A1436).copy(alpha = (glassAlpha * 0.90f)))
+                listOf(Color(0xFF28204D).copy(alpha = glassAlpha), Color(0xFF1A1436).copy(alpha = (glassAlpha * 0.92f)))
             )
         }
     }
@@ -324,15 +330,10 @@ fun NovaGlassCard(
 
     Box(
         modifier = modifier
-            .then(
-                if (resolved.shadowsEnabled) {
-                    Modifier.shadow(
-                        elevation = if (palette.isDark) 6.dp else 10.dp,
-                        shape = shape,
-                        ambientColor = palette.purple.copy(alpha = 0.16f),
-                        spotColor = palette.purple.copy(alpha = 0.16f)
-                    )
-                } else Modifier
+            .outwardGlassShadow(
+                cornerRadius = cornerRadius,
+                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 6.dp else 9.dp) else 0.dp,
+                shadowColor = palette.purple.copy(alpha = 0.15f)
             )
             .clip(shape)
             .background(fillBrush)
@@ -602,15 +603,20 @@ fun NovaFloatingAddButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val resolved = ExecutingTheme.resolved
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
             .size(54.dp)
-            .shadow(
-                elevation = 14.dp,
-                shape = shape,
-                ambientColor = Color(0xFF6B3DF5).copy(alpha = 0.48f),
-                spotColor = Color(0xFF6B3DF5).copy(alpha = 0.48f)
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(
+                        elevation = 14.dp,
+                        shape = shape,
+                        ambientColor = Color(0xFF6B3DF5).copy(alpha = 0.48f),
+                        spotColor = Color(0xFF6B3DF5).copy(alpha = 0.48f)
+                    )
+                } else Modifier
             )
             .clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF7B61FF), Color(0xFF5433FF))))

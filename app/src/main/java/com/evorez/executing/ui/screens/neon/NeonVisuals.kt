@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.outwardGlassShadow
 
 @Immutable
 data class NeonColors(
@@ -373,36 +374,37 @@ fun NeonGlassCard(
     val themeColors = ExecutingTheme.colors
     val shape = RoundedCornerShape(cornerRadius)
     val cardColor = when {
-        resolved.liteMode -> palette.cardBg.copy(alpha = 1f)
-        resolved.glassEnabled -> palette.cardBg.copy(
-            alpha = (0.78f + 0.22f * (1f - resolved.effectiveTransparency)).coerceIn(0.68f, 0.96f)
-        )
-        else -> palette.cardBg.copy(alpha = 1f)
+        resolved.liteMode || !resolved.glassEnabled -> palette.cardBg.copy(alpha = 1f)
+        else -> palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.45f, 0.99f))
     }
     val effectiveBorder = when {
-        resolved.liteMode -> Modifier.border(1.dp, palette.cardBorder, shape)
-        borderBrush != null -> Modifier.border(1.2.dp, borderBrush, shape)
-        resolved.glassEnabled -> Modifier.border(
+        resolved.liteMode -> BorderStroke(1.dp, palette.cardBorder)
+        borderBrush != null -> BorderStroke(1.2.dp, borderBrush)
+        resolved.glassEnabled -> BorderStroke(
             1.dp,
             Brush.verticalGradient(
                 listOf(
                     themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.24f else 0.70f),
                     palette.cardBorder
                 )
-            ),
-            shape
+            )
         )
-        else -> Modifier.border(1.dp, palette.cardBorder, shape)
+        else -> BorderStroke(1.dp, palette.cardBorder)
     }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .outwardGlassShadow(
+                cornerRadius = cornerRadius,
+                elevation = if (resolved.shadowsEnabled && !palette.isDark) 3.dp else 0.dp,
+                shadowColor = Color(0x14000000)
+            )
             .clip(shape)
-            .then(effectiveBorder)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = cardColor,
-        shadowElevation = if (resolved.shadowsEnabled && !palette.isDark) 2.dp else 0.dp
+        shadowElevation = 0.dp,
+        border = effectiveBorder
     ) {
         content()
     }

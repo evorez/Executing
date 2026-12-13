@@ -750,21 +750,17 @@ fun applyResolvedAppearanceToColors(
             glassRimBottom = base.borderSubtle
         )
     }
-    val surfaceAlpha = if (resolved.glassEnabled) {
-        resolved.effectiveTransparency.coerceIn(0.62f, 0.96f)
-    } else {
-        0.99f
-    }
-    val elevatedAlpha = if (resolved.glassEnabled) {
-        (resolved.effectiveTransparency + 0.04f).coerceIn(0.68f, 0.98f)
-    } else {
-        1f
-    }
     return base.copy(
         accent = tunedAccent,
         accentSoft = tunedAccent.copy(alpha = if (base.isDark) 0.16f else 0.11f),
         accentBorder = tunedAccent.copy(alpha = 0.36f),
-        surface = base.surface.copy(alpha = surfaceAlpha),
-        surfaceElevated = base.surfaceElevated.copy(alpha = elevatedAlpha)
+        surface = base.surface.copy(alpha = 1f),
+        surfaceElevated = base.surfaceElevated.copy(alpha = 1f),
+        glassFill = base.glassFill.copy(
+            alpha = if (resolved.glassEnabled) resolved.effectiveTransparency.coerceIn(0.35f, 0.98f) else 1f
+        ),
+        glassBottomFill = base.glassBottomFill.copy(
+            alpha = if (resolved.glassEnabled) (resolved.effectiveTransparency + 0.04f).coerceIn(0.40f, 0.98f) else 1f
+        )
     )
 }

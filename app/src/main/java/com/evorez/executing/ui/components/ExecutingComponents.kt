@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -66,13 +67,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -285,6 +292,68 @@ fun Modifier.executingBottomSafePadding(): Modifier {
     return this.padding(bottom = maxOf(provided.bottom, localBottom))
 }
 
+/**
+ * Renders a soft drop shadow strictly OUTSIDE the rounded perimeter of [cornerRadius].
+ * Never paints shadow pixels behind translucent fills, eliminating muddy grey slabs
+ * and rectangular interior shadow artifacts inside rounded glass cards & pills.
+ */
+@Composable
+fun Modifier.outwardGlassShadow(
+    cornerRadius: Dp,
+    elevation: Dp,
+    shadowColor: Color
+): Modifier {
+    if (elevation <= 0.dp || shadowColor.alpha <= 0.001f) return this
+    val density = LocalDensity.current
+    val rPxRaw = with(density) { cornerRadius.toPx() }
+    val blurPx = with(density) { (elevation.toPx() * 1.35f).coerceAtLeast(1f) }
+    val yOffsetPx = with(density) { elevation.toPx() * 0.28f }
+    val argb = shadowColor.toArgb()
+    val frameworkPaint = remember(argb, blurPx) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = argb
+            maskFilter = android.graphics.BlurMaskFilter(blurPx, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+    }
+    val outerPath = remember { android.graphics.Path() }
+    val innerPath = remember { android.graphics.Path() }
+    return this.drawBehind {
+        if (size.width <= 0f || size.height <= 0f) return@drawBehind
+        val rPx = rPxRaw.coerceAtMost(minOf(size.width, size.height) * 0.5f)
+        outerPath.rewind()
+        outerPath.addRoundRect(
+            0f,
+            yOffsetPx,
+            size.width,
+            size.height + yOffsetPx,
+            rPx,
+            rPx,
+            android.graphics.Path.Direction.CW
+        )
+        innerPath.rewind()
+        innerPath.addRoundRect(
+            0f,
+            0f,
+            size.width,
+            size.height,
+            rPx,
+            rPx,
+            android.graphics.Path.Direction.CW
+        )
+        drawIntoCanvas { canvas ->
+            canvas.save()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                canvas.nativeCanvas.clipOutPath(innerPath)
+            } else {
+                @Suppress("DEPRECATION")
+                canvas.nativeCanvas.clipPath(innerPath, android.graphics.Region.Op.DIFFERENCE)
+            }
+            canvas.nativeCanvas.drawPath(outerPath, frameworkPaint)
+            canvas.restore()
+        }
+    }
+}
+
 @Composable
 fun ExecutingCard(
     modifier: Modifier = Modifier,
@@ -304,21 +373,20 @@ fun ExecutingCard(
         settings.appEdition == AppEdition.GLACIER
     val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
     val pad = customPadding ?: PaddingValues(defaultPad)
-    val shape = RoundedCornerShape(if (isModernPack) 20.dp else ExecutingRadii.md)
+    val cornerDp = if (isModernPack) 20.dp else ExecutingRadii.md
+    val shape = RoundedCornerShape(cornerDp)
 
     val rawContainerColor = when {
         elevated -> colors.surfaceElevated
         recessed -> colors.surfaceRecessed
         else -> colors.surface
     }
-    val containerColor = if (resolved.liteMode) {
-        rawContainerColor.copy(alpha = 1f)
-    } else if (resolved.glassEnabled) {
-        val alphaBoost = (0.76f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.68f, 1f)
-        rawContainerColor.copy(alpha = (rawContainerColor.alpha * alphaBoost).coerceIn(0.62f, 1f))
-    } else {
-        rawContainerColor.copy(alpha = 1f)
+    val fillAlpha = when {
+        resolved.liteMode || !resolved.glassEnabled -> 1f
+        else -> resolved.effectiveTransparency.coerceIn(0.45f, 0.99f)
     }
+    val containerColor = rawContainerColor.copy(alpha = fillAlpha)
+
     val borderBrush = when {
         resolved.liteMode -> Brush.verticalGradient(
             listOf(
@@ -332,7 +400,7 @@ fun ExecutingCard(
         resolved.glassEnabled -> Brush.verticalGradient(
             listOf(
                 colors.glassHighlight.copy(
-                    alpha = (if (colors.isDark) 0.24f else 0.72f) * resolved.effectiveGlassIntensity
+                    alpha = (if (colors.isDark) 0.22f else 0.72f) * resolved.effectiveGlassIntensity
                 ),
                 colors.borderSubtle
             )
@@ -343,35 +411,75 @@ fun ExecutingCard(
     }
 
     val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
+    val shadowElev = if (resolved.shadowsEnabled && (elevated || isModernPack) && !colors.isAmoled) {
+        if (colors.isDark) 5.dp else 7.dp
+    } else {
+        0.dp
+    }
+    val shadowTint = if (colors.isDark) {
+        Color.Black.copy(alpha = 0.40f)
+    } else {
+        Color(0xFF0F172A).copy(alpha = 0.09f)
+    }
+    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode) {
+        val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
+        (0.40f + 0.60f * blurNorm) * resolved.effectiveGlassIntensity
+    } else {
+        0f
+    }
 
-    Surface(
+    val pressMod = if (onClick != null && interactionSource != null) {
+        Modifier.pressScale(interactionSource, targetScale = 0.98f)
+    } else {
+        Modifier
+    }
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(pressMod)
+            .outwardGlassShadow(
+                cornerRadius = cornerDp,
+                elevation = shadowElev,
+                shadowColor = shadowTint
+            )
+            .clip(shape)
+            .background(containerColor)
+            .then(
+                if (sheenStrength > 0.01f && !recessed) {
+                    Modifier.drawBehind {
+                        val sheenAlpha = (if (colors.isDark) 0.055f else 0.22f) * sheenStrength
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = sheenAlpha),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.42f
+                            ),
+                            cornerRadius = CornerRadius(cornerDp.toPx(), cornerDp.toPx())
+                        )
+                    }
+                } else Modifier
+            )
+            .border(
+                width = if (accentBorder) ExecutingBorders.standard else ExecutingBorders.hairline,
+                brush = borderBrush,
+                shape = shape
+            )
             .then(
                 if (onClick != null && interactionSource != null) {
-                    Modifier
-                        .pressScale(interactionSource, targetScale = 0.98f)
-                        .clip(shape)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = androidx.compose.foundation.LocalIndication.current,
-                            onClick = onClick
-                        )
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        onClick = onClick
+                    )
                 } else Modifier
-            ),
-        shape = shape,
-        color = containerColor,
-        shadowElevation = if (resolved.shadowsEnabled && (elevated || isModernPack) && !colors.isAmoled) 6.dp else 0.dp,
-        border = BorderStroke(
-            width = if (accentBorder) ExecutingBorders.standard else ExecutingBorders.hairline,
-            brush = borderBrush
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(pad),
-            content = content
-        )
-    }
+            )
+            .padding(pad),
+        content = content
+    )
 }
 
 @Composable

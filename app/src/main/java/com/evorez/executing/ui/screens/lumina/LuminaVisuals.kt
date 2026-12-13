@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -435,22 +436,26 @@ fun LuminaGlassCard(
         return
     }
 
-    val fillBrush = remember(palette.isDark, tint) {
+    val alphaScale = resolved.effectiveTransparency.coerceIn(0.42f, 0.99f)
+    val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
+    val sheenScale = (0.45f + 0.55f * blurNorm) * resolved.effectiveGlassIntensity
+
+    val fillBrush = remember(palette.isDark, tint, alphaScale) {
         if (tint != null) {
             if (!palette.isDark) {
                 Brush.linearGradient(
                     listOf(
-                        tint.copy(alpha = 0.64f),
-                        Color.White.copy(alpha = 0.52f),
-                        tint.copy(alpha = 0.44f)
+                        tint.copy(alpha = (0.72f * alphaScale).coerceIn(0.32f, 0.96f)),
+                        Color.White.copy(alpha = (0.62f * alphaScale).coerceIn(0.28f, 0.95f)),
+                        tint.copy(alpha = (0.52f * alphaScale).coerceIn(0.24f, 0.92f))
                     )
                 )
             } else {
                 Brush.linearGradient(
                     listOf(
-                        tint.copy(alpha = 0.62f),
-                        Color(0xFF231D46).copy(alpha = 0.50f),
-                        tint.copy(alpha = 0.38f)
+                        tint.copy(alpha = (0.72f * alphaScale).coerceIn(0.32f, 0.96f)),
+                        Color(0xFF231D46).copy(alpha = (0.60f * alphaScale).coerceIn(0.28f, 0.94f)),
+                        tint.copy(alpha = (0.46f * alphaScale).coerceIn(0.22f, 0.90f))
                     )
                 )
             }
@@ -458,17 +463,17 @@ fun LuminaGlassCard(
             if (!palette.isDark) {
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.76f),
-                        Color.White.copy(alpha = 0.54f),
-                        Color(0xFFF2EBFF).copy(alpha = 0.44f)
+                        Color.White.copy(alpha = (0.88f * alphaScale).coerceIn(0.42f, 0.98f)),
+                        Color.White.copy(alpha = (0.68f * alphaScale).coerceIn(0.34f, 0.94f)),
+                        Color(0xFFF2EBFF).copy(alpha = (0.56f * alphaScale).coerceIn(0.28f, 0.90f))
                     )
                 )
             } else {
                 Brush.linearGradient(
                     listOf(
-                        Color(0xFF332B62).copy(alpha = 0.62f),
-                        Color(0xFF221C44).copy(alpha = 0.48f),
-                        Color(0xFF191534).copy(alpha = 0.40f)
+                        Color(0xFF332B62).copy(alpha = (0.74f * alphaScale).coerceIn(0.34f, 0.95f)),
+                        Color(0xFF221C44).copy(alpha = (0.58f * alphaScale).coerceIn(0.28f, 0.92f)),
+                        Color(0xFF191534).copy(alpha = (0.48f * alphaScale).coerceIn(0.24f, 0.88f))
                     )
                 )
             }
@@ -498,48 +503,32 @@ fun LuminaGlassCard(
     }
 
     val baseMod = modifier
-        .shadow(
-            elevation = if (palette.isDark) 5.dp else 9.dp,
-            shape = shape,
-            ambientColor = if (palette.isDark) Color.Black.copy(alpha = 0.45f) else palette.violet.copy(alpha = 0.14f),
-            spotColor = if (palette.isDark) Color.Black.copy(alpha = 0.45f) else palette.violet.copy(alpha = 0.14f)
+        .outwardGlassShadow(
+            cornerRadius = cornerRadius,
+            elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 5.dp else 8.dp) else 0.dp,
+            shadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.42f) else palette.violet.copy(alpha = 0.13f)
         )
         .clip(shape)
         .background(fillBrush)
-        .drawBehind {
-            val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
-            // Upper caustic glass gloss sheen
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = if (!palette.isDark) {
-                        listOf(Color.White.copy(alpha = 0.38f), Color.Transparent)
-                    } else {
-                        listOf(Color.White.copy(alpha = 0.11f), Color.Transparent)
-                    },
-                    startY = 0f,
-                    endY = size.height * 0.48f
-                ),
-                cornerRadius = CornerRadius(rPx, rPx)
-            )
-            // Subtle inner top-edge glass bevel highlight
-            val inset = 1.dp.toPx()
-            val bevelR = (rPx - inset).coerceAtLeast(0f)
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = if (!palette.isDark) {
-                        listOf(Color.White.copy(alpha = 0.70f), Color.Transparent)
-                    } else {
-                        listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)
-                    },
-                    startY = 0f,
-                    endY = size.height * 0.32f
-                ),
-                topLeft = Offset(inset, inset),
-                size = Size((size.width - inset * 2f).coerceAtLeast(0f), (size.height - inset * 2f).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(bevelR, bevelR),
-                style = Stroke(width = 1.dp.toPx())
-            )
-        }
+        .then(
+            if (sheenScale > 0.01f) {
+                Modifier.drawBehind {
+                    val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = if (!palette.isDark) {
+                                listOf(Color.White.copy(alpha = 0.36f * sheenScale), Color.Transparent)
+                            } else {
+                                listOf(Color.White.copy(alpha = 0.11f * sheenScale), Color.Transparent)
+                            },
+                            startY = 0f,
+                            endY = size.height * 0.46f
+                        ),
+                        cornerRadius = CornerRadius(rPx, rPx)
+                    )
+                }
+            } else Modifier
+        )
         .border(BorderStroke(1.dp, specularBorderBrush), shape)
         .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m }
 
@@ -650,31 +639,26 @@ fun LuminaTopHeader(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .then(
-                        if (resolved.shadowsEnabled) {
-                            Modifier.shadow(
-                                elevation = if (palette.isDark) 4.dp else 6.dp,
-                                shape = CircleShape,
-                                ambientColor = palette.violet.copy(alpha = 0.14f),
-                                spotColor = palette.violet.copy(alpha = 0.14f)
-                            )
-                        } else Modifier
+                    .outwardGlassShadow(
+                        cornerRadius = 19.dp,
+                        elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
+                        shadowColor = palette.violet.copy(alpha = 0.14f)
                     )
                     .clip(CircleShape)
                     .background(
-                        if (resolved.liteMode) {
+                        if (resolved.liteMode || !resolved.glassEnabled) {
                             if (palette.isDark) Color(0xFF1F1940) else Color.White
                         } else {
                             Color.Transparent
                         }
                     )
                     .let { m ->
-                        if (resolved.liteMode) m else m.background(
+                        if (resolved.liteMode || !resolved.glassEnabled) m else m.background(
                             Brush.linearGradient(
                                 if (!palette.isDark) {
-                                    listOf(Color.White.copy(alpha = 0.82f), Color.White.copy(alpha = 0.52f))
+                                    listOf(Color.White.copy(alpha = 0.86f), Color.White.copy(alpha = 0.62f))
                                 } else {
-                                    listOf(Color(0xFF332B62).copy(alpha = 0.68f), Color(0xFF1E193D).copy(alpha = 0.52f))
+                                    listOf(Color(0xFF332B62).copy(alpha = 0.72f), Color(0xFF1E193D).copy(alpha = 0.58f))
                                 }
                             )
                         )
@@ -710,30 +694,42 @@ fun LuminaTopHeader(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .shadow(
-                        elevation = if (palette.isDark) 4.dp else 6.dp,
-                        shape = CircleShape,
-                        ambientColor = palette.violet.copy(alpha = 0.14f),
-                        spotColor = palette.violet.copy(alpha = 0.14f)
+                    .outwardGlassShadow(
+                        cornerRadius = 19.dp,
+                        elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
+                        shadowColor = palette.violet.copy(alpha = 0.14f)
                     )
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(
-                            if (!palette.isDark) {
-                                listOf(Color.White.copy(alpha = 0.82f), Color.White.copy(alpha = 0.52f))
-                            } else {
-                                listOf(Color(0xFF332B62).copy(alpha = 0.68f), Color(0xFF1E193D).copy(alpha = 0.52f))
-                            }
-                        )
+                        if (resolved.liteMode || !resolved.glassEnabled) {
+                            if (palette.isDark) Color(0xFF1F1940) else Color.White
+                        } else {
+                            Color.Transparent
+                        }
                     )
+                    .let { m ->
+                        if (resolved.liteMode || !resolved.glassEnabled) m else m.background(
+                            Brush.linearGradient(
+                                if (!palette.isDark) {
+                                    listOf(Color.White.copy(alpha = 0.86f), Color.White.copy(alpha = 0.62f))
+                                } else {
+                                    listOf(Color(0xFF332B62).copy(alpha = 0.72f), Color(0xFF1E193D).copy(alpha = 0.58f))
+                                }
+                            )
+                        )
+                    }
                     .border(
                         1.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (palette.isDark) 0.32f else 0.95f),
-                                Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.45f)
+                        if (resolved.liteMode) {
+                            Brush.linearGradient(listOf(palette.cardBorder, palette.cardBorder))
+                        } else {
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.32f else 0.95f),
+                                    Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.45f)
+                                )
                             )
-                        ),
+                        },
                         CircleShape
                     )
                     .clickable(onClick = onBellClick),
@@ -760,14 +756,13 @@ fun LuminaTopHeader(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .shadow(
-                        elevation = if (palette.isDark) 4.dp else 6.dp,
-                        shape = CircleShape,
-                        ambientColor = palette.violet.copy(alpha = 0.18f),
-                        spotColor = palette.violet.copy(alpha = 0.18f)
+                    .outwardGlassShadow(
+                        cornerRadius = 19.dp,
+                        elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
+                        shadowColor = palette.violet.copy(alpha = 0.18f)
                     )
                     .clip(CircleShape)
-                    .background(palette.violetSoft)
+                    .background(if (resolved.liteMode) palette.cardBg else palette.violetSoft)
                     .border(
                         1.5.dp,
                         Brush.linearGradient(

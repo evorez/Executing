@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.outwardGlassShadow
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -340,10 +341,10 @@ fun AuroraTopBrandBar(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .then(
-                        if (resolved.shadowsEnabled) {
-                            Modifier.shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
-                        } else Modifier
+                    .outwardGlassShadow(
+                        cornerRadius = 19.dp,
+                        elevation = if (resolved.shadowsEnabled) 2.dp else 0.dp,
+                        shadowColor = Color(0x14000000)
                     )
                     .clip(CircleShape)
                     .background(if (resolved.liteMode) palette.cardBg else palette.cardBg.copy(alpha = 0.88f))
@@ -375,10 +376,10 @@ fun AuroraTopBrandBar(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .then(
-                        if (resolved.shadowsEnabled) {
-                            Modifier.shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
-                        } else Modifier
+                    .outwardGlassShadow(
+                        cornerRadius = 19.dp,
+                        elevation = if (resolved.shadowsEnabled) 2.dp else 0.dp,
+                        shadowColor = Color(0x14000000)
                     )
                     .clip(CircleShape)
                     .background(if (resolved.liteMode) palette.cardBg else palette.cardBg.copy(alpha = 0.88f))
@@ -407,10 +408,10 @@ fun AuroraTopBrandBar(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .then(
-                        if (resolved.shadowsEnabled) {
-                            Modifier.shadow(2.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
-                        } else Modifier
+                    .outwardGlassShadow(
+                        cornerRadius = 19.dp,
+                        elevation = if (resolved.shadowsEnabled) 2.dp else 0.dp,
+                        shadowColor = Color(0x14000000)
                     )
                     .clip(CircleShape)
                     .background(if (resolved.liteMode) palette.cardBg else palette.cardBg.copy(alpha = 0.88f))
@@ -438,12 +439,10 @@ fun AuroraCard(
     val palette = LocalAuroraColors.current
     val resolved = ExecutingTheme.resolved
     val themeColors = ExecutingTheme.colors
+    val shape = RoundedCornerShape(20.dp)
     val cardColor = when {
-        resolved.liteMode -> palette.cardBg.copy(alpha = 1f)
-        resolved.glassEnabled -> palette.cardBg.copy(
-            alpha = (0.80f + 0.20f * (1f - resolved.effectiveTransparency)).coerceIn(0.72f, 0.96f)
-        )
-        else -> palette.cardBg.copy(alpha = 1f)
+        resolved.liteMode || !resolved.glassEnabled -> palette.cardBg.copy(alpha = 1f)
+        else -> palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.45f, 0.99f))
     }
     val borderStroke = when {
         resolved.liteMode || !resolved.glassEnabled -> BorderStroke(1.dp, palette.cardBorder)
@@ -460,10 +459,16 @@ fun AuroraCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .outwardGlassShadow(
+                cornerRadius = 20.dp,
+                elevation = if (resolved.shadowsEnabled && !palette.isDark) 3.dp else 0.dp,
+                shadowColor = Color(0x14000000)
+            )
+            .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         color = cardColor,
-        shadowElevation = if (resolved.shadowsEnabled && !palette.isDark) 2.dp else 0.dp,
+        shadowElevation = 0.dp,
         border = borderStroke
     ) {
         content()

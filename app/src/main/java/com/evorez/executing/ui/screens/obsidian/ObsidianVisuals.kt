@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.outwardGlassShadow
 
 val ObsidianAccentSwatches = listOf(
     "#9333EA", // Royal Purple (Signature Obsidian)
@@ -503,11 +504,8 @@ fun ObsidianGlassCard(
     val themeColors = ExecutingTheme.colors
     val shape = RoundedCornerShape(cornerRadius)
     val cardColor = when {
-        resolved.liteMode -> palette.cardBg.copy(alpha = 1f)
-        resolved.glassEnabled -> palette.cardBg.copy(
-            alpha = (0.80f + 0.20f * (1f - resolved.effectiveTransparency)).coerceIn(0.68f, 0.96f)
-        )
-        else -> palette.cardBg.copy(alpha = 1f)
+        resolved.liteMode || !resolved.glassEnabled -> palette.cardBg.copy(alpha = 1f)
+        else -> palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.45f, 0.99f))
     }
     val borderStroke = when {
         resolved.liteMode || !resolved.glassEnabled -> BorderStroke(
@@ -533,11 +531,16 @@ fun ObsidianGlassCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .outwardGlassShadow(
+                cornerRadius = cornerRadius,
+                elevation = if (resolved.shadowsEnabled && !palette.isDark) 3.dp else 0.dp,
+                shadowColor = Color(0x14000000)
+            )
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = cardColor,
-        shadowElevation = if (resolved.shadowsEnabled && !palette.isDark) 2.dp else 0.dp,
+        shadowElevation = 0.dp,
         border = borderStroke
     ) {
         content()

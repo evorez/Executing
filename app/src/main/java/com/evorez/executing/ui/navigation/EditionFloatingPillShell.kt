@@ -38,9 +38,67 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
+ * Single centralized positioning configuration for ALL Special Edition floating bottom navbars.
+ *
+ * Baseline gap above Android's navigation bar inset was 10.dp. On a 1080x2400 reference display
+ * (~2.625-3.0 density), shifting 30px upwards adds 11.dp -> 21.dp total above [WindowInsets.navigationBars].
+ */
+object EditionNavbarLayout {
+    val BaseBottomMarginDp: Dp = 10.dp
+    val UpwardShiftDp: Dp = 11.dp
+    val PillBottomMarginDp: Dp = BaseBottomMarginDp + UpwardShiftDp // 21.dp
+    val HorizontalMarginDp: Dp = 18.dp
+    val MaxWidthDp: Dp = 500.dp
+    val ContentClearanceAbovePillDp: Dp = 14.dp
+    val FabClearanceAbovePillDp: Dp = 12.dp
+
+    fun pillHeightDp(showNavLabels: Boolean): Float = if (showNavLabels) 64f else 54f
+
+    fun pillBottomMarginPx(navBarBottomInsetPx: Int, density: Float): Int =
+        navBarBottomInsetPx + (PillBottomMarginDp.value * density).roundToInt()
+
+    fun bottomClearanceDp(
+        navBarBottomInsetDp: Dp,
+        showNavLabels: Boolean,
+        pillVisible: Boolean,
+        showNavBar: Boolean,
+        hasFab: Boolean
+    ): Dp {
+        val navHeightDp = pillHeightDp(showNavLabels).dp
+        val fabExtra = if (hasFab && showNavBar) 66.dp else 0.dp
+        return if (pillVisible) {
+            navBarBottomInsetDp + PillBottomMarginDp + navHeightDp + ContentClearanceAbovePillDp + fabExtra
+        } else {
+            navBarBottomInsetDp + 16.dp + (if (hasFab && showNavBar) 66.dp else 8.dp)
+        }
+    }
+
+    fun fabBottomMarginPx(
+        navBarBottomInsetPx: Int,
+        showNavLabels: Boolean,
+        pillVisible: Boolean,
+        density: Float
+    ): Int {
+        val navHeightPx = (pillHeightDp(showNavLabels) * density).roundToInt()
+        val gapPx = (FabClearanceAbovePillDp.value * density).roundToInt()
+        return if (pillVisible) {
+            pillBottomMarginPx(navBarBottomInsetPx, density) + navHeightPx + gapPx
+        } else {
+            navBarBottomInsetPx + ((BaseBottomMarginDp.value + FabClearanceAbovePillDp.value) * density).roundToInt()
+        }
+    }
+
+    fun hideOffsetPx(
+        navBarBottomInsetPx: Int,
+        showNavLabels: Boolean,
+        density: Float
+    ): Float = (PillBottomMarginDp.value + pillHeightDp(showNavLabels) + 38f) * density + navBarBottomInsetPx
+}
+
+/**
  * Authoritative floating pill navigation host shared across ALL Special Editions.
- * Mirrors Basic Appearance's exact pill geometry, margins, system gesture clearance,
- * Liquid Glass renderer, scroll auto-hide physics, and Lite Mode bypass.
+ * Centralizes raised pill positioning, system gesture clearance, Liquid Glass rendering,
+ * scroll auto-hide physics, FAB placement, and Lite Mode bypass.
  */
 @Composable
 fun EditionFloatingPillShell(
@@ -60,7 +118,6 @@ fun EditionFloatingPillShell(
     val composeDensity = LocalDensity.current
     val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
     val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
-    val navHeightDp = if (settings.showNavLabels) 64f else 54f
     val hasFab = floatingActionContent != null
 
     var isNavVisible by remember { mutableStateOf(true) }
@@ -73,9 +130,13 @@ fun EditionFloatingPillShell(
     }
 
     val effectiveVisible = showNavBar && (isNavVisible || !settings.autoHideNavOnScroll)
-    val bottomClearance = navBarBottomInsetDp +
-        (if (effectiveVisible) (navHeightDp + 24f).dp else 16.dp) +
-        (if (hasFab && showNavBar) 68.dp else 8.dp)
+    val bottomClearance = EditionNavbarLayout.bottomClearanceDp(
+        navBarBottomInsetDp = navBarBottomInsetDp,
+        showNavLabels = settings.showNavLabels,
+        pillVisible = effectiveVisible,
+        showNavBar = showNavBar,
+        hasFab = hasFab
+    )
 
     val hideThresholdPx = with(composeDensity) { 42.dp.toPx() }
     val showThresholdPx = with(composeDensity) { 24.dp.toPx() }
@@ -127,7 +188,6 @@ fun EditionFloatingPillShell(
     val resolvedState = rememberUpdatedState(resolved)
     val liteBgState = rememberUpdatedState(litePillBackgroundColor)
     val liteBorderState = rememberUpdatedState(litePillBorderColor)
-    val glassTintState = rememberUpdatedState(glassTintColor)
     val effectiveVisibleState = rememberUpdatedState(effectiveVisible)
     val showFabState = rememberUpdatedState(showNavBar && hasFab)
 
@@ -144,6 +204,7 @@ fun EditionFloatingPillShell(
             var lastUseGlass: Boolean? = null
             var lastBlurDp: Float? = null
             var lastGlassIntensity: Float? = null
+            var lastGlassTintArgb: Int? = null
             var lastLiteBgArgb: Int? = null
             var lastLiteBorderArgb: Int? = null
             var lastShowLabels: Boolean? = null
@@ -156,9 +217,9 @@ fun EditionFloatingPillShell(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             val density = ctx.resources.displayMetrics.density
-            val horizMarginPx = (18f * density).roundToInt()
-            val maxWidthPx = (500f * density).roundToInt()
-            val vertMarginPx = (10f * density).roundToInt()
+            val horizMarginPx = (EditionNavbarLayout.HorizontalMarginDp.value * density).roundToInt()
+            val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * density).roundToInt()
+            val pillBottomMarginPx = EditionNavbarLayout.pillBottomMarginPx(navBarBottomInsetPx, density)
             val haloPadPx = (12f * density).roundToInt()
 
             val rootFrame = FrameLayout(ctx).apply {
@@ -198,15 +259,20 @@ fun EditionFloatingPillShell(
             backdropSource.addView(contentComposeView)
             rootFrame.addView(backdropSource)
 
-            val initNavH = ((if (showLabelsState.value) 64f else 54f) * density).roundToInt()
+            val initNavH = (EditionNavbarLayout.pillHeightDp(showLabelsState.value) * density).roundToInt()
             val initW = minOf(
                 (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2).coerceAtLeast(1),
                 maxWidthPx
             )
-            val initHideOffsetPx = (112f * density) + navBarBottomInsetPx
+            val initHideOffsetPx = EditionNavbarLayout.hideOffsetPx(
+                navBarBottomInsetPx = navBarBottomInsetPx,
+                showNavLabels = showLabelsState.value,
+                density = density
+            )
             val initVisible = effectiveVisibleState.value
             val initResolved = resolvedState.value
             val useGlassInit = !initResolved.liteMode && initResolved.glassEnabled
+            val initGlassTintArgb = if (useGlassInit) glassTintColor.toArgb() else android.graphics.Color.TRANSPARENT
 
             val haloView = NavOuterHaloView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -214,8 +280,7 @@ fun EditionFloatingPillShell(
                     initNavH + haloPadPx * 2,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 ).apply {
-                    topMargin = (vertMarginPx - haloPadPx).coerceAtLeast(0)
-                    bottomMargin = (navBarBottomInsetPx + vertMarginPx - haloPadPx).coerceAtLeast(0)
+                    bottomMargin = (pillBottomMarginPx - haloPadPx).coerceAtLeast(0)
                 }
                 updateStyle(initResolved.isDark, 0)
                 visibility = if (initVisible && useGlassInit) View.VISIBLE else View.GONE
@@ -230,9 +295,9 @@ fun EditionFloatingPillShell(
                     initNavH,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 ).apply {
-                    topMargin = vertMarginPx
-                    bottomMargin = navBarBottomInsetPx + vertMarginPx
+                    bottomMargin = pillBottomMarginPx
                 }
+                elevation = 0f
                 visibility = if (initVisible) View.VISIBLE else View.GONE
                 alpha = if (initVisible) 1f else 0f
                 translationY = if (initVisible) 0f else initHideOffsetPx
@@ -247,17 +312,7 @@ fun EditionFloatingPillShell(
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
                 setParentCompositionContext(parentComposition)
                 setContent {
-                    val tint = glassTintState.value
-                    val r = resolvedState.value
-                    val overlayBg = if (!r.liteMode && r.glassEnabled && tint != Color.Transparent) tint else Color.Transparent
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        if (overlayBg != Color.Transparent) {
-                            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawRect(overlayBg)
-                            }
-                        }
-                        navBarContentState.value { interacting -> isNavInteracting = interacting }
-                    }
+                    navBarContentState.value { interacting -> isNavInteracting = interacting }
                 }
             }
             liquidGlass.addView(navComposeView)
@@ -268,20 +323,24 @@ fun EditionFloatingPillShell(
                     source = backdropSource,
                     isDarkTheme = initResolved.isDark,
                     cornerRadiusDp = 999f,
-                    blurDp = initResolved.effectiveBlurDp.coerceAtLeast(1f),
-                    glassIntensity = initResolved.effectiveGlassIntensity
+                    blurDp = initResolved.effectiveBlurDp,
+                    glassIntensity = initResolved.effectiveGlassIntensity,
+                    tintColor = initGlassTintArgb
                 )
-                liquidGlass.elevation = (if (initResolved.isDark) 16f else 12f) * density
             } else {
                 liquidGlass.attachOpaquePill(
                     fillColor = liteBgState.value.toArgb(),
                     borderColor = liteBorderState.value.toArgb(),
                     cornerRadiusDp = 999f
                 )
-                liquidGlass.elevation = 0f
             }
 
-            val fabBottomMarginInit = navBarBottomInsetPx + vertMarginPx + initNavH + (12f * density).roundToInt()
+            val fabBottomMarginInit = EditionNavbarLayout.fabBottomMarginPx(
+                navBarBottomInsetPx = navBarBottomInsetPx,
+                showNavLabels = showLabelsState.value,
+                pillVisible = initVisible,
+                density = density
+            )
             val fabCompose = ComposeView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -292,7 +351,7 @@ fun EditionFloatingPillShell(
                     bottomMargin = fabBottomMarginInit
                 }
                 visibility = if (showFabState.value) View.VISIBLE else View.GONE
-                elevation = if (initResolved.shadowsEnabled) 10f * density else 0f
+                elevation = 0f
                 ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
                 setParentCompositionContext(parentComposition)
@@ -307,15 +366,14 @@ fun EditionFloatingPillShell(
                     .takeIf { it > 0 }
                     ?: (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2)
                 val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
-                val targetH = ((if (showLabelsState.value) 64f else 54f) * density).roundToInt()
-                val targetBottom = viewRefs.navBarBottomInsetPx + vertMarginPx
+                val targetH = (EditionNavbarLayout.pillHeightDp(showLabelsState.value) * density).roundToInt()
+                val targetBottom = EditionNavbarLayout.pillBottomMarginPx(viewRefs.navBarBottomInsetPx, density)
 
                 val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
                 if (lp.width != targetW || lp.height != targetH || lp.bottomMargin != targetBottom) {
                     lp.width = targetW
                     lp.height = targetH
                     lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                    lp.topMargin = vertMarginPx
                     lp.bottomMargin = targetBottom
                     liquidGlass.layoutParams = lp
                 }
@@ -346,6 +404,7 @@ fun EditionFloatingPillShell(
             viewRefs.lastUseGlass = useGlassInit
             viewRefs.lastBlurDp = initResolved.effectiveBlurDp
             viewRefs.lastGlassIntensity = initResolved.effectiveGlassIntensity
+            viewRefs.lastGlassTintArgb = initGlassTintArgb
             viewRefs.lastLiteBgArgb = liteBgState.value.toArgb()
             viewRefs.lastLiteBorderArgb = liteBorderState.value.toArgb()
             viewRefs.lastShowLabels = showLabelsState.value
@@ -360,12 +419,12 @@ fun EditionFloatingPillShell(
             val haloView = viewRefs.haloView ?: return@AndroidView
             val fabCompose = viewRefs.fabCompose ?: return@AndroidView
             val viewDensity = rootFrame.resources.displayMetrics.density
-            val horizMarginPx = (18f * viewDensity).roundToInt()
-            val maxWidthPx = (500f * viewDensity).roundToInt()
-            val vertMarginPx = (10f * viewDensity).roundToInt()
+            val horizMarginPx = (EditionNavbarLayout.HorizontalMarginDp.value * viewDensity).roundToInt()
+            val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * viewDensity).roundToInt()
             val haloPadPx = (12f * viewDensity).roundToInt()
 
             val useGlass = !resolved.liteMode && resolved.glassEnabled
+            val glassTintArgb = if (useGlass) glassTintColor.toArgb() else android.graphics.Color.TRANSPARENT
             val liteBgArgb = litePillBackgroundColor.toArgb()
             val liteBorderArgb = litePillBorderColor.toArgb()
 
@@ -373,6 +432,7 @@ fun EditionFloatingPillShell(
                 viewRefs.lastIsDark != resolved.isDark ||
                 viewRefs.lastBlurDp != resolved.effectiveBlurDp ||
                 viewRefs.lastGlassIntensity != resolved.effectiveGlassIntensity ||
+                viewRefs.lastGlassTintArgb != glassTintArgb ||
                 viewRefs.lastLiteBgArgb != liteBgArgb ||
                 viewRefs.lastLiteBorderArgb != liteBorderArgb
             ) {
@@ -380,18 +440,20 @@ fun EditionFloatingPillShell(
                 viewRefs.lastIsDark = resolved.isDark
                 viewRefs.lastBlurDp = resolved.effectiveBlurDp
                 viewRefs.lastGlassIntensity = resolved.effectiveGlassIntensity
+                viewRefs.lastGlassTintArgb = glassTintArgb
                 viewRefs.lastLiteBgArgb = liteBgArgb
                 viewRefs.lastLiteBorderArgb = liteBorderArgb
 
+                liquidGlass.elevation = 0f
                 if (useGlass) {
                     liquidGlass.attachGlass(
                         source = backdropSource,
                         isDarkTheme = resolved.isDark,
                         cornerRadiusDp = 999f,
-                        blurDp = resolved.effectiveBlurDp.coerceAtLeast(1f),
-                        glassIntensity = resolved.effectiveGlassIntensity
+                        blurDp = resolved.effectiveBlurDp,
+                        glassIntensity = resolved.effectiveGlassIntensity,
+                        tintColor = glassTintArgb
                     )
-                    liquidGlass.elevation = (if (resolved.isDark) 16f else 12f) * viewDensity
                     haloView.updateStyle(resolved.isDark, 0)
                     haloView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
                 } else {
@@ -400,7 +462,6 @@ fun EditionFloatingPillShell(
                         borderColor = liteBorderArgb,
                         cornerRadiusDp = 999f
                     )
-                    liquidGlass.elevation = 0f
                     haloView.visibility = View.GONE
                 }
             }
@@ -412,8 +473,8 @@ fun EditionFloatingPillShell(
                     .takeIf { it > 0 }
                     ?: (rootFrame.resources.displayMetrics.widthPixels - horizMarginPx * 2)
                 val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
-                val targetH = ((if (settings.showNavLabels) 64f else 54f) * viewDensity).roundToInt()
-                val targetBottom = navBarBottomInsetPx + vertMarginPx
+                val targetH = (EditionNavbarLayout.pillHeightDp(settings.showNavLabels) * viewDensity).roundToInt()
+                val targetBottom = EditionNavbarLayout.pillBottomMarginPx(navBarBottomInsetPx, viewDensity)
 
                 val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
                 lp.width = targetW
@@ -433,19 +494,27 @@ fun EditionFloatingPillShell(
                 viewRefs.lastShowFab = showFabNow
                 fabCompose.visibility = if (showFabNow) View.VISIBLE else View.GONE
             }
-            val fabTargetBottom = navBarBottomInsetPx + vertMarginPx +
-                (if (effectiveVisible) ((if (settings.showNavLabels) 64f else 54f) * viewDensity).roundToInt() + (12f * viewDensity).roundToInt() else (12f * viewDensity).roundToInt())
+            val fabTargetBottom = EditionNavbarLayout.fabBottomMarginPx(
+                navBarBottomInsetPx = navBarBottomInsetPx,
+                showNavLabels = settings.showNavLabels,
+                pillVisible = effectiveVisible,
+                density = viewDensity
+            )
             (fabCompose.layoutParams as? FrameLayout.LayoutParams)?.let { fLp ->
                 if (fLp.bottomMargin != fabTargetBottom) {
                     fLp.bottomMargin = fabTargetBottom
                     fabCompose.layoutParams = fLp
                 }
             }
-            fabCompose.elevation = if (resolved.shadowsEnabled) 10f * viewDensity else 0f
+            fabCompose.elevation = 0f
 
             if (viewRefs.lastNavVisible != effectiveVisible) {
                 viewRefs.lastNavVisible = effectiveVisible
-                val hideOffsetPx = (112f * viewDensity) + navBarBottomInsetPx
+                val hideOffsetPx = EditionNavbarLayout.hideOffsetPx(
+                    navBarBottomInsetPx = navBarBottomInsetPx,
+                    showNavLabels = settings.showNavLabels,
+                    density = viewDensity
+                )
                 val targetTranslation = if (effectiveVisible) 0f else hideOffsetPx
                 val targetAlpha = if (effectiveVisible) 1f else 0f
                 val duration = if (reduceMotion) 0L else if (effectiveVisible) 240L else 220L

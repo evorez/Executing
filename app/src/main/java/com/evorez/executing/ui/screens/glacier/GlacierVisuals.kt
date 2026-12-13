@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -248,20 +249,15 @@ fun GlacierCard(
         return
     }
 
-    val glassAlpha = (0.76f + 0.24f * (1f - resolved.effectiveTransparency)).coerceIn(0.66f, 0.96f)
-    val bg = tint ?: palette.cardBg.copy(alpha = glassAlpha)
+    val glassAlpha = resolved.effectiveTransparency.coerceIn(0.42f, 0.99f)
+    val bg = (tint ?: palette.cardBg).let { c -> c.copy(alpha = (c.alpha * glassAlpha).coerceIn(0.38f, 0.98f)) }
 
     Box(
         modifier = modifier
-            .then(
-                if (resolved.shadowsEnabled) {
-                    Modifier.shadow(
-                        elevation = if (palette.isDark) 4.dp else 7.dp,
-                        shape = shape,
-                        ambientColor = palette.blue.copy(alpha = 0.08f),
-                        spotColor = palette.blue.copy(alpha = 0.08f)
-                    )
-                } else Modifier
+            .outwardGlassShadow(
+                cornerRadius = cornerRadius,
+                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 7.dp) else 0.dp,
+                shadowColor = palette.blue.copy(alpha = 0.09f)
             )
             .clip(shape)
             .background(bg)
@@ -441,10 +437,15 @@ fun GlacierFloatingAddButton(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlacierColors.current
+    val resolved = ExecutingTheme.resolved
     Box(
         modifier = modifier
             .size(54.dp)
-            .shadow(12.dp, CircleShape, ambientColor = palette.blue.copy(alpha = 0.45f))
+            .then(
+                if (resolved.shadowsEnabled) {
+                    Modifier.shadow(12.dp, CircleShape, ambientColor = palette.blue.copy(alpha = 0.45f))
+                } else Modifier
+            )
             .clip(CircleShape)
             .background(Brush.linearGradient(listOf(palette.blue, palette.blueBright)))
             .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape)

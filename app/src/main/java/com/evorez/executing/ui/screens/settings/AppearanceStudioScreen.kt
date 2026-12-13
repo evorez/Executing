@@ -235,6 +235,18 @@ fun AppearanceStudioScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "live_preview") {
+                val previewGlassOn = !settings.liteMode && settings.glassEffectsEnabled
+                val previewAlpha = if (previewGlassOn) transparencyDraft.coerceIn(0.45f, 0.99f) else 1f
+                val previewBlurNorm = if (previewGlassOn) (blurDraft / 1.0f).coerceIn(0f, 1f) else 0f
+                val previewBackdropColors = remember(colors.background, colors.surfaceRecessed, previewAccent, settings.liteMode, settings.backgroundIllustrationEnabled, colors.isDark) {
+                    if (settings.liteMode || !settings.backgroundIllustrationEnabled) {
+                        listOf(colors.surfaceRecessed, colors.surfaceRecessed)
+                    } else if (colors.isDark) {
+                        listOf(previewAccent.copy(alpha = 0.24f), colors.surfaceRecessed, previewAccent.copy(alpha = 0.10f))
+                    } else {
+                        listOf(previewAccent.copy(alpha = 0.14f), colors.surfaceRecessed, previewAccent.copy(alpha = 0.08f))
+                    }
+                }
                 ExecutingCard(elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -244,7 +256,8 @@ fun AppearanceStudioScreen(
                         Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = previewAccent.copy(alpha = 0.14f)
+                            color = previewAccent.copy(alpha = 0.14f),
+                            shadowElevation = 0.dp
                         ) {
                             val modeTag = if (resolved.isDark) "Dark" else "Light"
                             val liteTag = if (resolved.liteMode) " · Lite" else ""
@@ -257,41 +270,66 @@ fun AppearanceStudioScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(ExecutingRadii.md))
+                            .background(Brush.linearGradient(previewBackdropColors))
+                            .padding(10.dp)
                     ) {
-                        ExecutingProgressRing(
-                            progress = 0.78f,
-                            centerLabel = "78%",
-                            centerSubLabel = "Sample",
-                            size = 86.dp,
-                            progressColor = previewAccent
-                        )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Execute the day.", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                            LinearProgressIndicator(
-                                progress = { 0.72f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(99.dp)),
-                                color = previewAccent,
-                                trackColor = colors.surfaceMuted
+                        val innerShape = RoundedCornerShape(ExecutingRadii.sm)
+                        val innerBorder = if (previewGlassOn) {
+                            Brush.verticalGradient(
+                                listOf(
+                                    colors.glassHighlight.copy(alpha = (if (colors.isDark) 0.24f else 0.78f) * (0.4f + 0.6f * previewBlurNorm)),
+                                    colors.borderSubtle
+                                )
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                UnifiedPreviewPill("Sample Action", previewAccent, colors.onAccent)
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = colors.surfaceMuted
-                                ) {
-                                    Text(
-                                        text = if (resolved.liteMode) "Opaque" else "Blur ${(blurDraft * 100).roundToInt()}%",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                    )
+                        } else {
+                            Brush.verticalGradient(listOf(colors.border, colors.border))
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(innerShape)
+                                .background(colors.surface.copy(alpha = previewAlpha))
+                                .border(ExecutingBorders.hairline, innerBorder, innerShape)
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            ExecutingProgressRing(
+                                progress = 0.78f,
+                                centerLabel = "78%",
+                                centerSubLabel = "Sample",
+                                size = 78.dp,
+                                progressColor = previewAccent
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Execute the day.", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                                LinearProgressIndicator(
+                                    progress = { 0.72f },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(99.dp)),
+                                    color = previewAccent,
+                                    trackColor = colors.surfaceMuted
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    UnifiedPreviewPill("Sample Action", previewAccent, colors.onAccent)
+                                    Surface(
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        color = colors.surfaceMuted,
+                                        shadowElevation = 0.dp
+                                    ) {
+                                        Text(
+                                            text = if (settings.liteMode) "Opaque" else "Blur ${(blurDraft * 100).roundToInt()}%",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colors.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

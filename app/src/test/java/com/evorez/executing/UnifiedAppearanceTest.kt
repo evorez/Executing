@@ -1,5 +1,6 @@
 package com.evorez.executing
 
+import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withBaseAppearanceMode
 import com.evorez.executing.data.preferences.withResetAppearance
@@ -8,6 +9,7 @@ import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.GraphicsQuality
+import com.evorez.executing.ui.navigation.EditionNavbarLayout
 import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
 import com.evorez.executing.ui.theme.buildAuroraExecutingColors
 import com.evorez.executing.ui.theme.buildExecutingColors
@@ -186,5 +188,76 @@ class UnifiedAppearanceTest {
                 assertNotEquals(finalColors.background, finalColors.textPrimary)
             }
         }
+    }
+
+    @Test
+    fun glassMode_keepsSemanticSurfacesOpaqueWhileScalingGlassAlphaAndBlurLevels() {
+        val blurStops = listOf(0f, 0.25f, 0.50f, 0.75f, 1.0f)
+        val effectiveBlurs = blurStops.map { blur ->
+            val settings = AppSettings(
+                appEdition = AppEdition.LUMINA,
+                baseAppearance = BaseAppearance.WHITE,
+                liteMode = false,
+                glassEffectsEnabled = true,
+                blurIntensity = blur,
+                surfaceTransparency = 0.55f,
+                graphicsQuality = GraphicsQuality.HIGH
+            )
+            val resolved = resolveAppearance(settings = settings, systemIsDark = false, sdkInt = 34)
+            assertTrue(resolved.glassEnabled)
+            val colors = applyResolvedAppearanceToColors(buildLuminaExecutingColors(false), resolved)
+            // Semantic surfaces stay opaque so AlertDialog / ModalBottomSheet never bleed elevation shadow
+            assertEquals(1f, colors.surface.alpha, 0.001f)
+            assertEquals(1f, colors.surfaceElevated.alpha, 0.001f)
+            assertEquals(0.55f, colors.glassFill.alpha, 0.001f)
+            resolved.effectiveBlurDp
+        }
+        assertEquals(0f, effectiveBlurs[0], 0.001f)
+        for (i in 1 until effectiveBlurs.size) {
+            assertTrue("Blur stop $i should exceed stop ${i - 1}", effectiveBlurs[i] > effectiveBlurs[i - 1])
+        }
+    }
+
+    @Test
+    fun editionNavbarLayout_applies30pxEquivalentUpwardShiftAndConsistentClearance() {
+        val density = 2.75f // 1080x2400 reference device (~30px = 11.dp)
+        val navInsetPx = 66
+        val baseMarginPx = kotlin.math.round(EditionNavbarLayout.BaseBottomMarginDp.value * density).toInt()
+        val raisedMarginPx = EditionNavbarLayout.pillBottomMarginPx(navInsetPx, density)
+        val shiftPx = raisedMarginPx - (navInsetPx + baseMarginPx)
+        assertTrue("Expected ~30px upward shift, got $shiftPx", shiftPx in 29..32)
+
+        val navInsetDp = (navInsetPx / density).dp
+        val clearanceNoFab = EditionNavbarLayout.bottomClearanceDp(
+            navBarBottomInsetDp = navInsetDp,
+            showNavLabels = true,
+            pillVisible = true,
+            showNavBar = true,
+            hasFab = false
+        )
+        val clearanceWithFab = EditionNavbarLayout.bottomClearanceDp(
+            navBarBottomInsetDp = navInsetDp,
+            showNavLabels = true,
+            pillVisible = true,
+            showNavBar = true,
+            hasFab = true
+        )
+        assertTrue(clearanceNoFab > navInsetDp + EditionNavbarLayout.PillBottomMarginDp + 64.dp)
+        assertTrue(clearanceWithFab > clearanceNoFab)
+
+        val fabMarginPx = EditionNavbarLayout.fabBottomMarginPx(
+            navBarBottomInsetPx = navInsetPx,
+            showNavLabels = true,
+            pillVisible = true,
+            density = density
+        )
+        assertTrue(fabMarginPx > raisedMarginPx + kotlin.math.round(64f * density).toInt())
+
+        val hideOffset = EditionNavbarLayout.hideOffsetPx(
+            navBarBottomInsetPx = navInsetPx,
+            showNavLabels = true,
+            density = density
+        )
+        assertTrue(hideOffset > raisedMarginPx + 64f * density)
     }
 }

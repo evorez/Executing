@@ -106,6 +106,7 @@ class LiquidGlassView @JvmOverloads constructor(
         private var cachedUsedShader = false
         private var lastEffW = -1f
         private var lastEffH = -1f
+        private var lastEffPad = -1f
         private var lastEffCorner = -1f
         private var lastEffBezel = -1f
         private var lastEffRefract = -1f
@@ -120,16 +121,22 @@ class LiquidGlassView @JvmOverloads constructor(
         var lastRecordedOy = Float.NaN
         var lastRecordedW = -1
         var lastRecordedH = -1
+        var lastRecordedPad = -1
 
         private fun ensureBlurSatEffect(radiusPx: Float, saturation: Float): RenderEffect {
             val existing = cachedBlurSatEffect
             if (existing != null && radiusPx == lastBlurRadiusPx && saturation == lastSaturation) {
                 return existing
             }
-            val blurFx = RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
             val cm = ColorMatrix().apply { setSaturation(saturation) }
             val satFx = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
-            return RenderEffect.createChainEffect(blurFx, satFx).also {
+            val combined = if (radiusPx > 0.5f) {
+                val blurFx = RenderEffect.createBlurEffect(radiusPx, radiusPx, Shader.TileMode.CLAMP)
+                RenderEffect.createChainEffect(blurFx, satFx)
+            } else {
+                satFx
+            }
+            return combined.also {
                 cachedBlurSatEffect = it
                 lastBlurRadiusPx = radiusPx
                 lastSaturation = saturation
@@ -141,6 +148,7 @@ class LiquidGlassView @JvmOverloads constructor(
             saturation: Float,
             w: Float,
             h: Float,
+            padPx: Float,
             cornerPx: Float,
             bezelPx: Float,
             refractPx: Float,
@@ -153,6 +161,7 @@ class LiquidGlassView @JvmOverloads constructor(
                 saturation == lastSaturation &&
                 w == lastEffW &&
                 h == lastEffH &&
+                padPx == lastEffPad &&
                 cornerPx == lastEffCorner &&
                 bezelPx == lastEffBezel &&
                 refractPx == lastEffRefract &&
@@ -168,9 +177,11 @@ class LiquidGlassView @JvmOverloads constructor(
             } else {
                 try {
                     val shader = liquidShader ?: RuntimeShader(LIQUID_GLASS_AGSL).also { liquidShader = it }
-                    val maxW = (w - 1f).coerceAtLeast(1f)
-                    val maxH = (h - 1f).coerceAtLeast(1f)
-                    shader.setFloatUniform("uRect", 0f, 0f, w, h)
+                    val paddedW = w + padPx * 2f
+                    val paddedH = h + padPx * 2f
+                    val maxW = (paddedW - 1f).coerceAtLeast(1f)
+                    val maxH = (paddedH - 1f).coerceAtLeast(1f)
+                    shader.setFloatUniform("uRect", padPx, padPx, padPx + w, padPx + h)
                     shader.setFloatUniform("uMaxBounds", maxW, maxH)
                     shader.setFloatUniform("uCornerRadius", cornerPx)
                     shader.setFloatUniform("uBezelWidth", bezelPx)
@@ -178,7 +189,7 @@ class LiquidGlassView @JvmOverloads constructor(
                     shader.setFloatUniform("uDispersion", dispersionPx)
                     shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
                     shader.setFloatUniform("uRimSpecAlpha", if (isDark) 0.16f else 0.22f)
-                    shader.setFloatUniform("uCoreSoftenPx", radiusPx * 0.36f)
+                    shader.setFloatUniform("uCoreSoftenPx", if (radiusPx > 0.5f) radiusPx * 0.24f else 0f)
                     val liquidFx = RenderEffect.createRuntimeShaderEffect(shader, "backdrop")
                     RenderEffect.createChainEffect(liquidFx, blurSatFx) to true
                 } catch (_: Throwable) {
@@ -192,6 +203,7 @@ class LiquidGlassView @JvmOverloads constructor(
             lastEffRadius = radiusPx
             lastEffW = w
             lastEffH = h
+            lastEffPad = padPx
             lastEffCorner = cornerPx
             lastEffBezel = bezelPx
             lastEffRefract = refractPx
@@ -201,7 +213,7 @@ class LiquidGlassView @JvmOverloads constructor(
         }
 
         companion object {
-            // Pure optical glass refraction & dispersion (no opaque/grey tint fill)
+            // Pure optical glass refraction & dispersion with premultiplied SDF capsule alpha
             private const val LIQUID_GLASS_AGSL = """
                 uniform shader backdrop;
                 uniform float4 uRect;
@@ -227,8 +239,9 @@ class LiquidGlassView @JvmOverloads constructor(
                     float2 p = fragCoord - center;
 
                     float sd = sdRoundedBox(p, halfSize, uCornerRadius);
-                    if (sd > 2.0) {
-                        return half4(backdrop.eval(clamp(fragCoord, float2(0.0), uMaxBounds)));
+                    float alphaMask = 1.0 - smoothstep(-0.75, 0.75, sd);
+                    if (alphaMask <= 0.001) {
+                        return half4(0.0);
                     }
 
                     float depth = max(-sd, 0.0);
@@ -269,7 +282,7 @@ class LiquidGlassView @JvmOverloads constructor(
                             backdrop.eval(clamp(baseCoord + float2(s, -s), float2(0.0), uMaxBounds)).rgb +
                             backdrop.eval(clamp(baseCoord + float2(-s, -s), float2(0.0), uMaxBounds)).rgb
                         ) * half(0.25);
-                        refracted = mix(refracted, avgCore, half(0.42 * coreMask));
+                        refracted = mix(refracted, avgCore, half(0.36 * coreMask));
                     }
 
                     // Pure optical edge refraction sheen & specular highlight (no grey fill)
@@ -282,7 +295,7 @@ class LiquidGlassView @JvmOverloads constructor(
                     float specular = rimMask * (pow(diagTopLeft, 1.6) + pow(diagBotRight, 2.0) * 0.50) * uRimSpecAlpha;
                     glassColor += half3(specular);
 
-                    return half4(clamp(glassColor, half3(0.0), half3(1.0)), half(1.0));
+                    return half4(clamp(glassColor, half3(0.0), half3(1.0)) * alphaMask, half(alphaMask));
                 }
             """
         }
@@ -501,6 +514,7 @@ class LiquidGlassView @JvmOverloads constructor(
     private var isOpaqueBypass = false
     private var opaqueFillColor = Color.TRANSPARENT
     private var opaqueBorderColor = Color.TRANSPARENT
+    private var glassTintColor = Color.TRANSPARENT
     private var windowClearColor = Color.BLACK
     private var rimColor = Color.argb(0x38, 255, 255, 255)
     private var specTopColor = Color.argb(140, 255, 255, 255)
@@ -513,6 +527,7 @@ class LiquidGlassView @JvmOverloads constructor(
     private var backdropDirty = true
 
     private val opaqueFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val glassTintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shapePath = Path()
     private val rectF = RectF()
@@ -584,16 +599,19 @@ class LiquidGlassView @JvmOverloads constructor(
         isDarkTheme: Boolean = true,
         cornerRadiusDp: Float = 999f,
         blurDp: Float = 22f,
-        glassIntensity: Float = 1.0f
+        glassIntensity: Float = 1.0f,
+        tintColor: Int = Color.TRANSPARENT
     ) {
         sourceLayout?.unregisterObserver(this)
         isOpaqueBypass = false
         sourceLayout = source
         isDark = isDarkTheme
         cornerDp = cornerRadiusDp
-        blurRadiusDp = blurDp.coerceAtLeast(1f)
-        glassAlphaScale = glassIntensity.coerceIn(0.25f, 1.0f)
-        saturationBoost = 1.15f + 0.43f * glassAlphaScale
+        blurRadiusDp = blurDp.coerceAtLeast(0f)
+        glassAlphaScale = glassIntensity.coerceIn(0f, 1.0f)
+        glassTintColor = tintColor
+        glassTintPaint.color = tintColor
+        saturationBoost = 1.08f + 0.48f * glassAlphaScale
         backdropDirty = true
 
         if (isDarkTheme) {
@@ -707,15 +725,18 @@ class LiquidGlassView @JvmOverloads constructor(
         ) {
             val srcNode = src.getRenderNode()
             if (srcNode != null && src.width > 0 && src.height > 0 && srcNode.hasDisplayList()) {
+                val blurPx = (blurRadiusDp * density).coerceIn(0f, 160f)
+                val padPx = if (blurPx > 0.5f) kotlin.math.ceil(blurPx).toInt().coerceIn(2, 48) else 0
                 val (effect, _) = renderer.ensureEffect(
-                    radiusPx = (blurRadiusDp * density).coerceIn(1f, 160f),
+                    radiusPx = blurPx,
                     saturation = saturationBoost,
                     w = w,
                     h = h,
+                    padPx = padPx.toFloat(),
                     cornerPx = rPx,
                     bezelPx = 12f * density,
-                    refractPx = 11.5f * density,
-                    dispersionPx = 1.65f * density,
+                    refractPx = (11.5f * density) * glassAlphaScale.coerceAtLeast(0.35f),
+                    dispersionPx = (1.65f * density) * glassAlphaScale.coerceAtLeast(0.35f),
                     isDark = isDark
                 )
 
@@ -725,17 +746,18 @@ class LiquidGlassView @JvmOverloads constructor(
                     renderer.lastRecordedOx != ox ||
                     renderer.lastRecordedOy != oy ||
                     renderer.lastRecordedW != width ||
-                    renderer.lastRecordedH != height
+                    renderer.lastRecordedH != height ||
+                    renderer.lastRecordedPad != padPx
 
                 if (needsRecord && !renderer.isRecording) {
-                    // Crop RenderNode strictly to the floating pill dimensions (width x height)
-                    bNode.setPosition(0, 0, width, height)
+                    // Record with bleed padding so RenderEffect blur samples real backdrop outside pill edges
+                    bNode.setPosition(0, 0, width + padPx * 2, height + padPx * 2)
                     val rec = bNode.beginRecording()
                     renderer.isRecording = true
                     try {
                         rec.drawColor(windowClearColor)
                         rec.save()
-                        rec.translate(-ox, -oy)
+                        rec.translate(-ox + padPx.toFloat(), -oy + padPx.toFloat())
                         rec.drawRenderNode(srcNode)
                         rec.restore()
                     } finally {
@@ -746,6 +768,7 @@ class LiquidGlassView @JvmOverloads constructor(
                     renderer.lastRecordedOy = oy
                     renderer.lastRecordedW = width
                     renderer.lastRecordedH = height
+                    renderer.lastRecordedPad = padPx
                 }
 
                 bNode.setRenderEffect(effect)
@@ -753,7 +776,13 @@ class LiquidGlassView @JvmOverloads constructor(
                 if (bNode.hasDisplayList()) {
                     val save = canvas.save()
                     canvas.clipPath(shapePath)
+                    canvas.save()
+                    canvas.translate(-padPx.toFloat(), -padPx.toFloat())
                     canvas.drawRenderNode(bNode)
+                    canvas.restore()
+                    if (Color.alpha(glassTintColor) > 0) {
+                        canvas.drawPath(shapePath, glassTintPaint)
+                    }
                     canvas.restoreToCount(save)
                     return
                 }
@@ -777,6 +806,9 @@ class LiquidGlassView @JvmOverloads constructor(
                 val save = canvas.save()
                 canvas.clipPath(shapePath)
                 canvas.drawBitmap(blurred, null, rectF, legacy.drawPaint)
+                if (Color.alpha(glassTintColor) > 0) {
+                    canvas.drawPath(shapePath, glassTintPaint)
+                }
                 canvas.restoreToCount(save)
                 return
             }
