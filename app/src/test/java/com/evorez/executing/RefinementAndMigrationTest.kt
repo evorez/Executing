@@ -22,7 +22,7 @@ class RefinementAndMigrationTest {
         assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("AMOLED"))
         assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("OBSIDIAN_AMOLED"))
         assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("EVOREZ_DARK"))
-        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("STRIDE_PURPLE"))
+        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("PURPLE_TWILIGHT"))
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("WHITE"))
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PORCELAIN_WHITE"))
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PAPER_LEDGER"))
@@ -33,15 +33,13 @@ class RefinementAndMigrationTest {
 
     @Test
     fun specialEditions_migrateAndSeparateFromBaseAppearance() {
-        assertEquals(AppEdition.CLASSIC, migrateAppEdition("AURORA"))
-        assertEquals(AppEdition.CLASSIC, migrateAppEdition("STRIDE"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("CLASSIC"))
         assertEquals(AppEdition.VERTEX, migrateAppEdition("VERTEX"))
         assertEquals(AppEdition.OBSIDIAN, migrateAppEdition("OBSIDIAN"))
         assertEquals(AppEdition.NEON, migrateAppEdition("NEON"))
         assertEquals(AppEdition.LUMINA, migrateAppEdition("LUMINA"))
-        assertEquals(AppEdition.CLASSIC, migrateAppEdition("HALO"))
-        assertEquals(AppEdition.CLASSIC, migrateAppEdition("NOVA"))
-        assertEquals(AppEdition.CLASSIC, migrateAppEdition("GLACIER"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("RETIRED_EDITION"))
+        assertEquals(AppEdition.CLASSIC, migrateAppEdition("UNKNOWN_EDITION"))
         assertEquals(AppEdition.CLASSIC, migrateAppEdition(null))
         assertEquals(5, AppEdition.entries.size)
         assertEquals(3, BaseAppearance.entries.size)

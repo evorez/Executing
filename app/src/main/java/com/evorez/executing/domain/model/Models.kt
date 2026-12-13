@@ -117,7 +117,7 @@ enum class BaseAppearance(val label: String, val subtitle: String) {
 }
 
 fun migrateBaseAppearance(raw: String?): BaseAppearance = when (raw?.uppercase()) {
-    "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK", "STRIDE_PURPLE", "PURPLE_TWILIGHT" -> BaseAppearance.AMOLED
+    "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK", "PURPLE_TWILIGHT" -> BaseAppearance.AMOLED
     "WHITE", "PORCELAIN_WHITE", "PAPER_LEDGER" -> BaseAppearance.WHITE
     "SYSTEM" -> BaseAppearance.SYSTEM
     else -> BaseAppearance.AMOLED

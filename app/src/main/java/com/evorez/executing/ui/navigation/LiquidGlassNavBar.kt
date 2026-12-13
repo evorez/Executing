@@ -178,13 +178,13 @@ fun ExecutingBottomNavBar(
 }
 
 /**
- * Single authoritative Liquid Glass pill engine shared across Basic Appearance and ALL 8 Special Editions.
+ * Single authoritative Liquid Glass pill engine shared across Basic Appearance and all Special Editions.
  *
  * Restores the original EXECUTING Liquid Glass experience:
  * - Immediate 1:1 horizontal finger tracking ([NavPhysics]) without premature tab switching.
  * - Velocity-aware spring settling with elastic squash-and-stretch + bendy directional shear.
  * - AGSL RuntimeShader optical refraction over tab icons/labels on Android 13+ during interaction.
- * - Multi-layer optical glass lens: exterior accent halo, translucent optical interior + optional
+ * - Multi-layer optical glass lens: exterior accent glow, translucent optical interior + optional
  *   edition tint glaze, upper specular highlight dome, crisp accent-colored outer ring, and inner catchlight.
  * - Clean Lite Mode bypass: lightweight opaque active capsule with zero blur/refraction/glow.
  */
@@ -311,17 +311,17 @@ internal fun SharedLiquidGlassPillEngine(
     }
 
     val ringStrokeWidthPx = with(density) { 1.5.dp.toPx() }
-    val outerHaloWidthPx = with(density) { 3.5.dp.toPx() }
+    val outerGlowWidthPx = with(density) { 3.5.dp.toPx() }
     val specStrokeWidthPx = with(density) { 0.75.dp.toPx() }
     val liteBorderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
     val ringStroke = remember(ringStrokeWidthPx) { Stroke(width = ringStrokeWidthPx) }
-    val haloStroke = remember(outerHaloWidthPx) { Stroke(width = outerHaloWidthPx) }
+    val glowStroke = remember(outerGlowWidthPx) { Stroke(width = outerGlowWidthPx) }
     val specStroke = remember(specStrokeWidthPx) { Stroke(width = specStrokeWidthPx) }
 
     val innerPadPx = with(density) { 6.dp.toPx() }
     val vertPadPx = with(density) { 10.dp.toPx() }
     val expHeightPx = with(density) { 2.5.dp.toPx() }
-    val haloExpandPx = with(density) { 1.75.dp.toPx() }
+    val glowExpandPx = with(density) { 1.75.dp.toPx() }
     val domeInsetXPx = with(density) { 4.dp.toPx() }
     val domeInsetYPx = with(density) { 1.5.dp.toPx() }
     val maxLensRadiusPx = with(density) { lensCornerRadius.toPx() }
@@ -599,16 +599,16 @@ internal fun SharedLiquidGlassPillEngine(
 
                 val skewX = (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
                 val drawLensLayers: () -> Unit = {
-                    val haloAlpha = ((if (isDark) 0.19f else 0.13f) + 0.08f * exp + stretch * 0.24f)
+                    val glowAlpha = ((if (isDark) 0.19f else 0.13f) + 0.08f * exp + stretch * 0.24f)
                         .coerceIn(0f, 0.44f)
 
-                    // 1. Exterior accent halo / bloom around the liquid droplet
+                    // 1. Exterior accent glow / bloom around the liquid droplet
                     drawRoundRect(
-                        color = accentColor.copy(alpha = haloAlpha),
-                        topLeft = Offset(left - haloExpandPx, top - haloExpandPx),
-                        size = Size(lensWidthPx + haloExpandPx * 2f, lensHeightPx + haloExpandPx * 2f),
-                        cornerRadius = CornerRadius(radius + haloExpandPx, radius + haloExpandPx),
-                        style = haloStroke
+                        color = accentColor.copy(alpha = glowAlpha),
+                        topLeft = Offset(left - glowExpandPx, top - glowExpandPx),
+                        size = Size(lensWidthPx + glowExpandPx * 2f, lensHeightPx + glowExpandPx * 2f),
+                        cornerRadius = CornerRadius(radius + glowExpandPx, radius + glowExpandPx),
+                        style = glowStroke
                     )
 
                     // 2. Translucent optical glass interior + optional subtle edition color glaze

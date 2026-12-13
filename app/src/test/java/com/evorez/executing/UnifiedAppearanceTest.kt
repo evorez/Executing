@@ -136,8 +136,9 @@ class UnifiedAppearanceTest {
         val toggledLight = user.withUnifiedDarkMode(false)
         assertEquals(BaseAppearance.WHITE, toggledLight.baseAppearance)
         assertFalse(toggledLight.obsidianDarkMode)
-        assertFalse(toggledLight.auroraDarkMode)
-        assertFalse(toggledLight.glacierDarkMode)
+        assertFalse(toggledLight.vertexDarkMode)
+        assertFalse(toggledLight.neonDarkMode)
+        assertFalse(toggledLight.luminaDarkMode)
         assertEquals("Aarav", toggledLight.userName)
         assertTrue(toggledLight.disciplineModeEnabled)
 

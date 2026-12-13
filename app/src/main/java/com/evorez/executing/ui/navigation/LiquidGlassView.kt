@@ -29,7 +29,7 @@ import kotlin.math.abs
  * Unclipped sibling shadow & accent-tinted exterior glow behind [LiquidGlassView] so the
  * floating glass capsule lifts cleanly off scrolling content with zero interior washout.
  */
-class NavOuterHaloView @JvmOverloads constructor(
+class NavOuterGlowView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
@@ -40,7 +40,7 @@ class NavOuterHaloView @JvmOverloads constructor(
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rimAmbientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val accentGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val haloRect = RectF()
+    private val glowRect = RectF()
     private var lastBlurPx = -1f
 
     init {
@@ -70,8 +70,8 @@ class NavOuterHaloView @JvmOverloads constructor(
             accentGlowPaint.maskFilter = BlurMaskFilter(blurPx * 1.05f, BlurMaskFilter.Blur.OUTER)
         }
 
-        haloRect.set(pad, pad, w - pad, h - pad)
-        val r = minOf(haloRect.width(), haloRect.height()) * 0.5f
+        glowRect.set(pad, pad, w - pad, h - pad)
+        val r = minOf(glowRect.width(), glowRect.height()) * 0.5f
 
         if (Color.alpha(accentColor) > 0) {
             accentGlowPaint.strokeWidth = 3.2f * density
@@ -81,7 +81,7 @@ class NavOuterHaloView @JvmOverloads constructor(
                 Color.green(accentColor),
                 Color.blue(accentColor)
             )
-            canvas.drawRoundRect(haloRect, r, r, accentGlowPaint)
+            canvas.drawRoundRect(glowRect, r, r, accentGlowPaint)
         }
 
         rimAmbientPaint.strokeWidth = 2.2f * density
@@ -90,7 +90,7 @@ class NavOuterHaloView @JvmOverloads constructor(
         } else {
             Color.argb(26, 20, 24, 34)
         }
-        canvas.drawRoundRect(haloRect, r, r, rimAmbientPaint)
+        canvas.drawRoundRect(glowRect, r, r, rimAmbientPaint)
 
         shadowPaint.strokeWidth = 3.5f * density
         shadowPaint.color = if (isDark) {
@@ -98,7 +98,7 @@ class NavOuterHaloView @JvmOverloads constructor(
         } else {
             Color.argb(28, 16, 20, 30)
         }
-        canvas.drawRoundRect(haloRect, r, r, shadowPaint)
+        canvas.drawRoundRect(glowRect, r, r, shadowPaint)
     }
 }
 

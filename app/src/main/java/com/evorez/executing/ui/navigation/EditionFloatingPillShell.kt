@@ -204,7 +204,7 @@ fun EditionFloatingPillShell(
         object {
             var backdropSource: BackdropSourceLayout? = null
             var liquidGlass: LiquidGlassView? = null
-            var haloView: NavOuterHaloView? = null
+            var glowView: NavOuterGlowView? = null
             var fabCompose: ComposeView? = null
             var navBarBottomInsetPx: Int = 0
             var lastIsDark: Boolean? = null
@@ -228,7 +228,7 @@ fun EditionFloatingPillShell(
             val horizMarginPx = (EditionNavbarLayout.HorizontalMarginDp.value * density).roundToInt()
             val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * density).roundToInt()
             val pillBottomMarginPx = EditionNavbarLayout.pillBottomMarginPx(navBarBottomInsetPx, density)
-            val haloPadPx = (12f * density).roundToInt()
+            val glowPadPx = (12f * density).roundToInt()
 
             val rootFrame = FrameLayout(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(
@@ -282,20 +282,20 @@ fun EditionFloatingPillShell(
             val useGlassInit = !initResolved.liteMode && initResolved.glassEnabled
             val initGlassTintArgb = if (useGlassInit) glassTintColor.toArgb() else android.graphics.Color.TRANSPARENT
 
-            val haloView = NavOuterHaloView(ctx).apply {
+            val glowView = NavOuterGlowView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
-                    initW + haloPadPx * 2,
-                    initNavH + haloPadPx * 2,
+                    initW + glowPadPx * 2,
+                    initNavH + glowPadPx * 2,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 ).apply {
-                    bottomMargin = (pillBottomMarginPx - haloPadPx).coerceAtLeast(0)
+                    bottomMargin = (pillBottomMarginPx - glowPadPx).coerceAtLeast(0)
                 }
                 updateStyle(initResolved.isDark, accentArgbState.value)
                 visibility = if (initVisible && useGlassInit) View.VISIBLE else View.GONE
                 alpha = if (initVisible) 1f else 0f
                 translationY = if (initVisible) 0f else initHideOffsetPx
             }
-            rootFrame.addView(haloView)
+            rootFrame.addView(glowView)
 
             val liquidGlass = LiquidGlassView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -386,16 +386,16 @@ fun EditionFloatingPillShell(
                     liquidGlass.layoutParams = lp
                 }
 
-                val hLp = haloView.layoutParams as FrameLayout.LayoutParams
-                val targetHaloW = targetW + haloPadPx * 2
-                val targetHaloH = targetH + haloPadPx * 2
-                val targetHaloBottom = (targetBottom - haloPadPx).coerceAtLeast(0)
-                if (hLp.width != targetHaloW || hLp.height != targetHaloH || hLp.bottomMargin != targetHaloBottom) {
-                    hLp.width = targetHaloW
-                    hLp.height = targetHaloH
+                val hLp = glowView.layoutParams as FrameLayout.LayoutParams
+                val targetGlowW = targetW + glowPadPx * 2
+                val targetGlowH = targetH + glowPadPx * 2
+                val targetGlowBottom = (targetBottom - glowPadPx).coerceAtLeast(0)
+                if (hLp.width != targetGlowW || hLp.height != targetGlowH || hLp.bottomMargin != targetGlowBottom) {
+                    hLp.width = targetGlowW
+                    hLp.height = targetGlowH
                     hLp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                    hLp.bottomMargin = targetHaloBottom
-                    haloView.layoutParams = hLp
+                    hLp.bottomMargin = targetGlowBottom
+                    glowView.layoutParams = hLp
                 }
             }
 
@@ -405,7 +405,7 @@ fun EditionFloatingPillShell(
 
             viewRefs.backdropSource = backdropSource
             viewRefs.liquidGlass = liquidGlass
-            viewRefs.haloView = haloView
+            viewRefs.glowView = glowView
             viewRefs.fabCompose = fabCompose
             viewRefs.navBarBottomInsetPx = navBarBottomInsetPx
             viewRefs.lastIsDark = initResolved.isDark
@@ -425,12 +425,12 @@ fun EditionFloatingPillShell(
         update = { rootFrame ->
             val backdropSource = viewRefs.backdropSource ?: return@AndroidView
             val liquidGlass = viewRefs.liquidGlass ?: return@AndroidView
-            val haloView = viewRefs.haloView ?: return@AndroidView
+            val glowView = viewRefs.glowView ?: return@AndroidView
             val fabCompose = viewRefs.fabCompose ?: return@AndroidView
             val viewDensity = rootFrame.resources.displayMetrics.density
             val horizMarginPx = (EditionNavbarLayout.HorizontalMarginDp.value * viewDensity).roundToInt()
             val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * viewDensity).roundToInt()
-            val haloPadPx = (12f * viewDensity).roundToInt()
+            val glowPadPx = (12f * viewDensity).roundToInt()
 
             val useGlass = !resolved.liteMode && resolved.glassEnabled
             val accentArgb = themeColors.accent.toArgb()
@@ -466,15 +466,15 @@ fun EditionFloatingPillShell(
                         glassIntensity = resolved.effectiveGlassIntensity,
                         tintColor = glassTintArgb
                     )
-                    haloView.updateStyle(resolved.isDark, accentArgb)
-                    haloView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
+                    glowView.updateStyle(resolved.isDark, accentArgb)
+                    glowView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
                 } else {
                     liquidGlass.attachOpaquePill(
                         fillColor = liteBgArgb,
                         borderColor = liteBorderArgb,
                         cornerRadiusDp = 999f
                     )
-                    haloView.visibility = View.GONE
+                    glowView.visibility = View.GONE
                 }
             }
 
@@ -494,11 +494,11 @@ fun EditionFloatingPillShell(
                 lp.bottomMargin = targetBottom
                 liquidGlass.layoutParams = lp
 
-                val hLp = haloView.layoutParams as FrameLayout.LayoutParams
-                hLp.width = targetW + haloPadPx * 2
-                hLp.height = targetH + haloPadPx * 2
-                hLp.bottomMargin = (targetBottom - haloPadPx).coerceAtLeast(0)
-                haloView.layoutParams = hLp
+                val hLp = glowView.layoutParams as FrameLayout.LayoutParams
+                hLp.width = targetW + glowPadPx * 2
+                hLp.height = targetH + glowPadPx * 2
+                hLp.bottomMargin = (targetBottom - glowPadPx).coerceAtLeast(0)
+                glowView.layoutParams = hLp
             }
 
             val showFabNow = showNavBar && hasFab
@@ -532,18 +532,18 @@ fun EditionFloatingPillShell(
                 val duration = if (reduceMotion) 0L else if (effectiveVisible) 240L else 220L
 
                 liquidGlass.animate().cancel()
-                haloView.animate().cancel()
+                glowView.animate().cancel()
 
                 if (duration == 0L) {
                     liquidGlass.translationY = targetTranslation
                     liquidGlass.alpha = targetAlpha
-                    haloView.translationY = targetTranslation
-                    haloView.alpha = targetAlpha
+                    glowView.translationY = targetTranslation
+                    glowView.alpha = targetAlpha
                     liquidGlass.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
-                    haloView.visibility = if (effectiveVisible && useGlass) View.VISIBLE else View.GONE
+                    glowView.visibility = if (effectiveVisible && useGlass) View.VISIBLE else View.GONE
                     if (effectiveVisible && useGlass) {
                         backdropSource.invalidate()
-                        haloView.invalidate()
+                        glowView.invalidate()
                         liquidGlass.invalidate()
                     }
                 } else if (effectiveVisible) {
@@ -552,14 +552,14 @@ fun EditionFloatingPillShell(
                         liquidGlass.alpha = 0f
                         liquidGlass.visibility = View.VISIBLE
                     }
-                    if (useGlass && haloView.visibility != View.VISIBLE) {
-                        haloView.translationY = hideOffsetPx
-                        haloView.alpha = 0f
-                        haloView.visibility = View.VISIBLE
+                    if (useGlass && glowView.visibility != View.VISIBLE) {
+                        glowView.translationY = hideOffsetPx
+                        glowView.alpha = 0f
+                        glowView.visibility = View.VISIBLE
                     }
                     if (useGlass) {
                         backdropSource.invalidate()
-                        haloView.invalidate()
+                        glowView.invalidate()
                     }
                     liquidGlass.invalidate()
 
@@ -571,7 +571,7 @@ fun EditionFloatingPillShell(
                         .withEndAction(null)
                         .start()
                     if (useGlass) {
-                        haloView.animate()
+                        glowView.animate()
                             .translationY(0f)
                             .alpha(1f)
                             .setDuration(duration)
@@ -590,17 +590,17 @@ fun EditionFloatingPillShell(
                         }
                         .start()
                     if (useGlass) {
-                        haloView.animate()
+                        glowView.animate()
                             .translationY(hideOffsetPx)
                             .alpha(0f)
                             .setDuration(duration)
                             .setInterpolator(navMotionInterpolator)
                             .withEndAction {
-                                haloView.visibility = View.GONE
+                                glowView.visibility = View.GONE
                             }
                             .start()
                     } else {
-                        haloView.visibility = View.GONE
+                        glowView.visibility = View.GONE
                     }
                 }
             }

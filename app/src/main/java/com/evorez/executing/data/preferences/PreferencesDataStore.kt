@@ -57,7 +57,6 @@ data class AppSettings(
     val onboardingCompleted: Boolean = false,
     // Appearance Studio
     val appEdition: AppEdition = AppEdition.CLASSIC,
-    val auroraDarkMode: Boolean = false,
     val vertexDarkMode: Boolean = true,
     val vertexAccentHex: String = "#7CFF1B",
     val vertexWidgetStyle: String = "MODERN",
@@ -67,9 +66,6 @@ data class AppSettings(
     val obsidianBackdropStyle: String = "VIOLET_MOUNTAINS",
     val neonDarkMode: Boolean = true,
     val luminaDarkMode: Boolean = false,
-    val haloDarkMode: Boolean = false,
-    val novaDarkMode: Boolean = false,
-    val glacierDarkMode: Boolean = false,
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
@@ -159,7 +155,6 @@ class PreferencesRepository(private val context: Context) {
     private object Keys {
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
         val APP_EDITION = stringPreferencesKey("app_edition")
-        val AURORA_DARK_MODE = booleanPreferencesKey("aurora_dark_mode")
         val VERTEX_DARK_MODE = booleanPreferencesKey("vertex_dark_mode")
         val VERTEX_ACCENT_HEX = stringPreferencesKey("vertex_accent_hex")
         val VERTEX_WIDGET_STYLE = stringPreferencesKey("vertex_widget_style")
@@ -169,9 +164,6 @@ class PreferencesRepository(private val context: Context) {
         val OBSIDIAN_BACKDROP_STYLE = stringPreferencesKey("obsidian_backdrop_style")
         val NEON_DARK_MODE = booleanPreferencesKey("neon_dark_mode")
         val LUMINA_DARK_MODE = booleanPreferencesKey("lumina_dark_mode")
-        val HALO_DARK_MODE = booleanPreferencesKey("halo_dark_mode")
-        val NOVA_DARK_MODE = booleanPreferencesKey("nova_dark_mode")
-        val GLACIER_DARK_MODE = booleanPreferencesKey("glacier_dark_mode")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -274,7 +266,6 @@ class PreferencesRepository(private val context: Context) {
         return AppSettings(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
             appEdition = migrateAppEdition(p[Keys.APP_EDITION]),
-            auroraDarkMode = p[Keys.AURORA_DARK_MODE] ?: false,
             vertexDarkMode = p[Keys.VERTEX_DARK_MODE] ?: true,
             vertexAccentHex = p[Keys.VERTEX_ACCENT_HEX] ?: "#7CFF1B",
             vertexWidgetStyle = p[Keys.VERTEX_WIDGET_STYLE] ?: "MODERN",
@@ -284,9 +275,6 @@ class PreferencesRepository(private val context: Context) {
             obsidianBackdropStyle = p[Keys.OBSIDIAN_BACKDROP_STYLE] ?: "VIOLET_MOUNTAINS",
             neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
             luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
-            haloDarkMode = p[Keys.HALO_DARK_MODE] ?: false,
-            novaDarkMode = p[Keys.NOVA_DARK_MODE] ?: false,
-            glacierDarkMode = p[Keys.GLACIER_DARK_MODE] ?: false,
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -433,7 +421,6 @@ class PreferencesRepository(private val context: Context) {
     private fun writeToPrefs(p: androidx.datastore.preferences.core.MutablePreferences, s: AppSettings) {
         p[Keys.ONBOARDING] = s.onboardingCompleted
         p[Keys.APP_EDITION] = s.appEdition.name
-        p[Keys.AURORA_DARK_MODE] = s.auroraDarkMode
         p[Keys.VERTEX_DARK_MODE] = s.vertexDarkMode
         p[Keys.VERTEX_ACCENT_HEX] = s.vertexAccentHex
         p[Keys.VERTEX_WIDGET_STYLE] = s.vertexWidgetStyle
@@ -443,9 +430,6 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.OBSIDIAN_BACKDROP_STYLE] = s.obsidianBackdropStyle
         p[Keys.NEON_DARK_MODE] = s.neonDarkMode
         p[Keys.LUMINA_DARK_MODE] = s.luminaDarkMode
-        p[Keys.HALO_DARK_MODE] = s.haloDarkMode
-        p[Keys.NOVA_DARK_MODE] = s.novaDarkMode
-        p[Keys.GLACIER_DARK_MODE] = s.glacierDarkMode
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name
@@ -535,14 +519,10 @@ fun AppSettings.withUnifiedDarkMode(dark: Boolean): AppSettings {
     val base = if (dark) BaseAppearance.AMOLED else BaseAppearance.WHITE
     return copy(
         baseAppearance = base,
-        auroraDarkMode = dark,
         vertexDarkMode = dark,
         obsidianDarkMode = dark,
         neonDarkMode = dark,
-        luminaDarkMode = dark,
-        haloDarkMode = dark,
-        novaDarkMode = dark,
-        glacierDarkMode = dark
+        luminaDarkMode = dark
     )
 }
 
@@ -554,7 +534,6 @@ fun AppSettings.withBaseAppearanceMode(base: BaseAppearance): AppSettings = when
 
 fun AppSettings.withResetAppearance(): AppSettings = copy(
     appEdition = AppEdition.CLASSIC,
-    auroraDarkMode = false,
     vertexDarkMode = true,
     vertexAccentHex = "#7CFF1B",
     vertexWidgetStyle = "MODERN",
@@ -564,9 +543,6 @@ fun AppSettings.withResetAppearance(): AppSettings = copy(
     obsidianBackdropStyle = "VIOLET_MOUNTAINS",
     neonDarkMode = true,
     luminaDarkMode = false,
-    haloDarkMode = false,
-    novaDarkMode = false,
-    glacierDarkMode = false,
     baseAppearance = BaseAppearance.AMOLED,
     accentPalette = AccentPalette.CRIMSON,
     cardDensity = CardDensity.COMPACT,

@@ -63,7 +63,7 @@ fun MountainSunriseArt(
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
         )
 
-        // Quiet rising sun disc + soft halo
+        // Quiet rising sun disc + soft glow
         val sunCenter = Offset(w * 0.81f, h * 0.36f)
         val sunRadius = h * 0.16f
         drawCircle(

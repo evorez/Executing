@@ -199,7 +199,7 @@ fun LuminaSunriseBackdrop(
                 )
             )
     ) {
-        // Full-screen atmospheric aurora & sunrise pastel mesh so frosted glass cards
+        // Full-screen atmospheric sunrise pastel mesh so frosted glass cards
         // visibly catch and refract soft ambient color at every scroll depth.
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
