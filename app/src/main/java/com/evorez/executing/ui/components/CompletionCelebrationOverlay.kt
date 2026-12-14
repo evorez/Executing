@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,9 +50,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.screens.mochi.LocalMochiColors
+import com.evorez.executing.ui.screens.mochi.MochiClayButton
+import com.evorez.executing.ui.screens.mochi.MochiClayCard
+import com.evorez.executing.ui.screens.mochi.MochiClayFlame3D
+import com.evorez.executing.ui.screens.mochi.MochiClayTrophy3D
+import com.evorez.executing.ui.screens.mochi.buildMochiPalette
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.delay
@@ -102,6 +110,7 @@ fun CompletionCelebrationOverlay(
     burstId: Int,
     reducedMotion: Boolean,
     onDismiss: () -> Unit,
+    streakCount: Int = 0,
     edition: AppEdition = ExecutingTheme.resolved.edition,
     modifier: Modifier = Modifier
 ) {
@@ -147,6 +156,13 @@ fun CompletionCelebrationOverlay(
                 Color(0xFF34D399),
                 Color(0xFFF472B6)
             )
+            AppEdition.MOCHI -> listOf(
+                Color(0xFF8B5CF6),
+                Color(0xFFB399FF),
+                Color(0xFFFFC13B),
+                Color(0xFF34C77B),
+                Color(0xFFF26B9A)
+            )
         }
     }
 
@@ -155,6 +171,7 @@ fun CompletionCelebrationOverlay(
         val count = when (edition) {
             AppEdition.NEON, AppEdition.VERTEX -> 96
             AppEdition.OBSIDIAN -> 88
+            AppEdition.MOCHI -> 56 // restrained pastel confetti for claymorphism
             else -> 84
         }
         List(count) { idx ->
@@ -167,14 +184,14 @@ fun CompletionCelebrationOverlay(
             val speed = when (edition) {
                 AppEdition.VERTEX, AppEdition.NEON -> if (fromCenterBurst) 460f + rng.nextFloat() * 860f else 180f + rng.nextFloat() * 420f
                 AppEdition.OBSIDIAN -> if (fromCenterBurst) 360f + rng.nextFloat() * 720f else 140f + rng.nextFloat() * 340f
-                AppEdition.LUMINA -> if (fromCenterBurst) 300f + rng.nextFloat() * 620f else 130f + rng.nextFloat() * 300f
+                AppEdition.LUMINA, AppEdition.MOCHI -> if (fromCenterBurst) 300f + rng.nextFloat() * 620f else 130f + rng.nextFloat() * 300f
                 AppEdition.CLASSIC -> if (fromCenterBurst) 380f + rng.nextFloat() * 760f else 160f + rng.nextFloat() * 360f
             }
             val shapeKind = when (edition) {
                 AppEdition.VERTEX -> if (idx % 3 == 0) 3 else 2 // sharp laser streaks & geometric shards
                 AppEdition.NEON -> if (idx % 2 == 0) 3 else 1 // electric bolts & glowing orbs
                 AppEdition.OBSIDIAN -> if (idx % 2 == 0) 2 else 1 // royal diamonds & aura sparks
-                AppEdition.LUMINA -> if (idx % 3 == 0) 1 else 0 // soft bokeh circles & pastel petals
+                AppEdition.LUMINA, AppEdition.MOCHI -> if (idx % 3 == 0) 1 else 0 // soft bokeh circles & pastel petals
                 AppEdition.CLASSIC -> idx % 3
             }
             ConfettiParticle(
@@ -183,7 +200,7 @@ fun CompletionCelebrationOverlay(
                 vx = cos(angle) * speed * (if (fromCenterBurst) 1f else 0.45f),
                 vy = if (fromCenterBurst) sin(angle) * speed - 260f else 180f + rng.nextFloat() * 260f,
                 gravity = when (edition) {
-                    AppEdition.LUMINA -> 460f + rng.nextFloat() * 240f
+                    AppEdition.LUMINA, AppEdition.MOCHI -> 460f + rng.nextFloat() * 240f
                     AppEdition.OBSIDIAN -> 540f + rng.nextFloat() * 300f
                     else -> 680f + rng.nextFloat() * 380f
                 },
@@ -218,6 +235,7 @@ fun CompletionCelebrationOverlay(
         AppEdition.OBSIDIAN -> Triple(Icons.Outlined.AutoAwesome, "PEAK EXECUTION · 100%", colors.accent)
         AppEdition.NEON -> Triple(Icons.Outlined.Bolt, "OVERDRIVE · 100%", colors.accent)
         AppEdition.LUMINA -> Triple(Icons.Outlined.WbSunny, "Day Complete · 100%", colors.accent)
+        AppEdition.MOCHI -> Triple(Icons.Outlined.EmojiEvents, "Great Work!", colors.accent)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -337,16 +355,76 @@ fun CompletionCelebrationOverlay(
                 scaleIn(initialScale = 0.86f),
             exit = if (reducedMotion) fadeOut() else fadeOut(tween(260)) + slideOutVertically { -it / 2 },
             modifier = Modifier
-                .align(Alignment.TopCenter)
+                .align(if (edition == AppEdition.MOCHI) Alignment.Center else Alignment.TopCenter)
                 .executingTopSafePadding()
                 .padding(top = 12.dp, start = 20.dp, end = 20.dp)
         ) {
+            if (edition == AppEdition.MOCHI) {
+                val settings = ExecutingTheme.settings
+                val mochiPalette = remember(colors.isDark, settings.accentPalette, settings.accentIntensity) {
+                    buildMochiPalette(colors.isDark, settings.accentPalette, settings.accentIntensity)
+                }
+                CompositionLocalProvider(LocalMochiColors provides mochiPalette) {
+                    MochiClayCard(
+                        cornerRadius = 30.dp,
+                        padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 22.dp),
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            MochiClayTrophy3D(size = 104.dp, animate = !reducedMotion)
+                            Text(
+                                text = "Great Work!",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = mochiPalette.inkPrimary
+                            )
+                            Text(
+                                text = "You've completed all your habits today.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = mochiPalette.inkSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = mochiPalette.clayWell,
+                                border = BorderStroke(1.dp, mochiPalette.divider),
+                                shadowElevation = 0.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    MochiClayFlame3D(size = 18.dp, animate = !reducedMotion && streakCount > 0)
+                                    Text(
+                                        text = if (streakCount > 0) "$streakCount Day Streak" else "$completedCount Habits Done",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = mochiPalette.inkPrimary
+                                    )
+                                }
+                            }
+                            MochiClayButton(
+                                text = "Awesome",
+                                onClick = onDismiss,
+                                height = 46.dp
+                            )
+                        }
+                    }
+                }
+            } else {
             val badgeAccent = bannerMeta.third
             val cardBg = when (edition) {
                 AppEdition.VERTEX -> Color(0xFF0A140A).copy(alpha = 0.96f)
                 AppEdition.OBSIDIAN -> Color(0xFF120B21).copy(alpha = 0.96f)
                 AppEdition.NEON -> Color(0xFF08142E).copy(alpha = 0.96f)
                 AppEdition.LUMINA -> Color(0xFFFFFAF7).copy(alpha = 0.97f)
+                AppEdition.MOCHI -> Color(0xFFFAF8FF).copy(alpha = 0.97f)
                 AppEdition.CLASSIC -> colors.surfaceElevated.copy(alpha = 0.96f)
             }
             val titleInk = if (edition == AppEdition.LUMINA) Color(0xFF1B1630) else if (edition == AppEdition.CLASSIC) colors.textPrimary else Color.White
@@ -405,6 +483,7 @@ fun CompletionCelebrationOverlay(
                         modifier = Modifier.size(16.dp)
                     )
                 }
+            }
             }
         }
     }

@@ -66,6 +66,7 @@ fun ExecutingTheme(
         AppEdition.OBSIDIAN -> buildObsidianExecutingColors(resolved.isDark, settings.obsidianAmoledBlack, resolved.accentPalette, resolved.accentIntensity)
         AppEdition.NEON -> buildNeonExecutingColors(resolved.isDark, resolved.accentPalette, resolved.accentIntensity)
         AppEdition.LUMINA -> buildLuminaExecutingColors(resolved.isDark, resolved.accentPalette, resolved.accentIntensity)
+        AppEdition.MOCHI -> buildMochiExecutingColors(resolved.isDark, resolved.accentPalette, resolved.accentIntensity)
         AppEdition.CLASSIC -> buildExecutingColors(
             baseAppearance = settings.baseAppearance,
             accentPalette = settings.accentPalette,

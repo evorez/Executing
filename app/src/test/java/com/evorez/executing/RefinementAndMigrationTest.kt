@@ -42,10 +42,11 @@ class RefinementAndMigrationTest {
         assertEquals(AppEdition.OBSIDIAN, migrateAppEdition("OBSIDIAN"))
         assertEquals(AppEdition.NEON, migrateAppEdition("NEON"))
         assertEquals(AppEdition.LUMINA, migrateAppEdition("LUMINA"))
+        assertEquals(AppEdition.MOCHI, migrateAppEdition("MOCHI"))
         assertEquals(AppEdition.CLASSIC, migrateAppEdition("RETIRED_EDITION"))
         assertEquals(AppEdition.CLASSIC, migrateAppEdition("UNKNOWN_EDITION"))
         assertEquals(AppEdition.CLASSIC, migrateAppEdition(null))
-        assertEquals(5, AppEdition.entries.size)
+        assertEquals(6, AppEdition.entries.size)
         assertEquals(10, AccentPalette.entries.size)
         assertEquals(3, BaseAppearance.entries.size)
 

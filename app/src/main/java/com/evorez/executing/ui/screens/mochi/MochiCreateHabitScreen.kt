@@ -1,0 +1,719 @@
+package com.evorez.executing.ui.screens.mochi
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.evorez.executing.data.db.HabitEntity
+import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.formatTime12Hour
+import com.evorez.executing.domain.model.HabitScheduleSpec
+import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.ScheduleType
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
+import com.evorez.executing.ui.theme.ExecutingTheme
+import java.time.DayOfWeek
+import java.time.LocalDate
+
+private val MochiIconChoices = listOf(
+    "book" to "Reading",
+    "workout" to "Fitness",
+    "water" to "Hydration",
+    "medit" to "Mindfulness",
+    "code" to "Deep Work",
+    "sleep" to "Sleep",
+    "journal" to "Journal",
+    "focus" to "Focus"
+)
+
+private enum class MochiFreqTab(val label: String) {
+    DAILY("Daily"),
+    WEEKLY("Weekly"),
+    CUSTOM("Custom")
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MochiCreateHabitScreen(
+    initial: HabitEntity? = null,
+    defaultDateIso: String = LocalDate.now().toString(),
+    onEnsureRemindersEnabled: () -> Unit,
+    onBack: () -> Unit,
+    onSave: (HabitEntity) -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
+    val reduced = ExecutingTheme.reduceMotion
+
+    val parsedInitialSpec = remember(initial?.id) {
+        initial?.let { HabitScheduleEngine.parseSpec(it.scheduleSpecJson) } ?: HabitScheduleSpec()
+    }
+
+    var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var iconKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.iconKey ?: "book") }
+    var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: "Reading") }
+    var habitType by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
+    var targetText by rememberSaveable(initial?.id) {
+        mutableStateOf(
+            if ((initial?.targetValue ?: 1.0) > 1.0) {
+                val t = initial?.targetValue ?: 20.0
+                if (t % 1.0 == 0.0) t.toInt().toString() else t.toString()
+            } else "20"
+        )
+    }
+    var unit by rememberSaveable(initial?.id) { mutableStateOf(initial?.unit ?: "pages") }
+    var durationMin by rememberSaveable(initial?.id) { mutableIntStateOf(initial?.durationMinutes ?: 20) }
+
+    var freqTab by rememberSaveable(initial?.id) {
+        mutableStateOf(
+            when (parsedInitialSpec.type) {
+                ScheduleType.DAILY -> MochiFreqTab.DAILY
+                ScheduleType.SELECTED_WEEKDAYS, ScheduleType.WEEKLY_FREQUENCY -> MochiFreqTab.WEEKLY
+                else -> MochiFreqTab.CUSTOM
+            }
+        )
+    }
+    var selectedWeekdays by remember(initial?.id) { mutableStateOf(parsedInitialSpec.weekdays) }
+    var weeklyTarget by rememberSaveable(initial?.id) { mutableIntStateOf(parsedInitialSpec.targetPerPeriod.coerceIn(1, 7)) }
+    var customScheduleType by rememberSaveable(initial?.id) {
+        mutableStateOf(
+            if (parsedInitialSpec.type in listOf(ScheduleType.ONCE, ScheduleType.EVERY_N_DAYS, ScheduleType.MONTHLY_FREQUENCY)) {
+                parsedInitialSpec.type
+            } else {
+                ScheduleType.EVERY_N_DAYS
+            }
+        )
+    }
+    var intervalDays by rememberSaveable(initial?.id) { mutableIntStateOf(parsedInitialSpec.intervalDays.coerceIn(2, 30)) }
+
+    var reminderEnabled by rememberSaveable(initial?.id) {
+        mutableStateOf(initial != null && initial.reminderMode != ReminderMode.NONE)
+    }
+    var reminderAlarm by rememberSaveable(initial?.id) {
+        mutableStateOf(initial?.reminderMode == ReminderMode.ALARM)
+    }
+    var reminderMinutes by rememberSaveable(initial?.id) {
+        mutableIntStateOf(initial?.reminderTimeMinutes ?: (20 * 60)) // 08:00 PM matching reference
+    }
+    var isTopThree by rememberSaveable(initial?.id) { mutableStateOf(initial?.isTopThree ?: false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+
+    val notifPerm = rememberNotificationPermissionController()
+
+    // Soft spring entrance matching MOCHI bottom sheet feel
+    val slideOffset = remember { Animatable(if (reduced) 0f else 48f) }
+    LaunchedEffect(Unit) {
+        if (!reduced) {
+            slideOffset.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = slideOffset.value }
+            .verticalScroll(rememberScrollState())
+            .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        MochiClayCard(
+            cornerRadius = 30.dp,
+            padding = PaddingValues(18.dp)
+        ) {
+            // Top Sheet Header: New Habit + X clay circle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (initial == null) "New Habit" else "Edit Habit",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = palette.inkPrimary
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = palette.clayWell,
+                    border = BorderStroke(1.dp, palette.divider),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clickable {
+                            haptics.buttonPress()
+                            onBack()
+                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = palette.inkPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 1. Habit name recessed clay field
+            Text(
+                text = "Habit name",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            MochiClayWell(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 18.dp,
+                padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                if (name.isEmpty()) {
+                    Text(
+                        text = "e.g. Read a book",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkMuted
+                    )
+                }
+                BasicTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = palette.inkPrimary,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    cursorBrush = SolidColor(palette.purpleBottom),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 2. Icon 3D clay tiles row
+            Text(
+                text = "Icon",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MochiIconChoices.forEach { (key, catLabel) ->
+                    val isSelected = iconKey == key
+                    MochiClayIcon3D(
+                        iconKey = key,
+                        category = catLabel,
+                        size = 48.dp,
+                        selected = isSelected,
+                        modifier = Modifier.clickable {
+                            haptics.segmentSwitch()
+                            iconKey = key
+                            category = catLabel
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 3. Measurement Type pills
+            Text(
+                text = "Tracking Style",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    HabitType.BOOLEAN to "Check",
+                    HabitType.NUMERICAL to "Amount",
+                    HabitType.DURATION to "Timer",
+                    HabitType.AVOIDANCE to "Avoid"
+                ).forEach { (type, lbl) ->
+                    val sel = habitType == type
+                    MochiPillToggle(
+                        label = lbl,
+                        selected = sel,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            haptics.segmentSwitch()
+                            habitType = type
+                            if (type == HabitType.DURATION && unit.isBlank()) unit = "min"
+                        }
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = habitType == HabitType.NUMERICAL || habitType == HabitType.DURATION) {
+                Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (habitType == HabitType.NUMERICAL) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MochiClayWell(
+                                modifier = Modifier.weight(1f),
+                                cornerRadius = 14.dp,
+                                padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Column {
+                                    Text("Target", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                                    BasicTextField(
+                                        value = targetText,
+                                        onValueChange = { v -> targetText = v.filter { it.isDigit() || it == '.' } },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            color = palette.inkPrimary,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        cursorBrush = SolidColor(palette.purpleBottom),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            MochiClayWell(
+                                modifier = Modifier.weight(1f),
+                                cornerRadius = 14.dp,
+                                padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Column {
+                                    Text("Unit", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                                    BasicTextField(
+                                        value = unit,
+                                        onValueChange = { unit = it },
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            color = palette.inkPrimary,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        cursorBrush = SolidColor(palette.purpleBottom),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(10, 15, 20, 30, 45, 60).forEach { mins ->
+                                MochiPillToggle(
+                                    label = "${mins}m",
+                                    selected = durationMin == mins,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptics.segmentSwitch()
+                                        durationMin = mins
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 4. Frequency pills (Daily / Weekly / Custom)
+            Text(
+                text = "Frequency",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MochiFreqTab.entries.forEach { tab ->
+                    MochiPillToggle(
+                        label = tab.label,
+                        selected = freqTab == tab,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            haptics.segmentSwitch()
+                            freqTab = tab
+                        }
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = freqTab == MochiFreqTab.WEEKLY) {
+                Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        DayOfWeek.entries.forEach { day ->
+                            val sel = day in selectedWeekdays
+                            Surface(
+                                shape = CircleShape,
+                                color = if (sel) palette.purpleBottom else palette.clayWell,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        val next = if (sel && selectedWeekdays.size > 1) {
+                                            selectedWeekdays - day
+                                        } else {
+                                            selectedWeekdays + day
+                                        }
+                                        selectedWeekdays = next
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = day.name.take(1),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (sel) Color.White else palette.inkSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = freqTab == MochiFreqTab.CUSTOM) {
+                Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            ScheduleType.EVERY_N_DAYS to "Every $intervalDays days",
+                            ScheduleType.WEEKLY_FREQUENCY to "$weeklyTarget× per week",
+                            ScheduleType.ONCE to "One-time ($defaultDateIso)"
+                        ).forEach { (st, lbl) ->
+                            MochiPillToggle(
+                                label = lbl,
+                                selected = customScheduleType == st,
+                                onClick = {
+                                    haptics.segmentSwitch()
+                                    customScheduleType = st
+                                }
+                            )
+                        }
+                    }
+                    if (customScheduleType == ScheduleType.EVERY_N_DAYS) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(2, 3, 4, 5, 7).forEach { n ->
+                                MochiPillToggle(
+                                    label = "${n}d",
+                                    selected = intervalDays == n,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptics.segmentSwitch()
+                                        intervalDays = n
+                                    }
+                                )
+                            }
+                        }
+                    } else if (customScheduleType == ScheduleType.WEEKLY_FREQUENCY) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (1..6).forEach { c ->
+                                MochiPillToggle(
+                                    label = "${c}×",
+                                    selected = weeklyTarget == c,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        haptics.segmentSwitch()
+                                        weeklyTarget = c
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // 5. Reminder recessed clay row ("Set time" + "08:00 PM")
+            Text(
+                text = "Reminder",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            MochiClayWell(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        haptics.buttonPress()
+                        if (!reminderEnabled) {
+                            reminderEnabled = true
+                            notifPerm.ensureNotificationPermission { onEnsureRemindersEnabled() }
+                        }
+                        showTimePicker = true
+                    },
+                cornerRadius = 18.dp,
+                padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (reminderEnabled) "Reminder time" else "Set time",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = palette.inkSecondary
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = formatTime12Hour(reminderMinutes),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (reminderEnabled) palette.purpleBottom else palette.inkPrimary
+                        )
+                        Switch(
+                            checked = reminderEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                reminderEnabled = enabled
+                                if (enabled) {
+                                    notifPerm.ensureNotificationPermission { onEnsureRemindersEnabled() }
+                                }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = palette.purpleBottom
+                            )
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = reminderEnabled) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MochiPillToggle(
+                        label = "Notification",
+                        selected = !reminderAlarm,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            haptics.segmentSwitch()
+                            reminderAlarm = false
+                        }
+                    )
+                    MochiPillToggle(
+                        label = "Full Alarm",
+                        selected = reminderAlarm,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            haptics.segmentSwitch()
+                            reminderAlarm = true
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Pin to Top Priorities",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = palette.inkSecondary
+                )
+                Switch(
+                    checked = isTopThree,
+                    onCheckedChange = {
+                        haptics.buttonPress()
+                        isTopThree = it
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = palette.purpleBottom
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 6. Full-width purple gradient CTA button
+            val trimmedName = name.trim()
+            MochiClayButton(
+                text = if (initial == null) "Create Habit" else "Save Changes",
+                enabled = trimmedName.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    val scheduleSpec = when (freqTab) {
+                        MochiFreqTab.DAILY -> HabitScheduleSpec(type = ScheduleType.DAILY)
+                        MochiFreqTab.WEEKLY -> HabitScheduleSpec(
+                            type = ScheduleType.SELECTED_WEEKDAYS,
+                            weekdays = selectedWeekdays
+                        )
+                        MochiFreqTab.CUSTOM -> when (customScheduleType) {
+                            ScheduleType.ONCE -> HabitScheduleSpec(
+                                type = ScheduleType.ONCE,
+                                customDatesIso = setOf(defaultDateIso)
+                            )
+                            ScheduleType.WEEKLY_FREQUENCY -> HabitScheduleSpec(
+                                type = ScheduleType.WEEKLY_FREQUENCY,
+                                targetPerPeriod = weeklyTarget
+                            )
+                            else -> HabitScheduleSpec(
+                                type = ScheduleType.EVERY_N_DAYS,
+                                intervalDays = intervalDays
+                            )
+                        }
+                    }
+
+                    val parsedTarget = when (habitType) {
+                        HabitType.NUMERICAL -> targetText.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 10.0
+                        HabitType.DURATION -> durationMin.toDouble().coerceAtLeast(1.0)
+                        else -> 1.0
+                    }
+                    val resolvedUnit = when (habitType) {
+                        HabitType.DURATION -> "min"
+                        HabitType.NUMERICAL -> unit.trim().ifEmpty { "times" }
+                        else -> ""
+                    }
+                    val resolvedMode = when {
+                        !reminderEnabled -> ReminderMode.NONE
+                        reminderAlarm -> ReminderMode.ALARM
+                        else -> ReminderMode.NOTIFICATION
+                    }
+                    if (reminderEnabled) {
+                        onEnsureRemindersEnabled()
+                    }
+                    val entity = (initial ?: HabitEntity(name = trimmedName)).copy(
+                        name = trimmedName,
+                        category = category,
+                        type = habitType,
+                        targetValue = parsedTarget,
+                        unit = resolvedUnit,
+                        durationMinutes = durationMin,
+                        scheduleType = scheduleSpec.type,
+                        scheduleSpecJson = HabitScheduleEngine.encodeSpec(scheduleSpec),
+                        reminderMode = resolvedMode,
+                        reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                        isTopThree = isTopThree,
+                        iconKey = iconKey
+                    )
+                    onSave(entity)
+                }
+            )
+        }
+    }
+
+    if (showTimePicker) {
+        ExecutingTimePickerDialog(
+            initialMinutes = reminderMinutes,
+            title = "Reminder Time",
+            onDismiss = { showTimePicker = false },
+            onConfirm = { picked ->
+                reminderMinutes = picked
+                reminderEnabled = true
+                showTimePicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun MochiPillToggle(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalMochiColors.current
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                if (selected) palette.purpleBottom else palette.clayWell
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) Color.White.copy(alpha = 0.28f) else palette.divider,
+                shape = shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = 12.sp
+            ),
+            color = if (selected) Color.White else palette.inkPrimary,
+            maxLines = 1
+        )
+    }
+}

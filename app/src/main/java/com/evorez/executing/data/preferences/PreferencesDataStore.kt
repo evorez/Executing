@@ -64,6 +64,8 @@ data class AppSettings(
     val obsidianBackdropStyle: String = "VIOLET_MOUNTAINS",
     val neonDarkMode: Boolean = true,
     val luminaDarkMode: Boolean = false,
+    val mochiDarkMode: Boolean = false,
+    val mochiWidgetLayoutJson: String = "",
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val cardDensity: CardDensity = CardDensity.COMPACT,
@@ -161,6 +163,8 @@ class PreferencesRepository(private val context: Context) {
         val OBSIDIAN_BACKDROP_STYLE = stringPreferencesKey("obsidian_backdrop_style")
         val NEON_DARK_MODE = booleanPreferencesKey("neon_dark_mode")
         val LUMINA_DARK_MODE = booleanPreferencesKey("lumina_dark_mode")
+        val MOCHI_DARK_MODE = booleanPreferencesKey("mochi_dark_mode")
+        val MOCHI_WIDGET_LAYOUT = stringPreferencesKey("mochi_widget_layout_json")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val CARD_DENSITY = stringPreferencesKey("card_density")
@@ -272,6 +276,8 @@ class PreferencesRepository(private val context: Context) {
             obsidianBackdropStyle = p[Keys.OBSIDIAN_BACKDROP_STYLE] ?: "VIOLET_MOUNTAINS",
             neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
             luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
+            mochiDarkMode = p[Keys.MOCHI_DARK_MODE] ?: false,
+            mochiWidgetLayoutJson = p[Keys.MOCHI_WIDGET_LAYOUT] ?: "",
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -430,6 +436,8 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.OBSIDIAN_BACKDROP_STYLE] = s.obsidianBackdropStyle
         p[Keys.NEON_DARK_MODE] = s.neonDarkMode
         p[Keys.LUMINA_DARK_MODE] = s.luminaDarkMode
+        p[Keys.MOCHI_DARK_MODE] = s.mochiDarkMode
+        p[Keys.MOCHI_WIDGET_LAYOUT] = s.mochiWidgetLayoutJson
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.CARD_DENSITY] = s.cardDensity.name
@@ -524,7 +532,8 @@ fun AppSettings.withUnifiedDarkMode(dark: Boolean): AppSettings {
         vertexDarkMode = dark,
         obsidianDarkMode = dark,
         neonDarkMode = dark,
-        luminaDarkMode = dark
+        luminaDarkMode = dark,
+        mochiDarkMode = dark
     )
 }
 
@@ -543,6 +552,7 @@ fun AppSettings.withResetAppearance(): AppSettings = copy(
     obsidianBackdropStyle = "VIOLET_MOUNTAINS",
     neonDarkMode = true,
     luminaDarkMode = false,
+    mochiDarkMode = false,
     baseAppearance = BaseAppearance.AMOLED,
     accentPalette = AccentPalette.CRIMSON,
     cardDensity = CardDensity.COMPACT,

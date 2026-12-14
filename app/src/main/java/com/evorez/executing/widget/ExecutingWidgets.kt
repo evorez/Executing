@@ -75,6 +75,7 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
         "OBSIDIAN" -> AppEdition.OBSIDIAN
         "NEON" -> AppEdition.NEON
         "LUMINA" -> AppEdition.LUMINA
+        "MOCHI" -> AppEdition.MOCHI
         else -> prefs.appEdition
     }
     return when (edition) {
@@ -192,6 +193,29 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
                 brandAccent = ColorProvider(Color(0xFFFF7A59)),
                 success = ColorProvider(Color(0xFF10B981)),
                 editionTag = "LUMINA"
+            )
+        }
+        AppEdition.MOCHI -> if (isDark) {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFF18122B)),
+                surface = ColorProvider(Color(0xFF261F42)),
+                textPrimary = ColorProvider(Color(0xFFF5F2FF)),
+                textMuted = ColorProvider(Color(0xFFB1A5D1)),
+                accent = ColorProvider(Color(0xFF9E7EFF)),
+                brandAccent = ColorProvider(Color(0xFFB399FF)),
+                success = ColorProvider(Color(0xFF34C77B)),
+                editionTag = "MOCHI"
+            )
+        } else {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFFF3EEFC)),
+                surface = ColorProvider(Color(0xFFFAF8FF)),
+                textPrimary = ColorProvider(Color(0xFF231B38)),
+                textMuted = ColorProvider(Color(0xFF756C91)),
+                accent = ColorProvider(Color(0xFF7B5BF2)),
+                brandAccent = ColorProvider(Color(0xFFA68BFF)),
+                success = ColorProvider(Color(0xFF2EC47A)),
+                editionTag = "MOCHI"
             )
         }
     }

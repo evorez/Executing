@@ -377,7 +377,8 @@ fun ExecutingCard(
     val density = settings.cardDensity
     val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
     val pad = customPadding ?: PaddingValues(defaultPad)
-    val cornerDp = ExecutingRadii.md
+    val isMochiEdition = settings.appEdition == AppEdition.MOCHI
+    val cornerDp = if (isMochiEdition) 24.dp else ExecutingRadii.md
     val shape = RoundedCornerShape(cornerDp)
 
     val rawContainerColor = when {
@@ -386,7 +387,7 @@ fun ExecutingCard(
         else -> colors.surface
     }
     val fillAlpha = when {
-        resolved.liteMode || !resolved.glassEnabled -> 1f
+        resolved.liteMode || !resolved.glassEnabled || isMochiEdition -> 1f
         else -> resolved.effectiveTransparency.coerceIn(0.45f, 0.99f)
     }
     val containerColor = rawContainerColor.copy(alpha = fillAlpha)
@@ -401,6 +402,12 @@ fun ExecutingCard(
         )
         accentBorder -> Brush.verticalGradient(
             listOf(colors.accentBorder, colors.accentBorder.copy(alpha = 0.45f))
+        )
+        isMochiEdition -> Brush.verticalGradient(
+            listOf(
+                if (colors.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.95f),
+                if (colors.isDark) Color(0xFF0A0716).copy(alpha = 0.40f) else Color(0xFFD5C7F2).copy(alpha = 0.55f)
+            )
         )
         isNeonEdition -> Brush.linearGradient(
             listOf(
@@ -423,12 +430,17 @@ fun ExecutingCard(
     }
 
     val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
-    val shadowElev = if (resolved.shadowsEnabled && elevated && !colors.isAmoled) {
-        if (colors.isDark) 5.dp else 7.dp
+    val shadowElev = if (resolved.shadowsEnabled && (elevated || isMochiEdition) && !colors.isAmoled) {
+        if (isMochiEdition) {
+            if (colors.isDark) 8.dp else 10.dp
+        } else if (colors.isDark) 5.dp else 7.dp
     } else {
         0.dp
     }
-    val shadowTint = if (colors.isDark) {
+    val shadowTint = if (isMochiEdition) {
+        if (colors.isDark) Color(0xFF06040D).copy(alpha = 0.52f)
+        else Color(0xFF7A63B5).copy(alpha = 0.16f)
+    } else if (colors.isDark) {
         Color.Black.copy(alpha = 0.40f)
     } else {
         Color(0xFF0F172A).copy(alpha = 0.09f)

@@ -166,6 +166,16 @@ fun AppearanceStudioScreen(
                 badgeBg = Color(0xFF7C3AED),
                 badgeText = Color.White,
                 lightInk = true
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.MOCHI,
+                title = "Mochi",
+                subtitle = "Soft 3D claymorphism · Pastel lavender, tactile widgets & 3D illustrations",
+                gradientColors = listOf(Color(0xFFF3EEFC), Color(0xFFDAD0F8)),
+                borderColor = Color(0xFF7B5BF2),
+                badgeBg = Color(0xFF7B5BF2),
+                badgeText = Color.White,
+                lightInk = true
             )
         )
     }
@@ -523,7 +533,7 @@ fun AppearanceStudioScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("SPECIAL EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 Text(
-                                    text = "4 distinct glass & visual suites",
+                                    text = "5 distinct glass & clay visual suites",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary
                                 )
@@ -575,6 +585,7 @@ fun AppearanceStudioScreen(
                                             AppEdition.OBSIDIAN -> "AMOLED royal violet"
                                             AppEdition.NEON -> "Electric cyan-violet"
                                             AppEdition.LUMINA -> "Pastel sunrise glass"
+                                            AppEdition.MOCHI -> "3D pastel claymorphism"
                                             AppEdition.CLASSIC -> ""
                                         }
                                         val tileShape = RoundedCornerShape(ExecutingRadii.md)

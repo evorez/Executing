@@ -546,6 +546,86 @@ fun buildLuminaExecutingColors(
     }
 }
 
+fun buildMochiExecutingColors(
+    darkMode: Boolean,
+    accentPalette: AccentPalette = AccentPalette.AMETHYST,
+    accentIntensity: Float = 1.0f
+): ExecutingColors {
+    val useMochiDefault = accentPalette == AccentPalette.AMETHYST || accentPalette == AccentPalette.CRIMSON
+    val rawAccent = if (useMochiDefault) {
+        if (darkMode) Color(0xFF9B7BFF) else Color(0xFF7B5BF2)
+    } else {
+        resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    }
+    val accent = if (useMochiDefault) tuneAccentVibrancy(rawAccent, darkMode, accentIntensity) else rawAccent
+    val onAccent = resolveAccentOnColor(accent)
+    return if (!darkMode) {
+        ExecutingColors(
+            isDark = false,
+            isAmoled = false,
+            background = Color(0xFFF3EEFC),
+            surfaceRecessed = Color(0xFFE7DFF8),
+            surface = Color(0xFFFAF8FF),
+            surfaceElevated = Color(0xFFFFFFFF),
+            surfaceMuted = Color(0xFFECE4FA),
+            border = Color(0xFFDCD0F5),
+            borderSubtle = Color(0xFFEBE4FA),
+            textPrimary = Color(0xFF231B3E),
+            textSecondary = Color(0xFF625884),
+            textTertiary = Color(0xFF9287B4),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accent.copy(alpha = 0.13f),
+            accentBorder = accent.copy(alpha = 0.36f),
+            success = Color(0xFF34C77B),
+            successSoft = Color(0xFF34C77B).copy(alpha = 0.14f),
+            warning = Color(0xFFFF8B3D),
+            warningSoft = Color(0xFFFF8B3D).copy(alpha = 0.14f),
+            danger = Color(0xFFF05270),
+            dangerSoft = Color(0xFFF05270).copy(alpha = 0.13f),
+            skipped = Color(0xFF9287B4),
+            glassFill = Color(0xE0FAF8FF),
+            glassBottomFill = Color(0xEBFFFFFF),
+            glassLensFill = accent.copy(alpha = 0.15f),
+            glassHighlight = Color(0xFAFFFFFF),
+            glassRimBottom = accent.copy(alpha = 0.18f),
+            scrim = Color(0x66231B3E)
+        )
+    } else {
+        ExecutingColors(
+            isDark = true,
+            isAmoled = false,
+            background = Color(0xFF141024),
+            surfaceRecessed = Color(0xFF1A1430),
+            surface = Color(0xFF231C3E),
+            surfaceElevated = Color(0xFF2C234D),
+            surfaceMuted = Color(0xFF342A59),
+            border = Color(0xFF473B75),
+            borderSubtle = Color(0xFF332956),
+            textPrimary = Color(0xFFF7F4FF),
+            textSecondary = Color(0xFFC7BCE6),
+            textTertiary = Color(0xFF9084B5),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accent.copy(alpha = 0.20f),
+            accentBorder = accent.copy(alpha = 0.44f),
+            success = Color(0xFF45D98B),
+            successSoft = Color(0xFF45D98B).copy(alpha = 0.17f),
+            warning = Color(0xFFFFA057),
+            warningSoft = Color(0xFFFFA057).copy(alpha = 0.17f),
+            danger = Color(0xFFFF6B86),
+            dangerSoft = Color(0xFFFF6B86).copy(alpha = 0.16f),
+            skipped = Color(0xFF9084B5),
+            glassFill = Color(0xCC231C3E),
+            glassBottomFill = Color(0xDD2C234D),
+            glassLensFill = accent.copy(alpha = 0.22f),
+            glassHighlight = Color(0x30FFFFFF),
+            glassRimBottom = Color(0x1EFFFFFF),
+            scrim = Color(0xAA0C0916)
+        )
+    }
+}
+
 fun applyResolvedAppearanceToColors(
     base: ExecutingColors,
     resolved: ResolvedAppearance

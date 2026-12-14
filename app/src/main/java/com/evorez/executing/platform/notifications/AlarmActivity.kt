@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,9 +35,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.ExecutingApplication
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.domain.model.AppEdition
+import com.evorez.executing.ui.screens.mochi.LocalMochiColors
+import com.evorez.executing.ui.screens.mochi.MochiBackdrop
+import com.evorez.executing.ui.screens.mochi.MochiClayAlarmClock3D
+import com.evorez.executing.ui.screens.mochi.MochiClayButton
+import com.evorez.executing.ui.screens.mochi.MochiClayCard
+import com.evorez.executing.ui.screens.mochi.MochiClayIcon3D
+import com.evorez.executing.ui.screens.mochi.buildMochiPalette
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
@@ -94,6 +105,126 @@ class AlarmActivity : ComponentActivity() {
                 val timeLabel = activeAlarm?.timeLabel ?: initialTime
                 val habitId = activeAlarm?.habitId ?: initialHabitId
                 val dateIso = activeAlarm?.dateIso ?: initialDateIso
+
+                if (settings.appEdition == AppEdition.MOCHI) {
+                    val mochiPalette = remember(colors.isDark, settings.accentPalette, settings.accentIntensity) {
+                        buildMochiPalette(colors.isDark, settings.accentPalette, settings.accentIntensity)
+                    }
+                    CompositionLocalProvider(LocalMochiColors provides mochiPalette) {
+                        MochiBackdrop(modifier = Modifier.fillMaxSize()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 24.dp, vertical = 48.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                    MochiClayAlarmClock3D(size = 116.dp, animate = !ExecutingTheme.reduceMotion)
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    Text(
+                                        text = "Time to Execute!",
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = mochiPalette.inkPrimary,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Don't break the streak. Complete your habits.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = mochiPalette.inkSecondary,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(16.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            MochiClayIcon3D(iconKey = "book", size = 44.dp)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = if (settings.hideNotificationContent) "Scheduled Task" else title,
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = mochiPalette.inkPrimary
+                                                )
+                                                if (timeLabel.isNotBlank()) {
+                                                    Text(
+                                                        text = timeLabel,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = mochiPalette.inkSecondary
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    MochiClayButton(
+                                        text = "Mark as Done",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            startService(
+                                                Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
+                                                    action = AlarmRingingService.ACTION_COMPLETE_ALARM
+                                                    putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
+                                                    putExtra(AlarmRingingService.EXTRA_TITLE, title)
+                                                    putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
+                                                    putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
+                                                }
+                                            )
+                                            finish()
+                                        }
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        MochiClayButton(
+                                            text = "Snooze 10m",
+                                            secondary = true,
+                                            height = 48.dp,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                startService(
+                                                    Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
+                                                        action = AlarmRingingService.ACTION_SNOOZE_ALARM
+                                                        putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
+                                                        putExtra(AlarmRingingService.EXTRA_TITLE, title)
+                                                        putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
+                                                        putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
+                                                    }
+                                                )
+                                                finish()
+                                            }
+                                        )
+                                        MochiClayButton(
+                                            text = "Later",
+                                            secondary = true,
+                                            height = 48.dp,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                startService(
+                                                    Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
+                                                        action = AlarmRingingService.ACTION_STOP_ALARM
+                                                    }
+                                                )
+                                                finish()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return@ExecutingTheme
+                }
 
                 Box(
                     modifier = Modifier

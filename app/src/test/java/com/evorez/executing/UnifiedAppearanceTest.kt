@@ -15,6 +15,7 @@ import com.evorez.executing.ui.screens.neon.neonColorsFor
 import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
 import com.evorez.executing.ui.theme.buildExecutingColors
 import com.evorez.executing.ui.theme.buildLuminaExecutingColors
+import com.evorez.executing.ui.theme.buildMochiExecutingColors
 import com.evorez.executing.ui.theme.buildNeonExecutingColors
 import com.evorez.executing.ui.theme.buildObsidianExecutingColors
 import com.evorez.executing.ui.theme.buildVertexExecutingColors
@@ -28,8 +29,8 @@ import org.junit.Test
 class UnifiedAppearanceTest {
 
     @Test
-    fun themeMode_resolvesIndependentlyAcrossAllFiveAppearances() {
-        assertEquals(5, AppEdition.entries.size)
+    fun themeMode_resolvesIndependentlyAcrossAllAppearances() {
+        assertEquals(6, AppEdition.entries.size)
         AppEdition.entries.forEach { edition ->
             val forcedDark = resolveAppearance(
                 settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.AMOLED),
@@ -181,6 +182,7 @@ class UnifiedAppearanceTest {
                     AppEdition.OBSIDIAN -> buildObsidianExecutingColors(dark, settings.obsidianAmoledBlack, settings.accentPalette, settings.accentIntensity)
                     AppEdition.NEON -> buildNeonExecutingColors(dark, settings.accentPalette, settings.accentIntensity)
                     AppEdition.LUMINA -> buildLuminaExecutingColors(dark, settings.accentPalette, settings.accentIntensity)
+                    AppEdition.MOCHI -> buildMochiExecutingColors(dark, settings.accentPalette, settings.accentIntensity)
                 }
                 val finalColors = applyResolvedAppearanceToColors(raw, resolved)
                 assertEquals(dark, finalColors.isDark)
@@ -266,7 +268,7 @@ class UnifiedAppearanceTest {
 
     @Test
     fun neonOverdrive_tokensTabsAndLiteMode_stayConsistent() {
-        assertEquals(5, AppEdition.entries.size)
+        assertEquals(6, AppEdition.entries.size)
         assertEquals(listOf("Home", "Habits", "Plan", "Status", "Profile"), NeonTab.entries.map { it.label })
 
         val darkNeon = neonColorsFor(isDark = true)

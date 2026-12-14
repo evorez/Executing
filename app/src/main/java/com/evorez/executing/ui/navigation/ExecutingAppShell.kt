@@ -20,13 +20,17 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -125,6 +129,12 @@ import com.evorez.executing.ui.screens.settings.SettingsScreen
 import com.evorez.executing.ui.screens.stats.StatsScreen
 import com.evorez.executing.ui.screens.stats.WeeklyReviewScreen
 import com.evorez.executing.ui.screens.lumina.LuminaEditionRoot
+import com.evorez.executing.ui.screens.mochi.MochiBackdrop
+import com.evorez.executing.ui.screens.mochi.MochiBouncingDots
+import com.evorez.executing.ui.screens.mochi.MochiClayLogo3D
+import com.evorez.executing.ui.screens.mochi.MochiEditionRoot
+import com.evorez.executing.ui.screens.mochi.LocalMochiColors
+import com.evorez.executing.ui.screens.mochi.buildMochiPalette
 import com.evorez.executing.ui.screens.neon.NeonEditionRoot
 import com.evorez.executing.ui.screens.obsidian.ObsidianEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
@@ -760,6 +770,44 @@ fun ExecutingAppShell(
                                                 onUpdateSettings = { viewModel.updateSettings(it) }
                                             )
 
+                                            AppEdition.MOCHI -> MochiEditionRoot(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                allTasks = liveAllTasks,
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                focusSessions = liveFocusSessions,
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onDeleteHabit = { viewModel.deleteHabit(it) },
+                                                onToggleTask = { viewModel.toggleTask(it) },
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
+                                                onStartOrResumeFocus = { mode, phase, sec, hid, label ->
+                                                    viewModel.startOrResumeFocus(mode, phase, sec, hid, null, null, label)
+                                                },
+                                                onPauseFocus = { viewModel.pauseFocus() },
+                                                onFinishFocus = { completed, updateHabit ->
+                                                    viewModel.finishFocusSession(completed, updateHabit)
+                                                },
+                                                onCancelFocus = { viewModel.cancelFocusSession() },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
+                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
+                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                            )
+
                                             AppEdition.CLASSIC -> HomeScreen(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
@@ -1207,14 +1255,82 @@ fun ExecutingAppShell(
                                     .padding(bottom = overlayBottomPad)
                             )
 
+                            val mochiStreakCount = remember(liveActiveHabits, liveAllLogs, celebrationToday) {
+                                if (liveSettings.appEdition != AppEdition.MOCHI) 0
+                                else {
+                                    val byHabit = liveAllLogs.groupBy { it.habitId }
+                                    liveActiveHabits.maxOfOrNull { h ->
+                                        com.evorez.executing.domain.engine.StreakCalculator.calculate(
+                                            h,
+                                            byHabit[h.id].orEmpty(),
+                                            celebrationToday
+                                        ).currentStreak
+                                    } ?: 0
+                                }
+                            }
+
                             CompletionCelebrationOverlay(
                                 visible = showCompletionCelebration,
                                 completedCount = scheduledTodayCount.first,
+                                streakCount = mochiStreakCount,
                                 burstId = celebrationBurstId,
                                 reducedMotion = liveReduceMotion,
                                 edition = liveSettings.appEdition,
                                 onDismiss = { showCompletionCelebration = false }
                             )
+
+                            // MOCHI cold-launch clay squish & settle splash (once per session, respects reducedMotion)
+                            var showMochiLaunchSplash by rememberSaveable {
+                                mutableStateOf(
+                                    liveSettings.appEdition == AppEdition.MOCHI &&
+                                        liveSettings.onboardingCompleted &&
+                                        !liveReduceMotion
+                                )
+                            }
+                            LaunchedEffect(showMochiLaunchSplash) {
+                                if (showMochiLaunchSplash) {
+                                    kotlinx.coroutines.delay(920L)
+                                    showMochiLaunchSplash = false
+                                }
+                            }
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = showMochiLaunchSplash && liveSettings.appEdition == AppEdition.MOCHI,
+                                enter = fadeIn(tween(150)),
+                                exit = fadeOut(tween(260))
+                            ) {
+                                val mochiPal = remember(liveColors.isDark, liveSettings.accentPalette, liveSettings.accentIntensity) {
+                                    buildMochiPalette(liveColors.isDark, liveSettings.accentPalette, liveSettings.accentIntensity)
+                                }
+                                CompositionLocalProvider(LocalMochiColors provides mochiPal) {
+                                    MochiBackdrop(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clickable { showMochiLaunchSplash = false }
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.align(Alignment.Center),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            MochiClayLogo3D(size = 112.dp, animateOnMount = true)
+                                            Text(
+                                                text = "Executing",
+                                                style = MaterialTheme.typography.headlineMedium.copy(
+                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                                                ),
+                                                color = mochiPal.inkPrimary
+                                            )
+                                            Text(
+                                                text = "Build habits. Stay consistent.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = mochiPal.inkSecondary
+                                            )
+                                            Spacer(modifier = Modifier.height(10.dp))
+                                            MochiBouncingDots(dotSize = 9.dp)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     }

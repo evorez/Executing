@@ -2922,7 +2922,8 @@ private fun ObsidianDesignEditionScreen(
         Triple(AppEdition.VERTEX, "Vertex", "Performance and discipline"),
         Triple(AppEdition.OBSIDIAN, "Obsidian", "Dark, cinematic and focused"),
         Triple(AppEdition.NEON, "Neon", "Futuristic and electric"),
-        Triple(AppEdition.LUMINA, "Lumina", "Pastel sunrise, calm & bright")
+        Triple(AppEdition.LUMINA, "Lumina", "Pastel sunrise, calm & bright"),
+        Triple(AppEdition.MOCHI, "Mochi", "Soft 3D claymorphism")
     )
 
     LazyColumn(
@@ -2939,6 +2940,7 @@ private fun ObsidianDesignEditionScreen(
                             AppEdition.VERTEX -> Color(0xFF7CFF1B)
                             AppEdition.NEON -> Color(0xFF00F0FF)
                             AppEdition.LUMINA -> Color(0xFF7C3AED)
+                            AppEdition.MOCHI -> Color(0xFF7B5BF2)
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> palette.accent
                         },
@@ -2955,6 +2957,7 @@ private fun ObsidianDesignEditionScreen(
                                 AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                                 AppEdition.NEON -> "Futuristic · Electric · Momentum"
                                 AppEdition.LUMINA -> "Pastel Sunrise · Calm · Insights"
+                                AppEdition.MOCHI -> "Soft 3D Claymorphism · Tactile"
                                 AppEdition.VERTEX -> "Performance & Discipline"
                                 AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                             },
