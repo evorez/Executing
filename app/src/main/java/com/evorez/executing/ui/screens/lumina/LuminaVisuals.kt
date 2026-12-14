@@ -47,12 +47,10 @@ import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -115,11 +113,9 @@ data class LuminaPalette(
 )
 
 fun buildLuminaPalette(
-    darkMode: Boolean,
-    accentPalette: AccentPalette = AccentPalette.AMETHYST,
-    accentIntensity: Float = 0.85f
+    darkMode: Boolean
 ): LuminaPalette {
-    val primaryAccent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    val primaryAccent = if (darkMode) Color(0xFF8B5CF6) else Color(0xFF7C3AED)
     return if (!darkMode) {
         LuminaPalette(
             isDark = false,
@@ -491,21 +487,21 @@ fun LuminaGlassCard(
 
     val specularBorderBrush = remember(palette.isDark, borderColor) {
         if (!palette.isDark) {
-            val mid = borderColor?.copy(alpha = 0.62f) ?: Color(0xFFDCD3F8).copy(alpha = 0.55f)
+            val mid = borderColor?.copy(alpha = 0.68f) ?: Color(0xFFDCD3F8).copy(alpha = 0.62f)
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.96f),
+                    Color.White.copy(alpha = 0.98f),
                     mid,
-                    Color.White.copy(alpha = 0.74f)
+                    Color.White.copy(alpha = 0.82f)
                 )
             )
         } else {
-            val mid = borderColor?.copy(alpha = 0.34f) ?: palette.violet.copy(alpha = 0.24f)
+            val mid = borderColor?.copy(alpha = 0.38f) ?: palette.violet.copy(alpha = 0.28f)
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.32f),
+                    Color.White.copy(alpha = 0.40f),
                     mid,
-                    Color.White.copy(alpha = 0.16f)
+                    Color.White.copy(alpha = 0.20f)
                 )
             )
         }
@@ -514,8 +510,8 @@ fun LuminaGlassCard(
     val baseMod = modifier
         .outwardGlassShadow(
             cornerRadius = cornerRadius,
-            elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 5.dp else 8.dp) else 0.dp,
-            shadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.42f) else palette.violet.copy(alpha = 0.13f)
+            elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 7.dp else 10.dp) else 0.dp,
+            shadowColor = if (palette.isDark) palette.violet.copy(alpha = 0.16f) else palette.violet.copy(alpha = 0.14f)
         )
         .clip(shape)
         .background(fillBrush)
@@ -526,12 +522,12 @@ fun LuminaGlassCard(
                     drawRoundRect(
                         brush = Brush.verticalGradient(
                             colors = if (!palette.isDark) {
-                                listOf(Color.White.copy(alpha = 0.36f * sheenScale), Color.Transparent)
+                                listOf(Color.White.copy(alpha = 0.44f * sheenScale), Color.Transparent)
                             } else {
-                                listOf(Color.White.copy(alpha = 0.11f * sheenScale), Color.Transparent)
+                                listOf(Color.White.copy(alpha = 0.15f * sheenScale), Color.Transparent)
                             },
                             startY = 0f,
-                            endY = size.height * 0.46f
+                            endY = size.height * 0.50f
                         ),
                         cornerRadius = CornerRadius(rPx, rPx)
                     )

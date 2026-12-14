@@ -141,7 +141,6 @@ import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
-import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.FontChoice
@@ -162,7 +161,6 @@ import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
-import com.evorez.executing.ui.theme.resolveAccentOnColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -229,15 +227,11 @@ fun ObsidianEditionRoot(
         resolved.isDark,
         settings.obsidianAmoledBlack,
         settings.baseAppearance,
-        settings.accentPalette,
-        resolved.accentIntensity,
         resolved.effectiveGlassIntensity
     ) {
         obsidianColorsFor(
             isDark = resolved.isDark,
             amoledBlack = settings.obsidianAmoledBlack || settings.baseAppearance == BaseAppearance.AMOLED,
-            accentPalette = settings.accentPalette,
-            accentIntensity = resolved.accentIntensity,
             glassIntensity = resolved.effectiveGlassIntensity
         )
     }
@@ -531,15 +525,6 @@ private fun ObsidianHomeTab(
         } ?: scheduledForDate.firstOrNull()
     }
 
-    val greetingText = remember {
-        val hour = LocalTime.now().hour
-        when {
-            hour < 12 -> "Good Morning"
-            hour < 17 -> "Good Afternoon"
-            else -> "Good Evening"
-        }
-    }
-
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -574,37 +559,6 @@ private fun ObsidianHomeTab(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item(key = "obsidian_greeting") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
-                        Text(
-                            text = "$greetingText$nameSuffix",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = "Small steps. Bigger change.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.inkSecondary
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    HabitRhythmPulsePill(
-                        completed = completedForDate,
-                        total = scheduledForDate.size,
-                        accent = palette.accentBright,
-                        surfaceColor = palette.cardBg,
-                        borderColor = palette.cardBorder,
-                        textColor = palette.inkPrimary
-                    )
-                }
-            }
-
             item(key = "obsidian_calendar") {
                 val obsidianCalStyle = UniversalCalendarStyle(
                         containerBg = palette.cardBg,
@@ -2773,57 +2727,21 @@ private fun ObsidianAppearanceScreen(
         }
 
         item {
-            var accentIntensityDraft by remember(settings.accentIntensity) { mutableFloatStateOf(settings.accentIntensity) }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Accent Color & Vibrancy", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                AccentPalette.entries.chunked(5).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        row.forEach { ap ->
-                            val swatchColor = Color(android.graphics.Color.parseColor(ap.hexPreview))
-                            val selected = settings.accentPalette == ap
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(swatchColor)
-                                    .then(
-                                        if (selected) Modifier.border(3.dp, palette.inkPrimary, CircleShape)
-                                        else Modifier
-                                    )
-                                    .clickable {
-                                        haptics.buttonPress()
-                                        onUpdateSettings { it.copy(accentPalette = ap) }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = ap.label,
-                                        tint = resolveAccentOnColor(swatchColor),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                ObsidianGlassCard(cornerRadius = 18.dp) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Accent Intensity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("${(accentIntensityDraft * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.accentBright)
-                        }
-                        Slider(
-                            value = accentIntensityDraft,
-                            valueRange = 0.65f..1.1f,
-                            onValueChange = { accentIntensityDraft = it },
-                            onValueChangeFinished = { onUpdateSettings { it.copy(accentIntensity = accentIntensityDraft) } },
-                            colors = SliderDefaults.colors(thumbColor = palette.accentBright, activeTrackColor = palette.accent)
-                        )
+            ObsidianGlassCard(cornerRadius = 18.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Obsidian Signature Palette", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                        Text("Obsidian keeps its royal purple palette. Accent colors apply to Base Appearance only.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                     }
                 }
             }

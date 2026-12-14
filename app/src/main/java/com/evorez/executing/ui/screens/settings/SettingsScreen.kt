@@ -108,7 +108,11 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "$appearanceSummary · ${settings.accentPalette.label}",
+                                text = if (settings.appEdition == AppEdition.CLASSIC) {
+                                    "$appearanceSummary · ${settings.accentPalette.label}"
+                                } else {
+                                    "$appearanceSummary · Signature Palette"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary
                             )

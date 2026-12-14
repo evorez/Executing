@@ -185,8 +185,8 @@ fun MochiEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark, settings.accentPalette, settings.accentIntensity) {
-        buildMochiPalette(resolved.isDark, settings.accentPalette, settings.accentIntensity)
+    val palette = remember(resolved.isDark) {
+        buildMochiPalette(resolved.isDark)
     }
     var currentTab by rememberSaveable { mutableStateOf(MochiTab.HABITS) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }

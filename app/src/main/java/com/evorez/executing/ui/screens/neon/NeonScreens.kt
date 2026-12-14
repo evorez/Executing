@@ -193,12 +193,8 @@ fun NeonEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark, settings.accentPalette, settings.accentIntensity) {
-        neonColorsFor(
-            isDark = resolved.isDark,
-            accentPalette = settings.accentPalette,
-            accentIntensity = settings.accentIntensity
-        )
+    val palette = remember(resolved.isDark) {
+        neonColorsFor(isDark = resolved.isDark)
     }
     var selectedTab by rememberSaveable { mutableStateOf(NeonTab.HOME) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
@@ -435,13 +431,6 @@ private fun NeonHomeTab(
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
 
-    var avatarBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(settings.profilePhotoPath) {
-        avatarBitmap = withContext(Dispatchers.IO) {
-            AvatarImageHelper.decodeSampledAvatarBitmap(settings.profilePhotoPath)
-        }
-    }
-
     val weekDays = remember(selectedDate) {
         val monday = selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         (0..6).map { monday.plusDays(it.toLong()) }
@@ -499,104 +488,12 @@ private fun NeonHomeTab(
 
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val greeting = remember {
-        val hour = LocalTime.now().hour
-        when {
-            hour < 12 -> "Good Morning"
-            hour < 17 -> "Good Afternoon"
-            else -> "Good Evening"
-        }
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1) Cyberpunk Hero Skyline Header
-        item(key = "neon_hero_header") {
-            NeonGlassCard(
-                cornerRadius = 20.dp,
-                borderBrush = Brush.horizontalGradient(
-                    listOf(palette.cyan.copy(alpha = 0.55f), palette.magenta.copy(alpha = 0.55f))
-                )
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    NeonCyberCityHeaderArt(
-                        modifier = Modifier
-                            .matchParentSize()
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
-                            Text(
-                                text = "$greeting$nameSuffix",
-                                fontFamily = ExecutingFonts.ManropeFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 24.sp,
-                                color = palette.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Stay Locked In. Keep Executing.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkSecondary
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            HabitRhythmPulsePill(
-                                completed = completedForDate,
-                                total = scheduledForDate.size,
-                                accent = palette.cyan,
-                                surfaceColor = palette.cardSoft,
-                                borderColor = palette.cyan.copy(alpha = 0.45f),
-                                textColor = palette.inkPrimary
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        // Chamfered Profile Avatar Frame
-                        val avatarShape = CyberChamferShape(cutDp = 9.dp, topLeftCut = true, topRightCut = false, bottomRightCut = true, bottomLeftCut = false)
-                        Box(
-                            modifier = Modifier
-                                .size(62.dp)
-                                .clip(avatarShape)
-                                .border(
-                                    width = 1.6.dp,
-                                    brush = Brush.linearGradient(listOf(palette.cyan, palette.magenta)),
-                                    shape = avatarShape
-                                )
-                                .clickable {
-                                    haptics.buttonPress()
-                                    onOpenProfile()
-                                }
-                        ) {
-                            val bmp = avatarBitmap
-                            if (bmp != null) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "Profile avatar",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                NeonCyberExecutorAvatar()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2) Asymmetric Progress Bento (Large Ring + 3 Stacked Telemetry Cards)
+        // Asymmetric Progress Bento (Large Ring + 3 Stacked Telemetry Cards)
         item(key = "neon_progress_bento") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1256,22 +1153,13 @@ private fun NeonHabitsTab(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header + Prominent + Add Habit button
+        // Compact Action Controls (no duplicate Habits title header)
         item(key = "neon_habits_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.End
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Habits",
-                        fontFamily = ExecutingFonts.ManropeFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 26.sp,
-                        color = palette.inkPrimary
-                    )
-                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NeonCircleIconButton(
                         icon = Icons.Outlined.Settings,
@@ -2787,16 +2675,6 @@ private fun NeonProfileTab(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "neon_profile_header") {
-            Text(
-                text = "Profile",
-                fontFamily = ExecutingFonts.ManropeFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 26.sp,
-                color = palette.inkPrimary
-            )
-        }
-
         // Cyberpunk Identity Hero Card
         item(key = "neon_profile_identity") {
             NeonGlassCard(

@@ -60,6 +60,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -74,7 +76,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
@@ -82,7 +83,6 @@ import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import com.evorez.executing.ui.theme.ExecutingFonts
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
 
 @Immutable
 data class NeonColors(
@@ -107,17 +107,9 @@ data class NeonColors(
 )
 
 fun neonColorsFor(
-    isDark: Boolean,
-    accentPalette: AccentPalette = AccentPalette.OCEAN_BLUE,
-    accentIntensity: Float = 0.85f
+    isDark: Boolean
 ): NeonColors {
-    val userTunedAccent = resolveAccentColorForDarkMode(isDark, accentPalette, accentIntensity)
-    val useCyberDefault = accentPalette == AccentPalette.OCEAN_BLUE || accentPalette == AccentPalette.CRIMSON
-    val primaryCyan = if (isDark) {
-        if (useCyberDefault) Color(0xFF00F5D4) else userTunedAccent
-    } else {
-        if (useCyberDefault) Color(0xFF0099B8) else userTunedAccent
-    }
+    val primaryCyan = if (isDark) Color(0xFF00F0FF) else Color(0xFF00A6C4)
     return if (isDark) {
         NeonColors(
             isDark = true,
@@ -333,7 +325,7 @@ fun NeonCircleIconButton(
 @Composable
 fun NeonGlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 18.dp,
+    cornerRadius: Dp = 20.dp,
     borderBrush: Brush? = null,
     chamfered: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -346,43 +338,81 @@ fun NeonGlassCard(
     } else {
         RoundedCornerShape(cornerRadius)
     }
-    val cardColor = when {
-        resolved.liteMode || !resolved.glassEnabled -> palette.cardBg.copy(alpha = 1f)
-        else -> palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.55f, 0.99f))
+    val glassActive = !resolved.liteMode && resolved.glassEnabled
+    val alphaScale = if (glassActive) resolved.effectiveTransparency.coerceIn(0.50f, 0.96f) else 1f
+    val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
+    val sheenStrength = if (glassActive) (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity else 0f
+
+    val fillBrush = remember(palette.isDark, palette.cardBg, palette.cardSoft, alphaScale, glassActive) {
+        if (!glassActive) {
+            SolidColor(palette.cardBg.copy(alpha = 1f))
+        } else if (palette.isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xFF151E3B).copy(alpha = (0.86f * alphaScale).coerceIn(0.45f, 0.95f)),
+                    palette.cardBg.copy(alpha = (0.76f * alphaScale).coerceIn(0.40f, 0.92f)),
+                    Color(0xFF080C1A).copy(alpha = (0.84f * alphaScale).coerceIn(0.44f, 0.94f))
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = (0.94f * alphaScale).coerceIn(0.58f, 0.98f)),
+                    palette.cardBg.copy(alpha = (0.86f * alphaScale).coerceIn(0.52f, 0.95f)),
+                    palette.cardSoft.copy(alpha = (0.78f * alphaScale).coerceIn(0.48f, 0.92f))
+                )
+            )
+        }
     }
+
     val effectiveBorder = when {
-        resolved.liteMode -> BorderStroke(1.dp, palette.cardBorder)
+        !glassActive -> BorderStroke(1.dp, palette.cardBorder)
         borderBrush != null -> BorderStroke(1.15.dp, borderBrush)
-        resolved.glassEnabled -> BorderStroke(
+        else -> BorderStroke(
             1.dp,
             Brush.linearGradient(
                 listOf(
-                    palette.cyan.copy(alpha = if (palette.isDark) 0.34f else 0.42f),
-                    palette.cardBorder,
-                    palette.magenta.copy(alpha = if (palette.isDark) 0.28f else 0.32f)
+                    palette.cyan.copy(alpha = if (palette.isDark) 0.42f else 0.48f),
+                    palette.cardBorder.copy(alpha = 0.85f),
+                    palette.magenta.copy(alpha = if (palette.isDark) 0.34f else 0.36f)
                 )
             )
         )
-        else -> BorderStroke(1.dp, palette.cardBorder)
     }
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (!chamfered && resolved.shadowsEnabled && !palette.isDark) {
+                if (!chamfered && resolved.shadowsEnabled) {
                     Modifier.outwardGlassShadow(
                         cornerRadius = cornerRadius,
-                        elevation = 3.dp,
-                        shadowColor = Color(0x14000000)
+                        elevation = if (palette.isDark) 5.dp else 7.dp,
+                        shadowColor = if (palette.isDark) palette.cyan.copy(alpha = 0.10f) else Color(0xFF0A1228).copy(alpha = 0.08f)
                     )
                 } else Modifier
             )
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = shape,
-        color = cardColor,
-        shadowElevation = 0.dp,
-        border = effectiveBorder
+            .background(fillBrush)
+            .then(
+                if (sheenStrength > 0.01f && !chamfered) {
+                    Modifier.drawBehind {
+                        val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = (if (palette.isDark) 0.10f else 0.36f) * sheenStrength),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.46f
+                            ),
+                            cornerRadius = CornerRadius(rPx, rPx)
+                        )
+                    }
+                } else Modifier
+            )
+            .border(effectiveBorder, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         content()
     }

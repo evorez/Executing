@@ -195,8 +195,8 @@ fun LuminaEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark, settings.accentPalette, settings.accentIntensity) {
-        buildLuminaPalette(resolved.isDark, settings.accentPalette, settings.accentIntensity)
+    val palette = remember(resolved.isDark) {
+        buildLuminaPalette(resolved.isDark)
     }
     var currentTab by rememberSaveable { mutableStateOf(LuminaTab.TODAY) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
@@ -452,16 +452,6 @@ private fun LuminaTodayTab(
     }
     val weekDelta = (thisWeekSummary.ratePercent ?: 0) - (prevWeekSummary.ratePercent ?: 0)
 
-    val greetingPrefix = remember {
-        val hr = LocalTime.now().hour
-        when {
-            hr < 12 -> "Good morning,"
-            hr < 17 -> "Good afternoon,"
-            else -> "Good evening,"
-        }
-    }
-    val displayName = settings.userName.trim().ifEmpty { "Builder" }
-
     val bestTimeLabel = remember(activeHabits) {
         val mins = activeHabits.mapNotNull { it.reminderTimeMinutes ?: it.startTimeMinutes }
         if (mins.isEmpty()) "Mornings"
@@ -480,54 +470,6 @@ private fun LuminaTodayTab(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "lumina_greeting") {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = greetingPrefix,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                        color = palette.inkSecondary
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = displayName,
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 30.sp
-                                ),
-                                color = palette.inkPrimary
-                            )
-                            Icon(
-                                imageVector = Icons.Outlined.WbSunny,
-                                contentDescription = null,
-                                tint = palette.orange,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        HabitRhythmPulsePill(
-                            completed = completedCount,
-                            total = scheduledHabits.size,
-                            accent = palette.violet,
-                            surfaceColor = palette.cardBg,
-                            borderColor = palette.cardBorder,
-                            textColor = palette.inkPrimary
-                        )
-                    }
-                    Text(
-                        text = "A new day to build a better you. Let's keep the momentum!",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
-                    )
-            }
-        }
-
         item(key = "lumina_week_strip") {
             LuminaGlassCard(cornerRadius = 18.dp) {
                     Row(

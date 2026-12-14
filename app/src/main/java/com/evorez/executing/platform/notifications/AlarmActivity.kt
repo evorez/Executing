@@ -107,8 +107,8 @@ class AlarmActivity : ComponentActivity() {
                 val dateIso = activeAlarm?.dateIso ?: initialDateIso
 
                 if (settings.appEdition == AppEdition.MOCHI) {
-                    val mochiPalette = remember(colors.isDark, settings.accentPalette, settings.accentIntensity) {
-                        buildMochiPalette(colors.isDark, settings.accentPalette, settings.accentIntensity)
+                    val mochiPalette = remember(colors.isDark) {
+                        buildMochiPalette(colors.isDark)
                     }
                     CompositionLocalProvider(LocalMochiColors provides mochiPalette) {
                         MochiBackdrop(modifier = Modifier.fillMaxSize()) {

@@ -825,94 +825,107 @@ fun AppearanceStudioScreen(
             }
 
             item(key = "signature_accents") {
+                val isClassicBase = settings.appEdition == AppEdition.CLASSIC
                 ExecutingCard(customPadding = PaddingValues(13.dp)) {
-                    Text("ACCENT COLOR & VIBRANCY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(
+                        text = if (isClassicBase) "BASE ACCENT COLOR & VIBRANCY" else "SIGNATURE EDITION PALETTE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AccentPalette.entries.chunked(5).forEach { rowPalettes ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                rowPalettes.forEach { palette ->
-                                    val selected = settings.accentPalette == palette
-                                    val swatch = Color(android.graphics.Color.parseColor(palette.hexPreview))
-                                    val checkTint = resolveAccentOnColor(swatch)
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                haptics.segmentSwitch()
-                                                onUpdateSettings { it.copy(accentPalette = palette) }
-                                            }
-                                            .padding(horizontal = 2.dp, vertical = 2.dp)
-                                    ) {
-                                        Box(
+                    if (!isClassicBase) {
+                        Text(
+                            text = "${settings.appEdition.label} uses its own dedicated colors and UI. Accent colors apply to Base Appearance (Classic) only.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AccentPalette.entries.chunked(5).forEach { rowPalettes ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    rowPalettes.forEach { palette ->
+                                        val selected = settings.accentPalette == palette
+                                        val swatch = Color(android.graphics.Color.parseColor(palette.hexPreview))
+                                        val checkTint = resolveAccentOnColor(swatch)
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(CircleShape)
-                                                .background(swatch.copy(alpha = if (selected) 0.22f else 0f))
-                                                .padding(2.5.dp),
-                                            contentAlignment = Alignment.Center
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    haptics.segmentSwitch()
+                                                    onUpdateSettings { it.copy(accentPalette = palette) }
+                                                }
+                                                .padding(horizontal = 2.dp, vertical = 2.dp)
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .fillMaxSize()
+                                                    .size(36.dp)
                                                     .clip(CircleShape)
-                                                    .background(swatch)
-                                                    .border(
-                                                        width = if (selected) 2.dp else 0.75.dp,
-                                                        color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
-                                                        shape = CircleShape
-                                                    ),
+                                                    .background(swatch.copy(alpha = if (selected) 0.22f else 0f))
+                                                    .padding(2.5.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                if (selected) {
-                                                    Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = checkTint, modifier = Modifier.size(14.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .clip(CircleShape)
+                                                        .background(swatch)
+                                                        .border(
+                                                            width = if (selected) 2.dp else 0.75.dp,
+                                                            color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                                                            shape = CircleShape
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (selected) {
+                                                        Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = checkTint, modifier = Modifier.size(14.dp))
+                                                    }
                                                 }
                                             }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = palette.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) colors.textPrimary else colors.textTertiary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
+                                            )
                                         }
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = palette.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (selected) colors.textPrimary else colors.textTertiary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center
-                                        )
                                     }
                                 }
                             }
                         }
-                    }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Accent Vibrancy", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        Text(
-                            text = "${(vibrancyDraft * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            color = colors.textPrimary
+                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Accent Vibrancy", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(
+                                text = "${(vibrancyDraft * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = colors.textPrimary
+                            )
+                        }
+                        Slider(
+                            value = vibrancyDraft,
+                            onValueChange = { v ->
+                                vibrancyDraft = v
+                                val bucket = (v * 20f).roundToInt()
+                                if (bucket != lastDetentBucket) {
+                                    lastDetentBucket = bucket
+                                    haptics.sliderDetent()
+                                }
+                            },
+                            onValueChangeFinished = {
+                                onUpdateSettings { it.copy(accentIntensity = vibrancyDraft) }
+                            },
+                            valueRange = 0.65f..1.1f,
+                            modifier = Modifier.height(34.dp)
                         )
                     }
-                    Slider(
-                        value = vibrancyDraft,
-                        onValueChange = { v ->
-                            vibrancyDraft = v
-                            val bucket = (v * 20f).roundToInt()
-                            if (bucket != lastDetentBucket) {
-                                lastDetentBucket = bucket
-                                haptics.sliderDetent()
-                            }
-                        },
-                        onValueChangeFinished = {
-                            onUpdateSettings { it.copy(accentIntensity = vibrancyDraft) }
-                        },
-                        valueRange = 0.65f..1.1f,
-                        modifier = Modifier.height(34.dp)
-                    )
                 }
             }
 

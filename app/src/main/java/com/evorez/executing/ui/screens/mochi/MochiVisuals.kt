@@ -99,7 +99,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -107,7 +106,6 @@ import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -146,17 +144,10 @@ data class MochiPalette(
 )
 
 fun buildMochiPalette(
-    darkMode: Boolean,
-    accentPalette: AccentPalette = AccentPalette.AMETHYST,
-    accentIntensity: Float = 1.0f
+    darkMode: Boolean
 ): MochiPalette {
-    val customAccent = if (accentPalette == AccentPalette.AMETHYST || accentPalette == AccentPalette.CRIMSON) {
-        if (darkMode) Color(0xFF9E7EFF) else Color(0xFF7B5BF2)
-    } else {
-        resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
-    }
     val purpleTop = if (darkMode) Color(0xFFB399FF) else Color(0xFFA68BFF)
-    val purpleBottom = customAccent
+    val purpleBottom = if (darkMode) Color(0xFF9E7EFF) else Color(0xFF7B5BF2)
 
     return if (!darkMode) {
         MochiPalette(
@@ -316,13 +307,19 @@ fun MochiClayCard(
     )
 
     val fillColor = tinted ?: if (elevated) palette.clayElevated else palette.claySurface
+    val glassActive = !lite && resolved.glassEnabled
+    val alphaScale = if (glassActive) resolved.effectiveTransparency.coerceIn(0.62f, 0.98f) else 1f
+    val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
+    val sheenStrength = if (glassActive) (0.60f + 0.40f * blurNorm) * resolved.effectiveGlassIntensity else 0.35f
+
     val fillBrush = if (lite) {
         Brush.verticalGradient(listOf(fillColor, fillColor))
     } else {
         Brush.linearGradient(
             colors = listOf(
-                fillColor,
-                if (palette.isDark) fillColor.copy(alpha = 0.94f) else Color(0xFFF6F2FD)
+                fillColor.copy(alpha = alphaScale),
+                if (palette.isDark) fillColor.copy(alpha = (0.90f * alphaScale).coerceIn(0.54f, 0.96f))
+                else Color(0xFFF6F2FD).copy(alpha = (0.92f * alphaScale).coerceIn(0.58f, 0.98f))
             )
         )
     }
@@ -331,11 +328,11 @@ fun MochiClayCard(
         selectedBorder -> BorderStroke(1.8.dp, palette.purpleBottom)
         lite -> BorderStroke(1.dp, palette.divider)
         else -> BorderStroke(
-            width = 1.1.dp,
+            width = 1.15.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    palette.clayHighlight.copy(alpha = if (palette.isDark) 0.16f else 0.95f),
-                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.35f else 0.45f)
+                    palette.clayHighlight.copy(alpha = if (palette.isDark) 0.24f else 0.98f),
+                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.30f else 0.40f)
                 )
             )
         )
@@ -355,7 +352,7 @@ fun MochiClayCard(
                 if (!lite && resolved.shadowsEnabled) {
                     Modifier.outwardGlassShadow(
                         cornerRadius = cornerRadius,
-                        elevation = if (elevated) 10.dp else 6.dp,
+                        elevation = if (elevated) 11.dp else 7.dp,
                         shadowColor = palette.clayDropShadow
                     )
                 } else Modifier
@@ -366,15 +363,15 @@ fun MochiClayCard(
                 if (!lite) {
                     Modifier.drawBehind {
                         val rPx = cornerRadius.toPx()
-                        // Soft top pearl sheen for clay pillow volume
+                        // Soft top pearl glass sheen for clay pillow volume
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    palette.clayHighlight.copy(alpha = if (palette.isDark) 0.08f else 0.60f),
+                                    palette.clayHighlight.copy(alpha = (if (palette.isDark) 0.14f else 0.68f) * sheenStrength),
                                     Color.Transparent
                                 ),
                                 startY = 0f,
-                                endY = size.height * 0.44f
+                                endY = size.height * 0.48f
                             ),
                             cornerRadius = CornerRadius(rPx, rPx)
                         )
@@ -383,7 +380,7 @@ fun MochiClayCard(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.22f else 0.22f)
+                                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.20f else 0.18f)
                                 ),
                                 startY = size.height * 0.72f,
                                 endY = size.height

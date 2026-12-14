@@ -243,12 +243,10 @@ fun buildExecutingColors(
 }
 
 fun buildVertexExecutingColors(
-    darkMode: Boolean,
-    accentPalette: AccentPalette = AccentPalette.LIME,
-    accentIntensity: Float = 1.0f
+    darkMode: Boolean
 ): ExecutingColors {
-    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
-    val onAccent = resolveAccentOnColor(accent)
+    val accent = if (darkMode) Color(0xFF7CFF1B) else Color(0xFF16A34A)
+    val onAccent = if (darkMode) Color(0xFF061204) else Color.White
     return if (!darkMode) {
         ExecutingColors(
             isDark = false,
@@ -318,12 +316,10 @@ fun buildVertexExecutingColors(
 
 fun buildObsidianExecutingColors(
     darkMode: Boolean,
-    amoledBlack: Boolean,
-    accentPalette: AccentPalette = AccentPalette.AMETHYST,
-    accentIntensity: Float = 1.0f
+    amoledBlack: Boolean
 ): ExecutingColors {
-    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
-    val onAccent = resolveAccentOnColor(accent)
+    val accent = if (darkMode) Color(0xFF9333EA) else Color(0xFF7E22CE)
+    val onAccent = Color.White
     return if (!darkMode) {
         ExecutingColors(
             isDark = false,
@@ -393,17 +389,9 @@ fun buildObsidianExecutingColors(
 }
 
 fun buildNeonExecutingColors(
-    darkMode: Boolean,
-    accentPalette: AccentPalette = AccentPalette.OCEAN_BLUE,
-    accentIntensity: Float = 1.0f
+    darkMode: Boolean
 ): ExecutingColors {
-    val useCyberDefault = accentPalette == AccentPalette.OCEAN_BLUE || accentPalette == AccentPalette.CRIMSON
-    val rawAccent = if (useCyberDefault) {
-        if (darkMode) Color(0xFF00F5D4) else Color(0xFF0099B8)
-    } else {
-        resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
-    }
-    val accent = if (useCyberDefault) tuneAccentVibrancy(rawAccent, darkMode, accentIntensity) else rawAccent
+    val accent = if (darkMode) Color(0xFF00F0FF) else Color(0xFF00A6C4)
     val onAccent = resolveAccentOnColor(accent)
     return if (!darkMode) {
         ExecutingColors(
@@ -473,12 +461,10 @@ fun buildNeonExecutingColors(
 }
 
 fun buildLuminaExecutingColors(
-    darkMode: Boolean,
-    accentPalette: AccentPalette = AccentPalette.AMETHYST,
-    accentIntensity: Float = 1.0f
+    darkMode: Boolean
 ): ExecutingColors {
-    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
-    val onAccent = resolveAccentOnColor(accent)
+    val accent = if (darkMode) Color(0xFF8B5CF6) else Color(0xFF7C3AED)
+    val onAccent = Color.White
     return if (!darkMode) {
         ExecutingColors(
             isDark = false,
@@ -547,17 +533,9 @@ fun buildLuminaExecutingColors(
 }
 
 fun buildMochiExecutingColors(
-    darkMode: Boolean,
-    accentPalette: AccentPalette = AccentPalette.AMETHYST,
-    accentIntensity: Float = 1.0f
+    darkMode: Boolean
 ): ExecutingColors {
-    val useMochiDefault = accentPalette == AccentPalette.AMETHYST || accentPalette == AccentPalette.CRIMSON
-    val rawAccent = if (useMochiDefault) {
-        if (darkMode) Color(0xFF9B7BFF) else Color(0xFF7B5BF2)
-    } else {
-        resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
-    }
-    val accent = if (useMochiDefault) tuneAccentVibrancy(rawAccent, darkMode, accentIntensity) else rawAccent
+    val accent = if (darkMode) Color(0xFF9B7BFF) else Color(0xFF7B5BF2)
     val onAccent = resolveAccentOnColor(accent)
     return if (!darkMode) {
         ExecutingColors(
@@ -630,19 +608,24 @@ fun applyResolvedAppearanceToColors(
     base: ExecutingColors,
     resolved: ResolvedAppearance
 ): ExecutingColors {
-    val tunedAccent = resolveAccentColorForDarkMode(base.isDark, resolved.accentPalette, resolved.accentIntensity)
-    val tunedOnAccent = resolveAccentOnColor(tunedAccent)
+    val isBaseClassic = resolved.edition == AppEdition.CLASSIC
+    val tunedAccent = if (isBaseClassic) {
+        resolveAccentColorForDarkMode(base.isDark, resolved.accentPalette, resolved.accentIntensity)
+    } else {
+        base.accent
+    }
+    val tunedOnAccent = if (isBaseClassic) resolveAccentOnColor(tunedAccent) else base.onAccent
     if (resolved.liteMode) {
         return base.copy(
             accent = tunedAccent,
             onAccent = tunedOnAccent,
-            accentSoft = tunedAccent.copy(alpha = if (base.isDark) 0.16f else 0.11f),
-            accentBorder = tunedAccent.copy(alpha = 0.32f),
+            accentSoft = if (isBaseClassic) tunedAccent.copy(alpha = if (base.isDark) 0.16f else 0.11f) else base.accentSoft,
+            accentBorder = if (isBaseClassic) tunedAccent.copy(alpha = 0.32f) else base.accentBorder,
             surface = base.surface.copy(alpha = 1f),
             surfaceElevated = base.surfaceElevated.copy(alpha = 1f),
             glassFill = base.surface.copy(alpha = 1f),
             glassBottomFill = base.surfaceElevated.copy(alpha = 1f),
-            glassLensFill = tunedAccent.copy(alpha = if (base.isDark) 0.18f else 0.12f),
+            glassLensFill = if (isBaseClassic) tunedAccent.copy(alpha = if (base.isDark) 0.18f else 0.12f) else base.glassLensFill,
             glassHighlight = base.border,
             glassRimBottom = base.borderSubtle
         )
@@ -650,8 +633,8 @@ fun applyResolvedAppearanceToColors(
     return base.copy(
         accent = tunedAccent,
         onAccent = tunedOnAccent,
-        accentSoft = tunedAccent.copy(alpha = if (base.isDark) 0.16f else 0.11f),
-        accentBorder = tunedAccent.copy(alpha = 0.36f),
+        accentSoft = if (isBaseClassic) tunedAccent.copy(alpha = if (base.isDark) 0.16f else 0.11f) else base.accentSoft,
+        accentBorder = if (isBaseClassic) tunedAccent.copy(alpha = 0.36f) else base.accentBorder,
         surface = base.surface.copy(alpha = 1f),
         surfaceElevated = base.surfaceElevated.copy(alpha = 1f),
         glassFill = base.glassFill.copy(

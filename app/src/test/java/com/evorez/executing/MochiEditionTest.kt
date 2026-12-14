@@ -29,8 +29,8 @@ class MochiEditionTest {
         assertEquals(AppEdition.MOCHI, migrateAppEdition("MOCHI"))
         assertEquals(AppEdition.MOCHI, migrateAppEdition("mochi"))
 
-        val lightPal = buildMochiPalette(darkMode = false, accentPalette = AccentPalette.CRIMSON, accentIntensity = 1f)
-        val darkPal = buildMochiPalette(darkMode = true, accentPalette = AccentPalette.CRIMSON, accentIntensity = 1f)
+        val lightPal = buildMochiPalette(darkMode = false)
+        val darkPal = buildMochiPalette(darkMode = true)
         assertFalse(lightPal.isDark)
         assertTrue(darkPal.isDark)
         assertNotEquals(lightPal.bgTop, lightPal.inkPrimary)

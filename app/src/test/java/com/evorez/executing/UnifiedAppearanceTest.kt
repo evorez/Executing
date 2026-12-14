@@ -9,6 +9,7 @@ import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.GraphicsQuality
+import com.evorez.executing.ui.components.StreakMilestonePolicy
 import com.evorez.executing.ui.navigation.EditionNavbarLayout
 import com.evorez.executing.ui.screens.neon.NeonTab
 import com.evorez.executing.ui.screens.neon.neonColorsFor
@@ -178,11 +179,11 @@ class UnifiedAppearanceTest {
                         systemIsDark = dark,
                         accentIntensity = settings.accentIntensity
                     )
-                    AppEdition.VERTEX -> buildVertexExecutingColors(dark, settings.accentPalette, settings.accentIntensity)
-                    AppEdition.OBSIDIAN -> buildObsidianExecutingColors(dark, settings.obsidianAmoledBlack, settings.accentPalette, settings.accentIntensity)
-                    AppEdition.NEON -> buildNeonExecutingColors(dark, settings.accentPalette, settings.accentIntensity)
-                    AppEdition.LUMINA -> buildLuminaExecutingColors(dark, settings.accentPalette, settings.accentIntensity)
-                    AppEdition.MOCHI -> buildMochiExecutingColors(dark, settings.accentPalette, settings.accentIntensity)
+                    AppEdition.VERTEX -> buildVertexExecutingColors(dark)
+                    AppEdition.OBSIDIAN -> buildObsidianExecutingColors(dark, settings.obsidianAmoledBlack)
+                    AppEdition.NEON -> buildNeonExecutingColors(dark)
+                    AppEdition.LUMINA -> buildLuminaExecutingColors(dark)
+                    AppEdition.MOCHI -> buildMochiExecutingColors(dark)
                 }
                 val finalColors = applyResolvedAppearanceToColors(raw, resolved)
                 assertEquals(dark, finalColors.isDark)
@@ -299,5 +300,81 @@ class UnifiedAppearanceTest {
         assertFalse(AppSettings().autoHideNavOnScroll)
         val enabled = AppSettings(autoHideNavOnScroll = true)
         assertFalse(enabled.withResetAppearance().autoHideNavOnScroll)
+    }
+
+    @Test
+    fun accentPalette_appliesOnlyToBaseClassicAndPreservesSpecialEditionColors() {
+        val crimsonBase = applyResolvedAppearanceToColors(
+            buildExecutingColors(BaseAppearance.AMOLED, AccentPalette.CRIMSON, true, 1.0f),
+            resolveAppearance(AppSettings(appEdition = AppEdition.CLASSIC, baseAppearance = BaseAppearance.AMOLED, accentPalette = AccentPalette.CRIMSON), true)
+        )
+        val goldenBase = applyResolvedAppearanceToColors(
+            buildExecutingColors(BaseAppearance.AMOLED, AccentPalette.GOLDEN, true, 1.0f),
+            resolveAppearance(AppSettings(appEdition = AppEdition.CLASSIC, baseAppearance = BaseAppearance.AMOLED, accentPalette = AccentPalette.GOLDEN), true)
+        )
+        assertNotEquals(crimsonBase.accent, goldenBase.accent)
+
+        val specialEditions = listOf(
+            AppEdition.VERTEX,
+            AppEdition.OBSIDIAN,
+            AppEdition.NEON,
+            AppEdition.LUMINA,
+            AppEdition.MOCHI
+        )
+        for (edition in specialEditions) {
+            val baseBuilder = when (edition) {
+                AppEdition.VERTEX -> buildVertexExecutingColors(true)
+                AppEdition.OBSIDIAN -> buildObsidianExecutingColors(true, true)
+                AppEdition.NEON -> buildNeonExecutingColors(true)
+                AppEdition.LUMINA -> buildLuminaExecutingColors(true)
+                AppEdition.MOCHI -> buildMochiExecutingColors(true)
+                AppEdition.CLASSIC -> error("Unreachable")
+            }
+            val withCrimson = applyResolvedAppearanceToColors(
+                baseBuilder,
+                resolveAppearance(AppSettings(appEdition = edition, baseAppearance = BaseAppearance.AMOLED, accentPalette = AccentPalette.CRIMSON), true)
+            )
+            val withGolden = applyResolvedAppearanceToColors(
+                baseBuilder,
+                resolveAppearance(AppSettings(appEdition = edition, baseAppearance = BaseAppearance.AMOLED, accentPalette = AccentPalette.GOLDEN), true)
+            )
+            assertEquals("Accent must stay native for $edition", baseBuilder.accent, withCrimson.accent)
+            assertEquals("Accent must not vary with AccentPalette for $edition", withCrimson.accent, withGolden.accent)
+        }
+    }
+
+    @Test
+    fun seventhDayFireMilestonePolicy_triggersOnEveryMultipleOfSeven() {
+        for (day in listOf(7, 14, 21, 28, 35, 70)) {
+            assertTrue("Day $day should be a 7th-day milestone", StreakMilestonePolicy.isSeventhDayMilestone(day))
+        }
+        for (day in listOf(0, 1, 2, 6, 8, 13, 15, 20, 22)) {
+            assertFalse("Day $day should NOT be a 7th-day milestone", StreakMilestonePolicy.isSeventhDayMilestone(day))
+        }
+
+        assertEquals(
+            14,
+            StreakMilestonePolicy.highestNewlyReachedSeventhDayMilestone(
+                onboardingCompleted = true,
+                previousStreaks = mapOf(1L to 6, 2L to 13),
+                currentStreaks = mapOf(1L to 7, 2L to 14)
+            )
+        )
+        assertEquals(
+            null,
+            StreakMilestonePolicy.highestNewlyReachedSeventhDayMilestone(
+                onboardingCompleted = true,
+                previousStreaks = mapOf(1L to 7),
+                currentStreaks = mapOf(1L to 7)
+            )
+        )
+        assertEquals(
+            null,
+            StreakMilestonePolicy.highestNewlyReachedSeventhDayMilestone(
+                onboardingCompleted = true,
+                previousStreaks = mapOf(1L to 7),
+                currentStreaks = mapOf(1L to 8)
+            )
+        )
     }
 }

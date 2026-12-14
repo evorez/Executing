@@ -95,8 +95,10 @@ import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.ExecutingViewModel
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.ui.components.CompletionCelebrationOverlay
 import com.evorez.executing.ui.components.CompletionCelebrationPolicy
+import com.evorez.executing.ui.components.StreakMilestonePolicy
 import com.evorez.executing.ui.components.LocalAllowTaskSharedElements
 import com.evorez.executing.ui.components.LocalAnimatedVisibilityScope
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
@@ -442,24 +444,51 @@ fun ExecutingAppShell(
                     val allTodayComplete = liveSettings.onboardingCompleted &&
                         scheduledTodayCount.second > 0 &&
                         scheduledTodayCount.first == scheduledTodayCount.second
+                    val habitCurrentStreaks = remember(liveActiveHabits, liveAllLogs, celebrationToday) {
+                        val byHabit = liveAllLogs.groupBy { it.habitId }
+                        liveActiveHabits.associate { h ->
+                            h.id to StreakCalculator.calculate(
+                                h,
+                                byHabit[h.id].orEmpty(),
+                                celebrationToday
+                            ).currentStreak
+                        }
+                    }
+                    val currentBestStreak = remember(habitCurrentStreaks) {
+                        habitCurrentStreaks.values.maxOrNull() ?: 0
+                    }
                     var prevProgressPair by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                    var prevHabitStreaks by remember { mutableStateOf<Map<Long, Int>?>(null) }
                     var showCompletionCelebration by remember { mutableStateOf(false) }
                     var celebrationBurstId by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(scheduledTodayCount, liveSettings.onboardingCompleted) {
+                    var celebrationStreakCount by remember { mutableIntStateOf(0) }
+                    var celebrationFireMilestone by remember { mutableStateOf(false) }
+                    var celebrationAllComplete by remember { mutableStateOf(true) }
+                    LaunchedEffect(scheduledTodayCount, habitCurrentStreaks, liveSettings.onboardingCompleted) {
                         val prev = prevProgressPair
-                        if (CompletionCelebrationPolicy.shouldTrigger(
-                                onboardingCompleted = liveSettings.onboardingCompleted,
-                                previous = prev,
-                                current = scheduledTodayCount
-                            )
-                        ) {
+                        val allCompleteHit = CompletionCelebrationPolicy.shouldTrigger(
+                            onboardingCompleted = liveSettings.onboardingCompleted,
+                            previous = prev,
+                            current = scheduledTodayCount
+                        )
+                        val seventhDayHit = StreakMilestonePolicy.highestNewlyReachedSeventhDayMilestone(
+                            onboardingCompleted = liveSettings.onboardingCompleted,
+                            previousStreaks = prevHabitStreaks,
+                            currentStreaks = habitCurrentStreaks
+                        )
+                        if (seventhDayHit != null || allCompleteHit) {
                             shellHaptics.habitComplete()
                             celebrationBurstId++
+                            val resolvedStreak = seventhDayHit ?: currentBestStreak
+                            celebrationStreakCount = resolvedStreak
+                            celebrationFireMilestone = StreakMilestonePolicy.isSeventhDayMilestone(resolvedStreak)
+                            celebrationAllComplete = allCompleteHit
                             showCompletionCelebration = true
-                        } else if (!allTodayComplete && showCompletionCelebration) {
+                        } else if (!allTodayComplete && !celebrationFireMilestone && showCompletionCelebration) {
                             showCompletionCelebration = false
                         }
                         prevProgressPair = scheduledTodayCount
+                        prevHabitStreaks = habitCurrentStreaks
                     }
 
                     val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
@@ -1255,24 +1284,12 @@ fun ExecutingAppShell(
                                     .padding(bottom = overlayBottomPad)
                             )
 
-                            val mochiStreakCount = remember(liveActiveHabits, liveAllLogs, celebrationToday) {
-                                if (liveSettings.appEdition != AppEdition.MOCHI) 0
-                                else {
-                                    val byHabit = liveAllLogs.groupBy { it.habitId }
-                                    liveActiveHabits.maxOfOrNull { h ->
-                                        com.evorez.executing.domain.engine.StreakCalculator.calculate(
-                                            h,
-                                            byHabit[h.id].orEmpty(),
-                                            celebrationToday
-                                        ).currentStreak
-                                    } ?: 0
-                                }
-                            }
-
                             CompletionCelebrationOverlay(
                                 visible = showCompletionCelebration,
                                 completedCount = scheduledTodayCount.first,
-                                streakCount = mochiStreakCount,
+                                streakCount = celebrationStreakCount,
+                                isFireMilestone = celebrationFireMilestone,
+                                triggeredByAllComplete = celebrationAllComplete,
                                 burstId = celebrationBurstId,
                                 reducedMotion = liveReduceMotion,
                                 edition = liveSettings.appEdition,
@@ -1298,8 +1315,8 @@ fun ExecutingAppShell(
                                 enter = fadeIn(tween(150)),
                                 exit = fadeOut(tween(260))
                             ) {
-                                val mochiPal = remember(liveColors.isDark, liveSettings.accentPalette, liveSettings.accentIntensity) {
-                                    buildMochiPalette(liveColors.isDark, liveSettings.accentPalette, liveSettings.accentIntensity)
+                                val mochiPal = remember(liveColors.isDark) {
+                                    buildMochiPalette(liveColors.isDark)
                                 }
                                 CompositionLocalProvider(LocalMochiColors provides mochiPal) {
                                     MochiBackdrop(

@@ -145,7 +145,6 @@ import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.HabitStatsSummary
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
-import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitDayState
@@ -167,7 +166,6 @@ import com.evorez.executing.ui.components.rememberUniversalProfilePhotoControlle
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
-import com.evorez.executing.ui.theme.resolveAccentOnColor
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -213,11 +211,9 @@ fun VertexEditionRoot(
     val context = LocalContext.current
     val haptics = LocalExecutingHaptics.current
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark, settings.accentPalette, settings.accentIntensity, resolved.effectiveGlassIntensity) {
+    val palette = remember(resolved.isDark, resolved.effectiveGlassIntensity) {
         vertexColorsFor(
             isDark = resolved.isDark,
-            accentPalette = settings.accentPalette,
-            accentIntensity = settings.accentIntensity,
             glassIntensity = resolved.effectiveGlassIntensity
         )
     }
@@ -566,25 +562,6 @@ private fun VertexHomeTab(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item(key = "vertex_greeting") {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val greetingName = settings.userName.ifBlank { "Builder" }
-                Text(
-                    text = "Welcome back, $greetingName",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.accent
-                )
-                Text(
-                    text = today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp
-                    ),
-                    color = palette.inkPrimary
-                )
-            }
-        }
-
         item(key = "vertex_score") {
             VertexExecutionScoreCard(
                 scorePercent = executionSummary.first,
@@ -1115,17 +1092,6 @@ private fun VertexCalendarTab(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            Text(
-                text = "Tasks & Plan",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp
-                ),
-                color = palette.inkPrimary
-            )
-        }
-
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1808,7 +1774,6 @@ private fun VertexMainSettingsTab(
     val scope = rememberCoroutineScope()
     val haptics = LocalExecutingHaptics.current
 
-    var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showProfileDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -1875,52 +1840,34 @@ private fun VertexMainSettingsTab(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp
-                    ),
-                    color = palette.inkPrimary
-                )
-                IconButton(
-                    onClick = {
-                        haptics.buttonPress()
-                        showSearch = !showSearch
-                        if (!showSearch) searchQuery = ""
-                    },
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(palette.cardBg)
-                        .border(1.dp, palette.cardBorder, CircleShape)
-                ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search settings...") },
+                leadingIcon = {
                     Icon(
-                        imageVector = if (showSearch) Icons.Outlined.Close else Icons.Outlined.Search,
+                        imageVector = Icons.Outlined.Search,
                         contentDescription = "Search settings",
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(19.dp)
+                        tint = palette.inkSecondary,
+                        modifier = Modifier.size(18.dp)
                     )
-                }
-            }
-        }
-
-        if (showSearch) {
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search settings...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+                },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear search",
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         // Profile Card (1172.png Screen 1)
@@ -2383,62 +2330,25 @@ private fun VertexAppearanceScreen(
             }
         }
 
-        // Accent Color swatches (10 unified colors in 5x2 grid + Vibrancy slider)
+        // Signature Lime Palette info (Accent Color picker applies to Classic Base Appearance only)
         item {
-            var vibrancyDraft by remember(settings.accentIntensity) { mutableStateOf(settings.accentIntensity) }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Accent Color & Vibrancy", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AccentPalette.entries.chunked(5).forEach { rowPalettes ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            rowPalettes.forEach { ap ->
-                                val c = Color(android.graphics.Color.parseColor(ap.hexPreview))
-                                val selected = settings.accentPalette == ap
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(c)
-                                        .then(
-                                            if (selected) Modifier.border(3.dp, palette.inkPrimary, CircleShape)
-                                            else Modifier
-                                        )
-                                        .clickable {
-                                            haptics.buttonPress()
-                                            onUpdateSettings { it.copy(accentPalette = ap) }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = ap.label,
-                                            tint = resolveAccentOnColor(c),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+            VertexGlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Vertex Signature Palette", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                        Text("Vertex uses its own electric lime colors. Switch to Classic for custom accents.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                     }
                 }
-                Slider(
-                    value = vibrancyDraft,
-                    onValueChange = { vibrancyDraft = it },
-                    onValueChangeFinished = {
-                        onUpdateSettings { it.copy(accentIntensity = vibrancyDraft) }
-                    },
-                    valueRange = 0.65f..1.1f,
-                    modifier = Modifier.height(34.dp),
-                    colors = SliderDefaults.colors(
-                        thumbColor = palette.accent,
-                        activeTrackColor = palette.accent,
-                        inactiveTrackColor = palette.cardSoft
-                    )
-                )
             }
         }
 

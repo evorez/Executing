@@ -64,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -83,11 +84,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
-import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
-import com.evorez.executing.ui.theme.resolveAccentOnColor
 
 @Immutable
 data class VertexColors(
@@ -110,13 +108,11 @@ data class VertexColors(
 
 fun vertexColorsFor(
     isDark: Boolean,
-    accentPalette: AccentPalette = AccentPalette.LIME,
-    accentIntensity: Float = 0.85f,
     glassIntensity: Float = 0.85f
 ): VertexColors {
-    val rawAccent = resolveAccentColorForDarkMode(isDark, accentPalette, accentIntensity)
-    val onAccent = resolveAccentOnColor(rawAccent)
-    val cardAlpha = (0.70f + glassIntensity.coerceIn(0f, 1f) * 0.26f)
+    val rawAccent = if (isDark) Color(0xFF7CFF1B) else Color(0xFF16A34A)
+    val onAccent = if (isDark) Color(0xFF061204) else Color.White
+    val cardAlpha = (0.72f + glassIntensity.coerceIn(0f, 1f) * 0.24f)
 
     return if (isDark) {
         val softBg = lerp(Color(0xFF0A100A), rawAccent, 0.14f)
@@ -428,46 +424,91 @@ fun VertexGlassCard(
     val palette = LocalVertexColors.current
     val resolved = ExecutingTheme.resolved
     val themeColors = ExecutingTheme.colors
-    val shape = RoundedCornerShape(20.dp)
-    val cardColor = when {
-        resolved.liteMode || !resolved.glassEnabled -> palette.cardBg.copy(alpha = 1f)
-        else -> palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.45f, 0.99f))
+    val cornerRadius = 22.dp
+    val shape = RoundedCornerShape(cornerRadius)
+    val glassActive = !resolved.liteMode && resolved.glassEnabled
+    val alphaScale = if (glassActive) resolved.effectiveTransparency.coerceIn(0.46f, 0.96f) else 1f
+    val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
+    val sheenStrength = if (glassActive) (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity else 0f
+
+    val fillBrush = remember(palette.isDark, palette.cardBg, palette.cardSoft, alphaScale, glassActive) {
+        if (!glassActive) {
+            SolidColor(palette.cardBg.copy(alpha = 1f))
+        } else if (palette.isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xFF152215).copy(alpha = (0.86f * alphaScale).coerceIn(0.42f, 0.95f)),
+                    palette.cardBg.copy(alpha = (0.76f * alphaScale).coerceIn(0.36f, 0.92f)),
+                    Color(0xFF0A100A).copy(alpha = (0.82f * alphaScale).coerceIn(0.40f, 0.94f))
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = (0.94f * alphaScale).coerceIn(0.55f, 0.98f)),
+                    palette.cardBg.copy(alpha = (0.84f * alphaScale).coerceIn(0.48f, 0.94f)),
+                    palette.cardSoft.copy(alpha = (0.76f * alphaScale).coerceIn(0.44f, 0.92f))
+                )
+            )
+        }
     }
+
     val borderStroke = when {
-        resolved.liteMode || !resolved.glassEnabled -> BorderStroke(
+        !glassActive -> BorderStroke(
             width = if (highlighted) 1.5.dp else 1.dp,
             color = if (highlighted) palette.accent.copy(alpha = 0.72f) else palette.cardBorder
         )
         highlighted -> BorderStroke(
-            width = 1.5.dp,
+            width = 1.4.dp,
             brush = Brush.verticalGradient(
-                listOf(palette.accent.copy(alpha = 0.85f), palette.accent.copy(alpha = 0.35f))
+                listOf(
+                    palette.accent.copy(alpha = 0.88f),
+                    palette.cardBorder.copy(alpha = 0.70f),
+                    palette.accent.copy(alpha = 0.34f)
+                )
             )
         )
         else -> BorderStroke(
             width = 1.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.22f else 0.70f),
-                    palette.cardBorder
+                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.34f else 0.88f),
+                    palette.cardBorder.copy(alpha = 0.78f),
+                    palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.16f)
                 )
             )
         )
     }
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .outwardGlassShadow(
-                cornerRadius = 20.dp,
-                elevation = if (resolved.shadowsEnabled && !palette.isDark) 3.dp else 0.dp,
-                shadowColor = Color(0x14000000)
+                cornerRadius = cornerRadius,
+                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 5.dp else 7.dp) else 0.dp,
+                shadowColor = if (palette.isDark) palette.accent.copy(alpha = 0.08f) else Color(0xFF0E180D).copy(alpha = 0.08f)
             )
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = shape,
-        color = cardColor,
-        shadowElevation = 0.dp,
-        border = borderStroke
+            .background(fillBrush)
+            .then(
+                if (sheenStrength > 0.01f) {
+                    Modifier.drawBehind {
+                        val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = (if (palette.isDark) 0.10f else 0.36f) * sheenStrength),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.46f
+                            ),
+                            cornerRadius = CornerRadius(rPx, rPx)
+                        )
+                    }
+                } else Modifier
+            )
+            .border(borderStroke, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         content()
     }

@@ -238,20 +238,6 @@ fun HomeScreen(
         (0..6).map { monday.plusDays(it.toLong()) }
     }
 
-    val (greetingBase, greetingSub) = remember {
-        val hour = LocalTime.now().hour
-        when {
-            hour < 12 -> "Good morning" to "Start sharp. Execute the first task."
-            hour < 17 -> "Good afternoon" to "Stay steady. Protect your focus."
-            hour < 21 -> "Good evening" to "Close open loops with intention."
-            else -> "Good night" to "Rest well. Tomorrow is another page."
-        }
-    }
-    val greetingTitle = remember(greetingBase, settings.userName) {
-        val cleanName = settings.userName.trim()
-        if (cleanName.isNotEmpty()) "$greetingBase, $cleanName" else "$greetingBase."
-    }
-    val dateLabel = remember(today) { formatFriendlyDateWithDay(today, today) }
     val bottomClearance = LocalExecutingBottomClearance.current
 
     var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -462,39 +448,6 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (settings.showGreetings) {
-                item(key = "greeting") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = greetingTitle,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = colors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "$greetingSub · $dateLabel",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        HabitRhythmPulsePill(
-                            completed = completedToday,
-                            total = effectiveScheduledToday,
-                            accent = colors.accent,
-                            surfaceColor = colors.surfaceElevated,
-                            borderColor = colors.borderSubtle,
-                            textColor = colors.textPrimary
-                        )
-                    }
-                }
-            }
-
             item(key = "week_strip") {
                     ExecutingCard(customPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
