@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -313,15 +314,14 @@ fun VertexTopBrandBar(
     val palette = LocalVertexColors.current
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 18.dp, vertical = 8.dp)
     ) {
         Row(
+            modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -336,7 +336,12 @@ fun VertexTopBrandBar(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TopCenterRewardsDiamondSlot(modifier = Modifier.align(Alignment.Center))
+
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Box(
                 modifier = Modifier
                     .size(38.dp)

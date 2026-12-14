@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Widgets
+import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.BarChart
@@ -1739,14 +1740,25 @@ fun MochiTopHeader(
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 18.dp, vertical = 6.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            TopCenterRewardsDiamondSlot()
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Executing",
@@ -1860,6 +1872,7 @@ fun MochiTopHeader(
                     onAvatarClick()
                 }
             )
+        }
         }
     }
 }

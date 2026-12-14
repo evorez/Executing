@@ -17,6 +17,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -61,11 +62,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -107,6 +110,10 @@ import com.evorez.executing.ui.components.LocalSharedTransitionScope
 import com.evorez.executing.ui.components.SafeAreaInsets
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.rewards.HomeMiniPetChip
+import com.evorez.executing.ui.rewards.LocalRewardsEntryState
+import com.evorez.executing.ui.rewards.RewardsEntryState
+import com.evorez.executing.ui.rewards.RewardsScreen
 import com.evorez.executing.ui.screens.focus.FocusScreen
 import com.evorez.executing.ui.screens.habits.HabitDetailScreen
 import com.evorez.executing.ui.screens.habits.RoutinesScreen
@@ -228,6 +235,11 @@ fun ExecutingAppShell(
     val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
     val customTemplates by viewModel.customTemplates.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
+    val petRewardsSnapshot by viewModel.petRewardsSnapshot.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.observeCurrentClockForRewards()
+    }
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -340,6 +352,7 @@ fun ExecutingAppShell(
     val focusSessionsState = rememberUpdatedState(focusSessions)
     val customTemplatesState = rememberUpdatedState(customTemplates)
     val reviewsState = rememberUpdatedState(reviews)
+    val petRewardsSnapshotState = rememberUpdatedState(petRewardsSnapshot)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
@@ -419,9 +432,21 @@ fun ExecutingAppShell(
                     val liveFocusSessions = focusSessionsState.value
                     val liveCustomTemplates = customTemplatesState.value
                     val liveReviews = reviewsState.value
+                    val livePetSnapshot = petRewardsSnapshotState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
+
+                    val config = LocalConfiguration.current
+                    val screenWidthPx = with(LocalDensity.current) { config.screenWidthDp.dp.toPx().coerceAtLeast(1f) }
+                    val screenHeightPx = with(LocalDensity.current) { config.screenHeightDp.dp.toPx().coerceAtLeast(1f) }
+                    var diamondCenterPx by remember { mutableStateOf(Offset(screenWidthPx * 0.5f, 96f)) }
+                    val diamondPivot = remember(diamondCenterPx, screenWidthPx, screenHeightPx) {
+                        TransformOrigin(
+                            pivotFractionX = (diamondCenterPx.x / screenWidthPx).coerceIn(0.15f, 0.85f),
+                            pivotFractionY = (diamondCenterPx.y / screenHeightPx).coerceIn(0.02f, 0.35f)
+                        )
+                    }
 
                     // Track 100% daily task/habit completion transitions across all 5 editions
                     val shellHaptics = LocalExecutingHaptics.current
@@ -459,13 +484,25 @@ fun ExecutingAppShell(
                     }
                     var prevProgressPair by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                     var prevHabitStreaks by remember { mutableStateOf<Map<Long, Int>?>(null) }
+                    var prevCompletedTasksCount by remember { mutableIntStateOf(-1) }
+                    var miniPetTaskDoneTick by remember { mutableIntStateOf(0) }
+                    var miniPetAllDoneTick by remember { mutableIntStateOf(0) }
                     var showCompletionCelebration by remember { mutableStateOf(false) }
                     var celebrationBurstId by remember { mutableIntStateOf(0) }
                     var celebrationStreakCount by remember { mutableIntStateOf(0) }
                     var celebrationFireMilestone by remember { mutableStateOf(false) }
                     var celebrationAllComplete by remember { mutableStateOf(true) }
-                    LaunchedEffect(scheduledTodayCount, habitCurrentStreaks, liveSettings.onboardingCompleted) {
+                    LaunchedEffect(scheduledTodayCount, habitCurrentStreaks, liveAllTasks, liveSettings.onboardingCompleted) {
+                        val todayTasksDone = liveAllTasks.count { it.dateIso == celebrationTodayIso && it.isCompleted }
+                        if (prevCompletedTasksCount >= 0 && todayTasksDone > prevCompletedTasksCount) {
+                            miniPetTaskDoneTick++
+                        }
+                        prevCompletedTasksCount = todayTasksDone
+
                         val prev = prevProgressPair
+                        if (prev != null && scheduledTodayCount.first > prev.first) {
+                            miniPetTaskDoneTick++
+                        }
                         val allCompleteHit = CompletionCelebrationPolicy.shouldTrigger(
                             onboardingCompleted = liveSettings.onboardingCompleted,
                             previous = prev,
@@ -476,6 +513,9 @@ fun ExecutingAppShell(
                             previousStreaks = prevHabitStreaks,
                             currentStreaks = habitCurrentStreaks
                         )
+                        if (allCompleteHit) {
+                            miniPetAllDoneTick++
+                        }
                         if (seventhDayHit != null || allCompleteHit) {
                             shellHaptics.habitComplete()
                             celebrationBurstId++
@@ -563,7 +603,16 @@ fun ExecutingAppShell(
                             LocalExecutingSafeInsets provides liveSafeInsets,
                             LocalExecutingBottomClearance provides dynamicBottomClearance,
                             LocalSharedTransitionScope provides this,
-                            LocalAllowTaskSharedElements provides allowTaskSharedElements
+                            LocalAllowTaskSharedElements provides allowTaskSharedElements,
+                            LocalRewardsEntryState provides RewardsEntryState(
+                                hasUnclaimedReward = livePetSnapshot.hasUnclaimedReward,
+                                onDiamondPositioned = { pos -> diamondCenterPx = pos },
+                                onOpenRewards = {
+                                    if (navController.currentDestination?.route != Routes.REWARDS) {
+                                        navController.navigate(Routes.REWARDS)
+                                    }
+                                }
+                            )
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1262,6 +1311,55 @@ fun ExecutingAppShell(
                                         LicensesScreen(onBack = { navController.popBackStack() })
                                     }
                                 }
+
+                                composable(
+                                    route = Routes.REWARDS,
+                                    enterTransition = {
+                                        if (liveReduceMotion) {
+                                            EnterTransition.None
+                                        } else {
+                                            scaleIn(
+                                                initialScale = 0.08f,
+                                                transformOrigin = diamondPivot,
+                                                animationSpec = tween(
+                                                    durationMillis = 360,
+                                                    easing = ExecutingMotion.StandardEasing
+                                                )
+                                            ) + fadeIn(tween(durationMillis = 220))
+                                        }
+                                    },
+                                    popExitTransition = {
+                                        if (liveReduceMotion) {
+                                            ExitTransition.None
+                                        } else {
+                                            scaleOut(
+                                                targetScale = 0.08f,
+                                                transformOrigin = diamondPivot,
+                                                animationSpec = tween(
+                                                    durationMillis = 300,
+                                                    easing = ExecutingMotion.FastOutEasing
+                                                )
+                                            ) + fadeOut(tween(durationMillis = 220))
+                                        }
+                                    }
+                                ) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        RewardsScreen(
+                                            snapshot = livePetSnapshot,
+                                            showHomeMiniPet = liveSettings.showHomeMiniPet,
+                                            onBack = { navController.popBackStack() },
+                                            onClaimBadge = { day -> viewModel.claimPetRewardBadge(day) },
+                                            onClaimCatchup = { viewModel.claimAllExistingUserCatchup() },
+                                            onMarkEvolutionSeen = { st -> viewModel.markPetEvolutionSeen(st) },
+                                            onRenamePet = { name -> viewModel.renamePet(name) },
+                                            onSelectSpecies = { sp -> viewModel.selectPetSpecies(sp) },
+                                            onToggleAccessory = { acc -> viewModel.togglePetAccessory(acc) },
+                                            onToggleHomeMiniPet = { enabled ->
+                                                viewModel.updateSettings { it.copy(showHomeMiniPet = enabled) }
+                                            }
+                                        )
+                                    }
+                                }
                             }
 
                             // Overlay positioning cleanly above raised nav/gesture bar in ALL 5 themes
@@ -1276,6 +1374,25 @@ fun ExecutingAppShell(
                                 } else {
                                     24.dp
                                 }
+
+                            if (liveSettings.showHomeMiniPet &&
+                                liveSettings.onboardingCompleted &&
+                                activeRoute == PrimaryTab.HOME.route
+                            ) {
+                                HomeMiniPetChip(
+                                    snapshot = livePetSnapshot,
+                                    taskDoneTick = miniPetTaskDoneTick,
+                                    allTasksDoneTick = miniPetAllDoneTick,
+                                    onOpenRewards = {
+                                        if (navController.currentDestination?.route != Routes.REWARDS) {
+                                            navController.navigate(Routes.REWARDS)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = overlayBottomPad + 4.dp)
+                                )
+                            }
 
                             SnackbarHost(
                                 hostState = snackbarHostState,

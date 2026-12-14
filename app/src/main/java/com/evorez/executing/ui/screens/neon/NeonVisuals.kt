@@ -57,6 +57,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -226,15 +227,14 @@ fun NeonTopBrandBar(
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 18.dp, vertical = 8.dp)
     ) {
         Row(
+            modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -249,7 +249,10 @@ fun NeonTopBrandBar(
             )
         }
 
+        TopCenterRewardsDiamondSlot(modifier = Modifier.align(Alignment.Center))
+
         Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

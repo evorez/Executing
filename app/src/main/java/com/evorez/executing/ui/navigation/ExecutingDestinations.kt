@@ -37,6 +37,7 @@ object Routes {
     const val TRACKERS = "trackers"
     const val TEMPLATES = "templates"
     const val WEEKLY_REVIEW = "weekly_review"
+    const val REWARDS = "rewards"
 
     const val SETTINGS = "settings"
     const val APPEARANCE_STUDIO = "appearance_studio"
