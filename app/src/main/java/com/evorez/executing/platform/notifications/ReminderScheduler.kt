@@ -517,7 +517,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                 }
 
-                NotificationChannels.ensureCreated(context)
+                runCatching { NotificationChannels.ensureCreated(context) }
                 val channelId = when (type) {
                     ReminderScheduler.TYPE_HABIT -> NotificationChannels.HABITS_CHANNEL_ID
                     ReminderScheduler.TYPE_MORNING -> NotificationChannels.PLANNER_CHANNEL_ID

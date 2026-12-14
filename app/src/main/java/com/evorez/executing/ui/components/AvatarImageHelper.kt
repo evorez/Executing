@@ -64,13 +64,13 @@ object AvatarImageHelper {
     }
 
     fun saveDownsampledAvatarDetailed(context: Context, sourceUri: Uri): AvatarSaveResult {
-        val tempSource = File(context.cacheDir, "avatar_src_${System.nanoTime()}.tmp")
+        val tempSource = File(context.filesDir, "profile_raw_${System.currentTimeMillis()}.jpg")
         return try {
             val copiedBytes = try {
                 val rawStream = context.contentResolver.openInputStream(sourceUri)
                     ?: context.contentResolver.openAssetFileDescriptor(sourceUri, "r")?.createInputStream()
                 rawStream?.use { input ->
-                    FileOutputStream(tempSource).use { out ->
+                    tempSource.outputStream().use { out ->
                         copyBoundedToOutput(input, out, MAX_SOURCE_BYTES)
                     }
                 } ?: return AvatarSaveResult.Failure("Unable to read the selected photo.")
@@ -132,8 +132,8 @@ object AvatarImageHelper {
                 cropped
             }
 
-            val destTemp = File(context.filesDir, "profile_avatar_tmp_${System.currentTimeMillis()}.jpg")
-            val destFinal = File(context.filesDir, "profile_avatar_${System.currentTimeMillis()}.jpg")
+            val destTemp = File(context.filesDir, "profile_tmp_${System.currentTimeMillis()}.jpg")
+            val destFinal = File(context.filesDir, "profile_${System.currentTimeMillis()}.jpg")
             try {
                 FileOutputStream(destTemp).use { out ->
                     val ok = finalBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
@@ -159,7 +159,9 @@ object AvatarImageHelper {
 
             // Delete older avatars ONLY after the new avatar has succeeded on disk
             context.filesDir.listFiles()?.filter {
-                it.name.startsWith("profile_avatar_") && it.absolutePath != destFinal.absolutePath
+                (it.name.startsWith("profile_") || it.name.startsWith("profile_avatar_")) &&
+                    it.absolutePath != destFinal.absolutePath &&
+                    it.absolutePath != tempSource.absolutePath
             }?.forEach { runCatching { it.delete() } }
 
             AvatarSaveResult.Success(destFinal.absolutePath)
@@ -188,7 +190,7 @@ object AvatarImageHelper {
                 }
             }
             context.filesDir.listFiles()?.filter {
-                it.name.startsWith("profile_avatar_")
+                it.name.startsWith("profile_") || it.name.startsWith("profile_avatar_")
             }?.forEach { runCatching { it.delete() } }
         }
     }

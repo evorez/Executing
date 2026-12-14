@@ -10,6 +10,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -23,7 +24,7 @@ import com.evorez.executing.platform.security.AppLockManager
 class NotificationPermissionController internal constructor(
     hasSystemPermissionInitial: Boolean,
     private val requestPermissionAction: () -> Unit,
-    private val onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    private val applySettingsUpdate: (((AppSettings) -> AppSettings) -> Unit)
 ) {
     var hasSystemPermission by mutableStateOf(hasSystemPermissionInitial)
         internal set
@@ -37,7 +38,7 @@ class NotificationPermissionController internal constructor(
 
     fun setEnabled(enable: Boolean) {
         if (!enable) {
-            onUpdateSettings { it.copy(notificationsEnabled = false) }
+            applySettingsUpdate { it.copy(notificationsEnabled = false) }
         } else {
             requestPermissionAction()
         }
@@ -50,35 +51,46 @@ fun rememberNotificationPermissionController(
 ): NotificationPermissionController {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val latestOnUpdateSettings by rememberUpdatedState(onUpdateSettings)
 
-    var controllerRef by remember { mutableStateOf<NotificationPermissionController?>(null) }
+    lateinit var controller: NotificationPermissionController
+    lateinit var requestActionState: androidx.compose.runtime.State<() -> Unit>
 
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        controllerRef?.hasSystemPermission = granted
-        onUpdateSettings { it.copy(notificationsEnabled = granted) }
+        controller.hasSystemPermission = granted
+        latestOnUpdateSettings { it.copy(notificationsEnabled = granted) }
     }
 
-    val controller = remember(context, onUpdateSettings) {
+    requestActionState = rememberUpdatedState<() -> Unit>({
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationChannels.hasPostNotificationsPermission(context)
+        ) {
+            AppLockManager.suppressNextRelockForSystemActivity()
+            runCatching {
+                permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }.onFailure {
+                val granted = NotificationChannels.hasPostNotificationsPermission(context)
+                controller.hasSystemPermission = granted
+                latestOnUpdateSettings { it.copy(notificationsEnabled = granted) }
+            }
+        } else {
+            controller.hasSystemPermission = true
+            latestOnUpdateSettings { it.copy(notificationsEnabled = true) }
+        }
+    })
+
+    controller = remember(context) {
         NotificationPermissionController(
             hasSystemPermissionInitial = NotificationChannels.hasPostNotificationsPermission(context),
-            requestPermissionAction = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    !NotificationChannels.hasPostNotificationsPermission(context)
-                ) {
-                    AppLockManager.suppressNextRelockForSystemActivity()
-                    permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    controllerRef?.hasSystemPermission = true
-                    onUpdateSettings { it.copy(notificationsEnabled = true) }
-                }
-            },
-            onUpdateSettings = onUpdateSettings
+            requestPermissionAction = { requestActionState.value() },
+            applySettingsUpdate = { transform -> latestOnUpdateSettings(transform) }
         )
-    }.also { controllerRef = it }
+    }
 
-    DisposableEffect(lifecycleOwner, context) {
+    DisposableEffect(lifecycleOwner, context, controller) {
+        controller.hasSystemPermission = NotificationChannels.hasPostNotificationsPermission(context)
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 controller.hasSystemPermission = NotificationChannels.hasPostNotificationsPermission(context)

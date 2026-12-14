@@ -431,7 +431,9 @@ fun TaskEditorSheet(
                                     !NotificationChannels.hasPostNotificationsPermission(context)
                                 ) {
                                     AppLockManager.suppressNextRelockForSystemActivity()
-                                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    runCatching {
+                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(ExecutingRadii.pill)

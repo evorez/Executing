@@ -2,10 +2,8 @@ package com.evorez.executing.ui.components
 
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -63,7 +61,7 @@ class UniversalProfilePhotoController(
 
 /**
  * Single authoritative crash-safe profile image action menu + zero-permission
- * Photo Picker (`PickVisualMedia`) / SAF (`OpenDocument` / ACTION_OPEN_DOCUMENT)
+ * `GetContent` picker copied directly to app `filesDir`
  * shared across all 5 themes (Basic, Vertex, Obsidian, Neon, Lumina).
  */
 @Composable
@@ -106,54 +104,23 @@ fun rememberUniversalProfilePhotoController(
         }
     }
 
-    // Gallery & file picking require ZERO storage/media permissions on all Android versions:
-    // 1) PickVisualMedia (Android Photo Picker, API 29+/backported)
-    // 2) OpenDocument / ACTION_OPEN_DOCUMENT (Storage Access Framework, all versions)
-    val openDocumentPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> handlePickedUri(uri) }
-
-    val pickVisualMedia = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+    val pickPhoto = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
     ) { uri -> handlePickedUri(uri) }
 
     val launchSafePicker: () -> Unit = {
         AppLockManager.suppressNextRelockForSystemActivity()
-        val launched = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching {
-                pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }.isSuccess || runCatching {
-                openDocumentPicker.launch(arrayOf("image/*"))
-            }.isSuccess
-        } else {
-            runCatching {
-                openDocumentPicker.launch(arrayOf("image/*"))
-            }.isSuccess
-        }
-
-        if (!launched) {
-            val msg = "No photo picker is available on this device."
+        runCatching {
+            pickPhoto.launch("image/*")
+        }.onFailure { t ->
+            val msg = t.message ?: "Unable to open image picker."
             errorMessage = msg
             onError?.invoke(msg)
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
     }
 
-    val launchFilePicker: () -> Unit = {
-        AppLockManager.suppressNextRelockForSystemActivity()
-        val launched = runCatching {
-            openDocumentPicker.launch(arrayOf("image/*"))
-        }.isSuccess || runCatching {
-            pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }.isSuccess
-
-        if (!launched) {
-            val msg = "No file picker is available on this device."
-            errorMessage = msg
-            onError?.invoke(msg)
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-        }
-    }
+    val launchFilePicker: () -> Unit = launchSafePicker
 
     if (showActionMenu) {
         val hasPhoto = currentPhotoPath.isNotBlank() && avatarBitmap != null
