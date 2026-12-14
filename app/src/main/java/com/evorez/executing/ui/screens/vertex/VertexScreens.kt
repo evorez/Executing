@@ -16,10 +16,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,6 +164,7 @@ import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
 import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.theme.LocalAppSettings
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.widget.DailyProgressWidgetReceiver
 import com.evorez.executing.widget.HabitChecklistWidgetReceiver
@@ -228,6 +231,10 @@ fun VertexEditionRoot(
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var showNotificationPrompt by remember { mutableStateOf(false) }
 
+    BackHandler(enabled = activeSubScreen == VertexSettingsSubScreen.NONE && selectedTab != VertexTab.HOME) {
+        selectedTab = VertexTab.HOME
+    }
+
     BackHandler(enabled = activeSubScreen != VertexSettingsSubScreen.NONE) {
         activeSubScreen = if (activeSubScreen == VertexSettingsSubScreen.DESIGN_EDITION) {
             VertexSettingsSubScreen.APPEARANCE
@@ -283,10 +290,22 @@ fun VertexEditionRoot(
         Triple(pct, deltaStr, dailyBars)
     }
 
-    CompositionLocalProvider(LocalVertexColors provides palette) {
+    val currentSettings = ExecutingTheme.settings
+    val effectiveVertexSettings = remember(currentSettings, selectedTab, activeSubScreen) {
+        if (selectedTab == VertexTab.HOME && activeSubScreen == VertexSettingsSubScreen.NONE) {
+            currentSettings.copy(autoHideNavOnScroll = false)
+        } else {
+            currentSettings
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalVertexColors provides palette,
+        LocalAppSettings provides effectiveVertexSettings
+    ) {
         val showNavBar = activeSubScreen == VertexSettingsSubScreen.NONE
         val showFab = showNavBar &&
-            (selectedTab == VertexTab.HOME || selectedTab == VertexTab.TASKS || selectedTab == VertexTab.CALENDAR)
+            (selectedTab == VertexTab.HOME || selectedTab == VertexTab.CALENDAR)
 
         EditionFloatingPillShell(
             showNavBar = showNavBar,
@@ -301,7 +320,7 @@ fun VertexEditionRoot(
                             haptics.buttonPress()
                             editingHabit = null
                             creatorDefaultDateIso = today.toString()
-                            creatorDefaultSchedule = if (selectedTab == VertexTab.TASKS) ScheduleType.ONCE else ScheduleType.DAILY
+                            creatorDefaultSchedule = if (selectedTab == VertexTab.CALENDAR) ScheduleType.ONCE else ScheduleType.DAILY
                             showCreatorSheet = true
                         },
                         shape = RoundedCornerShape(18.dp),
@@ -421,7 +440,7 @@ fun VertexEditionRoot(
                                 onOpenScoreStats = { selectedTab = VertexTab.STATS }
                             )
 
-                            VertexTab.TASKS -> VertexTasksTab(
+                            VertexTab.CALENDAR -> VertexCalendarTab(
                                 activeHabits = activeHabits,
                                 logsByDate = logsByDate,
                                 statsByHabit = statsByHabit,
@@ -442,30 +461,6 @@ fun VertexEditionRoot(
                                     showCreatorSheet = true
                                 },
                                 onDeleteHabit = onDeleteHabit,
-                                onCreateNew = { scheduleType ->
-                                    editingHabit = null
-                                    creatorDefaultDateIso = today.toString()
-                                    creatorDefaultSchedule = scheduleType
-                                    showCreatorSheet = true
-                                }
-                            )
-
-                            VertexTab.CALENDAR -> VertexCalendarTab(
-                                activeHabits = activeHabits,
-                                logsByDate = logsByDate,
-                                statsByHabit = statsByHabit,
-                                today = today,
-                                bottomClearance = bottomClearance,
-                                onCheckHabit = { habit, dateIso, isCurrentlyDone ->
-                                    if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
-                                        haptics.habitCheck(!isCurrentlyDone)
-                                        onToggleHabitOnDate(habit, dateIso)
-                                    } else {
-                                        haptics.buttonPress()
-                                        onOpenNumericLog(habit)
-                                    }
-                                },
-                                onOpenHabitDetail = onOpenHabitDetail,
                                 onAddForDate = { date ->
                                     editingHabit = null
                                     creatorDefaultDateIso = date.toString()
@@ -966,165 +961,7 @@ private enum class VertexTaskFilter(val label: String) {
     RECURRING("Recurring")
 }
 
-@Composable
-private fun VertexTasksTab(
-    activeHabits: List<HabitEntity>,
-    logsByDate: Map<String, Map<Long, HabitLogEntity>>,
-    statsByHabit: Map<Long, HabitStatsSummary>,
-    today: LocalDate,
-    bottomClearance: Dp = 104.dp,
-    onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
-    onOpenHabitDetail: (Long) -> Unit,
-    onEditHabit: (HabitEntity) -> Unit,
-    onDeleteHabit: (Long) -> Unit,
-    onCreateNew: (ScheduleType) -> Unit
-) {
-    val palette = LocalVertexColors.current
-    val haptics = LocalExecutingHaptics.current
-    val todayIso = remember(today) { today.toString() }
-    val todayLogs = logsByDate[todayIso].orEmpty()
-    var filter by rememberSaveable { mutableStateOf(VertexTaskFilter.ALL) }
-
-    val filtered = remember(activeHabits, filter, today) {
-        when (filter) {
-            VertexTaskFilter.ALL -> activeHabits
-            VertexTaskFilter.TODAY -> activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
-            VertexTaskFilter.RECURRING -> activeHabits.filter { it.scheduleType != ScheduleType.ONCE }
-        }
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Tasks & Habits",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp
-                    ),
-                    color = palette.inkPrimary
-                )
-                Surface(
-                    modifier = Modifier.clickable {
-                        haptics.buttonPress()
-                        onCreateNew(ScheduleType.ONCE)
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = palette.accentSoft,
-                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
-                        Text("New", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.accent)
-                    }
-                }
-            }
-        }
-
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = palette.cardBg,
-                border = BorderStroke(1.dp, palette.cardBorder)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    VertexTaskFilter.entries.forEach { f ->
-                        val selected = f == filter
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) palette.accentSoft else Color.Transparent)
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    filter = f
-                                }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = f.label,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (selected) palette.accent else palette.inkSecondary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (filtered.isEmpty()) {
-            item {
-                VertexGlassCard {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "No items in this view",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = "Create a task or habit with Hourly, Today, Daily, Weekly, Monthly, or Yearly schedules.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkSecondary
-                        )
-                    }
-                }
-            }
-        } else {
-            items(filtered, key = { it.id }) { habit ->
-                val log = todayLogs[habit.id]
-                val isDone = log?.state == HabitDayState.COMPLETED
-                val streak = statsByHabit[habit.id]?.currentStreak ?: 0
-                VertexGlassCard {
-                    VertexHabitRow(
-                        habit = habit,
-                        log = log,
-                        streak = streak,
-                        isCompleted = isDone,
-                        onCheck = { onCheckHabit(habit, todayIso, isDone) },
-                        onClick = { onOpenHabitDetail(habit.id) },
-                        onEdit = { onEditHabit(habit) },
-                        onDelete = { onDeleteHabit(habit.id) }
-                    )
-                }
-            }
-        }
-
-        item(key = "vertex_widgets_tasks") {
-            UniversalWidgetSectionSlot(
-                screenScope = WidgetScreenScope.TASKS,
-                sectionTitle = "Tasks Widgets"
-            )
-        }
-    }
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VertexHabitRow(
     habit: HabitEntity,
@@ -1137,6 +974,7 @@ private fun VertexHabitRow(
     onDelete: (() -> Unit)? = null
 ) {
     val palette = LocalVertexColors.current
+    val haptics = LocalExecutingHaptics.current
     val recorded = (log?.recordedValue ?: 0.0).toInt()
     val target = habit.targetValue.toInt().coerceAtLeast(1)
     val subLabel = buildString {
@@ -1156,7 +994,13 @@ private fun VertexHabitRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptics.buttonPress()
+                    onEdit()
+                }
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1279,6 +1123,7 @@ private fun vertexScheduleShortLabel(habit: HabitEntity): String = when (habit.s
 /*                           3. PLAN / CALENDAR TAB                           */
 /* -------------------------------------------------------------------------- */
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VertexCalendarTab(
     activeHabits: List<HabitEntity>,
@@ -1288,6 +1133,8 @@ private fun VertexCalendarTab(
     bottomClearance: Dp = 104.dp,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit,
     onAddForDate: (LocalDate) -> Unit
 ) {
     val palette = LocalVertexColors.current
@@ -1298,11 +1145,20 @@ private fun VertexCalendarTab(
 
     val selectedIso = remember(selectedDate) { selectedDate.toString() }
     val selectedDayLogs = logsByDate[selectedIso].orEmpty()
+    val todayLogs = logsByDate[today.toString()].orEmpty()
     val selectedScheduled = remember(activeHabits, selectedDate) {
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
     }
     val selectedDoneCount = remember(selectedScheduled, selectedDayLogs) {
         selectedScheduled.count { selectedDayLogs[it.id]?.state == HabitDayState.COMPLETED }
+    }
+    var filter by rememberSaveable { mutableStateOf(VertexTaskFilter.ALL) }
+    val filteredAllTasks = remember(activeHabits, filter, today) {
+        when (filter) {
+            VertexTaskFilter.ALL -> activeHabits
+            VertexTaskFilter.TODAY -> activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
+            VertexTaskFilter.RECURRING -> activeHabits.filter { it.scheduleType != ScheduleType.ONCE }
+        }
     }
 
     val currentOverallStreak = statsByHabit.values.maxOfOrNull { it.currentStreak } ?: 0
@@ -1315,7 +1171,7 @@ private fun VertexCalendarTab(
     ) {
         item {
             Text(
-                text = "Plan & Calendar",
+                text = "Tasks & Plan",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp
@@ -1486,7 +1342,13 @@ private fun VertexCalendarTab(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { onOpenHabitDetail(habit.id) },
+                                        .combinedClickable(
+                                            onClick = { onOpenHabitDetail(habit.id) },
+                                            onLongClick = {
+                                                haptics.buttonPress()
+                                                onEditHabit(habit)
+                                            }
+                                        ),
                                     shape = RoundedCornerShape(14.dp),
                                     color = palette.cardSoft,
                                     border = BorderStroke(1.dp, palette.cardBorder)
@@ -1575,6 +1437,82 @@ private fun VertexCalendarTab(
                     }
                 }
             }
+        }
+
+        // Unified All Tasks management section inside Vertex "Tasks" tab
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = palette.cardBg,
+                border = BorderStroke(1.dp, palette.cardBorder)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    VertexTaskFilter.entries.forEach { f ->
+                        val selected = f == filter
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) palette.accentSoft else Color.Transparent)
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    filter = f
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = f.label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) palette.accent else palette.inkSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (filteredAllTasks.isNotEmpty()) {
+            item {
+                VertexGlassCard {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        filteredAllTasks.forEachIndexed { idx, habit ->
+                            val log = todayLogs[habit.id]
+                            val isDone = log?.state == HabitDayState.COMPLETED
+                            val streak = statsByHabit[habit.id]?.currentStreak ?: 0
+                            VertexHabitRow(
+                                habit = habit,
+                                log = log,
+                                streak = streak,
+                                isCompleted = isDone,
+                                onCheck = { onCheckHabit(habit, today.toString(), isDone) },
+                                onClick = { onOpenHabitDetail(habit.id) },
+                                onEdit = { onEditHabit(habit) },
+                                onDelete = { onDeleteHabit(habit.id) }
+                            )
+                            if (idx < filteredAllTasks.lastIndex) {
+                                HorizontalDivider(
+                                    color = palette.cardBorder.copy(alpha = 0.55f),
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "vertex_widgets_tasks") {
+            UniversalWidgetSectionSlot(
+                screenScope = WidgetScreenScope.TASKS,
+                sectionTitle = "Tasks Widgets"
+            )
         }
 
         item(key = "vertex_widgets_plan") {
@@ -2561,7 +2499,7 @@ private fun VertexAppearanceScreen(
             }
         }
 
-        // Custom Widgets toggle
+        // Custom Ui/Widgets toggle
         item {
             VertexGlassCard {
                 Row(
@@ -2573,12 +2511,12 @@ private fun VertexAppearanceScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Custom Widgets",
+                            text = "Custom Ui/Widgets",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
                         Text(
-                            text = "Show customizable widgets at the bottom of tabs and enable drag & drop editing",
+                            text = "Show customizable UI widgets at the bottom of tabs and enable drag & drop editing",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.inkSecondary
                         )
@@ -3147,6 +3085,43 @@ private fun VertexWidgetsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item {
+            Text("Launcher Widget Theme", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+            Spacer(Modifier.height(8.dp))
+            val themeChoices = listOf(
+                "FOLLOW_APP" to "Follow App",
+                "CLASSIC" to "Classic",
+                "VERTEX" to "Vertex",
+                "OBSIDIAN" to "Obsidian",
+                "NEON" to "Neon",
+                "LUMINA" to "Lumina"
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                themeChoices.forEach { (key, label) ->
+                    val selected = settings.launcherWidgetTheme.equals(key, ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) palette.accent else palette.cardSoft,
+                        border = BorderStroke(1.dp, if (selected) palette.accent else palette.cardBorder),
+                        modifier = Modifier.clickable {
+                            haptics.segmentSwitch()
+                            onUpdateSettings { it.copy(launcherWidgetTheme = key) }
+                        }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                            color = if (selected) palette.onAccent else palette.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             Text("Available Widgets", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
         }

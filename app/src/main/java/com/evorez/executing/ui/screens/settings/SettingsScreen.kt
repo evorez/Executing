@@ -221,9 +221,10 @@ fun SettingsScreen(
                         )
                         ExecutingHairlineDivider()
                         SettingsSwitchRow(
-                            title = "Completion Chime",
+                            title = "Sound Effects",
                             checked = settings.focusSoundEnabled
                         ) { v ->
+                            if (v) haptics.updateConfig(settings.hapticsEnabled, if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF, true)
                             haptics.buttonPress()
                             onUpdateSettings { it.copy(focusSoundEnabled = v) }
                         }

@@ -76,7 +76,8 @@ fun ExecutingTheme(
     val colors = applyResolvedAppearanceToColors(rawColors, resolved)
     val hapticsController = rememberExecutingHaptics(
         hapticsEnabled = settings.hapticsEnabled,
-        intensity = if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+        intensity = if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF,
+        soundEnabled = settings.focusSoundEnabled
     )
 
     val materialScheme = if (colors.isDark) {

@@ -9,21 +9,25 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -213,6 +217,10 @@ fun LuminaEditionRoot(
 
     val showBottomNav = !showCreateHabit
 
+    BackHandler(enabled = !showCreateHabit && currentTab != LuminaTab.TODAY) {
+        currentTab = LuminaTab.TODAY
+    }
+
     CompositionLocalProvider(LocalLuminaColors provides palette) {
         EditionFloatingPillShell(
             showNavBar = showBottomNav,
@@ -292,6 +300,10 @@ fun LuminaEditionRoot(
                                     onToggleHabit = onToggleHabitOnDate,
                                     onOpenNumericLog = onOpenNumericLog,
                                     onOpenHabitDetail = onOpenHabitDetail,
+                                    onEditHabit = { h ->
+                                        editingHabitId = h.id
+                                        showCreateHabit = true
+                                    },
                                     onAddHabitForDate = {
                                         editingHabitId = null
                                         showCreateHabit = true
@@ -341,6 +353,7 @@ fun LuminaEditionRoot(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LuminaTodayTab(
     settings: AppSettings,
@@ -776,12 +789,18 @@ private fun LuminaTodayTab(
                                 }
 
                                 LuminaGlassCard(
-                                    cornerRadius = 18.dp,
-                                    onClick = { actionHabit = habit }
+                                    cornerRadius = 18.dp
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .combinedClickable(
+                                                onClick = { onOpenHabitDetail(habit.id) },
+                                                onLongClick = {
+                                                    haptics.buttonPress()
+                                                    actionHabit = habit
+                                                }
+                                            )
                                             .padding(horizontal = 12.dp, vertical = 11.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -874,7 +893,7 @@ private fun LuminaTodayTab(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "Tap any habit for check, edit, or delete actions",
+                                        text = "Tap any habit for details · Long-press to edit or delete",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = palette.inkSecondary
                                     )
@@ -1060,6 +1079,7 @@ private fun LuminaTodayTab(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LuminaCalendarTab(
     activeHabits: List<HabitEntity>,
@@ -1069,6 +1089,7 @@ private fun LuminaCalendarTab(
     onToggleHabit: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit = {},
     onAddHabitForDate: () -> Unit
 ) {
     val palette = LocalLuminaColors.current
@@ -1260,7 +1281,13 @@ private fun LuminaCalendarTab(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(palette.cardSoft.copy(alpha = 0.7f))
-                                    .clickable { onOpenHabitDetail(habit.id) }
+                                    .combinedClickable(
+                                        onClick = { onOpenHabitDetail(habit.id) },
+                                        onLongClick = {
+                                            haptics.buttonPress()
+                                            onEditHabit(habit)
+                                        }
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1771,13 +1798,20 @@ private fun LuminaInsightsTab(
             }
         }
 
-        // Habit Categories + Consistency Heatmap Row (matches 1165.png)
+        // Habit Categories + Consistency Heatmap Row (equal height)
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                LuminaGlassCard(modifier = Modifier.weight(1f), cornerRadius = 20.dp) {
+                LuminaGlassCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    cornerRadius = 20.dp
+                ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Habit Categories",
@@ -1834,7 +1868,12 @@ private fun LuminaInsightsTab(
                     }
                 }
 
-                LuminaGlassCard(modifier = Modifier.weight(1f), cornerRadius = 20.dp) {
+                LuminaGlassCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    cornerRadius = 20.dp
+                ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Consistency",

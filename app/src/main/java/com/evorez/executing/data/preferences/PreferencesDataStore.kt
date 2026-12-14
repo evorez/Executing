@@ -150,7 +150,8 @@ data class AppSettings(
     val activeFocusLinkedGoalId: Long = -1L,
     val activeFocusLabel: String = "",
     val universalWidgetsEnabled: Boolean = false,
-    val universalWidgetWorkspaceJson: String = ""
+    val universalWidgetWorkspaceJson: String = "",
+    val launcherWidgetTheme: String = "FOLLOW_APP"
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -247,6 +248,7 @@ class PreferencesRepository(private val context: Context) {
         val AF_LABEL = stringPreferencesKey("af_label")
         val UNIVERSAL_WIDGETS_ENABLED = booleanPreferencesKey("universal_widgets_enabled")
         val UNIVERSAL_WIDGET_WORKSPACE_JSON = stringPreferencesKey("universal_widget_workspace_json")
+        val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -376,7 +378,8 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLinkedGoalId = p[Keys.AF_GOAL_ID] ?: -1L,
             activeFocusLabel = p[Keys.AF_LABEL] ?: "",
             universalWidgetsEnabled = p[Keys.UNIVERSAL_WIDGETS_ENABLED] ?: false,
-            universalWidgetWorkspaceJson = p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] ?: ""
+            universalWidgetWorkspaceJson = p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] ?: "",
+            launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP"
         )
     }
 
@@ -522,6 +525,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_LABEL] = s.activeFocusLabel
         p[Keys.UNIVERSAL_WIDGETS_ENABLED] = s.universalWidgetsEnabled
         p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] = s.universalWidgetWorkspaceJson
+        p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
     }
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {

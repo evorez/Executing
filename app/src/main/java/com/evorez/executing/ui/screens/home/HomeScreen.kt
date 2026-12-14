@@ -37,6 +37,8 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
@@ -102,6 +104,7 @@ import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
@@ -109,6 +112,7 @@ import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
+import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -158,6 +162,8 @@ fun HomeScreen(
     onOpenGoals: () -> Unit,
     onOpenSettings: () -> Unit,
     onLogMood: (Int) -> Unit,
+    onSaveHabit: (HabitEntity) -> Unit = {},
+    onEnsureRemindersEnabled: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenAppearanceStudio: () -> Unit = {}
 ) {
@@ -262,6 +268,8 @@ fun HomeScreen(
 
     var showProfileSheet by rememberSaveable { mutableStateOf(false) }
     var photoErrorNote by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
+    var showCompletedExecution by rememberSaveable { mutableStateOf(false) }
     val profilePhotoController = rememberUniversalProfilePhotoController(
         currentPhotoPath = settings.profilePhotoPath,
         avatarBitmap = avatarBitmap,
@@ -586,8 +594,8 @@ fun HomeScreen(
                             ) {
                                 ExecutingProgressRing(
                                     progress = completionFraction,
-                                    centerLabel = todayRatePercent?.let { "$it%" } ?: "—",
-                                    centerSubLabel = if (todayRatePercent == null) "No data" else null,
+                                    centerLabel = todayRatePercent?.let { "$it%" } ?: "",
+                                    centerSubLabel = if (todayRatePercent == null) "No Data" else null,
                                     size = 86.dp,
                                     strokeWidth = 6.dp,
                                     progressColor = if (completionFraction >= 1f) emeraldTint else colors.accent
@@ -712,20 +720,13 @@ fun HomeScreen(
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(colors.surfaceElevated.copy(alpha = 0.55f))
                                             .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                if (task.type == HabitType.NUMERICAL && !isDone) {
+                                            .combinedClickable(
+                                                onClick = { onOpenHabitDetail(task.id) },
+                                                onLongClick = {
                                                     haptics.buttonPress()
-                                                    onOpenHabitNumericLog(task)
-                                                } else {
-                                                    val willComplete = !isDone
-                                                    haptics.habitCheck(willComplete)
-                                                    if (willComplete) {
-                                                        tickPulseCounter++
-                                                        streakBannerTarget = task.id to task.name
-                                                    }
-                                                    onToggleHabit(task)
+                                                    editingHabit = task
                                                 }
-                                            }
+                                            )
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -783,10 +784,24 @@ fun HomeScreen(
                                         }
                                         Box(
                                             modifier = Modifier
-                                                .size(26.dp)
+                                                .size(28.dp)
                                                 .clip(CircleShape)
                                                 .background(if (isDone) emeraldTint else colors.surfaceMuted)
-                                                .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape),
+                                                .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
+                                                .clickable {
+                                                    if (task.type == HabitType.NUMERICAL && !isDone) {
+                                                        haptics.buttonPress()
+                                                        onOpenHabitNumericLog(task)
+                                                    } else {
+                                                        val willComplete = !isDone
+                                                        haptics.habitCheck(willComplete)
+                                                        if (willComplete) {
+                                                            tickPulseCounter++
+                                                            streakBannerTarget = task.id to task.name
+                                                        }
+                                                        onToggleHabit(task)
+                                                    }
+                                                },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
@@ -845,6 +860,208 @@ fun HomeScreen(
                     }
                 }
             )
+
+            // Vertex-style Today's Execution section: unified Remaining card + collapsible Completed card
+            if (scheduledToday.isNotEmpty()) {
+                val remainingToday = scheduledToday.filter { t ->
+                    HabitScheduleEngine.resolveDayState(t, today, todayLogsMap[t.id], today) != HabitDayState.COMPLETED
+                }
+                val doneListToday = scheduledToday.filter { t ->
+                    HabitScheduleEngine.resolveDayState(t, today, todayLogsMap[t.id], today) == HabitDayState.COMPLETED
+                }
+                add(
+                    HomeNativeSection(id = "todays_execution", label = "Today's Execution") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("TODAY'S EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text(
+                                    text = "${doneListToday.size}/${scheduledToday.size} done",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = if (remainingToday.isEmpty()) emeraldTint else colors.textSecondary
+                                )
+                            }
+
+                            if (remainingToday.isNotEmpty()) {
+                                ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        remainingToday.forEachIndexed { idx, task ->
+                                            val log = todayLogsMap[task.id]
+                                            val tStreak = todayUnifiedStats.habitStats[task.id]?.currentStreak ?: 0
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .combinedClickable(
+                                                        onClick = { onOpenHabitDetail(task.id) },
+                                                        onLongClick = {
+                                                            haptics.buttonPress()
+                                                            editingHabit = task
+                                                        }
+                                                    )
+                                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                TaskIconTile(
+                                                    iconKey = task.iconKey,
+                                                    category = task.category,
+                                                    isCompleted = false,
+                                                    size = 30.dp
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = task.name,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = colors.textPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val meta = buildList {
+                                                        add(task.category)
+                                                        task.startTimeMinutes?.let { add(formatTime12Hour(it)) }
+                                                        if (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) {
+                                                            add("${(log?.recordedValue ?: 0.0).toInt()}/${task.targetValue.toInt()} ${task.unit}".trim())
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = meta.joinToString(" · "),
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                        color = colors.textTertiary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                                if (tStreak > 0) {
+                                                    Text(
+                                                        text = "${tStreak}d",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                                                        color = flameAmber,
+                                                        modifier = Modifier.padding(end = 8.dp)
+                                                    )
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(CircleShape)
+                                                        .background(colors.surfaceMuted)
+                                                        .border(ExecutingBorders.hairline, colors.border, CircleShape)
+                                                        .clickable {
+                                                            if (task.type == HabitType.NUMERICAL) {
+                                                                haptics.buttonPress()
+                                                                onOpenHabitNumericLog(task)
+                                                            } else {
+                                                                haptics.habitCheck(true)
+                                                                tickPulseCounter++
+                                                                streakBannerTarget = task.id to task.name
+                                                                onToggleHabit(task)
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Complete ${task.name}",
+                                                        tint = colors.textTertiary,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                            if (idx < remainingToday.lastIndex) {
+                                                ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (doneListToday.isNotEmpty()) {
+                                ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                haptics.buttonPress()
+                                                showCompletedExecution = !showCompletedExecution
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Completed (${doneListToday.size})",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = emeraldTint
+                                        )
+                                        Icon(
+                                            imageVector = if (showCompletedExecution) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                            contentDescription = if (showCompletedExecution) "Collapse completed" else "Expand completed",
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = showCompletedExecution) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            doneListToday.forEach { task ->
+                                                ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .combinedClickable(
+                                                            onClick = { onOpenHabitDetail(task.id) },
+                                                            onLongClick = {
+                                                                haptics.buttonPress()
+                                                                editingHabit = task
+                                                            }
+                                                        )
+                                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    TaskIconTile(
+                                                        iconKey = task.iconKey,
+                                                        category = task.category,
+                                                        isCompleted = true,
+                                                        size = 28.dp
+                                                    )
+                                                    Spacer(modifier = Modifier.width(10.dp))
+                                                    Text(
+                                                        text = task.name,
+                                                        style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
+                                                        color = colors.textTertiary,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(26.dp)
+                                                            .clip(CircleShape)
+                                                            .background(emeraldTint)
+                                                            .clickable {
+                                                                haptics.habitCheck(false)
+                                                                onToggleHabit(task)
+                                                            },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Check,
+                                                            contentDescription = "Undo ${task.name}",
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                )
+            }
 
             add(
                 HomeNativeSection(id = "quick_workspace_hub", label = "Workspace Hub") {
@@ -923,7 +1140,7 @@ fun HomeScreen(
                 bottom = bottomClearance
             ),
             verticalSpacing = 12.dp,
-            sectionTitle = "Dashboard Widgets"
+            sectionTitle = "Custom Ui/Widgets"
         )
     }
 
@@ -1057,6 +1274,24 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
+    }
+
+    editingHabit?.let { target ->
+        TaskEditorSheet(
+            initial = target,
+            goals = goals,
+            defaultDateIso = todayIso,
+            defaultScheduleType = ScheduleType.DAILY,
+            defaultStartMinutes = target.startTimeMinutes,
+            defaultTopThree = target.isTopThree,
+            onDismiss = { editingHabit = null },
+            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+            onSave = { saved ->
+                haptics.saveSuccess()
+                onSaveHabit(saved)
+                editingHabit = null
+            }
+        )
     }
 }
 

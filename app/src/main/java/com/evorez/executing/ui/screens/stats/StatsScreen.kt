@@ -495,8 +495,8 @@ fun StatsScreen(
                     ) {
                         ExecutingProgressRing(
                             progress = (displayScore ?: 0) / 100f,
-                            centerLabel = displayScore?.let { "$it" } ?: "—",
-                            centerSubLabel = if (!snapshot.sufficientAppHistory) "Not enough data" else if (displayScore == null) "No data" else "/ 100",
+                            centerLabel = displayScore?.let { "$it" } ?: "",
+                            centerSubLabel = if (!snapshot.sufficientAppHistory || displayScore == null) "No Data" else "/ 100",
                             size = 96.dp
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

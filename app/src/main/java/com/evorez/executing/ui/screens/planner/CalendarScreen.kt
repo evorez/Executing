@@ -1,9 +1,12 @@
 package com.evorez.executing.ui.screens.planner
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +32,8 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
@@ -425,7 +430,7 @@ private fun prepareCalendarData(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CalendarScreen(
     habits: List<HabitEntity>,
@@ -445,6 +450,7 @@ fun CalendarScreen(
     onSetHabitState: (HabitEntity, String, HabitDayState) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onSaveTask: (HabitEntity) -> Unit = {},
+    onOpenHabitDetail: (Long) -> Unit = {},
     onEnsureRemindersEnabled: () -> Unit = {},
     onLogTrackerValue: (Long, String, Double) -> Unit,
     onDeleteTrackerLog: (Long, String) -> Unit,
@@ -458,6 +464,7 @@ fun CalendarScreen(
     val selectedDate = calendarController.selectedDate
 
     var numericHabitEdit by remember { mutableStateOf<HabitEntity?>(null) }
+    var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var trackerEdit by remember { mutableStateOf<PersonalTrackerEntity?>(null) }
     var showFutureActionsSheet by remember { mutableStateOf(false) }
     var showTaskEditor by remember { mutableStateOf(false) }
@@ -542,6 +549,7 @@ fun CalendarScreen(
                     style = basicCalendarStyle,
                     today = today,
                     visualCacheKey = Triple(activeHabits, logsByHabitDate, monthCells),
+                    onDateLongClick = { showFutureActionsSheet = true },
                     dayVisualFor = { date ->
                         val cell = if (YearMonth.from(date) == currentMonth) monthCells?.get(date.dayOfMonth) else null
                         if (cell != null) {
@@ -725,120 +733,147 @@ fun CalendarScreen(
                 }
             }
 
-            // 2. Tasks / Habits Section
+            // 2. Tasks / Habits Section (collapsible card, right-side check circle, tap->detail, long-press->edit)
             item(key = "day_tasks") {
                 val selHabitItems = selectedDay?.selHabits.orEmpty()
+                var tasksExpanded by remember(selIso) { mutableStateOf(true) }
                 ExecutingCard {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                tasksExpanded = !tasksExpanded
+                            },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("TASKS & HABITS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        if (!isFutureDate && selHabitItems.isNotEmpty()) {
-                            Text("Tap to edit record", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    if (selectedDay == null) {
                         Text(
-                            text = "Loading scheduled tasks…",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "TASKS & HABITS (${selHabitItems.size})",
+                            style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
-                    } else if (selHabitItems.isEmpty()) {
-                        Text(
-                            text = "No tasks scheduled for this date.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
+                        Icon(
+                            imageVector = if (tasksExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = if (tasksExpanded) "Collapse" else "Expand",
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(16.dp)
                         )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            selHabitItems.forEach { item ->
-                                val h = item.habit
-                                val log = item.log
-                                val displayState = item.displayState
-                                val stateLabel = when (displayState) {
-                                    HabitDayState.COMPLETED -> "Completed"
-                                    HabitDayState.PARTIALLY_COMPLETED -> "Partial"
-                                    HabitDayState.INTENTIONALLY_SKIPPED -> "Skipped"
-                                    HabitDayState.MISSED -> "Missed"
-                                    HabitDayState.PENDING -> if (isFutureDate) "Scheduled" else "Pending"
-                                    HabitDayState.NOT_SCHEDULED -> "Off day"
-                                }
-                                val stateColor = when (displayState) {
-                                    HabitDayState.COMPLETED -> colors.success
-                                    HabitDayState.PARTIALLY_COMPLETED -> colors.accent
-                                    HabitDayState.INTENTIONALLY_SKIPPED -> colors.skipped
-                                    HabitDayState.MISSED -> colors.danger
-                                    else -> colors.textTertiary
-                                }
-
-                                Row(
+                    }
+                    AnimatedVisibility(visible = tasksExpanded) {
+                        Column(modifier = Modifier.padding(top = 10.dp)) {
+                            if (selectedDay == null) {
+                                Text(
+                                    text = "Loading scheduled tasks…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textTertiary
+                                )
+                            } else if (selHabitItems.isEmpty()) {
+                                Text(
+                                    text = "No tasks scheduled for this date.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            } else {
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(colors.surfaceRecessed)
                                         .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(10.dp))
-                                        .clickable(enabled = !isFutureDate) {
-                                            if (h.type == HabitType.NUMERICAL && displayState != HabitDayState.COMPLETED) {
-                                                haptics.buttonPress()
-                                                numericHabitEdit = h
-                                            } else {
-                                                haptics.habitCheck(displayState != HabitDayState.COMPLETED)
-                                                onToggleHabitOnDate(h, selIso)
-                                            }
-                                        }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(if (displayState == HabitDayState.COMPLETED) colors.accent else colors.surfaceElevated)
-                                            .border(ExecutingBorders.hairline, stateColor, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (displayState == HabitDayState.COMPLETED) {
-                                            Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
+                                    selHabitItems.forEachIndexed { idx, item ->
+                                        val h = item.habit
+                                        val log = item.log
+                                        val displayState = item.displayState
+                                        val stateLabel = when (displayState) {
+                                            HabitDayState.COMPLETED -> "Completed"
+                                            HabitDayState.PARTIALLY_COMPLETED -> "Partial"
+                                            HabitDayState.INTENTIONALLY_SKIPPED -> "Skipped"
+                                            HabitDayState.MISSED -> "Missed"
+                                            HabitDayState.PENDING -> if (isFutureDate) "Scheduled" else "Pending"
+                                            HabitDayState.NOT_SCHEDULED -> "Off day"
                                         }
-                                    }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = h.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) {
-                                            val recorded = log?.recordedValue
-                                            val progressTxt = if (recorded != null) {
-                                                "${recorded.toInt()} / ${h.targetValue.toInt()} ${h.unit}".trim()
-                                            } else {
-                                                "Target ${h.targetValue.toInt()} ${h.unit}".trim()
-                                            }
-                                            Text(progressTxt, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                        val stateColor = when (displayState) {
+                                            HabitDayState.COMPLETED -> colors.success
+                                            HabitDayState.PARTIALLY_COMPLETED -> colors.accent
+                                            HabitDayState.INTENTIONALLY_SKIPPED -> colors.skipped
+                                            HabitDayState.MISSED -> colors.danger
+                                            else -> colors.textTertiary
                                         }
-                                    }
-                                    if (!isFutureDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
-                                        Text(
-                                            text = "Skip",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.textTertiary,
+
+                                        Row(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable {
-                                                    haptics.buttonPress()
-                                                    onSetHabitState(h, selIso, HabitDayState.INTENTIONALLY_SKIPPED)
+                                                .fillMaxWidth()
+                                                .combinedClickable(
+                                                    onClick = { onOpenHabitDetail(h.id) },
+                                                    onLongClick = {
+                                                        haptics.buttonPress()
+                                                        editingHabit = h
+                                                    }
+                                                )
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = h.name,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        textDecoration = if (displayState == HabitDayState.COMPLETED) TextDecoration.LineThrough else null
+                                                    ),
+                                                    color = if (displayState == HabitDayState.COMPLETED) colors.textSecondary else colors.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                val subText = if (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) {
+                                                    val recorded = log?.recordedValue
+                                                    val p = if (recorded != null) "${recorded.toInt()}/${h.targetValue.toInt()} ${h.unit}".trim()
+                                                    else "Target ${h.targetValue.toInt()} ${h.unit}".trim()
+                                                    "$p · $stateLabel"
+                                                } else stateLabel
+                                                Text(subText, style = MaterialTheme.typography.labelSmall, color = stateColor)
+                                            }
+                                            if (!isFutureDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
+                                                Text(
+                                                    text = "Skip",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = colors.textTertiary,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable {
+                                                            haptics.buttonPress()
+                                                            onSetHabitState(h, selIso, HabitDayState.INTENTIONALLY_SKIPPED)
+                                                        }
+                                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (displayState == HabitDayState.COMPLETED) colors.success else colors.surfaceElevated)
+                                                    .border(ExecutingBorders.hairline, stateColor, CircleShape)
+                                                    .clickable(enabled = !isFutureDate) {
+                                                        if (h.type == HabitType.NUMERICAL && displayState != HabitDayState.COMPLETED) {
+                                                            haptics.buttonPress()
+                                                            numericHabitEdit = h
+                                                        } else {
+                                                            haptics.habitCheck(displayState != HabitDayState.COMPLETED)
+                                                            onToggleHabitOnDate(h, selIso)
+                                                        }
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (displayState == HabitDayState.COMPLETED) {
+                                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
                                                 }
-                                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
+                                            }
+                                        }
+                                        if (idx < selHabitItems.lastIndex) {
+                                            ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                                        }
                                     }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stateLabel, style = MaterialTheme.typography.labelSmall, color = stateColor)
                                 }
                             }
                         }
@@ -846,16 +881,36 @@ fun CalendarScreen(
                 }
             }
 
-            // 3. Daily Plan, Priorities, Scheduled Times & Focus Sessions
+            // 3. Daily Plan, Priorities, Scheduled Times & Focus Sessions (collapsible)
             item(key = "day_plan_and_focus") {
                 val selTasks = selectedDay?.selTasks.orEmpty()
                 val selBlocks = selectedDay?.selBlocks.orEmpty()
                 val selFocus = selectedDay?.selFocus.orEmpty()
+                val totalPlanItems = selTasks.size + selBlocks.size + selFocus.size
+                var planExpanded by remember(selIso, totalPlanItems) { mutableStateOf(totalPlanItems <= 3) }
                 val top3 = selTasks.filter { it.isTopThree }
                 val generalTasks = selTasks.filter { !it.isTopThree }
                 ExecutingCard {
-                    Text("DAILY PLAN & FOCUS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                planExpanded = !planExpanded
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("DAILY PLAN & FOCUS ($totalPlanItems)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Icon(
+                            imageVector = if (planExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = if (planExpanded) "Collapse" else "Expand",
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    AnimatedVisibility(visible = planExpanded) {
+                        Column(modifier = Modifier.padding(top = 10.dp)) {
                     if (selectedDay == null) {
                         Text("Loading daily plan…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selTasks.isEmpty() && selBlocks.isEmpty() && selFocus.isEmpty()) {
@@ -952,16 +1007,41 @@ fun CalendarScreen(
                             }
                         }
                     }
+                        }
+                    }
                 }
             }
 
-            // 4. Personal Trackers
+            // 4. Personal Trackers (collapsible)
             item(key = "day_trackers") {
                 val enabledTrackers = selectedDay?.enabledTrackers.orEmpty()
                 val selTrackerLogs = selectedDay?.selTrackerLogsById.orEmpty()
+                var trackersExpanded by remember(selIso) { mutableStateOf(selTrackerLogs.isNotEmpty() && enabledTrackers.size <= 3) }
                 ExecutingCard {
-                    Text("PERSONAL TRACKER", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                trackersExpanded = !trackersExpanded
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "PERSONAL TRACKERS (${selTrackerLogs.size}/${enabledTrackers.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textTertiary
+                        )
+                        Icon(
+                            imageVector = if (trackersExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = if (trackersExpanded) "Collapse" else "Expand",
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    AnimatedVisibility(visible = trackersExpanded) {
+                        Column(modifier = Modifier.padding(top = 10.dp)) {
                     if (selectedDay == null) {
                         Text("Loading trackers…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (enabledTrackers.isEmpty()) {
@@ -1019,33 +1099,50 @@ fun CalendarScreen(
                             }
                         }
                     }
+                        }
+                    }
                 }
             }
 
-            // 5. Journal & Daily Debrief (respecting App Lock privacy)
+            // 5. Journal & Daily Debrief (collapsible, respecting App Lock privacy)
             item(key = "day_journal") {
                 val selJournals = selectedDay?.selJournals.orEmpty()
+                var journalExpanded by remember(selIso, selJournals.size) { mutableStateOf(selJournals.size in 1..2) }
                 ExecutingCard {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                journalExpanded = !journalExpanded
+                            },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("JOURNAL & DEBRIEF", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Text(
-                            text = "Open Journal",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                .clickable {
-                                    haptics.buttonPress()
-                                    onOpenJournal()
-                                }
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        Text("JOURNAL & DEBRIEF (${selJournals.size})", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Open Journal",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        onOpenJournal()
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                            Icon(
+                                imageVector = if (journalExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = if (journalExpanded) "Collapse" else "Expand",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    AnimatedVisibility(visible = journalExpanded) {
+                        Column(modifier = Modifier.padding(top = 8.dp)) {
                     if (selectedDay == null) {
                         Text("Loading journal entries…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selJournals.isEmpty()) {
@@ -1087,6 +1184,8 @@ fun CalendarScreen(
                                     )
                                 }
                             }
+                        }
+                    }
                         }
                     }
                 }
@@ -1229,20 +1328,24 @@ fun CalendarScreen(
         }
     }
 
-    if (showTaskEditor) {
+    if (showTaskEditor || editingHabit != null) {
         TaskEditorSheet(
-            initial = null,
+            initial = editingHabit,
             goals = goals,
             defaultDateIso = selectedDate.toString(),
             defaultScheduleType = ScheduleType.ONCE,
             defaultStartMinutes = taskEditorDefaultStartMin,
             defaultTopThree = false,
-            onDismiss = { showTaskEditor = false },
+            onDismiss = {
+                showTaskEditor = false
+                editingHabit = null
+            },
             onEnsureRemindersEnabled = onEnsureRemindersEnabled,
             onSave = { saved ->
                 haptics.saveSuccess()
                 onSaveTask(saved)
                 showTaskEditor = false
+                editingHabit = null
             }
         )
     }

@@ -82,7 +82,7 @@ val LocalUniversalWidgetSettingsUpdater = compositionLocalOf<(((AppSettings) -> 
 @Composable
 fun UniversalWidgetSectionSlot(
     screenScope: WidgetScreenScope,
-    sectionTitle: String = "Widgets",
+    sectionTitle: String = "Custom Ui/Widgets",
     modifier: Modifier = Modifier
 ) {
     val data = LocalUniversalWidgetData.current ?: return

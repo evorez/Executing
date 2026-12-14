@@ -11,9 +11,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +37,6 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -333,11 +335,14 @@ fun UniversalExpandableCalendar(
     locale: Locale = Locale.getDefault(),
     visualCacheKey: Any? = null,
     onDateSelected: (LocalDate) -> Unit = {},
+    onDateLongClick: ((LocalDate) -> Unit)? = null,
     footerContent: (@Composable () -> Unit)? = null
 ) {
     val haptics = LocalExecutingHaptics.current
     val resolved = ExecutingTheme.resolved
     val reduceMotion = resolved.reducedMotion || ExecutingTheme.settings.liteMode
+    val density = LocalDensity.current
+    val swipeThresholdPx = with(density) { 36.dp.toPx() }
     val firstDayOfWeek = remember(locale) { CalendarWeekMonthEngine.localeFirstDayOfWeek(locale) }
     val weekdays = remember(firstDayOfWeek) { CalendarWeekMonthEngine.orderedWeekdays(firstDayOfWeek) }
     val weekStart = remember(controller.visibleWeekAnchor, firstDayOfWeek) {
@@ -368,6 +373,7 @@ fun UniversalExpandableCalendar(
     }
 
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
+    var swipeTriggeredThisGesture by remember { mutableStateOf(false) }
 
     val cardModifier = modifier
         .fillMaxWidth()
@@ -389,29 +395,38 @@ fun UniversalExpandableCalendar(
                 Modifier
             }
         )
-        .pointerInput(controller.isExpanded) {
+        .pointerInput(controller.isExpanded, swipeThresholdPx) {
             detectHorizontalDragGestures(
-                onDragStart = { dragAccumulated = 0f },
-                onDragCancel = { dragAccumulated = 0f },
-                onHorizontalDrag = { _, dragAmount ->
+                onDragStart = {
+                    dragAccumulated = 0f
+                    swipeTriggeredThisGesture = false
+                },
+                onDragCancel = {
+                    dragAccumulated = 0f
+                    swipeTriggeredThisGesture = false
+                },
+                onHorizontalDrag = { change, dragAmount ->
                     dragAccumulated += dragAmount
+                    if (!swipeTriggeredThisGesture && kotlin.math.abs(dragAccumulated) >= swipeThresholdPx) {
+                        swipeTriggeredThisGesture = true
+                        change.consume()
+                        haptics.buttonPress()
+                        if (dragAccumulated > 0f) {
+                            if (controller.isExpanded) controller.previousMonth() else controller.previousWeek()
+                        } else {
+                            if (controller.isExpanded) controller.nextMonth() else controller.nextWeek()
+                        }
+                    }
                 },
                 onDragEnd = {
-                    val threshold = 72f
-                    if (dragAccumulated > threshold) {
-                        haptics.buttonPress()
-                        if (controller.isExpanded) controller.previousMonth() else controller.previousWeek()
-                    } else if (dragAccumulated < -threshold) {
-                        haptics.buttonPress()
-                        if (controller.isExpanded) controller.nextMonth() else controller.nextWeek()
-                    }
                     dragAccumulated = 0f
+                    swipeTriggeredThisGesture = false
                 }
             )
         }
 
     Column(modifier = cardModifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Header: Month/Year + Today shortcut + Prev/Next + Expand/Collapse
+        // Compact Header: Month/Year + ~50% smaller Today / Prev / Next / Expand icons
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -426,89 +441,94 @@ fun UniversalExpandableCalendar(
                 modifier = Modifier.weight(1f)
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (!isCurrentPeriod) {
                     Surface(
                         shape = CircleShape,
                         color = style.accent.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, style.accent.copy(alpha = 0.45f)),
-                        modifier = Modifier.clickable {
-                            haptics.calendarSelect()
-                            controller.jumpToToday(today)
-                            onDateSelected(today)
-                        }
+                        border = BorderStroke(0.75.dp, style.accent.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                haptics.calendarSelect()
+                                controller.jumpToToday(today)
+                                onDateSelected(today)
+                            }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Today,
                                 contentDescription = "Jump to Today",
                                 tint = style.accent,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(9.dp)
                             )
                             Text(
                                 text = "Today",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 8.5.sp),
                                 color = style.accent
                             )
                         }
                     }
                 }
-                IconButton(
-                    onClick = {
-                        haptics.buttonPress()
-                        if (controller.isExpanded) controller.previousMonth() else controller.previousWeek()
-                    },
+                Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(style.navButtonBg)
+                        .clickable {
+                            haptics.buttonPress()
+                            if (controller.isExpanded) controller.previousMonth() else controller.previousWeek()
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                         contentDescription = if (controller.isExpanded) "Previous month" else "Previous week",
                         tint = style.navButtonIcon,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                 }
-                IconButton(
-                    onClick = {
-                        haptics.buttonPress()
-                        if (controller.isExpanded) controller.nextMonth() else controller.nextWeek()
-                    },
+                Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(style.navButtonBg)
+                        .clickable {
+                            haptics.buttonPress()
+                            if (controller.isExpanded) controller.nextMonth() else controller.nextWeek()
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = if (controller.isExpanded) "Next month" else "Next week",
                         tint = style.navButtonIcon,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                 }
-                IconButton(
-                    onClick = {
-                        haptics.segmentSwitch()
-                        controller.toggleExpanded()
-                    },
+                Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(style.accent.copy(alpha = 0.14f))
-                        .border(1.dp, style.accent.copy(alpha = 0.35f), CircleShape)
+                        .border(0.75.dp, style.accent.copy(alpha = 0.35f), CircleShape)
+                        .clickable {
+                            haptics.segmentSwitch()
+                            controller.toggleExpanded()
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (controller.isExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                         contentDescription = if (controller.isExpanded) "Collapse to week" else "Expand to full month",
                         tint = style.accent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                 }
             }
@@ -557,6 +577,13 @@ fun UniversalExpandableCalendar(
                         haptics.calendarSelect()
                         controller.selectDate(date)
                         onDateSelected(date)
+                    },
+                    onLongClickDate = onDateLongClick?.let { cb ->
+                        { date ->
+                            haptics.buttonPress()
+                            controller.selectDate(date)
+                            cb(date)
+                        }
                     }
                 )
             } else {
@@ -575,6 +602,13 @@ fun UniversalExpandableCalendar(
                                 haptics.calendarSelect()
                                 controller.selectDate(date)
                                 onDateSelected(date)
+                            },
+                            onLongClickDate = onDateLongClick?.let { cb ->
+                                { date ->
+                                    haptics.buttonPress()
+                                    controller.selectDate(date)
+                                    cb(date)
+                                }
                             }
                         )
                     }
@@ -628,6 +662,7 @@ fun UniversalExpandableCalendar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CalendarWeekRow(
     dates: List<LocalDate?>,
@@ -635,7 +670,8 @@ private fun CalendarWeekRow(
     today: LocalDate,
     style: UniversalCalendarStyle,
     dayVisualFor: (LocalDate) -> CalendarDayCellVisual,
-    onClickDate: (LocalDate) -> Unit
+    onClickDate: (LocalDate) -> Unit,
+    onLongClickDate: ((LocalDate) -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -689,7 +725,10 @@ private fun CalendarWeekRow(
                     .clip(shape)
                     .background(bg)
                     .border(borderWidth, borderColor, shape)
-                    .clickable { onClickDate(date) }
+                    .combinedClickable(
+                        onClick = { onClickDate(date) },
+                        onLongClick = onLongClickDate?.let { cb -> { cb(date) } }
+                    )
 
                 Box(modifier = cellMod, contentAlignment = Alignment.Center) {
                     Column(

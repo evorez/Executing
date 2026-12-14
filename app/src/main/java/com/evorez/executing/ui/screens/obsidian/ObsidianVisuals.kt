@@ -174,7 +174,7 @@ val LocalObsidianColors = compositionLocalOf { obsidianColorsFor(isDark = true) 
 
 enum class ObsidianTab(val label: String) {
     HOME("Home"),
-    HABITS("Habits"),
+    HABITS("Tasks"),
     INSIGHTS("Insights"),
     FOCUS("Focus"),
     SETTINGS("Settings")

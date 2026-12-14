@@ -91,6 +91,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -645,20 +646,29 @@ fun ExecutingProgressRing(
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = centerLabel,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
-                color = colors.textPrimary
-            )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = strokeWidth + 8.dp)
+        ) {
+            if (centerLabel.isNotBlank()) {
+                Text(
+                    text = centerLabel,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = colors.textPrimary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1
+                )
+            }
             if (!centerSubLabel.isNullOrBlank()) {
                 Text(
-                    text = centerSubLabel.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textTertiary
+                    text = centerSubLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, lineHeight = 11.sp),
+                    color = colors.textTertiary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 1
                 )
             }
         }

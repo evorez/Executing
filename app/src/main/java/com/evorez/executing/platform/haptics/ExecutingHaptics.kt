@@ -27,9 +27,16 @@ class ExecutingHapticsController(
     private val viewProvider: () -> View?,
     private val context: Context?,
     private var enabled: Boolean = true,
-    private var intensity: HapticIntensity = HapticIntensity.STANDARD
+    private var intensity: HapticIntensity = HapticIntensity.STANDARD,
+    private var soundEnabled: Boolean = true
 ) {
     private var lastTriggerElapsedMs: Long = 0L
+
+    init {
+        if (context != null && soundEnabled) {
+            ExecutingSoundEngine.ensureInitialized(context)
+        }
+    }
 
     private val vibrator: Vibrator? by lazy {
         val ctx = context ?: return@lazy null
@@ -46,20 +53,27 @@ class ExecutingHapticsController(
         }
     }
 
-    fun updateConfig(hapticsEnabled: Boolean, hapticIntensity: HapticIntensity) {
+    fun updateConfig(hapticsEnabled: Boolean, hapticIntensity: HapticIntensity, soundEffectsEnabled: Boolean = soundEnabled) {
         enabled = hapticsEnabled && hapticIntensity != HapticIntensity.OFF
         intensity = hapticIntensity
+        soundEnabled = soundEffectsEnabled
+        if (context != null && soundEffectsEnabled) {
+            ExecutingSoundEngine.ensureInitialized(context)
+        }
     }
 
-    fun tabSelect() = trigger(
-        viewConst = if (intensity == HapticIntensity.SUBTLE) {
-            HapticFeedbackConstants.CLOCK_TICK
-        } else {
-            HapticFeedbackConstants.KEYBOARD_TAP
-        },
-        durationMs = if (intensity == HapticIntensity.SUBTLE) 8L else 12L,
-        amplitude = if (intensity == HapticIntensity.SUBTLE) 48 else 92
-    )
+    fun tabSelect() {
+        ExecutingSoundEngine.playSwitch(context, soundEnabled)
+        trigger(
+            viewConst = if (intensity == HapticIntensity.SUBTLE) {
+                HapticFeedbackConstants.CLOCK_TICK
+            } else {
+                HapticFeedbackConstants.KEYBOARD_TAP
+            },
+            durationMs = if (intensity == HapticIntensity.SUBTLE) 8L else 12L,
+            amplitude = if (intensity == HapticIntensity.SUBTLE) 48 else 92
+        )
+    }
 
     fun tabSettle() = trigger(
         viewConst = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -71,39 +85,54 @@ class ExecutingHapticsController(
         amplitude = if (intensity == HapticIntensity.SUBTLE) 60 else 115
     )
 
-    fun habitComplete() = trigger(
-        viewConst = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.VIRTUAL_KEY
-        },
-        durationMs = if (intensity == HapticIntensity.SUBTLE) 12L else 18L,
-        amplitude = if (intensity == HapticIntensity.SUBTLE) 70 else 135
-    )
+    fun habitComplete() {
+        ExecutingSoundEngine.playComplete(context, soundEnabled)
+        trigger(
+            viewConst = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.VIRTUAL_KEY
+            },
+            durationMs = if (intensity == HapticIntensity.SUBTLE) 12L else 18L,
+            amplitude = if (intensity == HapticIntensity.SUBTLE) 70 else 135
+        )
+    }
 
-    fun undo() = trigger(
-        viewConst = HapticFeedbackConstants.CONTEXT_CLICK,
-        durationMs = 12L,
-        amplitude = if (intensity == HapticIntensity.SUBTLE) 55 else 100
-    )
+    fun undo() {
+        ExecutingSoundEngine.playUncheck(context, soundEnabled)
+        trigger(
+            viewConst = HapticFeedbackConstants.CONTEXT_CLICK,
+            durationMs = 12L,
+            amplitude = if (intensity == HapticIntensity.SUBTLE) 55 else 100
+        )
+    }
 
-    fun buttonPress() = trigger(
-        viewConst = HapticFeedbackConstants.VIRTUAL_KEY,
-        durationMs = if (intensity == HapticIntensity.SUBTLE) 7L else 11L,
-        amplitude = if (intensity == HapticIntensity.SUBTLE) 45 else 85
-    )
+    fun buttonPress() {
+        ExecutingSoundEngine.playTap(context, soundEnabled)
+        trigger(
+            viewConst = HapticFeedbackConstants.VIRTUAL_KEY,
+            durationMs = if (intensity == HapticIntensity.SUBTLE) 7L else 11L,
+            amplitude = if (intensity == HapticIntensity.SUBTLE) 45 else 85
+        )
+    }
 
-    fun dateSelect() = trigger(
-        viewConst = HapticFeedbackConstants.CLOCK_TICK,
-        durationMs = 8L,
-        amplitude = if (intensity == HapticIntensity.SUBTLE) 42 else 78
-    )
+    fun dateSelect() {
+        ExecutingSoundEngine.playTap(context, soundEnabled)
+        trigger(
+            viewConst = HapticFeedbackConstants.CLOCK_TICK,
+            durationMs = 8L,
+            amplitude = if (intensity == HapticIntensity.SUBTLE) 42 else 78
+        )
+    }
 
-    fun segmentChange() = trigger(
-        viewConst = HapticFeedbackConstants.CLOCK_TICK,
-        durationMs = 9L,
-        amplitude = if (intensity == HapticIntensity.SUBTLE) 46 else 85
-    )
+    fun segmentChange() {
+        ExecutingSoundEngine.playSwitch(context, soundEnabled)
+        trigger(
+            viewConst = HapticFeedbackConstants.CLOCK_TICK,
+            durationMs = 9L,
+            amplitude = if (intensity == HapticIntensity.SUBTLE) 46 else 85
+        )
+    }
 
     fun segmentSwitch() = segmentChange()
 
@@ -122,15 +151,23 @@ class ExecutingHapticsController(
         minIntervalMs = 42L
     )
 
-    fun saveSuccess() = trigger(
-        viewConst = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.LONG_PRESS
-        },
-        durationMs = if (intensity == HapticIntensity.SUBTLE) 12L else 20L,
-        amplitude = if (intensity == HapticIntensity.SUBTLE) 72 else 140
-    )
+    fun saveSuccess() {
+        ExecutingSoundEngine.playChime(context, soundEnabled)
+        trigger(
+            viewConst = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.LONG_PRESS
+            },
+            durationMs = if (intensity == HapticIntensity.SUBTLE) 12L else 20L,
+            amplitude = if (intensity == HapticIntensity.SUBTLE) 72 else 140
+        )
+    }
+
+    fun celebration() {
+        ExecutingSoundEngine.playCelebration(context, soundEnabled)
+        habitComplete()
+    }
 
     private fun trigger(
         viewConst: Int,
@@ -195,13 +232,14 @@ class ExecutingHapticsController(
 }
 
 val LocalExecutingHaptics = staticCompositionLocalOf<ExecutingHapticsController> {
-    ExecutingHapticsController(viewProvider = { null }, context = null, enabled = false, intensity = HapticIntensity.OFF)
+    ExecutingHapticsController(viewProvider = { null }, context = null, enabled = false, intensity = HapticIntensity.OFF, soundEnabled = false)
 }
 
 @Composable
 fun rememberExecutingHaptics(
     hapticsEnabled: Boolean,
-    intensity: HapticIntensity
+    intensity: HapticIntensity,
+    soundEnabled: Boolean = true
 ): ExecutingHapticsController {
     val view = LocalView.current
     val controller = remember(view) {
@@ -209,9 +247,10 @@ fun rememberExecutingHaptics(
             viewProvider = { view },
             context = view.context.applicationContext,
             enabled = hapticsEnabled && intensity != HapticIntensity.OFF,
-            intensity = intensity
+            intensity = intensity,
+            soundEnabled = soundEnabled
         )
     }
-    controller.updateConfig(hapticsEnabled, intensity)
+    controller.updateConfig(hapticsEnabled, intensity, soundEnabled)
     return controller
 }

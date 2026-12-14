@@ -3,15 +3,18 @@ package com.evorez.executing.ui.screens.neon
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,6 +165,11 @@ fun NeonEditionRoot(
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
+    BackHandler(enabled = selectedTab != NeonTab.HOME) {
+        editingHabit = null
+        selectedTab = NeonTab.HOME
+    }
+
     CompositionLocalProvider(LocalNeonColors provides palette) {
         EditionFloatingPillShell(
             showNavBar = true,
@@ -209,6 +217,10 @@ fun NeonEditionRoot(
                                 onToggleHabitOnDate = onToggleHabitOnDate,
                                 onOpenNumericLog = onOpenNumericLog,
                                 onOpenHabitDetail = onOpenHabitDetail,
+                                onEditHabit = { habit ->
+                                    editingHabit = habit
+                                    selectedTab = NeonTab.ADD
+                                },
                                 onOpenAdd = {
                                     editingHabit = null
                                     selectedTab = NeonTab.ADD
@@ -224,6 +236,10 @@ fun NeonEditionRoot(
                                 onToggleHabitOnDate = onToggleHabitOnDate,
                                 onOpenNumericLog = onOpenNumericLog,
                                 onOpenHabitDetail = onOpenHabitDetail,
+                                onEditHabit = { habit ->
+                                    editingHabit = habit
+                                    selectedTab = NeonTab.ADD
+                                },
                                 onOpenAddForDate = {
                                     editingHabit = null
                                     selectedTab = NeonTab.ADD
@@ -288,6 +304,7 @@ private fun NeonHomeTab(
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit = {},
     onOpenAdd: () -> Unit
 ) {
     val palette = LocalNeonColors.current
@@ -528,6 +545,10 @@ private fun NeonHomeTab(
                                     onOpenDetail = {
                                         haptics.buttonPress()
                                         onOpenHabitDetail(habit.id)
+                                    },
+                                    onEdit = {
+                                        haptics.buttonPress()
+                                        onEditHabit(habit)
                                     }
                                 )
                             }
@@ -546,6 +567,7 @@ private fun NeonHomeTab(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NeonHabitProgressRow(
     habit: HabitEntity,
@@ -553,15 +575,20 @@ private fun NeonHabitProgressRow(
     done: Boolean,
     progressFraction: Float,
     onToggle: () -> Unit,
-    onOpenDetail: () -> Unit
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val leadColor = if (habit.colorKey == "violet" || habit.colorKey == "amethyst") palette.violet else palette.cyan
 
-    NeonGlassCard(cornerRadius = 18.dp, onClick = onOpenDetail) {
+    NeonGlassCard(cornerRadius = 18.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onOpenDetail,
+                    onLongClick = onEdit
+                )
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -655,6 +682,7 @@ private fun NeonProgressTab(
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit = {},
     onOpenAddForDate: () -> Unit
 ) {
     val palette = LocalNeonColors.current
@@ -706,6 +734,7 @@ private fun NeonProgressTab(
                 onToggleHabitOnDate = onToggleHabitOnDate,
                 onOpenNumericLog = onOpenNumericLog,
                 onOpenHabitDetail = onOpenHabitDetail,
+                onEditHabit = onEditHabit,
                 onOpenAddForDate = onOpenAddForDate
             )
             NeonProgressSubTab.INSIGHTS -> NeonStatsAndInsightsView(
@@ -717,6 +746,7 @@ private fun NeonProgressTab(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NeonCalendarAndStreaksView(
     activeHabits: List<HabitEntity>,
@@ -727,6 +757,7 @@ private fun NeonCalendarAndStreaksView(
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit = {},
     onOpenAddForDate: () -> Unit
 ) {
     val palette = LocalNeonColors.current
@@ -891,14 +922,36 @@ private fun NeonCalendarAndStreaksView(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(palette.cardSoft)
-                                    .clickable { onOpenHabitDetail(habit.id) }
+                                    .combinedClickable(
+                                        onClick = { onOpenHabitDetail(habit.id) },
+                                        onLongClick = {
+                                            haptics.buttonPress()
+                                            onEditHabit(habit)
+                                        }
+                                    )
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                Text(
+                                    text = habit.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+                                    ),
+                                    color = if (done) palette.inkSecondary else palette.inkPrimary,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (done) "Done" else "Pending",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (done) palette.cyan else palette.inkMuted
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .size(22.dp)
+                                        .size(24.dp)
                                         .clip(CircleShape)
                                         .then(if (done) Modifier.background(palette.cyan) else Modifier.border(1.4.dp, palette.inkMuted, CircleShape))
                                         .clickable {
@@ -913,19 +966,6 @@ private fun NeonCalendarAndStreaksView(
                                 ) {
                                     if (done) Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(13.dp))
                                 }
-                                Text(
-                                    text = habit.name,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.inkPrimary,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (done) "Done" else "Pending",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (done) palette.cyan else palette.inkMuted
-                                )
                             }
                         }
                     }
@@ -959,40 +999,64 @@ private fun NeonCalendarAndStreaksView(
             }
         }
 
-        items(activeHabits, key = { it.id }) { habit ->
-            val stats = remember(habit, allLogs, today) { StreakCalculator.calculate(habit, allLogs, today) }
-            val frac = (stats.currentStreak / 30f).coerceIn(0.08f, 1f)
-            NeonGlassCard(cornerRadius = 16.dp, onClick = { onOpenHabitDetail(habit.id) }) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(palette.cyan.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(neonIconForKey(habit.iconKey, habit.category), contentDescription = null, tint = palette.cyan, modifier = Modifier.size(18.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(habit.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Current streak: ${stats.currentStreak} days", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                    }
-                    Box(
-                        modifier = Modifier.width(68.dp).height(6.dp).clip(RoundedCornerShape(999.dp)).background(palette.cardSoft)
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(Brush.horizontalGradient(listOf(palette.cyan, palette.violet)))
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.cardSoft,
-                        border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.55f))
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(13.dp))
-                            Text("${stats.currentStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+        if (activeHabits.isNotEmpty()) {
+            item {
+                NeonGlassCard(cornerRadius = 18.dp) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        activeHabits.forEachIndexed { idx, habit ->
+                            val stats = remember(habit, allLogs, today) { StreakCalculator.calculate(habit, allLogs, today) }
+                            val frac = (stats.currentStreak / 30f).coerceIn(0.08f, 1f)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = { onOpenHabitDetail(habit.id) },
+                                        onLongClick = {
+                                            haptics.buttonPress()
+                                            onEditHabit(habit)
+                                        }
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(palette.cyan.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(neonIconForKey(habit.iconKey, habit.category), contentDescription = null, tint = palette.cyan, modifier = Modifier.size(15.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(habit.name, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${stats.currentStreak}d streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkSecondary)
+                                }
+                                Box(
+                                    modifier = Modifier.width(56.dp).height(5.dp).clip(RoundedCornerShape(999.dp)).background(palette.cardSoft)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(Brush.horizontalGradient(listOf(palette.cyan, palette.violet)))
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.cardSoft,
+                                    border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.55f))
+                                ) {
+                                    Row(modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(11.dp))
+                                        Text("${stats.currentStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.inkPrimary)
+                                    }
+                                }
+                            }
+                            if (idx < activeHabits.lastIndex) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp)
+                                        .height(0.8.dp)
+                                        .background(palette.cardBorder.copy(alpha = 0.45f))
+                                )
+                            }
                         }
                     }
                 }

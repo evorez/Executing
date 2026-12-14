@@ -13,10 +13,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,6 +136,7 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.theme.LocalAppSettings
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
@@ -278,7 +281,26 @@ fun ObsidianEditionRoot(
         settingsPage = ObsidianSettingsPage.MAIN
     }
 
-    CompositionLocalProvider(LocalObsidianColors provides palette) {
+    BackHandler(
+        enabled = selectedTab != ObsidianTab.HOME &&
+            !(selectedTab == ObsidianTab.SETTINGS && settingsPage != ObsidianSettingsPage.MAIN)
+    ) {
+        selectedTab = ObsidianTab.HOME
+    }
+
+    val currentSettings = ExecutingTheme.settings
+    val effectiveObsidianSettings = remember(currentSettings, selectedTab) {
+        if (selectedTab == ObsidianTab.SETTINGS) {
+            currentSettings.copy(autoHideNavOnScroll = false)
+        } else {
+            currentSettings
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalObsidianColors provides palette,
+        LocalAppSettings provides effectiveObsidianSettings
+    ) {
         EditionFloatingPillShell(
             showNavBar = true,
             litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
@@ -318,6 +340,10 @@ fun ObsidianEditionRoot(
                         onToggleHabitOnDate = onToggleHabitOnDate,
                         onOpenNumericLog = onOpenNumericLog,
                         onOpenHabitDetail = onOpenHabitDetail,
+                        onEditHabit = {
+                            editingHabit = it
+                            showCreatorSheet = true
+                        },
                         onQuickAdd = {
                             editingHabit = null
                             showCreatorSheet = true
@@ -442,6 +468,7 @@ private fun ObsidianHomeTab(
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit = {},
     onQuickAdd: () -> Unit,
     onToggleTheme: () -> Unit,
     onLongPressThemeToggle: () -> Unit = {},
@@ -825,7 +852,8 @@ private fun ObsidianHomeTab(
                                         onOpenDetail = {
                                             haptics.buttonPress()
                                             onOpenHabitDetail(habit.id)
-                                        }
+                                        },
+                                        onEdit = { onEditHabit(habit) }
                                     )
                                 }
                             }
@@ -884,45 +912,32 @@ private fun ObsidianMetricCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ObsidianHabitCheckRow(
     habit: HabitEntity,
     done: Boolean,
     onToggle: () -> Unit,
-    onOpenDetail: () -> Unit
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit = {}
 ) {
     val palette = LocalObsidianColors.current
-    ObsidianGlassCard(cornerRadius = 16.dp, highlighted = done, onClick = onOpenDetail) {
+    val haptics = LocalExecutingHaptics.current
+    ObsidianGlassCard(cornerRadius = 16.dp, highlighted = done) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onOpenDetail,
+                    onLongClick = {
+                        haptics.buttonPress()
+                        onEdit()
+                    }
+                )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(if (done) palette.accent else Color.Transparent)
-                    .border(
-                        width = 1.6.dp,
-                        color = if (done) palette.accentBright else palette.inkMuted,
-                        shape = RoundedCornerShape(7.dp)
-                    )
-                    .clickable(onClick = onToggle),
-                contentAlignment = Alignment.Center
-            ) {
-                if (done) {
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = "Completed",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -965,12 +980,28 @@ private fun ObsidianHabitCheckRow(
                 )
             }
 
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = "Details",
-                tint = palette.inkMuted,
-                modifier = Modifier.size(18.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(if (done) palette.accent else Color.Transparent)
+                    .border(
+                        width = 1.6.dp,
+                        color = if (done) palette.accentBright else palette.inkMuted,
+                        shape = CircleShape
+                    )
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                if (done) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = "Completed",
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -1048,14 +1079,14 @@ private fun ObsidianHabitsTab(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Habits",
+                text = "Tasks",
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = palette.inkPrimary
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ObsidianCircleIconButton(
                     icon = if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
-                    contentDescription = "Search Habits",
+                    contentDescription = "Search Tasks",
                     onClick = {
                         haptics.buttonPress()
                         searchOpen = !searchOpen
@@ -1073,7 +1104,7 @@ private fun ObsidianHabitsTab(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Habit", tint = Color.White, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = "Add Task", tint = Color.White, modifier = Modifier.size(19.dp))
                 }
             }
         }
@@ -1082,7 +1113,7 @@ private fun ObsidianHabitsTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search habits or categories...") },
+                placeholder = { Text("Search tasks or categories...") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1135,7 +1166,7 @@ private fun ObsidianHabitsTab(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (selectedFilter == ObsidianHabitFilter.TODAY) "Today's Habits" else "${selectedFilter.label} Habits",
+                        text = if (selectedFilter == ObsidianHabitFilter.TODAY) "Today's Tasks" else "${selectedFilter.label} Tasks",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = palette.inkPrimary
                     )
@@ -1180,7 +1211,8 @@ private fun ObsidianHabitsTab(
                         onOpenDetail = {
                             haptics.buttonPress()
                             onOpenHabitDetail(habit.id)
-                        }
+                        },
+                        onEdit = { onEditHabit(habit) }
                     )
                 }
             }
@@ -2028,7 +2060,12 @@ private fun ObsidianSettingsSuite(
             ObsidianSettingsPage.DESIGN_EDITION -> ObsidianDesignEditionScreen(settings, onUpdateSettings)
             ObsidianSettingsPage.NOTIFICATIONS -> ObsidianNotificationsScreen(settings, onEnsureRemindersEnabled, onUpdateSettings)
             ObsidianSettingsPage.REMINDERS -> ObsidianRemindersScreen(settings, onUpdateSettings)
-            ObsidianSettingsPage.WIDGETS -> ObsidianWidgetsScreen(activeHabits, allLogs)
+            ObsidianSettingsPage.WIDGETS -> ObsidianWidgetsScreen(
+                settings = settings,
+                activeHabits = activeHabits,
+                allLogs = allLogs,
+                onUpdateSettings = onUpdateSettings
+            )
             ObsidianSettingsPage.DATA_BACKUP -> ObsidianDataBackupScreen(onOpenBackup)
             ObsidianSettingsPage.PRIVACY_SECURITY -> ObsidianPrivacySecurityScreen(settings, onUpdateSettings)
             ObsidianSettingsPage.APP_PREFERENCES -> ObsidianAppPreferencesScreen(settings, onUpdateSettings)
@@ -2357,8 +2394,8 @@ private fun ObsidianAppearanceScreen(
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     ObsidianToggleRow(
-                        title = "Custom Widgets",
-                        subtitle = "Show widgets at the bottom of tabs & unlock customization",
+                        title = "Custom Ui/Widgets",
+                        subtitle = "Show UI widgets at the bottom of tabs & unlock customization",
                         checked = settings.universalWidgetsEnabled,
                         onCheckedChange = { onUpdateSettings { s -> s.copy(universalWidgetsEnabled = it) } }
                     )
@@ -3022,8 +3059,10 @@ private fun ObsidianRemindersScreen(
 
 @Composable
 private fun ObsidianWidgetsScreen(
+    settings: AppSettings,
     activeHabits: List<HabitEntity>,
-    allLogs: List<HabitLogEntity>
+    allLogs: List<HabitLogEntity>,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
@@ -3066,6 +3105,44 @@ private fun ObsidianWidgetsScreen(
     ) {
         item {
             Text("Add EXECUTING to your home screen.", style = MaterialTheme.typography.bodyMedium, color = palette.inkSecondary)
+        }
+
+        item {
+            val themeChoices = listOf(
+                "FOLLOW_APP" to "Follow App",
+                "CLASSIC" to "Classic",
+                "VERTEX" to "Vertex",
+                "OBSIDIAN" to "Obsidian",
+                "NEON" to "Neon",
+                "LUMINA" to "Lumina"
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Launcher Widget Theme", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    themeChoices.forEach { (key, label) ->
+                        val selected = settings.launcherWidgetTheme.equals(key, ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) palette.accent else palette.cardSoft,
+                            border = BorderStroke(1.dp, if (selected) palette.accentBright else palette.cardBorder),
+                            modifier = Modifier.clickable {
+                                haptics.segmentSwitch()
+                                onUpdateSettings { it.copy(launcherWidgetTheme = key) }
+                            }
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                color = if (selected) Color.White else palette.inkSecondary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         item {

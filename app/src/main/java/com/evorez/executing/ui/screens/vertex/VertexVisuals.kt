@@ -170,8 +170,7 @@ enum class VertexTab(
     val unselectedIcon: ImageVector
 ) {
     HOME("Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    TASKS("Tasks", Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt),
-    CALENDAR("Plan", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarToday),
+    CALENDAR("Tasks", Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt),
     STATS("Insights", Icons.Rounded.BarChart, Icons.Outlined.BarChart),
     SETTINGS("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
 }

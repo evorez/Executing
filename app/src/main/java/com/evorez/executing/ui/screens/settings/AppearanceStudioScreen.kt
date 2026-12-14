@@ -1,9 +1,15 @@
 package com.evorez.executing.ui.screens.settings
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +78,10 @@ import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.widget.DailyProgressWidgetReceiver
+import com.evorez.executing.widget.HabitChecklistWidgetReceiver
+import com.evorez.executing.widget.QuickFocusWidgetReceiver
+import com.evorez.executing.widget.TopPrioritiesWidgetReceiver
 import kotlin.math.roundToInt
 
 private data class EditionOptionMeta(
@@ -466,12 +478,12 @@ fun AppearanceStudioScreen(
                             }
                             Column {
                                 Text(
-                                    text = "Custom Widgets",
+                                    text = "Custom Ui/Widgets",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = colors.textPrimary
                                 )
                                 Text(
-                                    text = "Show customizable widgets at the bottom of tabs and unlock widget customization",
+                                    text = "Show customizable UI widgets at the bottom of tabs and unlock drag & drop customization",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -497,11 +509,119 @@ fun AppearanceStudioScreen(
                             color = colors.surfaceMuted
                         ) {
                             Text(
-                                text = "Active: custom widgets appear at the bottom of each tab. Tap Customize or long-press any widget to edit, resize, or drag & drop.",
+                                text = "Active: custom UI widgets appear at the bottom of each tab. Tap Customize or long-press any widget to edit, resize, or drag & drop.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
+                        }
+                    }
+
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    val studioContext = LocalContext.current
+                    val launcherThemeOptions = remember {
+                        listOf(
+                            "FOLLOW_APP" to "Follow App",
+                            "CLASSIC" to "Classic",
+                            "VERTEX" to "Vertex",
+                            "OBSIDIAN" to "Obsidian",
+                            "NEON" to "Neon",
+                            "LUMINA" to "Lumina"
+                        )
+                    }
+                    Text(
+                        text = "LAUNCHER HOME SCREEN WIDGETS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Theme Style",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        launcherThemeOptions.forEach { (key, label) ->
+                            val selected = settings.launcherWidgetTheme.equals(key, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = if (selected) colors.accent else colors.surfaceRecessed,
+                                border = BorderStroke(ExecutingBorders.hairline, if (selected) colors.accent else colors.borderSubtle),
+                                modifier = Modifier.clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.copy(launcherWidgetTheme = key) }
+                                }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = if (selected) colors.onAccent else colors.textPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val launcherWidgets = remember {
+                        listOf(
+                            Triple("Habit Checklist", "Check off today's tasks directly", HabitChecklistWidgetReceiver::class.java),
+                            Triple("Daily Progress", "Live % & streak ring summary", DailyProgressWidgetReceiver::class.java),
+                            Triple("Top 3 Priorities", "Starred tasks & next timed block", TopPrioritiesWidgetReceiver::class.java),
+                            Triple("Quick Focus", "Launch Focus timer in one tap", QuickFocusWidgetReceiver::class.java)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        launcherWidgets.forEach { (wTitle, wSub, receiverCls) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                    .background(colors.surfaceRecessed)
+                                    .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.sm))
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(wTitle, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+                                    Text(wSub, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1)
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = colors.accentSoft,
+                                    border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder),
+                                    modifier = Modifier.clickable {
+                                        haptics.buttonPress()
+                                        val mgr = AppWidgetManager.getInstance(studioContext)
+                                        val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported) {
+                                            mgr.requestPinAppWidget(ComponentName(studioContext, receiverCls), null, null)
+                                        } else false
+                                        if (!pinned) {
+                                            Toast.makeText(
+                                                studioContext,
+                                                "Long-press your home screen -> Widgets -> Executing",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Add",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.accent,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

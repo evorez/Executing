@@ -2,6 +2,7 @@ package com.evorez.executing.widget
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -12,7 +13,6 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -37,22 +37,165 @@ import androidx.glance.unit.ColorProvider
 import com.evorez.executing.MainActivity
 import com.evorez.executing.data.db.ExecutingDatabase
 import com.evorez.executing.data.db.HabitEntity
+import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.PreferencesRepository
-import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.data.repository.ExecutingRepository
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
+import com.evorez.executing.domain.engine.formatTime12Hour
+import com.evorez.executing.domain.model.AppEdition
+import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.domain.model.HabitType
 import java.time.LocalDate
 
-private val WidgetBg = ColorProvider(Color(0xFF0E1014))
-private val WidgetSurface = ColorProvider(Color(0xFF171A21))
-private val WidgetTextPrimary = ColorProvider(Color(0xFFF3F5F8))
-private val WidgetTextMuted = ColorProvider(Color(0xFF9EA5B3))
-private val WidgetAccent = ColorProvider(Color(0xFFF34C55))
-private val WidgetBrandRed = ColorProvider(Color(0xFFEF232C))
-private val WidgetSuccess = ColorProvider(Color(0xFF42D6A0))
+private data class GlanceWidgetPalette(
+    val bg: ColorProvider,
+    val surface: ColorProvider,
+    val textPrimary: ColorProvider,
+    val textMuted: ColorProvider,
+    val accent: ColorProvider,
+    val brandAccent: ColorProvider,
+    val success: ColorProvider,
+    val editionTag: String
+)
+
+private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWidgetPalette {
+    val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+    val isDark = when (prefs.baseAppearance) {
+        BaseAppearance.AMOLED -> true
+        BaseAppearance.WHITE -> false
+        BaseAppearance.SYSTEM -> systemDark
+    }
+    val edition = when (prefs.launcherWidgetTheme.uppercase()) {
+        "CLASSIC" -> AppEdition.CLASSIC
+        "VERTEX" -> AppEdition.VERTEX
+        "OBSIDIAN" -> AppEdition.OBSIDIAN
+        "NEON" -> AppEdition.NEON
+        "LUMINA" -> AppEdition.LUMINA
+        else -> prefs.appEdition
+    }
+    return when (edition) {
+        AppEdition.CLASSIC -> if (isDark) {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFF0E1014)),
+                surface = ColorProvider(Color(0xFF171A21)),
+                textPrimary = ColorProvider(Color(0xFFF3F5F8)),
+                textMuted = ColorProvider(Color(0xFF9EA5B3)),
+                accent = ColorProvider(Color(0xFFF34C55)),
+                brandAccent = ColorProvider(Color(0xFFEF232C)),
+                success = ColorProvider(Color(0xFF42D6A0)),
+                editionTag = "CLASSIC"
+            )
+        } else {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFFFFFFFF)),
+                surface = ColorProvider(Color(0xFFF4F5F8)),
+                textPrimary = ColorProvider(Color(0xFF14161D)),
+                textMuted = ColorProvider(Color(0xFF5F6676)),
+                accent = ColorProvider(Color(0xFFE11D48)),
+                brandAccent = ColorProvider(Color(0xFFEF232C)),
+                success = ColorProvider(Color(0xFF059669)),
+                editionTag = "CLASSIC"
+            )
+        }
+        AppEdition.VERTEX -> if (isDark) {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFF0B120B)),
+                surface = ColorProvider(Color(0xFF132013)),
+                textPrimary = ColorProvider(Color(0xFFF1F7F0)),
+                textMuted = ColorProvider(Color(0xFF8FA88D)),
+                accent = ColorProvider(Color(0xFF7CFF1B)),
+                brandAccent = ColorProvider(Color(0xFF7CFF1B)),
+                success = ColorProvider(Color(0xFF7CFF1B)),
+                editionTag = "VERTEX"
+            )
+        } else {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFFF7FBF6)),
+                surface = ColorProvider(Color(0xFFEAF4E8)),
+                textPrimary = ColorProvider(Color(0xFF0E180D)),
+                textMuted = ColorProvider(Color(0xFF475845)),
+                accent = ColorProvider(Color(0xFF16A34A)),
+                brandAccent = ColorProvider(Color(0xFF16A34A)),
+                success = ColorProvider(Color(0xFF16A34A)),
+                editionTag = "VERTEX"
+            )
+        }
+        AppEdition.OBSIDIAN -> if (isDark) {
+            val pureBlack = prefs.obsidianAmoledBlack || prefs.baseAppearance == BaseAppearance.AMOLED
+            GlanceWidgetPalette(
+                bg = ColorProvider(if (pureBlack) Color(0xFF000000) else Color(0xFF0B0714)),
+                surface = ColorProvider(Color(0xFF161026)),
+                textPrimary = ColorProvider(Color(0xFFF5F1FF)),
+                textMuted = ColorProvider(Color(0xFFA095BD)),
+                accent = ColorProvider(Color(0xFFA855F7)),
+                brandAccent = ColorProvider(Color(0xFFD946EF)),
+                success = ColorProvider(Color(0xFF2EE59D)),
+                editionTag = "OBSIDIAN"
+            )
+        } else {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFFF7F4FD)),
+                surface = ColorProvider(Color(0xFFECE6FA)),
+                textPrimary = ColorProvider(Color(0xFF140E24)),
+                textMuted = ColorProvider(Color(0xFF554A70)),
+                accent = ColorProvider(Color(0xFF7C3AED)),
+                brandAccent = ColorProvider(Color(0xFF9333EA)),
+                success = ColorProvider(Color(0xFF059669)),
+                editionTag = "OBSIDIAN"
+            )
+        }
+        AppEdition.NEON -> if (isDark) {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFF060E24)),
+                surface = ColorProvider(Color(0xFF0F1B3D)),
+                textPrimary = ColorProvider(Color(0xFFEFF6FF)),
+                textMuted = ColorProvider(Color(0xFF94A8D0)),
+                accent = ColorProvider(Color(0xFF00F0FF)),
+                brandAccent = ColorProvider(Color(0xFF8B5CF6)),
+                success = ColorProvider(Color(0xFF00F0FF)),
+                editionTag = "NEON"
+            )
+        } else {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFFF3F8FF)),
+                surface = ColorProvider(Color(0xFFE3EDFF)),
+                textPrimary = ColorProvider(Color(0xFF0D1730)),
+                textMuted = ColorProvider(Color(0xFF47587D)),
+                accent = ColorProvider(Color(0xFF0284C7)),
+                brandAccent = ColorProvider(Color(0xFF7C3AED)),
+                success = ColorProvider(Color(0xFF059669)),
+                editionTag = "NEON"
+            )
+        }
+        AppEdition.LUMINA -> if (isDark) {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFF171324)),
+                surface = ColorProvider(Color(0xFF231D36)),
+                textPrimary = ColorProvider(Color(0xFFFBF7FF)),
+                textMuted = ColorProvider(Color(0xFFB3A9CA)),
+                accent = ColorProvider(Color(0xFF9D87FF)),
+                brandAccent = ColorProvider(Color(0xFFFF8F70)),
+                success = ColorProvider(Color(0xFF34D399)),
+                editionTag = "LUMINA"
+            )
+        } else {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFFFFFAF7)),
+                surface = ColorProvider(Color(0xFFF3ECF9)),
+                textPrimary = ColorProvider(Color(0xFF1B1630)),
+                textMuted = ColorProvider(Color(0xFF635A7E)),
+                accent = ColorProvider(Color(0xFF7B61FF)),
+                brandAccent = ColorProvider(Color(0xFFFF7A59)),
+                success = ColorProvider(Color(0xFF10B981)),
+                editionTag = "LUMINA"
+            )
+        }
+    }
+}
 
 object WidgetRefresher {
     suspend fun refreshAll(context: Context) {
@@ -86,6 +229,7 @@ class HabitChecklistWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val db = ExecutingDatabase.getInstance(context)
         val prefs = PreferencesRepository(context).getSnapshot()
+        val palette = resolveGlancePalette(context, prefs)
         val today = LocalDate.now()
         val todayIso = today.toString()
         val habits = db.habitDao().getActiveHabits()
@@ -95,8 +239,10 @@ class HabitChecklistWidget : GlanceAppWidget() {
         provideContent {
             HabitChecklistContent(
                 habits = habits.take(5),
+                logsByHabit = logsByHabit.mapValues { it.value.recordedValue ?: 0.0 },
                 completedIds = logsByHabit.filterValues { it.state == HabitDayState.COMPLETED }.keys,
                 hideDetails = prefs.hideSensitiveWidgets,
+                palette = palette,
                 context = context
             )
         }
@@ -106,16 +252,18 @@ class HabitChecklistWidget : GlanceAppWidget() {
 @Composable
 private fun HabitChecklistContent(
     habits: List<HabitEntity>,
+    logsByHabit: Map<Long, Double>,
     completedIds: Set<Long>,
     hideDetails: Boolean,
+    palette: GlanceWidgetPalette,
     context: Context
 ) {
     val openIntent = Intent(context, MainActivity::class.java)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(WidgetBg)
-            .cornerRadius(20.dp)
+            .background(palette.bg)
+            .cornerRadius(22.dp)
             .padding(14.dp)
     ) {
         Row(
@@ -125,69 +273,75 @@ private fun HabitChecklistContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "E",
-                    style = TextStyle(color = WidgetTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    style = TextStyle(color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 )
                 Text(
                     text = "X",
-                    style = TextStyle(color = WidgetBrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    style = TextStyle(color = palette.brandAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 )
                 Text(
                     text = "ECUTING",
-                    style = TextStyle(color = WidgetTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    style = TextStyle(color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 )
             }
             Spacer(modifier = GlanceModifier.defaultWeight())
             Text(
                 text = "${habits.count { it.id in completedIds }}/${habits.size}",
-                style = TextStyle(color = WidgetTextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                style = TextStyle(color = palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             )
         }
         Spacer(modifier = GlanceModifier.height(8.dp))
         if (habits.isEmpty()) {
             Text(
-                text = "No habits scheduled today.",
-                style = TextStyle(color = WidgetTextMuted, fontSize = 13.sp)
+                text = "No tasks scheduled today.",
+                style = TextStyle(color = palette.textMuted, fontSize = 13.sp)
             )
         } else if (hideDetails) {
             Text(
-                text = "${habits.count { it.id in completedIds }} of ${habits.size} habits completed today.",
-                style = TextStyle(color = WidgetTextPrimary, fontSize = 13.sp)
+                text = "${habits.count { it.id in completedIds }} of ${habits.size} tasks completed today.",
+                style = TextStyle(color = palette.textPrimary, fontSize = 13.sp)
             )
             Spacer(modifier = GlanceModifier.height(6.dp))
             Text(
                 text = "Tap to open workspace",
-                style = TextStyle(color = WidgetTextMuted, fontSize = 11.sp),
+                style = TextStyle(color = palette.textMuted, fontSize = 11.sp),
                 modifier = GlanceModifier.clickable(actionStartActivity(openIntent))
             )
         } else {
             habits.forEach { habit ->
                 val done = habit.id in completedIds
+                val progressText = if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                    val v = (logsByHabit[habit.id] ?: 0.0).toInt()
+                    " · $v/${habit.targetValue.toInt()}"
+                } else ""
                 Row(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .background(WidgetSurface)
-                        .cornerRadius(10.dp)
+                        .padding(vertical = 3.dp)
+                        .background(palette.surface)
+                        .cornerRadius(12.dp)
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                         .clickable(actionRunCallback<ToggleHabitWidgetAction>(actionParametersOf(KEY_HABIT_ID to habit.id))),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (done) "●" else "○",
+                        text = "${habit.name}$progressText",
                         style = TextStyle(
-                            color = if (done) WidgetSuccess else WidgetTextMuted,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                            color = if (done) palette.textMuted else palette.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = if (done) FontWeight.Normal else FontWeight.Medium
+                        ),
+                        maxLines = 1,
+                        modifier = GlanceModifier.defaultWeight()
                     )
                     Spacer(modifier = GlanceModifier.width(8.dp))
                     Text(
-                        text = habit.name,
+                        text = if (done) "●" else "○",
                         style = TextStyle(
-                            color = if (done) WidgetTextMuted else WidgetTextPrimary,
-                            fontSize = 13.sp
-                        ),
-                        maxLines = 1
+                            color = if (done) palette.success else palette.textMuted,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
                 }
             }
@@ -202,6 +356,8 @@ class HabitChecklistWidgetReceiver : GlanceAppWidgetReceiver() {
 class DailyProgressWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val db = ExecutingDatabase.getInstance(context)
+        val prefs = PreferencesRepository(context).getSnapshot()
+        val palette = resolveGlancePalette(context, prefs)
         val today = LocalDate.now()
         val habits = db.habitDao().getActiveHabits()
         val logsTodayList = db.habitLogDao().getLogsForDate(today.toString())
@@ -219,24 +375,25 @@ class DailyProgressWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(WidgetBg)
-                    .cornerRadius(20.dp)
+                    .background(palette.bg)
+                    .cornerRadius(22.dp)
                     .padding(14.dp)
                     .clickable(actionStartActivity(openIntent)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "TODAY",
-                    style = TextStyle(color = WidgetAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    text = "TODAY · ${palette.editionTag}",
+                    style = TextStyle(color = palette.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = GlanceModifier.height(4.dp))
                 Text(
-                    text = pct?.let { "$it%" } ?: "—",
-                    style = TextStyle(color = WidgetTextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    text = pct?.let { "$it%" } ?: "No Data",
+                    style = TextStyle(color = palette.textPrimary, fontSize = if (pct != null) 30.sp else 20.sp, fontWeight = FontWeight.Bold)
                 )
+                Spacer(modifier = GlanceModifier.height(2.dp))
                 Text(
                     text = if (scheduledCount == 0) "No tasks today · ${topStreak}d streak" else "$completed/$scheduledCount tasks · ${topStreak}d streak",
-                    style = TextStyle(color = WidgetTextMuted, fontSize = 12.sp)
+                    style = TextStyle(color = palette.textMuted, fontSize = 12.sp)
                 )
             }
         }
@@ -251,6 +408,7 @@ class TopPrioritiesWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val db = ExecutingDatabase.getInstance(context)
         val prefs = PreferencesRepository(context).getSnapshot()
+        val palette = resolveGlancePalette(context, prefs)
         val today = LocalDate.now()
         val todayIso = today.toString()
         val nowMinutes = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
@@ -273,44 +431,58 @@ class TopPrioritiesWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(WidgetBg)
-                    .cornerRadius(20.dp)
+                    .background(palette.bg)
+                    .cornerRadius(22.dp)
                     .padding(14.dp)
                     .clickable(actionStartActivity(openIntent))
             ) {
                 Text(
                     text = "TOP 3 PRIORITIES",
-                    style = TextStyle(color = WidgetAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    style = TextStyle(color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = GlanceModifier.height(6.dp))
                 if (prefs.hideSensitiveWidgets) {
                     Text(
                         text = "${top3.count { it.id in completedIds }}/${top3.size} priorities complete",
-                        style = TextStyle(color = WidgetTextPrimary, fontSize = 13.sp)
+                        style = TextStyle(color = palette.textPrimary, fontSize = 13.sp)
                     )
                 } else if (top3.isEmpty()) {
                     Text(
                         text = "No priorities starred for today.",
-                        style = TextStyle(color = WidgetTextMuted, fontSize = 12.sp)
+                        style = TextStyle(color = palette.textMuted, fontSize = 12.sp)
                     )
                 } else {
                     top3.forEach { t ->
                         val isDone = t.id in completedIds
-                        Text(
-                            text = "${if (isDone) "✓" else "·"} ${t.name}",
-                            style = TextStyle(
-                                color = if (isDone) WidgetTextMuted else WidgetTextPrimary,
-                                fontSize = 12.sp
-                            ),
-                            maxLines = 1
-                        )
+                        Row(
+                            modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = t.name,
+                                style = TextStyle(
+                                    color = if (isDone) palette.textMuted else palette.textPrimary,
+                                    fontSize = 12.sp
+                                ),
+                                maxLines = 1,
+                                modifier = GlanceModifier.defaultWeight()
+                            )
+                            Text(
+                                text = if (isDone) "●" else "○",
+                                style = TextStyle(
+                                    color = if (isDone) palette.success else palette.textMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
                     }
                 }
                 if (nextTimed != null && nextTimed.startTimeMinutes != null && !prefs.hideSensitiveWidgets) {
                     Spacer(modifier = GlanceModifier.height(6.dp))
                     Text(
                         text = "Next: ${formatTime12Hour(nextTimed.startTimeMinutes)} ${nextTimed.name}",
-                        style = TextStyle(color = WidgetTextMuted, fontSize = 11.sp),
+                        style = TextStyle(color = palette.textMuted, fontSize = 11.sp),
                         maxLines = 1
                     )
                 }
@@ -325,6 +497,8 @@ class TopPrioritiesWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class QuickFocusWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val prefs = PreferencesRepository(context).getSnapshot()
+        val palette = resolveGlancePalette(context, prefs)
         val intent = Intent(context, MainActivity::class.java).apply {
             putExtra("navigate_to", "focus")
         }
@@ -332,25 +506,25 @@ class QuickFocusWidget : GlanceAppWidget() {
             Row(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(WidgetBg)
-                    .cornerRadius(20.dp)
+                    .background(palette.bg)
+                    .cornerRadius(22.dp)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
                     .clickable(actionStartActivity(intent)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "●",
-                    style = TextStyle(color = WidgetAccent, fontSize = 16.sp)
+                    style = TextStyle(color = palette.accent, fontSize = 16.sp)
                 )
                 Spacer(modifier = GlanceModifier.width(10.dp))
                 Column {
                     Text(
                         text = "Start Focus Mode",
-                        style = TextStyle(color = WidgetTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        style = TextStyle(color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     )
                     Text(
                         text = "Less intention. More execution.",
-                        style = TextStyle(color = WidgetTextMuted, fontSize = 11.sp)
+                        style = TextStyle(color = palette.textMuted, fontSize = 11.sp)
                     )
                 }
             }

@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -325,6 +326,15 @@ fun ExecutingAppShell(
                 restoreState = true
             }
         }
+    }
+
+    BackHandler(
+        enabled = settings.onboardingCompleted &&
+            settings.appEdition == AppEdition.CLASSIC &&
+            currentRoute in primaryTabRoutes &&
+            currentRoute != PrimaryTab.HOME.route
+    ) {
+        navigateToPrimaryTab(PrimaryTab.HOME)
     }
 
     val safeInsetsState = rememberUpdatedState(safeInsets)
@@ -843,6 +853,8 @@ fun ExecutingAppShell(
                                                         viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
                                                     }
                                                 },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) }
                                             )
@@ -859,6 +871,10 @@ fun ExecutingAppShell(
                                             goals = liveGoals,
                                             customTemplates = liveCustomTemplates,
                                             deletedBuiltInTemplateIds = liveSettings.deletedBuiltInTemplateIds,
+                                            journalEntries = liveJournalEntries,
+                                            trackers = liveTrackers,
+                                            trackerLogs = liveTrackerLogs,
+                                            appLockEnabled = liveSettings.appLockEnabled,
                                             onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
                                             onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
                                             onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
@@ -1011,6 +1027,7 @@ fun ExecutingAppShell(
                                             onSetHabitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
                                             onToggleTask = { viewModel.toggleTask(it) },
                                             onSaveTask = { viewModel.saveHabit(it) },
+                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                             onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                             onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
                                             onDeleteTrackerLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
@@ -1230,14 +1247,17 @@ fun ExecutingAppShell(
                                 }
                             }
 
-                            // Undo Check-In Pill Bar (positioned cleanly above raised nav/gesture bar)
+                            // Undo Check-In Pill Bar (positioned cleanly above raised nav/gesture bar in ALL 5 themes)
+                            val editionHasFloatingNav = liveSettings.appEdition != AppEdition.CLASSIC &&
+                                activeEntry?.destination?.route == PrimaryTab.HOME.route
+                            val navClearsOverlay = (liveShowBottomBar && liveNavVisible) || editionHasFloatingNav
                             val overlayBottomPad = liveSafeInsets.bottom +
-                                if (liveShowBottomBar && liveNavVisible) {
+                                if (navClearsOverlay) {
                                     EditionNavbarLayout.PillBottomMarginDp +
                                         EditionNavbarLayout.pillHeightDp(liveSettings.showNavLabels).dp +
-                                        12.dp
+                                        22.dp
                                 } else {
-                                    16.dp
+                                    24.dp
                                 }
                             AnimatedVisibility(
                                 visible = liveUndoState != null,
@@ -1301,6 +1321,7 @@ fun ExecutingAppShell(
                                 completedCount = scheduledTodayCount.first,
                                 burstId = celebrationBurstId,
                                 reducedMotion = liveReduceMotion,
+                                edition = liveSettings.appEdition,
                                 onDismiss = { showCompletionCelebration = false }
                             )
                         }
