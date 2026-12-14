@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.SettingsBrightness
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -428,6 +429,75 @@ fun AppearanceStudioScreen(
                         ) {
                             Text(
                                 text = "Active: glass blur, surface transparency & ambient decorations are bypassed for maximum clarity and speed.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "universal_widgets_toggle") {
+                ExecutingCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Widgets,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Custom Widgets",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = "Show customizable widgets at the bottom of tabs and unlock widget customization",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Switch(
+                            checked = settings.universalWidgetsEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(universalWidgetsEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = colors.onAccent,
+                                checkedTrackColor = colors.accent
+                            )
+                        )
+                    }
+                    if (settings.universalWidgetsEnabled) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.sm),
+                            color = colors.surfaceMuted
+                        ) {
+                            Text(
+                                text = "Active: custom widgets appear at the bottom of each tab. Tap Customize or long-press any widget to edit, resize, or drag & drop.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)

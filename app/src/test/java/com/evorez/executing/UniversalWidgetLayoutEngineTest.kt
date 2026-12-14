@@ -216,5 +216,15 @@ class UniversalWidgetLayoutEngineTest {
         val undone = history.undo()
         assertEquals(order, undone.feedOrder)
         assertTrue(history.canRedo)
+
+        // Newly added widgets always append to the bottom of the feed
+        val (feedWithAdded, widgetsWithAdded) = UniversalWidgetLayoutEngine.addWidgetToFeed(
+            feedOrder = order,
+            widgets = widgets,
+            type = WidgetType.DAILY_QUOTE
+        )
+        assertEquals(3, widgetsWithAdded.size)
+        assertEquals(WidgetType.DAILY_QUOTE, widgetsWithAdded.last().type)
+        assertEquals(UniversalWidgetLayoutEngine.widgetToken(widgetsWithAdded.last().id), feedWithAdded.last())
     }
 }

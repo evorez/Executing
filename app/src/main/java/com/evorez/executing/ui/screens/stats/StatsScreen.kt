@@ -430,13 +430,6 @@ fun StatsScreen(
                 }
             }
 
-            item(key = "universal_widgets_insights") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.INSIGHTS,
-                    sectionTitle = "Insights Widgets"
-                )
-            }
-
             // Borderless Date Navigator Bar (<  7 Dec – 13 Dec, 2026  >  Today)
             item(key = "date_nav") {
                 Row(
@@ -1257,6 +1250,13 @@ fun StatsScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "universal_widgets_insights") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.INSIGHTS,
+                    sectionTitle = "Insights Widgets"
+                )
             }
         }
     }

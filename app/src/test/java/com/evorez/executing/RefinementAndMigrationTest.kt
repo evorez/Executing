@@ -10,6 +10,7 @@ import com.evorez.executing.domain.model.migrateBaseAppearance
 import com.evorez.executing.ui.theme.buildExecutingColors
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,5 +77,7 @@ class RefinementAndMigrationTest {
         assertTrue(defaults.autoHideNavOnScroll)
         assertTrue(defaults.highRefreshRatePreferred)
         assertTrue(defaults.showNavLabels)
+        assertFalse(defaults.universalWidgetsEnabled)
+        assertFalse(defaults.hideNotificationContent)
     }
 }

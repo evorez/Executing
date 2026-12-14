@@ -2560,6 +2560,44 @@ private fun VertexAppearanceScreen(
                 }
             }
         }
+
+        // Custom Widgets toggle
+        item {
+            VertexGlassCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Custom Widgets",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Show customizable widgets at the bottom of tabs and enable drag & drop editing",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = settings.universalWidgetsEnabled,
+                        onCheckedChange = { enabled ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(universalWidgetsEnabled = enabled) }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = palette.onAccent,
+                            checkedTrackColor = palette.accent
+                        )
+                    )
+                }
+            }
+        }
     }
 }
 

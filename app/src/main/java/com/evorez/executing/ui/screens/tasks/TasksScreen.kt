@@ -600,13 +600,6 @@ fun TasksScreen(
                 }
             }
 
-            item(key = "universal_widgets_tasks") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.TASKS,
-                    sectionTitle = "Tasks Widgets"
-                )
-            }
-
             // Task List Section (Active/Archived + Category Filters + Star Auto-Sort + Drag-to-Reorder)
             item(key = "tasks_list_controls") {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1085,6 +1078,13 @@ fun TasksScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "universal_widgets_tasks") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.TASKS,
+                    sectionTitle = "Tasks Widgets"
+                )
             }
         }
     }

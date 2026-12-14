@@ -111,7 +111,7 @@ fun UniversalHomeFeedLazyColumn(
     val actions = LocalUniversalWidgetActions.current
     val onUpdateSettings = LocalUniversalWidgetSettingsUpdater.current
 
-    if (data == null) {
+    if (data == null || !data.settings.universalWidgetsEnabled) {
         LazyColumn(
             modifier = modifier.fillMaxSize(),
             contentPadding = contentPadding,

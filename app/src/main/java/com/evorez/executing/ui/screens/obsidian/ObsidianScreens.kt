@@ -2356,6 +2356,13 @@ private fun ObsidianAppearanceScreen(
                         onCheckedChange = { onUpdateSettings { s -> s.copy(glassEffectsEnabled = it) } }
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    ObsidianToggleRow(
+                        title = "Custom Widgets",
+                        subtitle = "Show widgets at the bottom of tabs & unlock customization",
+                        checked = settings.universalWidgetsEnabled,
+                        onCheckedChange = { onUpdateSettings { s -> s.copy(universalWidgetsEnabled = it) } }
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     Column {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Blur Intensity", style = MaterialTheme.typography.bodyMedium, color = palette.inkPrimary)

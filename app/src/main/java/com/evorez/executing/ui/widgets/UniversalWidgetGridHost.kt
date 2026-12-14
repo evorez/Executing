@@ -86,6 +86,7 @@ fun UniversalWidgetSectionSlot(
     modifier: Modifier = Modifier
 ) {
     val data = LocalUniversalWidgetData.current ?: return
+    if (!data.settings.universalWidgetsEnabled) return
     val actions = LocalUniversalWidgetActions.current
     val onUpdateSettings = LocalUniversalWidgetSettingsUpdater.current
     UniversalWidgetGridHost(
@@ -109,6 +110,7 @@ fun UniversalWidgetGridHost(
     modifier: Modifier = Modifier
 ) {
     val settings = data.settings
+    if (!settings.universalWidgetsEnabled) return
     val haptics = LocalExecutingHaptics.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val columns = if (screenWidthDp >= 600) 4 else 2

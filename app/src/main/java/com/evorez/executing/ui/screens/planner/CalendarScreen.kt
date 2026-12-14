@@ -1023,12 +1023,6 @@ fun CalendarScreen(
             }
 
             // 5. Journal & Daily Debrief (respecting App Lock privacy)
-            item(key = "universal_widgets_plan") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.PLAN,
-                    sectionTitle = "Plan Widgets"
-                )
-            }
             item(key = "day_journal") {
                 val selJournals = selectedDay?.selJournals.orEmpty()
                 ExecutingCard {
@@ -1096,6 +1090,13 @@ fun CalendarScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "universal_widgets_plan") {
+                UniversalWidgetSectionSlot(
+                    screenScope = WidgetScreenScope.PLAN,
+                    sectionTitle = "Plan Widgets"
+                )
             }
         }
     }
