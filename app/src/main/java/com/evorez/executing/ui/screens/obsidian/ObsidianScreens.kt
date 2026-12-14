@@ -3484,6 +3484,7 @@ private fun ObsidianAppPreferencesScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val palette = LocalObsidianColors.current
+    val haptics = LocalExecutingHaptics.current
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
