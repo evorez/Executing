@@ -171,7 +171,7 @@ class UnifiedAppearanceTest {
                 val resolved = resolveAppearance(settings = settings, systemIsDark = dark, sdkInt = 34)
                 val raw = when (edition) {
                     AppEdition.CLASSIC -> buildExecutingColors(settings.baseAppearance, settings.accentPalette, dark)
-                    AppEdition.CUSTOM -> buildCustomExecutingColors(settings, systemIsDark = dark, isDark = dark)
+                    AppEdition.CUSTOM -> buildCustomExecutingColors(settings, systemIsDark = dark, darkModeOverride = dark)
                     AppEdition.VERTEX -> buildVertexExecutingColors(dark, settings.vertexAccentHex)
                     AppEdition.OBSIDIAN -> buildObsidianExecutingColors(dark, settings.obsidianAmoledBlack, settings.obsidianAccentHex)
                     AppEdition.NEON -> buildNeonExecutingColors(dark)
