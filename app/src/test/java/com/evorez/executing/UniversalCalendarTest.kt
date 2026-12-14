@@ -79,4 +79,23 @@ class UniversalCalendarTest {
         assertEquals(DayOfWeek.SUNDAY, usWeek.first().dayOfWeek)
         assertEquals(LocalDate.of(2026, 12, 13), usWeek.first())
     }
+
+    @Test
+    fun controller_tracksSlideDirectionAcrossWeekAndMonthNavigation() {
+        val controller = UniversalCalendarController(initialSelectedDate = LocalDate.of(2026, 12, 13))
+        assertEquals(1, controller.slideDirection)
+
+        controller.previousWeek()
+        assertEquals(-1, controller.slideDirection)
+
+        controller.nextWeek()
+        assertEquals(1, controller.slideDirection)
+
+        controller.expand()
+        controller.previousMonth()
+        assertEquals(-1, controller.slideDirection)
+
+        controller.nextMonth()
+        assertEquals(1, controller.slideDirection)
+    }
 }

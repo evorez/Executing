@@ -1,5 +1,7 @@
 package com.evorez.executing
 
+import com.evorez.executing.domain.engine.HomeFeedEditHistory
+import com.evorez.executing.domain.engine.HomeFeedRenderBlock
 import com.evorez.executing.domain.engine.UniversalWidgetLayoutEngine
 import com.evorez.executing.domain.engine.WidgetEditHistory
 import com.evorez.executing.domain.model.AppEdition
@@ -118,5 +120,101 @@ class UniversalWidgetLayoutEngineTest {
         val decoded = UniversalWidgetLayoutEngine.decodeConfig(encoded)
         val restored = UniversalWidgetLayoutEngine.resolveLayout(decoded, AppEdition.NEON, WidgetScreenScope.INSIGHTS)
         assertEquals(resized.map { it.type to it.size }, restored.map { it.type to it.size })
+    }
+
+    @Test
+    fun homeFeedOrder_defaultsWidgetsToBottom_andMovesIndividualWidgetToTopOrBetweenSections() {
+        val nativeIds = listOf("greeting", "week_strip", "progress_ring", "top_3_section")
+        var widgets = UniversalWidgetLayoutEngine.addWidget(emptyList(), WidgetType.CURRENT_STREAK, WidgetSize.SIZE_1X1)
+        widgets = UniversalWidgetLayoutEngine.addWidget(widgets, WidgetType.DAILY_PROGRESS, WidgetSize.SIZE_2X1)
+        widgets = UniversalWidgetLayoutEngine.addWidget(widgets, WidgetType.EXECUTION_SCORE, WidgetSize.SIZE_1X1)
+
+        val defaultOrder = UniversalWidgetLayoutEngine.resolveHomeFeedOrder(
+            config = UniversalWidgetWorkspaceConfig(),
+            edition = AppEdition.CLASSIC,
+            nativeSectionIds = nativeIds,
+            widgets = widgets
+        )
+        // Native sections first, all widgets at bottom by default
+        assertEquals(
+            nativeIds.map { UniversalWidgetLayoutEngine.sectionToken(it) } +
+                widgets.map { UniversalWidgetLayoutEngine.widgetToken(it.id) },
+            defaultOrder
+        )
+
+        // Move the second widget (DAILY_PROGRESS) directly to block index 0 (very top of Home tab)
+        val w2Id = widgets[1].id
+        val w2Token = UniversalWidgetLayoutEngine.widgetToken(w2Id)
+        val movedToTop = UniversalWidgetLayoutEngine.moveFeedTokenToBlockIndex(
+            feedOrder = defaultOrder,
+            widgets = widgets,
+            columns = 2,
+            movingToken = w2Token,
+            targetBlockIndex = 0
+        )
+        assertEquals(w2Token, movedToTop.first())
+        // Remaining widgets stay at the bottom
+        assertTrue(movedToTop.indexOf(UniversalWidgetLayoutEngine.widgetToken(widgets[0].id)) > movedToTop.indexOf(UniversalWidgetLayoutEngine.sectionToken("top_3_section")))
+        assertTrue(movedToTop.indexOf(UniversalWidgetLayoutEngine.widgetToken(widgets[2].id)) > movedToTop.indexOf(UniversalWidgetLayoutEngine.sectionToken("top_3_section")))
+
+        // Move the first widget (CURRENT_STREAK) between "greeting" and "week_strip" (block index 2 after [w2, greeting, ...])
+        val w1Token = UniversalWidgetLayoutEngine.widgetToken(widgets[0].id)
+        val movedBetween = UniversalWidgetLayoutEngine.moveFeedTokenToBlockIndex(
+            feedOrder = movedToTop,
+            widgets = widgets,
+            columns = 2,
+            movingToken = w1Token,
+            targetBlockIndex = 2
+        )
+        val blocks = UniversalWidgetLayoutEngine.buildHomeFeedBlocks(movedBetween, widgets, columns = 2)
+        assertEquals(WidgetType.DAILY_PROGRESS, (blocks[0] as HomeFeedRenderBlock.WidgetRowBlock).items.first().type)
+        assertEquals("greeting", (blocks[1] as HomeFeedRenderBlock.NativeSectionBlock).sectionId)
+        assertEquals(WidgetType.CURRENT_STREAK, (blocks[2] as HomeFeedRenderBlock.WidgetRowBlock).items.first().type)
+        assertEquals("week_strip", (blocks[3] as HomeFeedRenderBlock.NativeSectionBlock).sectionId)
+
+        // Save, encode, decode, and verify persistence
+        val savedCfg = UniversalWidgetLayoutEngine.saveHomeFeedLayout(
+            config = UniversalWidgetWorkspaceConfig(),
+            edition = AppEdition.CLASSIC,
+            widgets = widgets,
+            feedOrder = movedBetween
+        )
+        val roundTripped = UniversalWidgetLayoutEngine.decodeConfig(UniversalWidgetLayoutEngine.encodeConfig(savedCfg))
+        val restoredOrder = UniversalWidgetLayoutEngine.resolveHomeFeedOrder(
+            config = roundTripped,
+            edition = AppEdition.CLASSIC,
+            nativeSectionIds = nativeIds,
+            widgets = UniversalWidgetLayoutEngine.resolveLayout(roundTripped, AppEdition.CLASSIC, WidgetScreenScope.HOME)
+        )
+        assertEquals(movedBetween, restoredOrder)
+    }
+
+    @Test
+    fun homeFeedEditHistory_andSwapWithinRow_workCorrectly() {
+        val nativeIds = listOf("greeting", "progress")
+        var widgets = UniversalWidgetLayoutEngine.addWidget(emptyList(), WidgetType.CURRENT_STREAK, WidgetSize.SIZE_1X1)
+        widgets = UniversalWidgetLayoutEngine.addWidget(widgets, WidgetType.BEST_STREAK, WidgetSize.SIZE_1X1)
+        val order = UniversalWidgetLayoutEngine.resolveHomeFeedOrder(
+            UniversalWidgetWorkspaceConfig(),
+            AppEdition.VERTEX,
+            nativeIds,
+            widgets
+        )
+        val history = HomeFeedEditHistory(widgets, order)
+
+        val swappedOrder = UniversalWidgetLayoutEngine.swapWidgetWithinRow(
+            feedOrder = order,
+            movingWidgetId = widgets[0].id,
+            targetWidgetId = widgets[1].id
+        )
+        history.commitStep(widgets, swappedOrder)
+        assertTrue(history.canUndo)
+        val blocksAfterSwap = UniversalWidgetLayoutEngine.buildHomeFeedBlocks(history.currentFeedOrder, history.currentWidgets, columns = 2)
+        val rowBlock = blocksAfterSwap.last() as HomeFeedRenderBlock.WidgetRowBlock
+        assertEquals(listOf(WidgetType.BEST_STREAK, WidgetType.CURRENT_STREAK), rowBlock.items.map { it.type })
+
+        val undone = history.undo()
+        assertEquals(order, undone.second)
+        assertTrue(history.canRedo)
     }
 }

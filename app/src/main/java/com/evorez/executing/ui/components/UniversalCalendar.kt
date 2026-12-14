@@ -2,10 +2,13 @@ package com.evorez.executing.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -40,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -149,19 +153,24 @@ class UniversalCalendarController(
         private set
     var visibleMonth by mutableStateOf(initialVisibleMonth)
         private set
+    var slideDirection by mutableIntStateOf(0)
+        private set
 
     fun selectDate(date: LocalDate) {
+        slideDirection = 0
         selectedDate = date
         visibleWeekAnchor = date
         visibleMonth = YearMonth.from(date)
     }
 
     fun expand() {
+        slideDirection = 0
         visibleMonth = YearMonth.from(selectedDate)
         isExpanded = true
     }
 
     fun collapse() {
+        slideDirection = 0
         visibleWeekAnchor = selectedDate
         isExpanded = false
     }
@@ -171,24 +180,29 @@ class UniversalCalendarController(
     }
 
     fun previousWeek() {
+        slideDirection = -1
         visibleWeekAnchor = visibleWeekAnchor.minusWeeks(1)
         visibleMonth = YearMonth.from(visibleWeekAnchor)
     }
 
     fun nextWeek() {
+        slideDirection = 1
         visibleWeekAnchor = visibleWeekAnchor.plusWeeks(1)
         visibleMonth = YearMonth.from(visibleWeekAnchor)
     }
 
     fun previousMonth() {
+        slideDirection = -1
         visibleMonth = visibleMonth.minusMonths(1)
     }
 
     fun nextMonth() {
+        slideDirection = 1
         visibleMonth = visibleMonth.plusMonths(1)
     }
 
     fun jumpToToday(today: LocalDate = LocalDate.now()) {
+        slideDirection = 0
         selectedDate = today
         visibleWeekAnchor = today
         visibleMonth = YearMonth.from(today)
@@ -303,6 +317,12 @@ fun defaultBasicCalendarStyle(): UniversalCalendarStyle {
     )
 }
 
+private data class CalendarPeriodRenderKey(
+    val isExpanded: Boolean,
+    val weekStart: LocalDate,
+    val month: YearMonth
+)
+
 @Composable
 fun UniversalExpandableCalendar(
     controller: UniversalCalendarController,
@@ -311,6 +331,7 @@ fun UniversalExpandableCalendar(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
     locale: Locale = Locale.getDefault(),
+    visualCacheKey: Any? = null,
     onDateSelected: (LocalDate) -> Unit = {},
     footerContent: (@Composable () -> Unit)? = null
 ) {
@@ -319,11 +340,20 @@ fun UniversalExpandableCalendar(
     val reduceMotion = resolved.reducedMotion || ExecutingTheme.settings.liteMode
     val firstDayOfWeek = remember(locale) { CalendarWeekMonthEngine.localeFirstDayOfWeek(locale) }
     val weekdays = remember(firstDayOfWeek) { CalendarWeekMonthEngine.orderedWeekdays(firstDayOfWeek) }
-    val weekDays = remember(controller.visibleWeekAnchor, firstDayOfWeek) {
-        CalendarWeekMonthEngine.weekDaysFor(controller.visibleWeekAnchor, firstDayOfWeek)
+    val weekStart = remember(controller.visibleWeekAnchor, firstDayOfWeek) {
+        CalendarWeekMonthEngine.weekStartFor(controller.visibleWeekAnchor, firstDayOfWeek)
     }
-    val monthWeeks = remember(controller.visibleMonth, firstDayOfWeek) {
-        CalendarWeekMonthEngine.monthGridWeeks(controller.visibleMonth, firstDayOfWeek)
+    val weekDays = remember(weekStart) {
+        (0..6).map { weekStart.plusDays(it.toLong()) }
+    }
+
+    val cachedVisuals = if (visualCacheKey != null) {
+        remember(today, visualCacheKey) { HashMap<LocalDate, CalendarDayCellVisual>(64) }
+    } else {
+        remember(today, dayVisualFor) { HashMap<LocalDate, CalendarDayCellVisual>(64) }
+    }
+    val resolvedDayVisual: (LocalDate) -> CalendarDayCellVisual = remember(cachedVisuals, dayVisualFor) {
+        { date -> cachedVisuals.getOrPut(date) { dayVisualFor(date) } }
     }
 
     val headerTitle = if (controller.isExpanded) {
@@ -341,9 +371,6 @@ fun UniversalExpandableCalendar(
 
     val cardModifier = modifier
         .fillMaxWidth()
-        .then(
-            if (!reduceMotion) Modifier.animateContentSize(animationSpec = tween(220)) else Modifier
-        )
         .then(
             if (style.showContainerCard) {
                 val shape = RoundedCornerShape(style.containerCornerRadius)
@@ -509,14 +536,23 @@ fun UniversalExpandableCalendar(
         }
 
         // Body: Compact 7-day strip (default) OR Expanded full monthly calendar
-        val renderGrid: @Composable (Boolean) -> Unit = { expanded ->
-            if (!expanded) {
+        val renderPeriod = if (controller.isExpanded) {
+            CalendarPeriodRenderKey(true, LocalDate.MIN, controller.visibleMonth)
+        } else {
+            CalendarPeriodRenderKey(false, weekStart, YearMonth.of(2000, 1))
+        }
+
+        val renderGrid: @Composable (CalendarPeriodRenderKey) -> Unit = { period ->
+            if (!period.isExpanded) {
+                val targetWeekDays = remember(period.weekStart) {
+                    (0..6).map { period.weekStart.plusDays(it.toLong()) }
+                }
                 CalendarWeekRow(
-                    dates = weekDays,
+                    dates = targetWeekDays,
                     selectedDate = controller.selectedDate,
                     today = today,
                     style = style,
-                    dayVisualFor = dayVisualFor,
+                    dayVisualFor = resolvedDayVisual,
                     onClickDate = { date ->
                         haptics.calendarSelect()
                         controller.selectDate(date)
@@ -524,14 +560,17 @@ fun UniversalExpandableCalendar(
                     }
                 )
             } else {
+                val targetMonthWeeks = remember(period.month, firstDayOfWeek) {
+                    CalendarWeekMonthEngine.monthGridWeeks(period.month, firstDayOfWeek)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    monthWeeks.forEach { week ->
+                    targetMonthWeeks.forEach { week ->
                         CalendarWeekRow(
                             dates = week,
                             selectedDate = controller.selectedDate,
                             today = today,
                             style = style,
-                            dayVisualFor = dayVisualFor,
+                            dayVisualFor = resolvedDayVisual,
                             onClickDate = { date ->
                                 haptics.calendarSelect()
                                 controller.selectDate(date)
@@ -544,17 +583,44 @@ fun UniversalExpandableCalendar(
         }
 
         if (reduceMotion) {
-            renderGrid(controller.isExpanded)
+            renderGrid(renderPeriod)
         } else {
             AnimatedContent(
-                targetState = controller.isExpanded,
+                targetState = renderPeriod,
                 transitionSpec = {
-                    (fadeIn(tween(180)) togetherWith fadeOut(tween(140)))
-                        .using(SizeTransform(clip = false))
+                    val isExpandCollapse = initialState.isExpanded != targetState.isExpanded
+                    if (isExpandCollapse) {
+                        (fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(110, easing = FastOutLinearInEasing)))
+                            .using(
+                                SizeTransform(clip = true) { _, _ ->
+                                    tween(220, easing = FastOutSlowInEasing)
+                                }
+                            )
+                    } else {
+                        val dir = controller.slideDirection
+                        val enter = if (dir != 0) {
+                            slideInHorizontally(tween(170, easing = FastOutSlowInEasing)) { w -> (w / 4) * dir } +
+                                fadeIn(tween(150))
+                        } else {
+                            fadeIn(tween(140))
+                        }
+                        val exit = if (dir != 0) {
+                            slideOutHorizontally(tween(130, easing = FastOutLinearInEasing)) { w -> -(w / 4) * dir } +
+                                fadeOut(tween(110))
+                        } else {
+                            fadeOut(tween(100))
+                        }
+                        (enter togetherWith exit).using(
+                            SizeTransform(clip = true) { _, _ ->
+                                tween(170, easing = FastOutSlowInEasing)
+                            }
+                        )
+                    }
                 },
                 label = "calendar_expand_collapse"
-            ) { expanded ->
-                renderGrid(expanded)
+            ) { period ->
+                renderGrid(period)
             }
         }
 

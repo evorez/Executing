@@ -159,6 +159,8 @@ import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.widgets.HomeNativeSection
+import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
 import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.widget.DailyProgressWidgetReceiver
 import com.evorez.executing.widget.HabitChecklistWidgetReceiver
@@ -537,304 +539,308 @@ private fun ObsidianHomeTab(
             onOpenSettings = onOpenSettings
         )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Greeting
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
-                    Text(
-                        text = "$greetingText$nameSuffix",
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "Small steps. Bigger change.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.inkSecondary
-                    )
-                }
+        val obsCalendarController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
+        LaunchedEffect(selectedDate) {
+            if (obsCalendarController.selectedDate != selectedDate) {
+                obsCalendarController.selectDate(selectedDate)
             }
+        }
 
-            // Compact weekly calendar strip by default; expands smoothly into full monthly calendar
-            item {
-                val obsCalendarController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
-                LaunchedEffect(selectedDate) {
-                    if (obsCalendarController.selectedDate != selectedDate) {
-                        obsCalendarController.selectDate(selectedDate)
+        val obsidianHomeSections = buildList {
+            add(
+                HomeNativeSection(id = "obsidian_greeting", label = "Greeting") {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
+                        Text(
+                            text = "$greetingText$nameSuffix",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Small steps. Bigger change.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.inkSecondary
+                        )
                     }
                 }
-                val obsidianCalStyle = UniversalCalendarStyle(
-                    containerBg = palette.cardBg,
-                    containerBorder = palette.cardBorder,
-                    containerCornerRadius = 18.dp,
-                    titleColor = palette.inkPrimary,
-                    weekdayColor = palette.inkSecondary,
-                    navButtonBg = palette.cardSoft,
-                    navButtonIcon = palette.inkPrimary,
-                    accent = palette.accentBright,
-                    onAccent = Color.White,
-                    selectedBg = palette.accentSoft,
-                    selectedBorder = palette.accentBright,
-                    selectedText = palette.inkPrimary,
-                    todayBorder = palette.accentBright.copy(alpha = 0.65f),
-                    todayText = palette.accentBright,
-                    defaultCellBg = Color.Transparent,
-                    defaultCellBorder = Color.Transparent,
-                    defaultCellText = palette.inkSecondary,
-                    futureMutedText = palette.inkMuted,
-                    allDoneBg = palette.accent.copy(alpha = 0.24f),
-                    allDoneText = palette.inkPrimary,
-                    partialBg = palette.accent.copy(alpha = 0.12f),
-                    missedBg = Color.Transparent,
-                    plannedBg = palette.cardSoft,
-                    primaryDotColor = palette.accentBright,
-                    secondaryDotColor = palette.accent,
-                    tertiaryDotColor = palette.inkPrimary,
-                    cellCornerRadius = 12.dp,
-                    cellAspectSquare = false,
-                    cellHeight = 38.dp,
-                    useShortWeekdayLabels = true
-                )
-                UniversalExpandableCalendar(
-                    controller = obsCalendarController,
-                    style = obsidianCalStyle,
-                    today = today,
-                    onDateSelected = { d -> onSelectDateIso(d.toString()) },
-                    dayVisualFor = { d ->
-                        val iso = d.toString()
-                        val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-                        val done = sched.count {
-                            HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
-                        }
-                        val status = when {
-                            sched.isNotEmpty() && done == sched.size -> CalendarCompletionStatus.ALL_DONE
-                            done > 0 -> CalendarCompletionStatus.PARTIAL
-                            sched.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
-                            else -> CalendarCompletionStatus.NONE
-                        }
-                        CalendarDayCellVisual(status = status, hasPrimaryDot = done > 0 || sched.isNotEmpty())
-                    }
-                )
-            }
+            )
 
-            // Hero glowing ring
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ObsidianProgressRing(
-                        completed = completedForDate,
-                        total = scheduledForDate.size,
-                        size = 166.dp
+            add(
+                HomeNativeSection(id = "obsidian_calendar", label = "Calendar") {
+                    val obsidianCalStyle = UniversalCalendarStyle(
+                        containerBg = palette.cardBg,
+                        containerBorder = palette.cardBorder,
+                        containerCornerRadius = 18.dp,
+                        titleColor = palette.inkPrimary,
+                        weekdayColor = palette.inkSecondary,
+                        navButtonBg = palette.cardSoft,
+                        navButtonIcon = palette.inkPrimary,
+                        accent = palette.accentBright,
+                        onAccent = Color.White,
+                        selectedBg = palette.accentSoft,
+                        selectedBorder = palette.accentBright,
+                        selectedText = palette.inkPrimary,
+                        todayBorder = palette.accentBright.copy(alpha = 0.65f),
+                        todayText = palette.accentBright,
+                        defaultCellBg = Color.Transparent,
+                        defaultCellBorder = Color.Transparent,
+                        defaultCellText = palette.inkSecondary,
+                        futureMutedText = palette.inkMuted,
+                        allDoneBg = palette.accent.copy(alpha = 0.24f),
+                        allDoneText = palette.inkPrimary,
+                        partialBg = palette.accent.copy(alpha = 0.12f),
+                        missedBg = Color.Transparent,
+                        plannedBg = palette.cardSoft,
+                        primaryDotColor = palette.accentBright,
+                        secondaryDotColor = palette.accent,
+                        tertiaryDotColor = palette.inkPrimary,
+                        cellCornerRadius = 12.dp,
+                        cellAspectSquare = false,
+                        cellHeight = 38.dp,
+                        useShortWeekdayLabels = true
                     )
-                }
-            }
-
-            // 3 Metric Cards row
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ObsidianMetricCard(
-                        icon = Icons.Outlined.LocalFireDepartment,
-                        iconTint = palette.flameOrange,
-                        value = bestStreak.toString(),
-                        label = "Day Streak",
-                        modifier = Modifier.weight(1f)
-                    )
-                    ObsidianMetricCard(
-                        icon = Icons.Outlined.TrackChanges,
-                        iconTint = palette.accentBright,
-                        value = completionPct?.let { "$it%" } ?: "—",
-                        label = "Completion",
-                        modifier = Modifier.weight(1f)
-                    )
-                    ObsidianMetricCard(
-                        icon = Icons.Outlined.BarChart,
-                        iconTint = palette.accent,
-                        value = totalCompletions.toString(),
-                        label = "Total",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // Next Up card
-            if (nextUpHabit != null) {
-                item {
-                    val isDone = HabitScheduleEngine.resolveDayState(
-                        nextUpHabit,
-                        selectedDate,
-                        logByHabitAndDate[nextUpHabit.id to selectedDateIso],
-                        today
-                    ) == HabitDayState.COMPLETED
-                    ObsidianGlassCard(
-                        cornerRadius = 18.dp,
-                        onClick = {
-                            haptics.habitCheck(!isDone)
-                            if (nextUpHabit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
-                                onOpenNumericLog(nextUpHabit)
-                            } else {
-                                onToggleHabitOnDate(nextUpHabit, selectedDateIso)
+                    UniversalExpandableCalendar(
+                        controller = obsCalendarController,
+                        style = obsidianCalStyle,
+                        today = today,
+                        visualCacheKey = activeHabits to logByHabitAndDate,
+                        onDateSelected = { d -> onSelectDateIso(d.toString()) },
+                        dayVisualFor = { d ->
+                            val iso = d.toString()
+                            val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                            val done = sched.count {
+                                HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
                             }
+                            val status = when {
+                                sched.isNotEmpty() && done == sched.size -> CalendarCompletionStatus.ALL_DONE
+                                done > 0 -> CalendarCompletionStatus.PARTIAL
+                                sched.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
+                                else -> CalendarCompletionStatus.NONE
+                            }
+                            CalendarDayCellVisual(status = status, hasPrimaryDot = done > 0 || sched.isNotEmpty())
                         }
+                    )
+                }
+            )
+
+            add(
+                HomeNativeSection(id = "obsidian_ring", label = "Progress Ring") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Next Up",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.inkPrimary
-                                )
-                                Icon(
-                                    imageVector = Icons.Outlined.ChevronRight,
-                                    contentDescription = null,
-                                    tint = palette.inkSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                        ObsidianProgressRing(
+                            completed = completedForDate,
+                            total = scheduledForDate.size,
+                            size = 166.dp
+                        )
+                    }
+                }
+            )
+
+            add(
+                HomeNativeSection(id = "obsidian_metrics", label = "Metrics") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ObsidianMetricCard(
+                            icon = Icons.Outlined.LocalFireDepartment,
+                            iconTint = palette.flameOrange,
+                            value = bestStreak.toString(),
+                            label = "Day Streak",
+                            modifier = Modifier.weight(1f)
+                        )
+                        ObsidianMetricCard(
+                            icon = Icons.Outlined.TrackChanges,
+                            iconTint = palette.accentBright,
+                            value = completionPct?.let { "$it%" } ?: "—",
+                            label = "Completion",
+                            modifier = Modifier.weight(1f)
+                        )
+                        ObsidianMetricCard(
+                            icon = Icons.Outlined.BarChart,
+                            iconTint = palette.accent,
+                            value = totalCompletions.toString(),
+                            label = "Total",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            )
+
+            if (nextUpHabit != null) {
+                add(
+                    HomeNativeSection(id = "obsidian_next_up", label = "Next Up") {
+                        val isDone = HabitScheduleEngine.resolveDayState(
+                            nextUpHabit,
+                            selectedDate,
+                            logByHabitAndDate[nextUpHabit.id to selectedDateIso],
+                            today
+                        ) == HabitDayState.COMPLETED
+                        ObsidianGlassCard(
+                            cornerRadius = 18.dp,
+                            onClick = {
+                                haptics.habitCheck(!isDone)
+                                if (nextUpHabit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
+                                    onOpenNumericLog(nextUpHabit)
+                                } else {
+                                    onToggleHabitOnDate(nextUpHabit, selectedDateIso)
+                                }
                             }
-                            Row(
+                        ) {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(palette.cardSoft)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = obsidianCategoryIcon(nextUpHabit.category),
-                                    contentDescription = null,
-                                    tint = palette.accentBright,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = nextUpHabit.name,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                                    ),
-                                    color = if (isDone) palette.inkMuted else palette.inkPrimary,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val badge = when {
-                                    nextUpHabit.type == HabitType.DURATION -> "${nextUpHabit.targetValue.toInt()} min"
-                                    nextUpHabit.reminderTimeMinutes != null -> formatTime12Hour(nextUpHabit.reminderTimeMinutes)
-                                    else -> nextUpHabit.scheduleType.name.lowercase().replaceFirstChar { it.uppercase() }
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = palette.accentSoft
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = badge,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.accentBright,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        text = "Next Up",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.inkPrimary
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.ChevronRight,
+                                        contentDescription = null,
+                                        tint = palette.inkSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(palette.cardSoft)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = obsidianCategoryIcon(nextUpHabit.category),
+                                        contentDescription = null,
+                                        tint = palette.accentBright,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = nextUpHabit.name,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                                        ),
+                                        color = if (isDone) palette.inkMuted else palette.inkPrimary,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val badge = when {
+                                        nextUpHabit.type == HabitType.DURATION -> "${nextUpHabit.targetValue.toInt()} min"
+                                        nextUpHabit.reminderTimeMinutes != null -> formatTime12Hour(nextUpHabit.reminderTimeMinutes)
+                                        else -> nextUpHabit.scheduleType.name.lowercase().replaceFirstChar { it.uppercase() }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = palette.accentSoft
+                                    ) {
+                                        Text(
+                                            text = badge,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = palette.accentBright,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+
+            add(
+                HomeNativeSection(id = "obsidian_checklist", label = "Today's Habits") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val dateTitle = if (selectedDate == today) "Today's Habits"
+                            else selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+                            Text(
+                                text = dateTitle,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "$completedForDate / ${scheduledForDate.size}",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = palette.accentBright
+                            )
+                        }
+
+                        if (scheduledForDate.isEmpty()) {
+                            ObsidianGlassCard(cornerRadius = 18.dp, onClick = onQuickAdd) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "No habits scheduled for this day",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.inkPrimary
+                                    )
+                                    Text(
+                                        text = "Tap + to create a habit or task",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.inkSecondary
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                scheduledForDate.forEach { habit ->
+                                    val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                    val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                                    ObsidianHabitCheckRow(
+                                        habit = habit,
+                                        done = done,
+                                        onToggle = {
+                                            haptics.habitCheck(!done)
+                                            if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
+                                                onOpenNumericLog(habit)
+                                            } else {
+                                                onToggleHabitOnDate(habit, selectedDateIso)
+                                            }
+                                        },
+                                        onOpenDetail = {
+                                            haptics.buttonPress()
+                                            onOpenHabitDetail(habit.id)
+                                        }
                                     )
                                 }
                             }
                         }
                     }
                 }
-            }
-
-            // Selected Date Checklist
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val dateTitle = if (selectedDate == today) "Today's Habits"
-                    else selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
-                    Text(
-                        text = dateTitle,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "$completedForDate / ${scheduledForDate.size}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = palette.accentBright
-                    )
-                }
-            }
-
-            if (scheduledForDate.isEmpty()) {
-                item {
-                    ObsidianGlassCard(cornerRadius = 18.dp, onClick = onQuickAdd) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "No habits scheduled for this day",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.inkPrimary
-                            )
-                            Text(
-                                text = "Tap + to create a habit or task",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(scheduledForDate, key = { it.id }) { habit ->
-                    val log = logByHabitAndDate[habit.id to selectedDateIso]
-                    val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                    ObsidianHabitCheckRow(
-                        habit = habit,
-                        done = done,
-                        onToggle = {
-                            haptics.habitCheck(!done)
-                            if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
-                                onOpenNumericLog(habit)
-                            } else {
-                                onToggleHabitOnDate(habit, selectedDateIso)
-                            }
-                        },
-                        onOpenDetail = {
-                            haptics.buttonPress()
-                            onOpenHabitDetail(habit.id)
-                        }
-                    )
-                }
-            }
-
-            item(key = "obsidian_widgets_home") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.HOME,
-                    sectionTitle = "Obsidian Widgets"
-                )
-            }
-
-            item { Spacer(Modifier.height(12.dp)) }
+            )
         }
+
+        UniversalHomeFeedLazyColumn(
+            nativeSections = obsidianHomeSections,
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
+            verticalSpacing = 16.dp,
+            sectionTitle = "Obsidian Widgets"
+        )
     }
 }
 

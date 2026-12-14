@@ -67,7 +67,9 @@ object AvatarImageHelper {
         val tempSource = File(context.cacheDir, "avatar_src_${System.nanoTime()}.tmp")
         return try {
             val copiedBytes = try {
-                context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                val rawStream = context.contentResolver.openInputStream(sourceUri)
+                    ?: context.contentResolver.openAssetFileDescriptor(sourceUri, "r")?.createInputStream()
+                rawStream?.use { input ->
                     FileOutputStream(tempSource).use { out ->
                         copyBoundedToOutput(input, out, MAX_SOURCE_BYTES)
                     }

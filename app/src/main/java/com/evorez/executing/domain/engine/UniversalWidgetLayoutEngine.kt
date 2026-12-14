@@ -14,6 +14,23 @@ data class WidgetGridRow(
     val items: List<WidgetInstance>
 )
 
+sealed interface HomeFeedRenderBlock {
+    val blockKey: String
+    data class NativeSection(
+        val sectionId: String,
+        val token: String
+    ) : HomeFeedRenderBlock {
+        override val blockKey: String get() = token
+    }
+
+    data class WidgetRowBlock(
+        val rowKey: String,
+        val widgets: List<WidgetInstance>
+    ) : HomeFeedRenderBlock {
+        override val blockKey: String get() = rowKey
+    }
+}
+
 /**
  * Pure, deterministic widget grid validator, serializer & layout manipulator.
  * Guarantees:
@@ -289,6 +306,259 @@ object UniversalWidgetLayoutEngine {
             w.copy(id = "${toEdition.name.lowercase()}_${screen.name.lowercase()}_copy_${idx}_${System.nanoTime()}")
         }
         return saveLayout(config, toEdition, screen, copied)
+    }
+
+    const val SECTION_TOKEN_PREFIX = "sec:"
+    const val WIDGET_TOKEN_PREFIX = "wid:"
+
+    fun sectionToken(sectionId: String): String = "$SECTION_TOKEN_PREFIX$sectionId"
+    fun widgetToken(widgetId: String): String = "$WIDGET_TOKEN_PREFIX$widgetId"
+    fun isSectionToken(token: String): Boolean = token.startsWith(SECTION_TOKEN_PREFIX)
+    fun isWidgetToken(token: String): Boolean = token.startsWith(WIDGET_TOKEN_PREFIX)
+    fun extractSectionId(token: String): String = token.removePrefix(SECTION_TOKEN_PREFIX)
+    fun extractWidgetId(token: String): String = token.removePrefix(WIDGET_TOKEN_PREFIX)
+
+    fun homeFeedKey(
+        edition: AppEdition,
+        sharedAcrossThemes: Boolean = false
+    ): String = if (sharedAcrossThemes) SHARED_THEME_KEY else edition.name
+
+    fun defaultHomeFeedOrder(
+        sectionIds: List<String>,
+        widgets: List<WidgetInstance>
+    ): List<String> = sectionIds.map(::sectionToken) + normalizeOrder(widgets).map { widgetToken(it.id) }
+
+    fun resolveHomeFeedOrder(
+        config: UniversalWidgetWorkspaceConfig,
+        edition: AppEdition,
+        sectionIds: List<String>,
+        widgets: List<WidgetInstance>
+    ): List<String> {
+        val key = homeFeedKey(edition, config.sharedLayoutAcrossThemes)
+        val stored = config.homeFeedOrders[key]
+        val validSections = sectionIds.map(::sectionToken)
+        val validWidgets = normalizeOrder(widgets).map { widgetToken(it.id) }
+        if (stored == null) return validSections + validWidgets
+
+        val validSet = (validSections + validWidgets).toSet()
+        val result = stored.filter { it in validSet }.distinct().toMutableList()
+
+        val missingSections = validSections.filterNot { it in result }
+        if (missingSections.isNotEmpty()) {
+            val lastSecIdx = result.indexOfLast { isSectionToken(it) }
+            val insertAt = if (lastSecIdx >= 0) lastSecIdx + 1 else 0
+            result.addAll(insertAt, missingSections)
+        }
+
+        val missingWidgets = validWidgets.filterNot { it in result }
+        if (missingWidgets.isNotEmpty()) {
+            result.addAll(missingWidgets)
+        }
+        return result
+    }
+
+    fun buildHomeFeedBlocks(
+        feedOrder: List<String>,
+        widgets: List<WidgetInstance>,
+        columns: Int = 2
+    ): List<HomeFeedRenderBlock> {
+        val widgetById = widgets.associateBy { it.id }
+        val blocks = mutableListOf<HomeFeedRenderBlock>()
+        val pendingWidgets = mutableListOf<WidgetInstance>()
+
+        fun flushWidgets() {
+            if (pendingWidgets.isEmpty()) return
+            packIntoRows(pendingWidgets, columns).forEach { row ->
+                blocks.add(
+                    HomeFeedRenderBlock.WidgetRowBlock(
+                        rowKey = "wrow:" + row.items.joinToString("_") { it.id },
+                        widgets = row.items
+                    )
+                )
+            }
+            pendingWidgets.clear()
+        }
+
+        for (token in feedOrder) {
+            when {
+                isSectionToken(token) -> {
+                    flushWidgets()
+                    blocks.add(
+                        HomeFeedRenderBlock.NativeSection(
+                            sectionId = extractSectionId(token),
+                            token = token
+                        )
+                    )
+                }
+                isWidgetToken(token) -> {
+                    val w = widgetById[extractWidgetId(token)]
+                    if (w != null) pendingWidgets.add(w)
+                }
+            }
+        }
+        flushWidgets()
+        return blocks
+    }
+
+    fun extractWidgetOrderFromFeed(
+        feedOrder: List<String>,
+        widgets: List<WidgetInstance>
+    ): List<WidgetInstance> {
+        val widgetById = widgets.associateBy { it.id }
+        val ordered = mutableListOf<WidgetInstance>()
+        val seen = mutableSetOf<String>()
+        for (token in feedOrder) {
+            if (isWidgetToken(token)) {
+                val id = extractWidgetId(token)
+                val w = widgetById[id]
+                if (w != null && seen.add(id)) ordered.add(w)
+            }
+        }
+        for (w in widgets) {
+            if (seen.add(w.id)) ordered.add(w)
+        }
+        return normalizeOrder(ordered)
+    }
+
+    fun moveFeedTokenToBlockIndex(
+        feedOrder: List<String>,
+        widgets: List<WidgetInstance>,
+        token: String,
+        targetBlockIndex: Int,
+        columns: Int = 2
+    ): List<String> {
+        val fromIdx = feedOrder.indexOf(token)
+        if (fromIdx < 0) return feedOrder
+        val blocks = buildHomeFeedBlocks(feedOrder, widgets, columns)
+        if (blocks.isEmpty()) return feedOrder
+        val currentBlockIdx = blocks.indexOfFirst { block ->
+            when (block) {
+                is HomeFeedRenderBlock.NativeSection -> block.token == token
+                is HomeFeedRenderBlock.WidgetRowBlock -> block.widgets.any { widgetToken(it.id) == token }
+            }
+        }
+        if (currentBlockIdx < 0) return feedOrder
+        val clampedTargetBlock = targetBlockIndex.coerceIn(0, blocks.lastIndex)
+        if (clampedTargetBlock == currentBlockIdx) return feedOrder
+
+        val targetBlock = blocks[clampedTargetBlock]
+        val anchorToken = when (targetBlock) {
+            is HomeFeedRenderBlock.NativeSection -> targetBlock.token
+            is HomeFeedRenderBlock.WidgetRowBlock -> {
+                if (clampedTargetBlock < currentBlockIdx) {
+                    widgetToken(targetBlock.widgets.first().id)
+                } else {
+                    widgetToken(targetBlock.widgets.last().id)
+                }
+            }
+        }
+
+        val mutable = feedOrder.toMutableList()
+        mutable.removeAt(fromIdx)
+        val anchorIdx = mutable.indexOf(anchorToken)
+        if (anchorIdx < 0) return feedOrder
+        val insertIdx = if (clampedTargetBlock < currentBlockIdx) anchorIdx else anchorIdx + 1
+        mutable.add(insertIdx.coerceIn(0, mutable.size), token)
+        return mutable
+    }
+
+    fun swapWidgetWithinRow(
+        feedOrder: List<String>,
+        widgetId: String,
+        moveRight: Boolean
+    ): List<String> {
+        val token = widgetToken(widgetId)
+        val idx = feedOrder.indexOf(token)
+        if (idx < 0) return feedOrder
+        val neighborIdx = if (moveRight) idx + 1 else idx - 1
+        if (neighborIdx !in feedOrder.indices) return feedOrder
+        if (!isWidgetToken(feedOrder[neighborIdx])) return feedOrder
+        val mutable = feedOrder.toMutableList()
+        mutable[idx] = mutable[neighborIdx]
+        mutable[neighborIdx] = token
+        return mutable
+    }
+
+    fun addWidgetToFeed(
+        feedOrder: List<String>,
+        widgets: List<WidgetInstance>,
+        type: WidgetType,
+        size: WidgetSize = type.defaultSize,
+        trackerId: Long? = null
+    ): Pair<List<String>, List<WidgetInstance>> {
+        val nextWidgets = addWidget(widgets, type, size, trackerId)
+        if (nextWidgets.size <= widgets.size) return feedOrder to nextWidgets
+        val existingIds = widgets.map { it.id }.toSet()
+        val added = nextWidgets.firstOrNull { it.id !in existingIds }
+        val nextFeed = if (added != null) feedOrder + widgetToken(added.id) else feedOrder
+        return nextFeed to nextWidgets
+    }
+
+    fun removeWidgetFromFeed(
+        feedOrder: List<String>,
+        widgets: List<WidgetInstance>,
+        widgetId: String
+    ): Pair<List<String>, List<WidgetInstance>> {
+        val nextWidgets = removeWidget(widgets, widgetId)
+        val token = widgetToken(widgetId)
+        val nextFeed = feedOrder.filterNot { it == token }
+        return nextFeed to nextWidgets
+    }
+
+    fun saveHomeFeedLayout(
+        config: UniversalWidgetWorkspaceConfig,
+        edition: AppEdition,
+        items: List<WidgetInstance>,
+        feedOrder: List<String>,
+        addedType: WidgetType? = null
+    ): UniversalWidgetWorkspaceConfig {
+        val orderedItems = extractWidgetOrderFromFeed(feedOrder, items)
+        val baseSaved = saveLayout(config, edition, WidgetScreenScope.HOME, orderedItems, addedType)
+        val fKey = homeFeedKey(edition, config.sharedLayoutAcrossThemes)
+        return baseSaved.copy(
+            homeFeedOrders = baseSaved.homeFeedOrders + (fKey to feedOrder.distinct())
+        )
+    }
+}
+
+data class HomeFeedSnapshot(
+    val widgets: List<WidgetInstance>,
+    val feedOrder: List<String>
+)
+
+class HomeFeedEditHistory(
+    initialWidgets: List<WidgetInstance>,
+    initialFeedOrder: List<String>
+) {
+    private val undoStack = ArrayDeque<HomeFeedSnapshot>()
+    private val redoStack = ArrayDeque<HomeFeedSnapshot>()
+    var current: HomeFeedSnapshot = HomeFeedSnapshot(initialWidgets, initialFeedOrder)
+        private set
+
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
+
+    fun commitStep(widgets: List<WidgetInstance>, feedOrder: List<String>) {
+        val next = HomeFeedSnapshot(widgets, feedOrder)
+        if (next == current) return
+        undoStack.addLast(current)
+        if (undoStack.size > 40) undoStack.removeFirst()
+        redoStack.clear()
+        current = next
+    }
+
+    fun undo(): HomeFeedSnapshot {
+        val prev = undoStack.removeLastOrNull() ?: return current
+        redoStack.addLast(current)
+        current = prev
+        return current
+    }
+
+    fun redo(): HomeFeedSnapshot {
+        val next = redoStack.removeLastOrNull() ?: return current
+        undoStack.addLast(current)
+        current = next
+        return current
     }
 }
 

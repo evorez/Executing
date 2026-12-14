@@ -137,7 +137,7 @@ data class AppSettings(
     // Privacy & Security
     val appLockEnabled: Boolean = false,
     val hideSensitiveWidgets: Boolean = true,
-    val hideNotificationContent: Boolean = true,
+    val hideNotificationContent: Boolean = false,
     // Active Focus Timer Persistence (survives minimize/rotation/process kill)
     val activeFocusRunning: Boolean = false,
     val activeFocusMode: String = "POMODORO",
@@ -232,6 +232,7 @@ class PreferencesRepository(private val context: Context) {
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val HIDE_WIDGET_SENSITIVE = booleanPreferencesKey("hide_widget_sensitive")
         val HIDE_NOTIF_CONTENT = booleanPreferencesKey("hide_notif_content")
+        val HIDE_NOTIF_CONTENT_V2_MIGRATED = booleanPreferencesKey("hide_notif_content_v2_migrated")
 
         val AF_RUNNING = booleanPreferencesKey("af_running")
         val AF_MODE = stringPreferencesKey("af_mode")
@@ -356,7 +357,11 @@ class PreferencesRepository(private val context: Context) {
 
             appLockEnabled = p[Keys.APP_LOCK] ?: false,
             hideSensitiveWidgets = p[Keys.HIDE_WIDGET_SENSITIVE] ?: true,
-            hideNotificationContent = p[Keys.HIDE_NOTIF_CONTENT] ?: true,
+            hideNotificationContent = if (p[Keys.HIDE_NOTIF_CONTENT_V2_MIGRATED] == true) {
+                p[Keys.HIDE_NOTIF_CONTENT] ?: false
+            } else {
+                false
+            },
 
             activeFocusRunning = p[Keys.AF_RUNNING] ?: false,
             activeFocusMode = p[Keys.AF_MODE] ?: "POMODORO",
@@ -500,6 +505,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.APP_LOCK] = s.appLockEnabled
         p[Keys.HIDE_WIDGET_SENSITIVE] = s.hideSensitiveWidgets
         p[Keys.HIDE_NOTIF_CONTENT] = s.hideNotificationContent
+        p[Keys.HIDE_NOTIF_CONTENT_V2_MIGRATED] = true
 
         p[Keys.AF_RUNNING] = s.activeFocusRunning
         p[Keys.AF_MODE] = s.activeFocusMode

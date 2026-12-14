@@ -1,7 +1,10 @@
 package com.evorez.executing.ui.components
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -14,15 +17,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
@@ -57,12 +59,14 @@ import kotlinx.coroutines.withContext
 @Stable
 class UniversalProfilePhotoController(
     val launchPicker: () -> Unit,
+    val launchFilePicker: () -> Unit,
     val openActionMenu: () -> Unit
 )
 
 /**
- * Single authoritative crash-safe profile image action menu + Photo Picker + OpenDocument/GetContent
- * compatibility fallback shared across all 5 themes (Basic, Vertex, Obsidian, Neon, Lumina).
+ * Single authoritative crash-safe profile image action menu + Gallery/Files chooser +
+ * OpenDocument/GetContent/PickVisualMedia compatibility shared across all 5 themes
+ * (Basic, Vertex, Obsidian, Neon, Lumina).
  */
 @Composable
 fun rememberUniversalProfilePhotoController(
@@ -90,7 +94,10 @@ fun rememberUniversalProfilePhotoController(
                 }
                 processing = false
                 when (res) {
-                    is AvatarSaveResult.Success -> onPhotoUpdated(res.path)
+                    is AvatarSaveResult.Success -> {
+                        onPhotoUpdated(res.path)
+                        Toast.makeText(context, "Profile photo updated", Toast.LENGTH_SHORT).show()
+                    }
                     is AvatarSaveResult.Failure -> {
                         errorMessage = res.reason
                         onError?.invoke(res.reason)
@@ -101,30 +108,84 @@ fun rememberUniversalProfilePhotoController(
         }
     }
 
-    val pickVisualMedia = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
+    val galleryChooserLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val pickedUri = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            if (pickedUri != null) {
+                handlePickedUri(pickedUri)
+            } else {
+                val msg = "No image was returned by the selected app."
+                errorMessage = msg
+                onError?.invoke(msg)
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val getContentFallback = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
     ) { uri -> handlePickedUri(uri) }
 
     val openDocumentFallback = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri -> handlePickedUri(uri) }
 
-    val getContentFallback = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+    val pickVisualMedia = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
     ) { uri -> handlePickedUri(uri) }
 
     val launchSafePicker: () -> Unit = {
         AppLockManager.suppressNextRelockForSystemActivity()
+        val getContentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+            putExtra(Intent.EXTRA_LOCAL_ONLY, false)
+        }
+        val galleryIntent = Intent(
+            Intent.ACTION_PICK,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        ).apply {
+            type = "image/*"
+        }
+        val chooserIntent = Intent.createChooser(getContentIntent, "Select Profile Photo").apply {
+            if (galleryIntent.resolveActivity(context.packageManager) != null) {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(galleryIntent))
+            }
+        }
+
         val launched = runCatching {
-            pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            galleryChooserLauncher.launch(chooserIntent)
+        }.isSuccess || runCatching {
+            getContentFallback.launch("image/*")
         }.isSuccess || runCatching {
             openDocumentFallback.launch(arrayOf("image/*"))
         }.isSuccess || runCatching {
-            getContentFallback.launch("image/*")
+            pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }.isSuccess
 
         if (!launched) {
             val msg = "No photo picker is available on this device."
+            errorMessage = msg
+            onError?.invoke(msg)
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val launchFilePicker: () -> Unit = {
+        AppLockManager.suppressNextRelockForSystemActivity()
+        val launched = runCatching {
+            openDocumentFallback.launch(arrayOf("image/*"))
+        }.isSuccess || runCatching {
+            getContentFallback.launch("image/*")
+        }.isSuccess || runCatching {
+            pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }.isSuccess
+
+        if (!launched) {
+            val msg = "No file picker is available on this device."
             errorMessage = msg
             onError?.invoke(msg)
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -161,13 +222,24 @@ fun rememberUniversalProfilePhotoController(
                     }
                     ProfileMenuActionRow(
                         icon = Icons.Outlined.PhotoCamera,
-                        label = if (hasPhoto) "Replace Photo" else "Choose Photo",
+                        label = if (hasPhoto) "Replace from Gallery" else "Choose from Gallery",
                         tint = colors.accent,
                         textColor = colors.textPrimary,
                         bgColor = colors.surfaceRecessed,
                         onClick = {
                             showActionMenu = false
                             launchSafePicker()
+                        }
+                    )
+                    ProfileMenuActionRow(
+                        icon = Icons.Outlined.FolderOpen,
+                        label = "Browse Files",
+                        tint = colors.accent,
+                        textColor = colors.textPrimary,
+                        bgColor = colors.surfaceRecessed,
+                        onClick = {
+                            showActionMenu = false
+                            launchFilePicker()
                         }
                     )
                     if (hasPhoto) {
@@ -244,9 +316,10 @@ fun rememberUniversalProfilePhotoController(
         }
     }
 
-    return remember(launchSafePicker) {
+    return remember(launchSafePicker, launchFilePicker) {
         UniversalProfilePhotoController(
             launchPicker = launchSafePicker,
+            launchFilePicker = launchFilePicker,
             openActionMenu = { showActionMenu = true }
         )
     }

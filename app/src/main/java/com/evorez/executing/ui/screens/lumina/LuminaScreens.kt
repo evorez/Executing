@@ -149,6 +149,8 @@ import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.widgets.HomeNativeSection
+import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
 import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -447,537 +449,533 @@ private fun LuminaTodayTab(
     var pendingDeleteHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var actionHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Hero Greeting
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = greetingPrefix,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                    color = palette.inkSecondary
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+    val luminaHomeSections = buildList {
+        add(
+            HomeNativeSection(id = "lumina_greeting", label = "Greeting") {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 30.sp
-                        ),
-                        color = palette.inkPrimary
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.WbSunny,
-                        contentDescription = null,
-                        tint = palette.orange,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Text(
-                    text = "A new day to build a better you. Let's keep the momentum!",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkSecondary
-                )
-            }
-        }
-
-        // 7-Day Horizontal Week Strip (matches 1166.png)
-        item {
-            LuminaGlassCard(cornerRadius = 18.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    weekDays.forEach { day ->
-                        val iso = day.toString()
-                        val isSelected = iso == selectedDateIso
-                        val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
-                        val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
-                        val allDone = dSched.isNotEmpty() && dSched.all { h ->
-                            HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
-                        }
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (isSelected) Brush.verticalGradient(listOf(Color(0xFF7C3AED), Color(0xFF6366F1)))
-                                    else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                                )
-                                .clickable {
-                                    haptics.calendarSelect()
-                                    onSelectDate(iso)
-                                }
-                                .padding(vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = if (isSelected) Color.White.copy(alpha = 0.9f) else palette.inkSecondary
-                            )
-                            Text(
-                                text = day.dayOfMonth.toString(),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (isSelected) Color.White else palette.inkPrimary
-                            )
-                            if (allDone) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) Color.White else palette.emerald),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = if (isSelected) palette.violet else Color.White,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (isSelected) 7.dp else 14.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) Color.White else Color.Transparent)
-                                        .border(
-                                            width = if (isSelected) 0.dp else 1.5.dp,
-                                            color = if (isSelected) Color.Transparent else palette.inkMuted.copy(alpha = 0.45f),
-                                            shape = CircleShape
-                                        )
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Hero Bento Row: Progress Ring + Streak + Energy & Focus + Weekly Trend
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                LuminaGlassCard(
-                    modifier = Modifier.weight(0.95f).height(168.dp),
-                    cornerRadius = 22.dp
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        LuminaProgressRing(
-                            progress = completionFraction,
-                            percentText = "$completionPercent%",
-                            subtitleText = "Complete",
-                            ringSize = 122.dp,
-                            strokeWidth = 12.dp
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.weight(1.25f),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LuminaGlassCard(modifier = Modifier.weight(1f).height(76.dp), cornerRadius = 18.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.peachSoft),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(16.dp))
-                                }
-                                Column {
-                                    Text(
-                                        text = "$bestStreak days",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = palette.inkPrimary,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = "Current Streak",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                                        color = palette.inkSecondary,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-
-                        LuminaGlassCard(modifier = Modifier.weight(1f).height(76.dp), cornerRadius = 18.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(28.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.sky, modifier = Modifier.size(16.dp))
-                                }
-                                Column {
-                                    Text(
-                                        text = "$energyScore/100",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = palette.inkPrimary,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = "Energy & Focus",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                                        color = palette.inkSecondary,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Weekly Trend Sparkline Card
-                    LuminaGlassCard(
-                        modifier = Modifier.fillMaxWidth().height(82.dp),
-                        cornerRadius = 18.dp,
-                        onClick = onOpenInsights
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Weekly Trend",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.inkPrimary
-                                )
-                                Text(
-                                    text = if (weekDelta >= 0) "↑ +$weekDelta%" else "↓ $weekDelta%",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (weekDelta >= 0) palette.emerald else palette.orange
-                                )
-                            }
-                            LuminaMiniSparkline(
-                                points = weekCurve,
-                                lineColor = palette.violet,
-                                modifier = Modifier.fillMaxWidth().height(36.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Section Header: Today + X of Y completed + + New button
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = if (selectedDate == today) "Today" else formatFriendlyDateWithDay(selectedDate),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = palette.inkPrimary
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "$completedCount of ${scheduledHabits.size} completed",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        text = greetingPrefix,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                         color = palette.inkSecondary
                     )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.violet,
-                        modifier = Modifier.clickable {
-                            haptics.buttonPress()
-                            onOpenCreateHabit()
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                            Text("New", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                        }
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 30.sp
+                            ),
+                            color = palette.inkPrimary
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.WbSunny,
+                            contentDescription = null,
+                            tint = palette.orange,
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
+                    Text(
+                        text = "A new day to build a better you. Let's keep the momentum!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary
+                    )
                 }
             }
-        }
+        )
 
-        // Habit Cards
-        if (scheduledHabits.isEmpty()) {
-            item {
-                LuminaGlassCard(cornerRadius = 20.dp, onClick = onOpenCreateHabit) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet, modifier = Modifier.size(28.dp))
-                        Text("No habits scheduled for this day", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        Text("Tap + New to create a habit", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
-                    }
-                }
-            }
-        } else {
-            items(scheduledHabits, key = { it.id }) { habit ->
-                val log = selectedLogsMap[habit.id]
-                val dayState = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
-                val isDone = dayState == HabitDayState.COMPLETED
-                val progress = HabitScheduleEngine.progressFraction(habit, log)
-                val visual = luminaHabitVisual(habit.iconKey, habit.colorKey)
-
-                val subtitle = when (habit.type) {
-                    HabitType.NUMERICAL -> {
-                        val cur = (log?.recordedValue ?: 0.0).toInt()
-                        val tgt = habit.targetValue.toInt().coerceAtLeast(1)
-                        val unitLabel = habit.unit.ifBlank { "times" }
-                        "$cur of $tgt $unitLabel"
-                    }
-                    HabitType.DURATION -> {
-                        val cur = (log?.recordedValue ?: 0.0).toInt()
-                        val tgt = habit.durationMinutes.coerceAtLeast(1)
-                        if (cur > 0) "$cur of $tgt min" else "$tgt min · Anytime today"
-                    }
-                    else -> {
-                        val rem = habit.reminderTimeMinutes ?: habit.startTimeMinutes
-                        if (rem != null) "Target: ${formatTime12Hour(rem)}" else habit.category
-                    }
-                }
-
-                val chipText = when {
-                    habit.type == HabitType.DURATION -> "${habit.durationMinutes} min"
-                    (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
-                        formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
-                    else -> null
-                }
-
-                LuminaGlassCard(
-                    cornerRadius = 18.dp,
-                    onClick = { actionHabit = habit }
-                ) {
+        add(
+            HomeNativeSection(id = "lumina_week_strip", label = "Weekly Strip") {
+                LuminaGlassCard(cornerRadius = 18.dp) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(visual.badgeBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(21.dp))
-                        }
+                        weekDays.forEach { day ->
+                            val iso = day.toString()
+                            val isSelected = iso == selectedDateIso
+                            val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
+                            val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                            val allDone = dSched.isNotEmpty() && dSched.all { h ->
+                                HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
+                            }
 
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = habit.name,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                                ),
-                                color = if (isDone) palette.inkSecondary else palette.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        // Segmented mini indicator for quantitative/duration habits
-                        if (habit.type != HabitType.BOOLEAN) {
-                            LuminaSegmentedProgressDots(
-                                fraction = progress,
-                                accentColor = visual.tint,
-                                segments = if (habit.type == HabitType.NUMERICAL) 6 else 4
-                            )
-                        }
-
-                        if (chipText != null) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = palette.cardSoft
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (isSelected) Brush.verticalGradient(listOf(Color(0xFF7C3AED), Color(0xFF6366F1)))
+                                        else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                                    )
+                                    .clickable {
+                                        haptics.calendarSelect()
+                                        onSelectDate(iso)
+                                    }
+                                    .padding(vertical = 7.dp)
                             ) {
                                 Text(
-                                    text = chipText,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
-                                    color = palette.inkSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = if (isSelected) Color.White.copy(alpha = 0.9f) else palette.inkSecondary
                                 )
-                            }
-                        }
-
-                        // Check circle button
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(if (isDone) palette.emerald else Color.Transparent)
-                                .border(
-                                    width = if (isDone) 0.dp else 1.8.dp,
-                                    color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
-                                    shape = CircleShape
+                                Text(
+                                    text = day.dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) Color.White else palette.inkPrimary
                                 )
-                                .clickable {
-                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                        haptics.buttonPress()
-                                        onOpenNumericLog(habit)
-                                    } else {
-                                        haptics.habitCheck(!isDone)
-                                        onToggleHabit(habit, selectedDateIso)
+                                if (allDone) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) Color.White else palette.emerald),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            tint = if (isSelected) palette.violet else Color.White,
+                                            modifier = Modifier.size(11.dp)
+                                        )
                                     }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isDone) {
-                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(if (isSelected) 7.dp else 14.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) Color.White else Color.Transparent)
+                                            .border(
+                                                width = if (isSelected) 0.dp else 1.5.dp,
+                                                color = if (isSelected) Color.Transparent else palette.inkMuted.copy(alpha = 0.45f),
+                                                shape = CircleShape
+                                            )
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+        )
 
-            // Subtle actions hint bar (matches 1166.png)
-            item {
-                LuminaGlassCard(cornerRadius = 16.dp) {
+        add(
+            HomeNativeSection(id = "lumina_hero_bento", label = "Progress & Trend") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LuminaGlassCard(
+                        modifier = Modifier.weight(0.95f).height(168.dp),
+                        cornerRadius = 22.dp
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            LuminaProgressRing(
+                                progress = completionFraction,
+                                percentText = "$completionPercent%",
+                                subtitleText = "Complete",
+                                ringSize = 122.dp,
+                                strokeWidth = 12.dp
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1.25f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LuminaGlassCard(modifier = Modifier.weight(1f).height(76.dp), cornerRadius = 18.dp) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.peachSoft),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(16.dp))
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "$bestStreak days",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = palette.inkPrimary,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = "Current Streak",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                            color = palette.inkSecondary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            LuminaGlassCard(modifier = Modifier.weight(1f).height(76.dp), cornerRadius = 18.dp) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(28.dp).clip(CircleShape).background(Color(0xFFE0F2FE)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.sky, modifier = Modifier.size(16.dp))
+                                    }
+                                    Column {
+                                        Text(
+                                            text = "$energyScore/100",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = palette.inkPrimary,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = "Energy & Focus",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                            color = palette.inkSecondary,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        LuminaGlassCard(
+                            modifier = Modifier.fillMaxWidth().height(82.dp),
+                            cornerRadius = 18.dp,
+                            onClick = onOpenInsights
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Weekly Trend",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.inkPrimary
+                                    )
+                                    Text(
+                                        text = if (weekDelta >= 0) "↑ +$weekDelta%" else "↓ $weekDelta%",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (weekDelta >= 0) palette.emerald else palette.orange
+                                    )
+                                }
+                                LuminaMiniSparkline(
+                                    points = weekCurve,
+                                    lineColor = palette.violet,
+                                    modifier = Modifier.fillMaxWidth().height(36.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        add(
+            HomeNativeSection(id = "lumina_today_habits", label = "Today's Habits") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Tap any habit for check, edit, or delete actions",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.inkSecondary
+                            text = if (selectedDate == today) "Today" else formatFriendlyDateWithDay(selectedDate),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.violet, modifier = Modifier.size(15.dp))
-                            Icon(Icons.Outlined.Edit, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "$completedCount of ${scheduledHabits.size} completed",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = palette.inkSecondary
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.violet,
+                                modifier = Modifier.clickable {
+                                    haptics.buttonPress()
+                                    onOpenCreateHabit()
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Text("New", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                }
+                            }
+                        }
+                    }
+
+                    if (scheduledHabits.isEmpty()) {
+                        LuminaGlassCard(cornerRadius = 20.dp, onClick = onOpenCreateHabit) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet, modifier = Modifier.size(28.dp))
+                                Text("No habits scheduled for this day", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text("Tap + New to create a habit", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            scheduledHabits.forEach { habit ->
+                                val log = selectedLogsMap[habit.id]
+                                val dayState = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
+                                val isDone = dayState == HabitDayState.COMPLETED
+                                val progress = HabitScheduleEngine.progressFraction(habit, log)
+                                val visual = luminaHabitVisual(habit.iconKey, habit.colorKey)
+
+                                val subtitle = when (habit.type) {
+                                    HabitType.NUMERICAL -> {
+                                        val cur = (log?.recordedValue ?: 0.0).toInt()
+                                        val tgt = habit.targetValue.toInt().coerceAtLeast(1)
+                                        val unitLabel = habit.unit.ifBlank { "times" }
+                                        "$cur of $tgt $unitLabel"
+                                    }
+                                    HabitType.DURATION -> {
+                                        val cur = (log?.recordedValue ?: 0.0).toInt()
+                                        val tgt = habit.durationMinutes.coerceAtLeast(1)
+                                        if (cur > 0) "$cur of $tgt min" else "$tgt min · Anytime today"
+                                    }
+                                    else -> {
+                                        val rem = habit.reminderTimeMinutes ?: habit.startTimeMinutes
+                                        if (rem != null) "Target: ${formatTime12Hour(rem)}" else habit.category
+                                    }
+                                }
+
+                                val chipText = when {
+                                    habit.type == HabitType.DURATION -> "${habit.durationMinutes} min"
+                                    (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
+                                        formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
+                                    else -> null
+                                }
+
+                                LuminaGlassCard(
+                                    cornerRadius = 18.dp,
+                                    onClick = { actionHabit = habit }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(visual.badgeBg),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(21.dp))
+                                        }
+
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = habit.name,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                                                ),
+                                                color = if (isDone) palette.inkSecondary else palette.inkPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = subtitle,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.inkSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        if (habit.type != HabitType.BOOLEAN) {
+                                            LuminaSegmentedProgressDots(
+                                                fraction = progress,
+                                                accentColor = visual.tint,
+                                                segments = if (habit.type == HabitType.NUMERICAL) 6 else 4
+                                            )
+                                        }
+
+                                        if (chipText != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = palette.cardSoft
+                                            ) {
+                                                Text(
+                                                    text = chipText,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
+                                                    color = palette.inkSecondary,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isDone) palette.emerald else Color.Transparent)
+                                                .border(
+                                                    width = if (isDone) 0.dp else 1.8.dp,
+                                                    color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
+                                                    shape = CircleShape
+                                                )
+                                                .clickable {
+                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                        haptics.buttonPress()
+                                                        onOpenNumericLog(habit)
+                                                    } else {
+                                                        haptics.habitCheck(!isDone)
+                                                        onToggleHabit(habit, selectedDateIso)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (isDone) {
+                                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            LuminaGlassCard(cornerRadius = 16.dp) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Tap any habit for check, edit, or delete actions",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.inkSecondary
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.violet, modifier = Modifier.size(15.dp))
+                                        Icon(Icons.Outlined.Edit, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
+        )
 
-        // Bottom Two Insight Cards (matches 1166.png)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                LuminaGlassCard(
-                    modifier = Modifier.weight(1f),
-                    cornerRadius = 20.dp,
-                    onClick = onOpenInsights
+        add(
+            HomeNativeSection(id = "lumina_insights", label = "Daily Insights") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = Color(0xFFEAB308), modifier = Modifier.size(17.dp))
-                            Text(
-                                text = "Best time: ${bestTimeLabel.lowercase()}",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Text(
-                            text = "Focus consistency peaks when you follow your ${bestTimeLabel.lowercase()} rhythm.",
-                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
-                            color = palette.inkSecondary
-                        )
-                    }
-                }
-
-                LuminaGlassCard(
-                    modifier = Modifier.weight(1f),
-                    cornerRadius = 20.dp,
-                    tint = palette.emeraldSoft,
-                    borderColor = palette.emerald.copy(alpha = 0.28f)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.TrackChanges, contentDescription = null, tint = palette.emerald, modifier = Modifier.size(17.dp))
-                            Text(
-                                text = if (completionPercent >= 70) "On track!" else "Keep going!",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary
-                            )
-                        }
-                        Text(
-                            text = "You've completed $completionPercent% of today's habits.",
-                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
-                            color = palette.inkSecondary
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(7.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(palette.emerald.copy(alpha = 0.18f))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(completionFraction.coerceAtLeast(0.04f))
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(palette.emerald)
+                    LuminaGlassCard(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = 20.dp,
+                        onClick = onOpenInsights
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = Color(0xFFEAB308), modifier = Modifier.size(17.dp))
+                                Text(
+                                    text = "Best time: ${bestTimeLabel.lowercase()}",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Text(
-                                text = "$completionPercent%",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary
+                                text = "Focus consistency peaks when you follow your ${bestTimeLabel.lowercase()} rhythm.",
+                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
+                                color = palette.inkSecondary
                             )
+                        }
+                    }
+
+                    LuminaGlassCard(
+                        modifier = Modifier.weight(1f),
+                        cornerRadius = 20.dp,
+                        tint = palette.emeraldSoft,
+                        borderColor = palette.emerald.copy(alpha = 0.28f)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.TrackChanges, contentDescription = null, tint = palette.emerald, modifier = Modifier.size(17.dp))
+                                Text(
+                                    text = if (completionPercent >= 70) "On track!" else "Keep going!",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.inkPrimary
+                                )
+                            }
+                            Text(
+                                text = "You've completed $completionPercent% of today's habits.",
+                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
+                                color = palette.inkSecondary
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(7.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.emerald.copy(alpha = 0.18f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(completionFraction.coerceAtLeast(0.04f))
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(palette.emerald)
+                                    )
+                                }
+                                Text(
+                                    text = "$completionPercent%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.inkPrimary
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-
-        item(key = "lumina_widgets_home") {
-            UniversalWidgetSectionSlot(
-                screenScope = WidgetScreenScope.HOME,
-                sectionTitle = "Lumina Widgets"
-            )
-        }
+        )
     }
+
+    UniversalHomeFeedLazyColumn(
+        nativeSections = luminaHomeSections,
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
+        verticalSpacing = 12.dp,
+        sectionTitle = "Lumina Widgets"
+    )
 
     // Quick Habit Action Dialog
     if (actionHabit != null) {
@@ -1182,6 +1180,7 @@ private fun LuminaCalendarTab(
                 controller = luminaCalController,
                 style = luminaCalStyle,
                 today = today,
+                visualCacheKey = activeHabits to logsByDate,
                 onDateSelected = { d -> onSelectDate(d.toString()) },
                 dayVisualFor = { date ->
                     val iso = date.toString()

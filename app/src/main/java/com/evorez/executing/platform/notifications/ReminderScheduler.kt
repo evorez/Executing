@@ -154,6 +154,8 @@ object ReminderScheduler {
                             dateIso = nextDate.toString()
                         )
                     } else {
+                        val taskDesc = habit.description.trim()
+                        val bodyText = if (taskDesc.isNotEmpty()) "$timeLabel · $taskDesc" else timeLabel
                         scheduleNotificationAt(
                             context = context,
                             requestCode = code,
@@ -161,7 +163,7 @@ object ReminderScheduler {
                             type = TYPE_HABIT,
                             entityId = habit.id,
                             title = habit.name,
-                            body = "Scheduled at $timeLabel — time to execute.",
+                            body = bodyText,
                             dateIso = nextDate.toString()
                         )
                     }
@@ -508,14 +510,12 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                 }
 
+                NotificationChannels.ensureCreated(context)
                 val channelId = when (type) {
                     ReminderScheduler.TYPE_HABIT -> NotificationChannels.HABITS_CHANNEL_ID
                     ReminderScheduler.TYPE_MORNING -> NotificationChannels.PLANNER_CHANNEL_ID
                     else -> NotificationChannels.REVIEWS_CHANNEL_ID
                 }
-
-                val displayTitle = if (settings.hideNotificationContent) "EXECUTING Reminder" else rawTitle
-                val displayBody = if (settings.hideNotificationContent) "You have a scheduled execution item." else rawBody
 
                 val openAppIntent = Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -528,13 +528,28 @@ class ReminderReceiver : BroadcastReceiver() {
                 )
 
                 val notifId = (type.hashCode() * 31) + entityId.toInt()
+                val soundUri = NotificationChannels.reminderSoundUri(context)
                 val builder = NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(R.drawable.ic_stat_executing)
-                    .setContentTitle(displayTitle)
-                    .setContentText(displayBody)
+                    .setContentTitle(rawTitle)
+                    .setContentText(rawBody)
+                    .setSound(soundUri)
                     .setContentIntent(openPi)
                     .setAutoCancel(true)
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+
+                if (settings.hideNotificationContent) {
+                    val publicNotif = NotificationCompat.Builder(context, channelId)
+                        .setSmallIcon(R.drawable.ic_stat_executing)
+                        .setContentTitle("EXECUTING")
+                        .setContentText("Scheduled reminder")
+                        .setAutoCancel(true)
+                        .build()
+                    builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                        .setPublicVersion(publicNotif)
+                } else {
+                    builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                }
 
                 if (type == ReminderScheduler.TYPE_HABIT && entityId > 0) {
                     val completeIntent = Intent(context, NotificationActionReceiver::class.java).apply {

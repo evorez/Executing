@@ -212,22 +212,18 @@ class AlarmRingingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val displayTitle = if (hideContent) "EXECUTING Alarm" else payload.title
-        val displayBody = if (hideContent) {
-            "Scheduled task alarm"
-        } else if (payload.timeLabel.isNotBlank()) {
-            "Scheduled at ${payload.timeLabel}"
+        val displayBody = if (payload.timeLabel.isNotBlank()) {
+            payload.timeLabel
         } else {
-            "Time to execute"
+            "Scheduled task"
         }
 
-        NotificationCompat.Builder(this, NotificationChannels.ALARM_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, NotificationChannels.ALARM_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_executing)
-            .setContentTitle(displayTitle)
+            .setContentTitle(payload.title)
             .setContentText(displayBody)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(fullScreenPi)
@@ -235,7 +231,20 @@ class AlarmRingingService : Service() {
             .addAction(0, "Mark Done", donePi)
             .addAction(0, "Snooze 10m", snoozePi)
             .addAction(0, "Stop", stopPi)
-            .build()
+
+        if (hideContent) {
+            val publicAlarm = NotificationCompat.Builder(this, NotificationChannels.ALARM_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_executing)
+                .setContentTitle("EXECUTING Alarm")
+                .setContentText("Scheduled task alarm")
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .build()
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicAlarm)
+        } else {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        }
+        return builder.build()
     }
 
     private fun startAudioAndVibration() {

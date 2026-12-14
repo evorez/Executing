@@ -525,7 +525,10 @@ fun CalendarScreen(
 
         val logsByHabitDate = remember(logs) { logs.associateBy { it.habitId to it.dateIso } }
         val activeHabits = remember(habits) { habits.filter { !it.isArchived } }
-        val basicCalendarStyle = defaultBasicCalendarStyle()
+        val basicCalendarStyle = defaultBasicCalendarStyle().copy(
+            cellAspectSquare = false,
+            cellHeight = 42.dp
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -538,6 +541,7 @@ fun CalendarScreen(
                     controller = calendarController,
                     style = basicCalendarStyle,
                     today = today,
+                    visualCacheKey = Triple(activeHabits, logsByHabitDate, monthCells),
                     dayVisualFor = { date ->
                         val cell = if (YearMonth.from(date) == currentMonth) monthCells?.get(date.dayOfMonth) else null
                         if (cell != null) {

@@ -465,6 +465,7 @@ fun TasksScreen(
                     useShortWeekdayLabels = true
                 ),
                 today = today,
+                visualCacheKey = activeHabits to tasksCalLogsByHabitDate,
                 onDateSelected = { day ->
                     selectedDate = day
                     if (day.isAfter(today)) {

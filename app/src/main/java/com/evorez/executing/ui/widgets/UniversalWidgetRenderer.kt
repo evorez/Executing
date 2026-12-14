@@ -570,6 +570,7 @@ private fun UniversalWidgetBody(
                     useShortWeekdayLabels = true
                 ),
                 today = today,
+                visualCacheKey = data.activeHabits to logsByHabitDate,
                 dayVisualFor = { d ->
                     val iso = d.toString()
                     val scheduled = data.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }

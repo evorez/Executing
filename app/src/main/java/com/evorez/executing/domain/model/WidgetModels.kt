@@ -370,6 +370,7 @@ data class UniversalWidgetWorkspaceConfig(
      * distinct from an uninitialized dashboard (key absent).
      */
     val layouts: Map<String, List<WidgetInstance>> = emptyMap(),
+    val homeFeedOrders: Map<String, List<String>> = emptyMap(),
     val sharedLayoutAcrossThemes: Boolean = false,
     val recentlyUsedTypes: List<WidgetType> = emptyList(),
     val globalCardCornerRadiusDp: Int? = null,

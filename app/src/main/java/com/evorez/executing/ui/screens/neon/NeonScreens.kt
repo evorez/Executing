@@ -113,6 +113,8 @@ import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.widgets.HomeNativeSection
+import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
 import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -329,219 +331,219 @@ private fun NeonHomeTab(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Greeting + Streak pill
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val suffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
-                    Text(
-                        text = "$greeting$suffix",
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "Keep the momentum going!",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = palette.cardBg,
-                    border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(palette.violet, palette.cyan)))
+    val neonHomeSections = buildList {
+        add(
+            HomeNativeSection(id = "neon_greeting", label = "Greeting & Streak") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val suffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
+                        Text(
+                            text = "$greeting$suffix",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Keep the momentum going!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.cardBg,
+                        border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(palette.violet, palette.cyan)))
                     ) {
-                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(18.dp))
-                        Column {
-                            Text("$bestStreak-day", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkSecondary)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(18.dp))
+                            Column {
+                                Text("$bestStreak-day", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text("streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkSecondary)
+                            }
                         }
                     }
                 }
             }
-        }
+        )
 
-        // 7-day strip card (1126.png)
-        item {
-            NeonGlassCard(cornerRadius = 18.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val dayFmt = DateTimeFormatter.ofPattern("EEE")
-                    weekDays.forEach { d ->
-                        val iso = d.toString()
-                        val selected = iso == selectedDateIso
-                        val dayScheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-                        val dayDone = dayScheduled.isNotEmpty() && dayScheduled.all {
-                            HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 2.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .then(
-                                    if (selected) {
-                                        Modifier
-                                            .background(Brush.verticalGradient(listOf(palette.violet.copy(alpha = 0.72f), palette.violet.copy(alpha = 0.35f))))
-                                            .border(1.2.dp, palette.cyan.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
-                                    } else Modifier
-                                )
-                                .clickable {
-                                    haptics.calendarSelect()
-                                    onSelectDateIso(iso)
-                                }
-                                .padding(vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = d.format(dayFmt).uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                                color = if (selected) Color.White else palette.inkSecondary
-                            )
-                            Box(
+        add(
+            HomeNativeSection(id = "neon_week_strip", label = "Weekly Strip") {
+                NeonGlassCard(cornerRadius = 18.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        val dayFmt = DateTimeFormatter.ofPattern("EEE")
+                        weekDays.forEach { d ->
+                            val iso = d.toString()
+                            val selected = iso == selectedDateIso
+                            val dayScheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                            val dayDone = dayScheduled.isNotEmpty() && dayScheduled.all {
+                                HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
+                            }
+                            Column(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
+                                    .weight(1f)
+                                    .padding(horizontal = 2.dp)
+                                    .clip(RoundedCornerShape(14.dp))
                                     .then(
-                                        if (dayDone) Modifier.background(palette.cyan)
-                                        else if (!d.isAfter(today)) Modifier.border(1.5.dp, palette.violet.copy(alpha = 0.7f), CircleShape)
-                                        else Modifier.border(1.2.dp, palette.inkMuted.copy(alpha = 0.5f), CircleShape)
-                                    ),
-                                contentAlignment = Alignment.Center
+                                        if (selected) {
+                                            Modifier
+                                                .background(Brush.verticalGradient(listOf(palette.violet.copy(alpha = 0.72f), palette.violet.copy(alpha = 0.35f))))
+                                                .border(1.2.dp, palette.cyan.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
+                                        } else Modifier
+                                    )
+                                    .clickable {
+                                        haptics.calendarSelect()
+                                        onSelectDateIso(iso)
+                                    }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                if (dayDone) {
-                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = d.format(dayFmt).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                    color = if (selected) Color.White else palette.inkSecondary
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (dayDone) Modifier.background(palette.cyan)
+                                            else if (!d.isAfter(today)) Modifier.border(1.5.dp, palette.violet.copy(alpha = 0.7f), CircleShape)
+                                            else Modifier.border(1.2.dp, palette.inkMuted.copy(alpha = 0.5f), CircleShape)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (dayDone) {
+                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(14.dp))
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        }
+        )
 
-        // Hero Progress Card with Summit Mountain Art (1126.png)
-        item {
-            NeonGlassCard(
-                cornerRadius = 22.dp,
-                borderBrush = Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.5f), palette.violet.copy(alpha = 0.65f)))
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    NeonSummitMountainArt(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(width = 165.dp, height = 108.dp)
-                    )
+        add(
+            HomeNativeSection(id = "neon_hero_progress", label = "Progress Card") {
+                NeonGlassCard(
+                    cornerRadius = 22.dp,
+                    borderBrush = Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.5f), palette.violet.copy(alpha = 0.65f)))
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        NeonSummitMountainArt(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(width = 165.dp, height = 108.dp)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            NeonProgressRing(percent = pct, subtitle = "Progress", size = 114.dp, strokeDp = 11.dp)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "$completedForDate of ${scheduledForDate.size}\nhabits done",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, lineHeight = 26.sp),
+                                    color = palette.inkPrimary
+                                )
+                                Text(
+                                    text = "You're building a stronger version of you.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        add(
+            HomeNativeSection(id = "neon_today_habits", label = "Today's Habits") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        NeonProgressRing(percent = pct, subtitle = "Progress", size = 114.dp, strokeDp = 11.dp)
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "$completedForDate of ${scheduledForDate.size}\nhabits done",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, lineHeight = 26.sp),
-                                color = palette.inkPrimary
-                            )
-                            Text(
-                                text = "You're building a stronger version of you.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkSecondary
-                            )
+                        val heading = if (selectedDate == today) "Today's Habits"
+                        else selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+                        Text(
+                            text = heading,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "$completedForDate of ${scheduledForDate.size} completed",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.inkSecondary
+                        )
+                    }
+
+                    if (scheduledForDate.isEmpty()) {
+                        NeonGlassCard(cornerRadius = 18.dp, onClick = onOpenAdd) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("No habits scheduled for this day", style = MaterialTheme.typography.titleSmall, color = palette.inkPrimary)
+                                Text("Tap Add below to create a Neon habit", style = MaterialTheme.typography.bodySmall, color = palette.cyan)
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            scheduledForDate.forEach { habit ->
+                                val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                                val frac = if (done) 1f else HabitScheduleEngine.progressFraction(habit, log)
+                                NeonHabitProgressRow(
+                                    habit = habit,
+                                    log = log,
+                                    done = done,
+                                    progressFraction = frac,
+                                    onToggle = {
+                                        haptics.habitCheck(!done)
+                                        if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
+                                            onOpenNumericLog(habit)
+                                        } else {
+                                            onToggleHabitOnDate(habit, selectedDateIso)
+                                        }
+                                    },
+                                    onOpenDetail = {
+                                        haptics.buttonPress()
+                                        onOpenHabitDetail(habit.id)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-
-        // Today's Habits header
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val heading = if (selectedDate == today) "Today's Habits"
-                else selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
-                Text(
-                    text = heading,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.inkPrimary
-                )
-                Text(
-                    text = "$completedForDate of ${scheduledForDate.size} completed",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.inkSecondary
-                )
-            }
-        }
-
-        if (scheduledForDate.isEmpty()) {
-            item {
-                NeonGlassCard(cornerRadius = 18.dp, onClick = onOpenAdd) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("No habits scheduled for this day", style = MaterialTheme.typography.titleSmall, color = palette.inkPrimary)
-                        Text("Tap Add below to create a Neon habit", style = MaterialTheme.typography.bodySmall, color = palette.cyan)
-                    }
-                }
-            }
-        } else {
-            items(scheduledForDate, key = { it.id }) { habit ->
-                val log = logByHabitAndDate[habit.id to selectedDateIso]
-                val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                val frac = if (done) 1f else HabitScheduleEngine.progressFraction(habit, log)
-                NeonHabitProgressRow(
-                    habit = habit,
-                    log = log,
-                    done = done,
-                    progressFraction = frac,
-                    onToggle = {
-                        haptics.habitCheck(!done)
-                        if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
-                            onOpenNumericLog(habit)
-                        } else {
-                            onToggleHabitOnDate(habit, selectedDateIso)
-                        }
-                    },
-                    onOpenDetail = {
-                        haptics.buttonPress()
-                        onOpenHabitDetail(habit.id)
-                    }
-                )
-            }
-        }
-
-        item(key = "neon_widgets_home") {
-            UniversalWidgetSectionSlot(
-                screenScope = WidgetScreenScope.HOME,
-                sectionTitle = "Neon Widgets"
-            )
-        }
-
-        item { Spacer(Modifier.height(12.dp)) }
+        )
     }
+
+    UniversalHomeFeedLazyColumn(
+        nativeSections = neonHomeSections,
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
+        verticalSpacing = 14.dp,
+        sectionTitle = "Neon Widgets"
+    )
 }
 
 @Composable
@@ -820,6 +822,7 @@ private fun NeonCalendarAndStreaksView(
                 controller = neonCalController,
                 style = neonCalStyle,
                 today = today,
+                visualCacheKey = activeHabits to logByHabitAndDate,
                 onDateSelected = { d -> onSelectDateIso(d.toString()) },
                 dayVisualFor = { d ->
                     val iso = d.toString()
