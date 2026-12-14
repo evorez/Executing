@@ -550,6 +550,9 @@ private fun ObsidianHomeTab(
         }
     }
 
+    var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         ObsidianTopBrandBar(
             isDark = palette.isDark,
@@ -570,8 +573,6 @@ private fun ObsidianHomeTab(
         )
 
         val obsCalendarController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
-    var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
-    var completedExpanded by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(selectedDate) {
             if (obsCalendarController.selectedDate != selectedDate) {
                 obsCalendarController.selectDate(selectedDate)
