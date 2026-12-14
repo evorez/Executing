@@ -1143,12 +1143,13 @@ fun HomeScreen(
                                 onClick = {
                                     haptics.buttonPress()
                                     onOpenGoals()
+                                }
+                            )
                         }
                     }
                 }
             }
         }
-    }
 
     if (showProfileSheet) {
         var draftName by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }

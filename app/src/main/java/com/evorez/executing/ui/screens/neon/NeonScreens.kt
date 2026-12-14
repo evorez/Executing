@@ -678,6 +678,10 @@ private fun NeonHomeTab(
                                             )
                                             if (idx < completedListForDate.lastIndex) {
                                                 HorizontalDivider(
+                                                    color = palette.cardBorder.copy(alpha = 0.45f),
+                                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

@@ -662,7 +662,6 @@ private fun ObsidianHomeTab(
                         }
                     )
                 }
-            }
 
             item(key = "obsidian_ring") {
                 Box(
@@ -797,7 +796,6 @@ private fun ObsidianHomeTab(
                         }
                     }
                 }
-            }
 
             item(key = "obsidian_checklist") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -958,7 +956,6 @@ private fun ObsidianHomeTab(
                 }
             }
         }
-    }
 
     longPressedDate?.let { targetDate ->
         AlertDialog(

@@ -659,6 +659,7 @@ private fun VertexHomeTab(
                                     borderColor = palette.cardBorder,
                                     textColor = palette.inkPrimary
                                 )
+                        }
                     }
                 }
             }
@@ -738,6 +739,7 @@ private fun VertexHomeTab(
                                                 color = if (isToday) palette.accent else palette.inkMuted
                                             )
                                         }
+                            }
                         }
                     }
                 }
@@ -864,6 +866,12 @@ private fun VertexHomeTab(
                                             )
                                             if (idx < completedItems.lastIndex) {
                                                 HorizontalDivider(
+                                                    color = palette.cardBorder.copy(alpha = 0.55f),
+                                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
