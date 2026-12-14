@@ -605,7 +605,7 @@ fun TasksScreen(
                 val dayTrackerLogsById = remember(trackerLogs, selectedIso) {
                     trackerLogs.filter { it.dateIso == selectedIso }.associateBy { it.trackerId }
                 }
-                val enabledTrackers = remember(trackers) { trackers.filter { it.enabled } }
+                val enabledTrackers = remember(trackers) { trackers.filter { it.isEnabled } }
                 val moodTracker = remember(trackers) { trackers.firstOrNull { it.key == "mood" } }
                 val moodValue = moodTracker?.let { dayTrackerLogsById[it.id]?.value?.toInt() }
                 val dayJournals = remember(journalEntries, selectedIso) {
