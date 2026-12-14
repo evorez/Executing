@@ -1176,7 +1176,7 @@ private fun VertexCalendarTab(
             VertexTaskFilter.RECURRING -> activeHabits.filter { it.scheduleType != ScheduleType.ONCE }
         }
     }
-    val activeLogsForList = if (filter == VertexTaskFilter.TODAY) selectedDayLogs else todayLogs
+    val activeLogsForList = if (filter == VertexTaskFilter.TODAY) selectedDayLogs else logsByDate[today.toString()].orEmpty()
     val activeDateIsoForList = if (filter == VertexTaskFilter.TODAY) selectedIso else today.toString()
     val remainingFilteredTasks = remember(filteredAllTasks, activeLogsForList) {
         filteredAllTasks.filter { activeLogsForList[it.id]?.state != HabitDayState.COMPLETED }

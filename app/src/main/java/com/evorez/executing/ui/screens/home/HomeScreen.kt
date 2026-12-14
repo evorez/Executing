@@ -1021,7 +1021,7 @@ fun HomeScreen(
                                     AnimatedVisibility(visible = showCompletedExecution) {
                                         Column(modifier = Modifier.fillMaxWidth()) {
                                             doneListToday.forEach { task ->
-                                                val doneStreak = habitStatsById[task.id]?.currentStreak ?: 0
+                                                val doneStreak = todayUnifiedStats.habitStats[task.id]?.currentStreak ?: 0
                                                 ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
                                                 Row(
                                                     modifier = Modifier

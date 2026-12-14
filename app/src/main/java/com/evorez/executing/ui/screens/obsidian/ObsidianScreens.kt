@@ -1197,7 +1197,7 @@ private fun ObsidianHabitCheckRowContent(
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = palette.cardSoft,
-                    border = BorderStroke(1.dp, palette.amber.copy(alpha = 0.45f))
+                    border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -1207,7 +1207,7 @@ private fun ObsidianHabitCheckRowContent(
                         Icon(
                             imageVector = Icons.Outlined.LocalFireDepartment,
                             contentDescription = null,
-                            tint = palette.amber,
+                            tint = palette.flameOrange,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
