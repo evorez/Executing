@@ -3,7 +3,6 @@ package com.evorez.executing.ui.screens.lumina
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.Gravity
@@ -13,7 +12,6 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -132,7 +130,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.evorez.executing.data.db.FocusSessionEntity
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
@@ -151,6 +148,8 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.platform.notifications.NotificationChannels
+import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
@@ -2685,8 +2684,9 @@ private fun LuminaProfileTab(
                                 haptics.segmentSwitch()
                                 if (enabled) {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                        !NotificationChannels.hasPostNotificationsPermission(context)
                                     ) {
+                                        AppLockManager.suppressNextRelockForSystemActivity()
                                         notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
                                         onEnsureRemindersEnabled()

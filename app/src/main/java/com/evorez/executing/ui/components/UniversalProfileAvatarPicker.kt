@@ -1,10 +1,7 @@
 package com.evorez.executing.ui.components
 
-import android.app.Activity
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -64,9 +61,9 @@ class UniversalProfilePhotoController(
 )
 
 /**
- * Single authoritative crash-safe profile image action menu + Gallery/Files chooser +
- * OpenDocument/GetContent/PickVisualMedia compatibility shared across all 5 themes
- * (Basic, Vertex, Obsidian, Neon, Lumina).
+ * Single authoritative crash-safe profile image action menu + zero-permission
+ * Photo Picker (`PickVisualMedia`) / SAF (`OpenDocument` / ACTION_OPEN_DOCUMENT)
+ * shared across all 5 themes (Basic, Vertex, Obsidian, Neon, Lumina).
  */
 @Composable
 fun rememberUniversalProfilePhotoController(
@@ -108,28 +105,10 @@ fun rememberUniversalProfilePhotoController(
         }
     }
 
-    val galleryChooserLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val data = result.data
-            val pickedUri = data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-            if (pickedUri != null) {
-                handlePickedUri(pickedUri)
-            } else {
-                val msg = "No image was returned by the selected app."
-                errorMessage = msg
-                onError?.invoke(msg)
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    val getContentFallback = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri -> handlePickedUri(uri) }
-
-    val openDocumentFallback = rememberLauncherForActivityResult(
+    // Gallery & file picking require ZERO storage/media permissions on all Android versions:
+    // 1) PickVisualMedia (Android Photo Picker, API 29+/backported)
+    // 2) OpenDocument / ACTION_OPEN_DOCUMENT (Storage Access Framework, all versions)
+    val openDocumentPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri -> handlePickedUri(uri) }
 
@@ -139,31 +118,10 @@ fun rememberUniversalProfilePhotoController(
 
     val launchSafePicker: () -> Unit = {
         AppLockManager.suppressNextRelockForSystemActivity()
-        val getContentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-            type = "image/*"
-            addCategory(Intent.CATEGORY_OPENABLE)
-            putExtra(Intent.EXTRA_LOCAL_ONLY, false)
-        }
-        val galleryIntent = Intent(
-            Intent.ACTION_PICK,
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        ).apply {
-            type = "image/*"
-        }
-        val chooserIntent = Intent.createChooser(getContentIntent, "Select Profile Photo").apply {
-            if (galleryIntent.resolveActivity(context.packageManager) != null) {
-                putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(galleryIntent))
-            }
-        }
-
         val launched = runCatching {
-            galleryChooserLauncher.launch(chooserIntent)
-        }.isSuccess || runCatching {
-            getContentFallback.launch("image/*")
-        }.isSuccess || runCatching {
-            openDocumentFallback.launch(arrayOf("image/*"))
-        }.isSuccess || runCatching {
             pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }.isSuccess || runCatching {
+            openDocumentPicker.launch(arrayOf("image/*"))
         }.isSuccess
 
         if (!launched) {
@@ -177,9 +135,7 @@ fun rememberUniversalProfilePhotoController(
     val launchFilePicker: () -> Unit = {
         AppLockManager.suppressNextRelockForSystemActivity()
         val launched = runCatching {
-            openDocumentFallback.launch(arrayOf("image/*"))
-        }.isSuccess || runCatching {
-            getContentFallback.launch("image/*")
+            openDocumentPicker.launch(arrayOf("image/*"))
         }.isSuccess || runCatching {
             pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }.isSuccess

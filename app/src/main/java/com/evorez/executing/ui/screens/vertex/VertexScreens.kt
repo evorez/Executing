@@ -10,7 +10,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -152,6 +151,7 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.notifications.NotificationChannels
+import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
@@ -557,8 +557,13 @@ fun VertexEditionRoot(
                     Button(
                         onClick = {
                             showNotificationPrompt = false
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !NotificationChannels.hasPostNotificationsPermission(context)
+                            ) {
+                                AppLockManager.suppressNextRelockForSystemActivity()
                                 notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                onEnsureRemindersEnabled()
                             }
                         },
                         colors = ButtonDefaults.buttonColors(

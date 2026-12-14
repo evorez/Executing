@@ -7,7 +7,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -117,6 +116,8 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.platform.notifications.NotificationChannels
+import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
@@ -1965,7 +1966,10 @@ private fun NeonProfileTab(
                             checked = settings.notificationsEnabled,
                             onCheckedChange = { enabled ->
                                 haptics.buttonPress()
-                                if (enabled && Build.VERSION.SDK_INT >= 33) {
+                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !NotificationChannels.hasPostNotificationsPermission(context)
+                                ) {
+                                    AppLockManager.suppressNextRelockForSystemActivity()
                                     notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 } else {
                                     onUpdateSettings { it.copy(notificationsEnabled = enabled) }
