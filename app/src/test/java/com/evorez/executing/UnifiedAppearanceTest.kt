@@ -10,6 +10,8 @@ import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.GraphicsQuality
 import com.evorez.executing.ui.navigation.EditionNavbarLayout
+import com.evorez.executing.ui.screens.neon.NeonTab
+import com.evorez.executing.ui.screens.neon.neonColorsFor
 import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
 import com.evorez.executing.ui.theme.buildExecutingColors
 import com.evorez.executing.ui.theme.buildLuminaExecutingColors
@@ -260,5 +262,33 @@ class UnifiedAppearanceTest {
             density = density
         )
         assertTrue(hideOffset > raisedMarginPx + 64f * density)
+    }
+
+    @Test
+    fun neonOverdrive_tokensTabsAndLiteMode_stayConsistent() {
+        assertEquals(5, AppEdition.entries.size)
+        assertEquals(listOf("Home", "Habits", "Plan", "Status", "Profile"), NeonTab.entries.map { it.label })
+
+        val darkNeon = neonColorsFor(isDark = true)
+        val lightNeon = neonColorsFor(isDark = false)
+        assertTrue(darkNeon.isDark)
+        assertFalse(lightNeon.isDark)
+        assertNotEquals(darkNeon.canvasBg, darkNeon.inkPrimary)
+        assertNotEquals(lightNeon.canvasBg, lightNeon.inkPrimary)
+        assertNotEquals(darkNeon.cyan, darkNeon.magenta)
+
+        val liteNeonResolved = resolveAppearance(
+            settings = AppSettings(
+                appEdition = AppEdition.NEON,
+                baseAppearance = BaseAppearance.AMOLED,
+                liteMode = true
+            ),
+            systemIsDark = true,
+            sdkInt = 34
+        )
+        assertFalse(liteNeonResolved.blurEnabled)
+        assertFalse(liteNeonResolved.glowEnabled)
+        assertFalse(liteNeonResolved.illustrationsEnabled)
+        assertEquals(1.0f, liteNeonResolved.effectiveTransparency, 0.001f)
     }
 }

@@ -150,11 +150,11 @@ fun AppearanceStudioScreen(
             EditionOptionMeta(
                 edition = AppEdition.NEON,
                 title = "Neon",
-                subtitle = "Futuristic & electric · Cyan-violet glass, summit art & streak calendar",
-                gradientColors = listOf(Color(0xFF0A1228), Color(0xFF2D1658)),
-                borderColor = Color(0xFF00F0FF),
-                badgeBg = Color(0xFF00F0FF),
-                badgeText = Color(0xFF061020),
+                subtitle = "Neon: Overdrive · Cyberpunk cyan-magenta AMOLED, missions & telemetry",
+                gradientColors = listOf(Color(0xFF05060A), Color(0xFF280B3B)),
+                borderColor = Color(0xFF00F5D4),
+                badgeBg = Color(0xFF00F5D4),
+                badgeText = Color(0xFF05060A),
                 lightInk = false
             ),
             EditionOptionMeta(

@@ -96,11 +96,11 @@ private val NeonCategories = listOf(
 )
 
 private val NeonSwatches = listOf(
-    "cyan" to Color(0xFF00F0FF),
-    "violet" to Color(0xFF8B5CF6),
-    "magenta" to Color(0xFFD946EF),
-    "sapphire" to Color(0xFF3B82F6),
-    "emerald" to Color(0xFF34D399)
+    "cyan" to Color(0xFF00F5D4),
+    "magenta" to Color(0xFFFF00B8),
+    "lime" to Color(0xFFB5FF00),
+    "violet" to Color(0xFF8B35FF),
+    "sapphire" to Color(0xFF00E5FF)
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -198,17 +198,15 @@ fun NeonCreateHabitScreen(
             }
         }
 
-        // Hero Preview Card (1125.png)
+        // Hero Preview Card (Cyberpunk Mission Preview)
         item {
             NeonGlassCard(
                 cornerRadius = 20.dp,
-                borderBrush = Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.55f), palette.violet.copy(alpha = 0.7f)))
+                borderBrush = Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.65f), palette.magenta.copy(alpha = 0.7f)))
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    NeonSummitMountainArt(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(width = 140.dp, height = 86.dp)
+                    NeonCyberCityHeaderArt(
+                        modifier = Modifier.matchParentSize()
                     )
                     Row(
                         modifier = Modifier
@@ -217,12 +215,13 @@ fun NeonCreateHabitScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        val badgeShape = CyberChamferShape(cutDp = 8.dp)
                         Box(
                             modifier = Modifier
                                 .size(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(badgeShape)
                                 .background(activeSwatch.copy(alpha = 0.16f))
-                                .border(1.4.dp, activeSwatch, RoundedCornerShape(14.dp)),
+                                .border(1.4.dp, activeSwatch, badgeShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -653,14 +652,20 @@ fun NeonCreateHabitScreen(
         // Gradient CTA button (+ Create Habit)
         item {
             val enabled = title.trim().isNotEmpty()
+            val ctaShape = CyberChamferShape(cutDp = 11.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(ctaShape)
                     .background(
-                        if (enabled) Brush.horizontalGradient(listOf(palette.cyan, palette.violet))
+                        if (enabled) Brush.horizontalGradient(listOf(palette.lime, palette.cyan, palette.magenta))
                         else Brush.horizontalGradient(listOf(palette.cardSoft, palette.cardSoft))
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (enabled) Color.White.copy(alpha = 0.35f) else palette.cardBorder,
+                        shape = ctaShape
                     )
                     .clickable(enabled = enabled) {
                         haptics.saveSuccess()
@@ -712,11 +717,11 @@ fun NeonCreateHabitScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, tint = if (enabled) Color.White else palette.inkMuted, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = null, tint = if (enabled) Color(0xFF050814) else palette.inkMuted, modifier = Modifier.size(20.dp))
                     Text(
-                        text = if (initial == null) "Create Habit" else "Save Changes",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (enabled) Color.White else palette.inkMuted
+                        text = if (initial == null) "CREATE MISSION" else "SAVE MISSION",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp),
+                        color = if (enabled) Color(0xFF050814) else palette.inkMuted
                     )
                 }
             }

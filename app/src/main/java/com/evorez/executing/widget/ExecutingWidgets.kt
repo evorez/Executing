@@ -150,24 +150,24 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
         }
         AppEdition.NEON -> if (isDark) {
             GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF060E24)),
-                surface = ColorProvider(Color(0xFF0F1B3D)),
-                textPrimary = ColorProvider(Color(0xFFEFF6FF)),
-                textMuted = ColorProvider(Color(0xFF94A8D0)),
-                accent = ColorProvider(Color(0xFF00F0FF)),
-                brandAccent = ColorProvider(Color(0xFF8B5CF6)),
-                success = ColorProvider(Color(0xFF00F0FF)),
+                bg = ColorProvider(Color(0xFF05060A)),
+                surface = ColorProvider(Color(0xFF0D1224)),
+                textPrimary = ColorProvider(Color(0xFFF6F9FF)),
+                textMuted = ColorProvider(Color(0xFFA2B4D8)),
+                accent = ColorProvider(Color(0xFF00F5D4)),
+                brandAccent = ColorProvider(Color(0xFFFF00B8)),
+                success = ColorProvider(Color(0xFFB5FF00)),
                 editionTag = "NEON"
             )
         } else {
             GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFF3F8FF)),
-                surface = ColorProvider(Color(0xFFE3EDFF)),
-                textPrimary = ColorProvider(Color(0xFF0D1730)),
-                textMuted = ColorProvider(Color(0xFF47587D)),
-                accent = ColorProvider(Color(0xFF0284C7)),
-                brandAccent = ColorProvider(Color(0xFF7C3AED)),
-                success = ColorProvider(Color(0xFF059669)),
+                bg = ColorProvider(Color(0xFFF1F5FF)),
+                surface = ColorProvider(Color(0xFFE5ECFA)),
+                textPrimary = ColorProvider(Color(0xFF0A1228)),
+                textMuted = ColorProvider(Color(0xFF435375)),
+                accent = ColorProvider(Color(0xFF0099B8)),
+                brandAccent = ColorProvider(Color(0xFFC8008F)),
+                success = ColorProvider(Color(0xFF4D9E00)),
                 editionTag = "NEON"
             )
         }

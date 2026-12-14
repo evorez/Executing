@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +59,7 @@ import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.engine.FocusTimerEngine
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.ui.components.ExecutingCard
@@ -187,7 +189,25 @@ fun FocusScreen(
         ((elapsedMs / 1000f) / effectivePlanned).coerceIn(0f, 1f)
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+    val resolved = ExecutingTheme.resolved
+    val isNeonOverdrive = settings.appEdition == AppEdition.NEON
+    val neonGlowBrush = remember(colors.isDark, resolved.liteMode, resolved.illustrationsEnabled, isNeonOverdrive) {
+        if (!isNeonOverdrive || resolved.liteMode || !resolved.illustrationsEnabled) null
+        else Brush.verticalGradient(
+            listOf(
+                Color(0xFF00F5D4).copy(alpha = if (colors.isDark) 0.10f else 0.06f),
+                Color.Transparent,
+                Color(0xFFFF00B8).copy(alpha = if (colors.isDark) 0.08f else 0.04f)
+            )
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .then(if (neonGlowBrush != null) Modifier.background(neonGlowBrush) else Modifier)
+    ) {
         ExecutingTopBar(
             title = "Focus Studio",
             subtitle = when {
@@ -400,20 +420,31 @@ fun FocusScreen(
                                         style = Stroke(stroke, cap = StrokeCap.Round)
                                     )
                                     if (ringProgress > 0.002f) {
+                                        if (!resolved.liteMode) {
+                                            drawArc(
+                                                color = colors.accent.copy(alpha = 0.16f),
+                                                startAngle = -90f,
+                                                sweepAngle = 360f * ringProgress,
+                                                useCenter = false,
+                                                topLeft = topLeft,
+                                                size = arcSize,
+                                                style = Stroke(stroke * 2f, cap = StrokeCap.Round)
+                                            )
+                                        }
                                         drawArc(
-                                            color = colors.accent.copy(alpha = 0.16f),
-                                            startAngle = -90f,
-                                            sweepAngle = 360f * ringProgress,
-                                            useCenter = false,
-                                            topLeft = topLeft,
-                                            size = arcSize,
-                                            style = Stroke(stroke * 2f, cap = StrokeCap.Round)
-                                        )
-                                        drawArc(
-                                            brush = Brush.sweepGradient(
-                                                0f to colors.accent.copy(alpha = 0.85f),
-                                                1f to colors.accent
-                                            ),
+                                            brush = if (isNeonOverdrive) {
+                                                Brush.sweepGradient(
+                                                    0f to Color(0xFF00F5D4),
+                                                    0.5f to Color(0xFF8B35FF),
+                                                    0.85f to Color(0xFFFF00B8),
+                                                    1f to Color(0xFF00F5D4)
+                                                )
+                                            } else {
+                                                Brush.sweepGradient(
+                                                    0f to colors.accent.copy(alpha = 0.85f),
+                                                    1f to colors.accent
+                                                )
+                                            },
                                             startAngle = -90f,
                                             sweepAngle = 360f * ringProgress,
                                             useCenter = false,

@@ -397,71 +397,77 @@ fun buildNeonExecutingColors(
     accentPalette: AccentPalette = AccentPalette.OCEAN_BLUE,
     accentIntensity: Float = 1.0f
 ): ExecutingColors {
-    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    val useCyberDefault = accentPalette == AccentPalette.OCEAN_BLUE || accentPalette == AccentPalette.CRIMSON
+    val rawAccent = if (useCyberDefault) {
+        if (darkMode) Color(0xFF00F5D4) else Color(0xFF0099B8)
+    } else {
+        resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    }
+    val accent = if (useCyberDefault) tuneAccentVibrancy(rawAccent, darkMode, accentIntensity) else rawAccent
     val onAccent = resolveAccentOnColor(accent)
     return if (!darkMode) {
         ExecutingColors(
             isDark = false,
             isAmoled = false,
-            background = Color(0xFFF0F7FF),
-            surfaceRecessed = Color(0xFFE2EFFE),
+            background = Color(0xFFF1F5FF),
+            surfaceRecessed = Color(0xFFE5ECFA),
             surface = Color(0xFFFFFFFF),
             surfaceElevated = Color(0xFFFFFFFF),
-            surfaceMuted = Color(0xFFDCEBFF),
-            border = Color(0xFFC2DCFF),
-            borderSubtle = Color(0xFFE3EFFF),
-            textPrimary = Color(0xFF0C182E),
-            textSecondary = Color(0xFF475C80),
-            textTertiary = Color(0xFF7B8FB3),
+            surfaceMuted = Color(0xFFDDE7FA),
+            border = Color(0xFFC5D5F2),
+            borderSubtle = Color(0xFFE3ECFC),
+            textPrimary = Color(0xFF0A1228),
+            textSecondary = Color(0xFF435375),
+            textTertiary = Color(0xFF7182A6),
             accent = accent,
             onAccent = onAccent,
             accentSoft = accent.copy(alpha = 0.12f),
-            accentBorder = accent.copy(alpha = 0.36f),
-            success = Color(0xFF059669),
-            successSoft = Color(0xFF059669).copy(alpha = 0.12f),
+            accentBorder = accent.copy(alpha = 0.38f),
+            success = Color(0xFF4D9E00),
+            successSoft = Color(0xFF4D9E00).copy(alpha = 0.12f),
             warning = Color(0xFFD97706),
             warningSoft = Color(0xFFD97706).copy(alpha = 0.12f),
             danger = Color(0xFFE11D48),
             dangerSoft = Color(0xFFE11D48).copy(alpha = 0.12f),
-            skipped = Color(0xFF7B8FB3),
-            glassFill = Color(0xCCFFFFFF),
-            glassBottomFill = Color(0xD9FFFFFF),
-            glassLensFill = accent.copy(alpha = 0.14f),
+            skipped = Color(0xFF7182A6),
+            glassFill = Color(0xD9FFFFFF),
+            glassBottomFill = Color(0xE0FFFFFF),
+            glassLensFill = accent.copy(alpha = 0.16f),
             glassHighlight = Color(0xEBFFFFFF),
-            glassRimBottom = accent.copy(alpha = 0.18f),
-            scrim = Color(0x660C182E)
+            glassRimBottom = Color(0xFFC8008F).copy(alpha = 0.22f),
+            scrim = Color(0x660A1228)
         )
     } else {
         ExecutingColors(
             isDark = true,
-            isAmoled = false,
-            background = Color(0xFF080D1F),
-            surfaceRecessed = Color(0xFF0D142E),
-            surface = Color(0xFF121C3D),
-            surfaceElevated = Color(0xFF18244D),
-            surfaceMuted = Color(0xFF1F2D5E),
-            border = Color(0xFF2D4285),
-            borderSubtle = Color(0xFF1E2D5E),
-            textPrimary = Color(0xFFF0F8FF),
-            textSecondary = Color(0xFFB5CCEB),
-            textTertiary = Color(0xFF758FBD),
+            isAmoled = true,
+            background = Color(0xFF05060A),
+            surfaceRecessed = Color(0xFF080B14),
+            surface = Color(0xFF0D1224),
+            surfaceElevated = Color(0xFF131A33),
+            surfaceMuted = Color(0xFF1A2342),
+            border = Color(0xFF25325C),
+            borderSubtle = Color(0xFF182244),
+            textPrimary = Color(0xFFF6F9FF),
+            textSecondary = Color(0xFFA2B4D8),
+            textTertiary = Color(0xFF66779E),
             accent = accent,
             onAccent = onAccent,
             accentSoft = accent.copy(alpha = 0.18f),
-            accentBorder = accent.copy(alpha = 0.44f),
-            success = Color(0xFF2CE68F),
-            successSoft = Color(0xFF2CE68F).copy(alpha = 0.16f),
-            warning = Color(0xFFFBBF24),
-            warningSoft = Color(0xFFFBBF24).copy(alpha = 0.16f),
-            danger = Color(0xFFFB7185),
-            dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
-            skipped = Color(0xFF758FBD),
-            glassFill = Color(0xB3121C3D),
-            glassBottomFill = Color(0xCC121C3D),
-            glassLensFill = accent.copy(alpha = 0.18f),
-            glassHighlight = Color(0x36FFFFFF),
-            glassRimBottom = Color(0x22FFFFFF),
-            scrim = Color(0xAA050914)
+            accentBorder = accent.copy(alpha = 0.48f),
+            success = Color(0xFFB5FF00),
+            successSoft = Color(0xFFB5FF00).copy(alpha = 0.16f),
+            warning = Color(0xFFFFB800),
+            warningSoft = Color(0xFFFFB800).copy(alpha = 0.16f),
+            danger = Color(0xFFFF3B6B),
+            dangerSoft = Color(0xFFFF3B6B).copy(alpha = 0.16f),
+            skipped = Color(0xFF66779E),
+            glassFill = Color(0xBA0D1224),
+            glassBottomFill = Color(0xD4080B14),
+            glassLensFill = accent.copy(alpha = 0.20f),
+            glassHighlight = Color(0x3800F5D4),
+            glassRimBottom = Color(0x33FF00B8),
+            scrim = Color(0xCC05060A)
         )
     }
 }

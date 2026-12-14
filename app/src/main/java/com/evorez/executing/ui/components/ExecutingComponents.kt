@@ -391,6 +391,7 @@ fun ExecutingCard(
     }
     val containerColor = rawContainerColor.copy(alpha = fillAlpha)
 
+    val isNeonEdition = settings.appEdition == AppEdition.NEON
     val borderBrush = when {
         resolved.liteMode -> Brush.verticalGradient(
             listOf(
@@ -400,6 +401,13 @@ fun ExecutingCard(
         )
         accentBorder -> Brush.verticalGradient(
             listOf(colors.accentBorder, colors.accentBorder.copy(alpha = 0.45f))
+        )
+        isNeonEdition -> Brush.linearGradient(
+            listOf(
+                colors.accent.copy(alpha = if (colors.isDark) 0.44f else 0.45f),
+                colors.border,
+                Color(0xFFFF00B8).copy(alpha = if (colors.isDark) 0.34f else 0.28f)
+            )
         )
         resolved.glassEnabled -> Brush.verticalGradient(
             listOf(
