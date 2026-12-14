@@ -165,7 +165,11 @@ fun MochiCreateHabitScreen(
     var isTopThree by rememberSaveable(initial?.id) { mutableStateOf(initial?.isTopThree ?: false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
-    val notifPerm = rememberNotificationPermissionController()
+    val notifPerm = rememberNotificationPermissionController { updater ->
+        if (updater(com.evorez.executing.data.preferences.AppSettings()).notificationsEnabled) {
+            onEnsureRemindersEnabled()
+        }
+    }
 
     // Soft spring entrance matching MOCHI bottom sheet feel
     val slideOffset = remember { Animatable(if (reduced) 0f else 48f) }
@@ -518,7 +522,7 @@ fun MochiCreateHabitScreen(
                         haptics.buttonPress()
                         if (!reminderEnabled) {
                             reminderEnabled = true
-                            notifPerm.ensureNotificationPermission { onEnsureRemindersEnabled() }
+                            notifPerm.requestEnable()
                         }
                         showTimePicker = true
                     },
@@ -550,7 +554,7 @@ fun MochiCreateHabitScreen(
                                 haptics.buttonPress()
                                 reminderEnabled = enabled
                                 if (enabled) {
-                                    notifPerm.ensureNotificationPermission { onEnsureRemindersEnabled() }
+                                    notifPerm.requestEnable()
                                 }
                             },
                             colors = SwitchDefaults.colors(
