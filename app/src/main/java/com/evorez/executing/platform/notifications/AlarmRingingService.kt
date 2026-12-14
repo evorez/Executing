@@ -162,7 +162,10 @@ class AlarmRingingService : Service() {
         return ActiveAlarmPayload(habitId, title, timeLabel, dateIso)
     }
 
-    private fun buildAlarmNotification(payload: ActiveAlarmPayload, hideContent: Boolean) = run {
+    private fun buildAlarmNotification(
+        payload: ActiveAlarmPayload,
+        hideContent: Boolean
+    ): android.app.Notification {
         val fullScreenIntent = Intent(this, AlarmActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_HABIT_ID, payload.habitId)
