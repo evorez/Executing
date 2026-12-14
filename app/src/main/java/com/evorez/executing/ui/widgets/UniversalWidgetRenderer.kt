@@ -1230,7 +1230,7 @@ private fun UniversalWidgetBody(
         WidgetType.CONSISTENCY_MILESTONE -> {
             val bestStreak = remember(data.activeHabits, data.allLogs, today) {
                 val byHabit = data.allLogs.groupBy { it.habitId }
-                data.activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).bestStreak } ?: 0
+                data.activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).longestStreak } ?: 0
             }
             val milestoneTarget = 30
             val unlocked = bestStreak >= milestoneTarget

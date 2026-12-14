@@ -171,7 +171,7 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                                 onClick = {
                                     scope.launch {
                                         prefsRepo.update { it.copy(launcherWidgetTheme = selectedTheme) }
-                                        ExecutingWidgetUpdater.refreshAll(applicationContext)
+                                        WidgetRefresher.refreshAll(applicationContext)
                                         val resultValue = Intent().apply {
                                             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                                         }
