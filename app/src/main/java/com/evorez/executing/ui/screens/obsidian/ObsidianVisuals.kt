@@ -1,5 +1,8 @@
 package com.evorez.executing.ui.screens.obsidian
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -555,7 +558,12 @@ fun ObsidianProgressRing(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalObsidianColors.current
-    val ratio = if (total > 0) (completed.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    val targetRatio = if (total > 0) (completed.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    val ratio by animateFloatAsState(
+        targetValue = targetRatio,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "obsidian_ring_progress"
+    )
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center

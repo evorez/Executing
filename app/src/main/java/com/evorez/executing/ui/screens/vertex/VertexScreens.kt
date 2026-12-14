@@ -155,6 +155,7 @@ import com.evorez.executing.platform.notifications.NotificationChannels
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
@@ -697,27 +698,40 @@ private fun VertexHomeTab(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.inkSecondary
                             )
-                            Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = palette.flameSoft
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = palette.flameSoft
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.LocalFireDepartment,
-                                        contentDescription = null,
-                                        tint = palette.flameOrange,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "$topStreak day streak",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = palette.flameOrange
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = palette.flameOrange,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "$topStreak day streak",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.flameOrange
+                                        )
+                                    }
                                 }
+                                HabitRhythmPulsePill(
+                                    completed = doneCount,
+                                    total = totalCount,
+                                    accent = palette.accent,
+                                    surfaceColor = palette.cardSoft,
+                                    borderColor = palette.cardBorder,
+                                    textColor = palette.inkPrimary
+                                )
                             }
                         }
                     }
@@ -1147,7 +1161,6 @@ private fun VertexCalendarTab(
 
     val selectedIso = remember(selectedDate) { selectedDate.toString() }
     val selectedDayLogs = logsByDate[selectedIso].orEmpty()
-    val todayLogs = logsByDate[today.toString()].orEmpty()
     val selectedScheduled = remember(activeHabits, selectedDate) {
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
     }
@@ -1155,17 +1168,25 @@ private fun VertexCalendarTab(
         selectedScheduled.count { selectedDayLogs[it.id]?.state == HabitDayState.COMPLETED }
     }
     var filter by rememberSaveable { mutableStateOf(VertexTaskFilter.ALL) }
-    val filteredAllTasks = remember(activeHabits, filter, today) {
+    var completedTasksExpanded by rememberSaveable { mutableStateOf(false) }
+    val filteredAllTasks = remember(activeHabits, filter, selectedDate) {
         when (filter) {
             VertexTaskFilter.ALL -> activeHabits
-            VertexTaskFilter.TODAY -> activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
+            VertexTaskFilter.TODAY -> activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
             VertexTaskFilter.RECURRING -> activeHabits.filter { it.scheduleType != ScheduleType.ONCE }
         }
+    }
+    val activeLogsForList = if (filter == VertexTaskFilter.TODAY) selectedDayLogs else todayLogs
+    val activeDateIsoForList = if (filter == VertexTaskFilter.TODAY) selectedIso else today.toString()
+    val remainingFilteredTasks = remember(filteredAllTasks, activeLogsForList) {
+        filteredAllTasks.filter { activeLogsForList[it.id]?.state != HabitDayState.COMPLETED }
+    }
+    val completedFilteredTasks = remember(filteredAllTasks, activeLogsForList) {
+        filteredAllTasks.filter { activeLogsForList[it.id]?.state == HabitDayState.COMPLETED }
     }
 
     val currentOverallStreak = statsByHabit.values.maxOfOrNull { it.currentStreak } ?: 0
     val longestStreak = statsByHabit.values.maxOfOrNull { it.longestStreak } ?: 0
-    var daySummaryExpanded by remember(selectedIso) { mutableStateOf(true) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
 
     LazyColumn(
@@ -1280,193 +1301,55 @@ private fun VertexCalendarTab(
             )
         }
 
-        // Selected Date Full Details (collapsible + unified card with dividers)
+        // Compact Selected Date Summary Header (no duplicate task list; single unified Finished/Unfinished list below)
         item {
             VertexGlassCard(highlighted = true) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                haptics.buttonPress()
-                                daySummaryExpanded = !daySummaryExpanded
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = formatFriendlyDateWithDay(selectedDate, today),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = when {
+                                selectedScheduled.isEmpty() -> "No tasks or habits scheduled"
+                                selectedDate.isAfter(today) -> "${selectedScheduled.size} scheduled"
+                                else -> "$selectedDoneCount of ${selectedScheduled.size} completed"
                             },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = formatFriendlyDateWithDay(selectedDate, today),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary
-                            )
-                            Text(
-                                text = when {
-                                    selectedScheduled.isEmpty() -> "No tasks or habits scheduled"
-                                    selectedDate.isAfter(today) -> "${selectedScheduled.size} scheduled"
-                                    else -> "$selectedDoneCount of ${selectedScheduled.size} completed"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkSecondary
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(
-                                modifier = Modifier.clickable {
-                                    haptics.buttonPress()
-                                    onAddForDate(selectedDate)
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = palette.accentSoft,
-                                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
-                                    Text("Add", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
-                                }
-                            }
-                            Icon(
-                                imageVector = if (daySummaryExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = null,
-                                tint = palette.inkSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
                     }
-
-                    AnimatedVisibility(visible = daySummaryExpanded) {
-                        if (selectedScheduled.isEmpty()) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = palette.cardSoft
-                            ) {
-                                Text(
-                                    text = "Tap + Add to schedule a task or habit for this date.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.inkSecondary,
-                                    modifier = Modifier.padding(14.dp)
-                                )
-                            }
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(palette.cardSoft)
-                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
-                            ) {
-                                selectedScheduled.forEachIndexed { idx, habit ->
-                                    val log = selectedDayLogs[habit.id]
-                                    val isDone = log?.state == HabitDayState.COMPLETED
-                                    val canCheck = !selectedDate.isAfter(today)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .combinedClickable(
-                                                onClick = { onOpenHabitDetail(habit.id) },
-                                                onLongClick = {
-                                                    haptics.buttonPress()
-                                                    onEditHabit(habit)
-                                                }
-                                            )
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        VertexCategoryTile(
-                                            iconKey = habit.iconKey,
-                                            category = habit.category,
-                                            size = 38.dp
-                                        )
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = habit.name,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                                                ),
-                                                color = if (isDone) palette.inkMuted else palette.inkPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            val meta = buildString {
-                                                append(if (habit.scheduleType == ScheduleType.ONCE) "Task" else "Habit")
-                                                append(" · ${vertexScheduleShortLabel(habit)}")
-                                                (habit.reminderTimeMinutes ?: habit.startTimeMinutes)?.let { mins ->
-                                                    append(" · ${formatTime12Hour(mins)}")
-                                                }
-                                            }
-                                            Text(
-                                                text = meta,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = palette.inkSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (canCheck) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(26.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isDone) palette.accent else Color.Transparent)
-                                                    .border(
-                                                        width = 1.8.dp,
-                                                        color = if (isDone) palette.accent else palette.inkMuted,
-                                                        shape = CircleShape
-                                                    )
-                                                    .clickable { onCheckHabit(habit, selectedIso, isDone) },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (isDone) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Done",
-                                                        tint = palette.onAccent,
-                                                        modifier = Modifier.size(15.dp)
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            Surface(
-                                                shape = RoundedCornerShape(99.dp),
-                                                color = palette.accentSoft
-                                            ) {
-                                                Text(
-                                                    text = "Planned",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    color = palette.accent,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (idx < selectedScheduled.lastIndex) {
-                                        HorizontalDivider(
-                                            color = palette.cardBorder.copy(alpha = 0.55f),
-                                            modifier = Modifier.padding(horizontal = 12.dp)
-                                        )
-                                    }
-                                }
-                            }
+                    Surface(
+                        modifier = Modifier.clickable {
+                            haptics.buttonPress()
+                            onAddForDate(selectedDate)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.accentSoft,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+                            Text("Add", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
                         }
                     }
                 }
             }
         }
 
-        // Unified All Tasks management section inside Vertex "Tasks" tab
+        // Single Unified Tasks Section (Finished / Unfinished with streaks on rows)
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -1505,29 +1388,98 @@ private fun VertexCalendarTab(
             }
         }
 
-        if (filteredAllTasks.isNotEmpty()) {
+        if (filteredAllTasks.isEmpty()) {
             item {
                 VertexGlassCard {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        filteredAllTasks.forEachIndexed { idx, habit ->
-                            val log = todayLogs[habit.id]
-                            val isDone = log?.state == HabitDayState.COMPLETED
-                            val streak = statsByHabit[habit.id]?.currentStreak ?: 0
-                            VertexHabitRow(
-                                habit = habit,
-                                log = log,
-                                streak = streak,
-                                isCompleted = isDone,
-                                onCheck = { onCheckHabit(habit, today.toString(), isDone) },
-                                onClick = { onOpenHabitDetail(habit.id) },
-                                onEdit = { onEditHabit(habit) },
-                                onDelete = { onDeleteHabit(habit.id) }
-                            )
-                            if (idx < filteredAllTasks.lastIndex) {
-                                HorizontalDivider(
-                                    color = palette.cardBorder.copy(alpha = 0.55f),
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                    Text(
+                        text = "No tasks here. Tap + Add to schedule one.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        } else {
+            if (remainingFilteredTasks.isNotEmpty()) {
+                item {
+                    VertexGlassCard {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            remainingFilteredTasks.forEachIndexed { idx, habit ->
+                                val log = activeLogsForList[habit.id]
+                                val streak = statsByHabit[habit.id]?.currentStreak ?: 0
+                                VertexHabitRow(
+                                    habit = habit,
+                                    log = log,
+                                    streak = streak,
+                                    isCompleted = false,
+                                    onCheck = { onCheckHabit(habit, activeDateIsoForList, false) },
+                                    onClick = { onOpenHabitDetail(habit.id) },
+                                    onEdit = { onEditHabit(habit) },
+                                    onDelete = { onDeleteHabit(habit.id) }
                                 )
+                                if (idx < remainingFilteredTasks.lastIndex) {
+                                    HorizontalDivider(
+                                        color = palette.cardBorder.copy(alpha = 0.55f),
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (completedFilteredTasks.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptics.buttonPress()
+                                    completedTasksExpanded = !completedTasksExpanded
+                                }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Completed (${completedFilteredTasks.size})",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkSecondary
+                            )
+                            Icon(
+                                imageVector = if (completedTasksExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        AnimatedVisibility(visible = completedTasksExpanded) {
+                            VertexGlassCard {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    completedFilteredTasks.forEachIndexed { idx, habit ->
+                                        val log = activeLogsForList[habit.id]
+                                        val streak = statsByHabit[habit.id]?.currentStreak ?: 0
+                                        VertexHabitRow(
+                                            habit = habit,
+                                            log = log,
+                                            streak = streak,
+                                            isCompleted = true,
+                                            onCheck = { onCheckHabit(habit, activeDateIsoForList, true) },
+                                            onClick = { onOpenHabitDetail(habit.id) },
+                                            onEdit = { onEditHabit(habit) },
+                                            onDelete = { onDeleteHabit(habit.id) }
+                                        )
+                                        if (idx < completedFilteredTasks.lastIndex) {
+                                            HorizontalDivider(
+                                                color = palette.cardBorder.copy(alpha = 0.55f),
+                                                modifier = Modifier.padding(horizontal = 16.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

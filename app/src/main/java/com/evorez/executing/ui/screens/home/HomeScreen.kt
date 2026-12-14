@@ -111,6 +111,7 @@ import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
+import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.TaskIconTile
@@ -458,17 +459,32 @@ fun HomeScreen(
             if (settings.showGreetings) {
                 add(
                     HomeNativeSection(id = "greeting", label = "Greeting") {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)) {
-                            Text(
-                                text = greetingTitle,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = colors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "$greetingSub · $dateLabel",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = greetingTitle,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = colors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "$greetingSub · $dateLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            HabitRhythmPulsePill(
+                                completed = completedToday,
+                                total = effectiveScheduledToday,
+                                accent = colors.accent,
+                                surfaceColor = colors.surfaceElevated,
+                                borderColor = colors.borderSubtle,
+                                textColor = colors.textPrimary
                             )
                         }
                     }
@@ -1005,6 +1021,7 @@ fun HomeScreen(
                                     AnimatedVisibility(visible = showCompletedExecution) {
                                         Column(modifier = Modifier.fillMaxWidth()) {
                                             doneListToday.forEach { task ->
+                                                val doneStreak = habitStatsById[task.id]?.currentStreak ?: 0
                                                 ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
                                                 Row(
                                                     modifier = Modifier
@@ -1034,6 +1051,32 @@ fun HomeScreen(
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
+                                                    if (doneStreak > 0) {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .padding(end = 8.dp)
+                                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                                                .background(flameAmber.copy(alpha = 0.16f))
+                                                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.LocalFireDepartment,
+                                                                contentDescription = null,
+                                                                tint = flameAmber,
+                                                                modifier = Modifier.size(12.dp)
+                                                            )
+                                                            Text(
+                                                                text = "${doneStreak}d",
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontFeatureSettings = "tnum",
+                                                                    fontWeight = FontWeight.SemiBold
+                                                                ),
+                                                                color = flameAmber
+                                                            )
+                                                        }
+                                                    }
                                                     Box(
                                                         modifier = Modifier
                                                             .size(26.dp)

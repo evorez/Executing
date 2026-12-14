@@ -7,7 +7,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -71,6 +80,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -86,6 +96,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -103,6 +114,7 @@ import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.executingWordmark
 import com.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class OnboardingHabitPreset(
@@ -324,40 +336,52 @@ fun OnboardingScreen(
 
     val softViolet = if (colors.isDark) Color(0xFF7B61FF) else Color(0xFF8B5CF6)
     val softRose = if (colors.isDark) Color(0xFFFF7A59) else Color(0xFFFF9A7B)
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val ambientTransition = rememberInfiniteTransition(label = "onboarding_soft_ambient")
+    val ambientDrift by ambientTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "ambient_drift"
+    )
+    val drift = if (reduceMotion) 0.5f else ambientDrift
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
     ) {
-        // Subtle Lumina-inspired ambient horizon glow
+        // Soft breathing ambient horizon glow
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.10f), Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.08f),
-                    radius = size.width * 0.8f
+                    colors = listOf(colors.accent.copy(alpha = if (colors.isDark) 0.11f else 0.08f), Color.Transparent),
+                    center = Offset(size.width * (0.78f + drift * 0.08f), size.height * (0.08f + drift * 0.03f)),
+                    radius = size.width * 0.85f
                 ),
-                radius = size.width * 0.8f,
-                center = Offset(size.width * 0.85f, size.height * 0.08f)
+                radius = size.width * 0.85f,
+                center = Offset(size.width * (0.78f + drift * 0.08f), size.height * (0.08f + drift * 0.03f))
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(softViolet.copy(alpha = if (colors.isDark) 0.10f else 0.08f), Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.88f),
-                    radius = size.width * 0.72f
+                    colors = listOf(softViolet.copy(alpha = if (colors.isDark) 0.09f else 0.07f), Color.Transparent),
+                    center = Offset(size.width * (0.14f + (1f - drift) * 0.06f), size.height * 0.86f),
+                    radius = size.width * 0.78f
                 ),
-                radius = size.width * 0.72f,
-                center = Offset(size.width * 0.12f, size.height * 0.88f)
+                radius = size.width * 0.78f,
+                center = Offset(size.width * (0.14f + (1f - drift) * 0.06f), size.height * 0.86f)
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(softRose.copy(alpha = if (colors.isDark) 0.07f else 0.06f), Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * 0.75f),
-                    radius = size.width * 0.55f
+                    colors = listOf(softRose.copy(alpha = if (colors.isDark) 0.06f else 0.05f), Color.Transparent),
+                    center = Offset(size.width * 0.88f, size.height * (0.72f - drift * 0.04f)),
+                    radius = size.width * 0.58f
                 ),
-                radius = size.width * 0.55f,
-                center = Offset(size.width * 0.88f, size.height * 0.75f)
+                radius = size.width * 0.58f,
+                center = Offset(size.width * 0.88f, size.height * (0.72f - drift * 0.04f))
             )
         }
 
@@ -367,7 +391,7 @@ fun OnboardingScreen(
                 .executingTopSafePadding()
                 .navigationBarsPadding()
         ) {
-            // Minimal Lumina-pill Top Chrome
+            // Soft Minimal Top Chrome
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -381,8 +405,8 @@ fun OnboardingScreen(
                     if (step > 0) {
                         Surface(
                             shape = CircleShape,
-                            color = colors.surfaceElevated.copy(alpha = 0.88f),
-                            border = BorderStroke(0.75.dp, colors.borderSubtle),
+                            color = colors.surfaceElevated.copy(alpha = 0.75f),
+                            border = BorderStroke(0.6.dp, colors.borderSubtle.copy(alpha = 0.5f)),
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
@@ -403,8 +427,8 @@ fun OnboardingScreen(
                     } else {
                         Surface(
                             shape = CircleShape,
-                            color = colors.accent.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f)),
+                            color = colors.accent.copy(alpha = 0.11f),
+                            border = BorderStroke(0.8.dp, colors.accent.copy(alpha = 0.25f)),
                             modifier = Modifier.size(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -437,8 +461,8 @@ fun OnboardingScreen(
 
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = colors.surfaceElevated.copy(alpha = 0.72f),
-                        border = BorderStroke(0.75.dp, colors.borderSubtle),
+                        color = colors.surfaceElevated.copy(alpha = 0.65f),
+                        border = BorderStroke(0.6.dp, colors.borderSubtle.copy(alpha = 0.5f)),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .clickable {
@@ -464,16 +488,23 @@ fun OnboardingScreen(
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(colors.borderSubtle.copy(alpha = 0.45f))
+                        .background(colors.borderSubtle.copy(alpha = 0.35f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progressFraction)
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(colors.accent, softViolet)))
+                            .background(Brush.horizontalGradient(listOf(colors.accent.copy(alpha = 0.9f), softViolet)))
                     )
                 }
+
+                // Calm Habit-Rhythm Animated Strip (flows from Start Page -> Homepage)
+                OnboardingHabitFlowStrip(
+                    accent = colors.accent,
+                    softViolet = softViolet,
+                    reduceMotion = reduceMotion
+                )
             }
 
             // Animated Step Content
@@ -529,11 +560,10 @@ fun OnboardingScreen(
 
                     2 -> StepSingleChoice(
                         title = "How steady is your routine?",
-                        subtitle = "We'll match your starting pace.",
                         options = listOf(
-                            CalibrationOption("Starting fresh", "A clean, simple daily reset", Icons.Outlined.AutoAwesome),
-                            CalibrationOption("Rebuilding momentum", "Ready for a calmer system that sticks", Icons.Outlined.Repeat),
-                            CalibrationOption("Already consistent", "Sharper insights & focus blocks", Icons.Outlined.ShowChart)
+                            CalibrationOption("Starting fresh", "", Icons.Outlined.AutoAwesome),
+                            CalibrationOption("Rebuilding momentum", "", Icons.Outlined.Repeat),
+                            CalibrationOption("Already consistent", "", Icons.Outlined.ShowChart)
                         ),
                         selected = consistencyAnswer,
                         onPick = { picked ->
@@ -544,13 +574,12 @@ fun OnboardingScreen(
                     )
 
                     3 -> StepSingleChoice(
-                        title = "What usually breaks your flow?",
-                        subtitle = "Pick the one you notice most.",
+                        title = "What breaks your flow?",
                         options = listOf(
-                            CalibrationOption("Low energy mid-week", "Quick 2-second check-ins keep it light", Icons.Outlined.Bolt),
-                            CalibrationOption("Busy schedule", "Clear priorities without visual clutter", Icons.Outlined.Schedule),
-                            CalibrationOption("Losing sight of progress", "Live rings & gentle streak tracking", Icons.Outlined.ShowChart),
-                            CalibrationOption("Forgetting in the rush", "Calm reminder chimes at the right time", Icons.Outlined.NotificationsActive)
+                            CalibrationOption("Low energy mid-week", "", Icons.Outlined.Bolt),
+                            CalibrationOption("Busy schedule", "", Icons.Outlined.Schedule),
+                            CalibrationOption("Losing sight of progress", "", Icons.Outlined.ShowChart),
+                            CalibrationOption("Forgetting in the rush", "", Icons.Outlined.NotificationsActive)
                         ),
                         selected = blockerAnswer,
                         onPick = { picked ->
@@ -670,21 +699,14 @@ private fun StepThemeAndIdentityFirst(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Make it yours.",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = "Choose your theme mode and accent before we set up your day.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary
-                )
-            }
+            Text(
+                text = "Make it yours.",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
+                ),
+                color = colors.textPrimary
+            )
 
             // Theme Picker: Dark / System / Light (First step)
             Row(
@@ -851,15 +873,31 @@ private fun ThemeModePillCard(
     onClick: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val cardScale by animateFloatAsState(
+        targetValue = if (selected) 1.015f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "theme_pill_scale"
+    )
+    val bgCol by animateColorAsState(
+        targetValue = if (selected) colors.accent.copy(alpha = 0.09f) else colors.surfaceElevated.copy(alpha = 0.75f),
+        animationSpec = tween(220),
+        label = "theme_pill_bg"
+    )
+    val borderCol by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.55f) else colors.borderSubtle.copy(alpha = 0.55f),
+        animationSpec = tween(220),
+        label = "theme_pill_border"
+    )
     Surface(
         modifier = modifier
+            .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
-        color = if (selected) colors.accent.copy(alpha = 0.12f) else colors.surfaceElevated.copy(alpha = 0.85f),
+        color = bgCol,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 0.75.dp,
-            color = if (selected) accent else colors.borderSubtle
+            width = if (selected) 1.2.dp else 0.65.dp,
+            color = borderCol
         )
     ) {
         Column(
@@ -928,11 +966,11 @@ private fun StepFocusAreas(
 ) {
     val colors = ExecutingTheme.colors
     val options = listOf(
-        CalibrationOption("Fitness & Health", "Workouts, hydration & recovery", Icons.Outlined.FitnessCenter),
-        CalibrationOption("Discipline & Routines", "Morning anchors & daily consistency", Icons.Outlined.Bolt),
-        CalibrationOption("Mindset & Focus", "Reading, mindfulness & clarity", Icons.Outlined.SelfImprovement),
-        CalibrationOption("Productivity", "Deep work & priority execution", Icons.Outlined.WorkOutline),
-        CalibrationOption("Quit a Bad Habit", "Break loops like late scrolling", Icons.Outlined.Block)
+        CalibrationOption("Fitness & Health", "", Icons.Outlined.FitnessCenter),
+        CalibrationOption("Discipline & Routines", "", Icons.Outlined.Bolt),
+        CalibrationOption("Mindset & Focus", "", Icons.Outlined.SelfImprovement),
+        CalibrationOption("Productivity", "", Icons.Outlined.WorkOutline),
+        CalibrationOption("Quit a Bad Habit", "", Icons.Outlined.Block)
     )
 
     Column(
@@ -949,25 +987,19 @@ private fun StepFocusAreas(
         ) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "What matters most right now?",
+                text = "What matters most?",
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = 30.sp
                 ),
                 color = colors.textPrimary
             )
-            Text(
-                text = "Choose any areas you'd like to focus on.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
 
             options.forEach { option ->
                 LuminaPillOptionCard(
                     icon = option.icon,
                     title = option.title,
-                    subtitle = option.subtitle,
                     selected = option.title in selected,
                     onClick = { onToggle(option.title) }
                 )
@@ -998,7 +1030,6 @@ private fun StepFocusAreas(
 @Composable
 private fun StepSingleChoice(
     title: String,
-    subtitle: String,
     options: List<CalibrationOption>,
     selected: String,
     onPick: (String) -> Unit
@@ -1020,18 +1051,12 @@ private fun StepSingleChoice(
             ),
             color = colors.textPrimary
         )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.textSecondary
-        )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
 
         options.forEach { option ->
             LuminaPillOptionCard(
                 icon = option.icon,
                 title = option.title,
-                subtitle = option.subtitle,
                 selected = selected == option.title,
                 onClick = { onPick(option.title) }
             )
@@ -1043,68 +1068,77 @@ private fun StepSingleChoice(
 private fun LuminaPillOptionCard(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val cardScale by animateFloatAsState(
+        targetValue = if (selected) 1.012f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "pill_scale"
+    )
+    val cardBg by animateColorAsState(
+        targetValue = if (selected) colors.accent.copy(alpha = 0.08f) else colors.surfaceElevated.copy(alpha = 0.75f),
+        animationSpec = tween(220),
+        label = "pill_bg"
+    )
+    val borderCol by animateColorAsState(
+        targetValue = if (selected) colors.accent.copy(alpha = 0.48f) else colors.borderSubtle.copy(alpha = 0.45f),
+        animationSpec = tween(220),
+        label = "pill_border"
+    )
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(999.dp))
+            .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) colors.accent.copy(alpha = 0.13f) else colors.surfaceElevated.copy(alpha = 0.85f),
+        shape = RoundedCornerShape(24.dp),
+        color = cardBg,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 0.75.dp,
-            color = if (selected) colors.accent else colors.borderSubtle
+            width = if (selected) 1.15.dp else 0.65.dp,
+            color = borderCol
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.accent.copy(alpha = 0.22f) else colors.surfaceMuted),
+                    .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.surfaceMuted.copy(alpha = 0.75f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = if (selected) colors.accent else colors.textSecondary,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
 
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
                     .background(if (selected) colors.accent else Color.Transparent)
                     .border(
-                        width = if (selected) 0.dp else 1.25.dp,
-                        color = if (selected) Color.Transparent else colors.border,
+                        width = if (selected) 0.dp else 1.dp,
+                        color = if (selected) Color.Transparent else colors.border.copy(alpha = 0.55f),
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -1114,7 +1148,7 @@ private fun LuminaPillOptionCard(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
                         tint = colors.onAccent,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
@@ -1145,17 +1179,12 @@ private fun StepChooseHabits(
         ) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Pick a few daily habits",
+                text = "Pick daily habits",
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.ExtraBold,
                     lineHeight = 30.sp
                 ),
                 color = colors.textPrimary
-            )
-            Text(
-                text = "Start light—you can customize everything later.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
             )
 
             Spacer(Modifier.height(4.dp))
@@ -1603,17 +1632,11 @@ private fun StepTrustAndReminders(
             }
 
             Text(
-                text = "Protect your daily streak",
+                text = "Stay on track",
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.ExtraBold
                 ),
                 color = colors.textPrimary,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Gentle reminder chimes keep your habits on track without noise.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
 
@@ -1686,6 +1709,77 @@ private fun StepTrustAndReminders(
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.textSecondary
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingHabitFlowStrip(
+    accent: Color,
+    softViolet: Color,
+    reduceMotion: Boolean
+) {
+    val colors = ExecutingTheme.colors
+    var activeIdx by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) return@LaunchedEffect
+        while (true) {
+            delay(1300L)
+            activeIdx = (activeIdx + 1) % 3
+        }
+    }
+    val pills = listOf(
+        "Hydrate" to Icons.Outlined.WaterDrop,
+        "Read" to Icons.Outlined.AutoStories,
+        "Focus" to Icons.Outlined.Bolt
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        pills.forEachIndexed { idx, (label, icon) ->
+            val checked = idx <= activeIdx
+            val pillBg by animateColorAsState(
+                targetValue = if (checked) accent.copy(alpha = 0.10f) else colors.surfaceElevated.copy(alpha = 0.55f),
+                animationSpec = tween(360, easing = FastOutSlowInEasing),
+                label = "flow_pill_bg_$idx"
+            )
+            val pillScale by animateFloatAsState(
+                targetValue = if (idx == activeIdx && !reduceMotion) 1.03f else 1f,
+                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+                label = "flow_pill_scale_$idx"
+            )
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer { scaleX = pillScale; scaleY = pillScale },
+                shape = RoundedCornerShape(999.dp),
+                color = pillBg,
+                border = BorderStroke(
+                    0.6.dp,
+                    if (checked) softViolet.copy(alpha = 0.35f) else colors.borderSubtle.copy(alpha = 0.4f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (checked) Icons.Rounded.Check else icon,
+                        contentDescription = null,
+                        tint = if (checked) accent else colors.textTertiary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (checked) colors.textPrimary else colors.textSecondary,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

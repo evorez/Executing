@@ -1,5 +1,8 @@
 package com.evorez.executing.ui.screens.neon
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -420,7 +423,12 @@ fun NeonProgressRing(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNeonColors.current
-    val ratio = if (hasData) (percent.coerceIn(0, 100)) / 100f else 0f
+    val targetRatio = if (hasData) (percent.coerceIn(0, 100)) / 100f else 0f
+    val ratio by animateFloatAsState(
+        targetValue = targetRatio,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "neon_ring_progress"
+    )
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center

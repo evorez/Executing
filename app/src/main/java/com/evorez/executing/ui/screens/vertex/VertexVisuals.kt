@@ -1,5 +1,8 @@
 package com.evorez.executing.ui.screens.vertex
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -586,6 +589,11 @@ fun VertexHeroRing(
     size: Dp = 90.dp
 ) {
     val palette = LocalVertexColors.current
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "vertex_hero_ring_progress"
+    )
     Box(
         modifier = Modifier.size(size),
         contentAlignment = Alignment.Center
@@ -606,7 +614,7 @@ fun VertexHeroRing(
             drawArc(
                 color = palette.accent,
                 startAngle = -90f,
-                sweepAngle = progress.coerceIn(0f, 1f) * 360f,
+                sweepAngle = animatedProgress * 360f,
                 useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = arcSize,

@@ -612,9 +612,7 @@ fun TasksScreen(
                     journalEntries.filter { it.dateIso == selectedIso }
                 }
 
-                var showDetailsExpanded by remember(selectedIso) { mutableStateOf(selectedDate != today) }
-                var expandCompleted by remember(selectedIso) { mutableStateOf(dayCompleted.size <= 3) }
-                var expandIncomplete by remember(selectedIso) { mutableStateOf(dayIncomplete.size <= 3) }
+                var showDetailsExpanded by remember(selectedIso) { mutableStateOf(false) }
                 var expandTrackers by remember(selectedIso) { mutableStateOf(false) }
                 var expandJournal by remember(selectedIso) { mutableStateOf(false) }
 
@@ -647,12 +645,14 @@ fun TasksScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Icon(
-                            imageVector = if (showDetailsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = if (showDetailsExpanded) "Collapse day details" else "Expand day details",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        if (enabledTrackers.isNotEmpty() || dayTrackerLogsById.isNotEmpty() || dayJournals.isNotEmpty()) {
+                            Icon(
+                                imageVector = if (showDetailsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = if (showDetailsExpanded) "Collapse day details" else "Expand day details",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
 
                     AnimatedVisibility(visible = showDetailsExpanded) {
@@ -660,100 +660,6 @@ fun TasksScreen(
                             modifier = Modifier.padding(top = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Remaining / Incomplete section
-                            TasksCollapsibleSection(
-                                title = "Remaining (${dayIncomplete.size})",
-                                expanded = expandIncomplete,
-                                onToggle = { expandIncomplete = !expandIncomplete }
-                            ) {
-                                if (dayIncomplete.isEmpty()) {
-                                    Text("No remaining tasks for this date.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
-                                } else {
-                                    dayIncomplete.forEach { h ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .combinedClickable(
-                                                    onClick = { onOpenHabitDetail(h.id) },
-                                                    onLongClick = {
-                                                        haptics.buttonPress()
-                                                        editingTask = h
-                                                        showTaskSheet = true
-                                                    }
-                                                )
-                                                .padding(vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(h.name, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            if (!isFutureSelected) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(20.dp)
-                                                        .clip(CircleShape)
-                                                        .border(ExecutingBorders.hairline, colors.border, CircleShape)
-                                                        .clickable {
-                                                            haptics.habitCheck(true)
-                                                            onToggleHabitOnDate(h, selectedIso)
-                                                        }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Completed section
-                            TasksCollapsibleSection(
-                                title = "Completed (${dayCompleted.size})",
-                                expanded = expandCompleted,
-                                onToggle = { expandCompleted = !expandCompleted }
-                            ) {
-                                if (dayCompleted.isEmpty()) {
-                                    Text("None completed on this date.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
-                                } else {
-                                    dayCompleted.forEach { h ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .combinedClickable(
-                                                    onClick = { onOpenHabitDetail(h.id) },
-                                                    onLongClick = {
-                                                        haptics.buttonPress()
-                                                        editingTask = h
-                                                        showTaskSheet = true
-                                                    }
-                                                )
-                                                .padding(vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = h.name,
-                                                style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
-                                                color = colors.textSecondary,
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(20.dp)
-                                                    .clip(CircleShape)
-                                                    .background(colors.success)
-                                                    .clickable(enabled = !isFutureSelected) {
-                                                        haptics.habitCheck(false)
-                                                        onToggleHabitOnDate(h, selectedIso)
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(12.dp))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
                             // Personal Trackers & Mood
                             if (enabledTrackers.isNotEmpty() || dayTrackerLogsById.isNotEmpty()) {
                                 TasksCollapsibleSection(
@@ -911,343 +817,165 @@ fun TasksScreen(
                     )
                 }
             } else {
-                item(key = "all_tasks_unified_card") {
-                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            localTaskOrder.forEachIndexed { index, habit ->
-                                val hLogs = logsByHabit[habit.id].orEmpty()
-                                val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
-                                val state = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today)
-                                val stats = habitStatsById[habit.id]
-                                var menuOpen by remember { mutableStateOf(false) }
-                                val done = state == HabitDayState.COMPLETED
-                                val partial = state == HabitDayState.PARTIALLY_COMPLETED
-                                val skipped = state == HabitDayState.INTENTIONALLY_SKIPPED
+                val remainingTasks = localTaskOrder.filter { habit ->
+                    val hLogs = logsByHabit[habit.id].orEmpty()
+                    val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                    HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) != HabitDayState.COMPLETED
+                }
+                val completedTasks = localTaskOrder.filter { habit ->
+                    val hLogs = logsByHabit[habit.id].orEmpty()
+                    val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                    HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) == HabitDayState.COMPLETED
+                }
 
-                                val rowContent: @Composable () -> Unit = {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .sharedTaskBounds("task_card_${habit.id}")
-                                            .background(colors.surface)
-                                            .combinedClickable(
-                                                onClick = { onOpenHabitDetail(habit.id) },
-                                                onLongClick = {
-                                                    haptics.buttonPress()
-                                                    editingTask = habit
-                                                    showTaskSheet = true
-                                                }
-                                            )
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        TaskIconTile(
-                                            iconKey = habit.iconKey,
-                                            category = habit.category,
-                                            isCompleted = done,
-                                            size = 34.dp
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = habit.name,
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    textDecoration = if (done) TextDecoration.LineThrough else null
-                                                ),
-                                                color = if (done) colors.textTertiary else colors.textPrimary,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.sharedTaskBounds("task_title_${habit.id}")
-                                            )
-                                            val metaParts = buildList {
-                                                add(habit.category)
-                                                habit.startTimeMinutes?.let { add(formatTime12Hour(it)) }
-                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                    val valNow = selLog?.recordedValue ?: 0.0
-                                                    add("${valNow.toInt()}/${habit.targetValue.toInt()} ${habit.unit}".trim())
-                                                }
-                                                if (stats != null) {
-                                                    add("${stats.currentStreak}d")
-                                                    add("${stats.completionRatePercent}%")
-                                                }
+                if (remainingTasks.isNotEmpty()) {
+                    item(key = "remaining_tasks_unified_card") {
+                        ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                remainingTasks.forEachIndexed { index, habit ->
+                                    val hLogs = logsByHabit[habit.id].orEmpty()
+                                    val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                                    val state = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today)
+                                    val stats = habitStatsById[habit.id]
+                                    TasksScreenHabitRow(
+                                        habit = habit,
+                                        selLog = selLog,
+                                        state = state,
+                                        stats = stats,
+                                        showArchived = showArchived,
+                                        isFutureSelected = isFutureSelected,
+                                        selectedDate = selectedDate,
+                                        selectedIso = selectedIso,
+                                        today = today,
+                                        canMoveUp = index > 0 && canDragReorderTasks && remainingTasks[index - 1].isTopThree == habit.isTopThree,
+                                        canMoveDown = index < remainingTasks.lastIndex && canDragReorderTasks && remainingTasks[index + 1].isTopThree == habit.isTopThree,
+                                        onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                        onEdit = {
+                                            editingTask = habit
+                                            showTaskSheet = true
+                                        },
+                                        onToggleTopThree = { onToggleTopThree(habit) },
+                                        onSkip = { onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
+                                        onDuplicate = { onDuplicateHabit(habit) },
+                                        onMoveUp = {
+                                            val fullIdx = localTaskOrder.indexOfFirst { it.id == habit.id }
+                                            if (fullIdx > 0) {
+                                                val mutable = localTaskOrder.toMutableList()
+                                                val tmp = mutable[fullIdx - 1]
+                                                mutable[fullIdx - 1] = mutable[fullIdx]
+                                                mutable[fullIdx] = tmp
+                                                onReorderHabits(mutable.map { it.id })
                                             }
-                                            Text(
-                                                text = metaParts.joinToString(" · "),
-                                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-
-                                        if (!showArchived) {
-                                            if (habit.reminderMode == ReminderMode.ALARM) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Alarm,
-                                                    contentDescription = "Alarm",
-                                                    tint = Color(0xFFFB7185),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                            } else if (habit.reminderMode == ReminderMode.NOTIFICATION) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Notifications,
-                                                    contentDescription = "Notification",
-                                                    tint = Color(0xFF60A5FA),
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
+                                        },
+                                        onMoveDown = {
+                                            val fullIdx = localTaskOrder.indexOfFirst { it.id == habit.id }
+                                            if (fullIdx in 0 until localTaskOrder.lastIndex) {
+                                                val mutable = localTaskOrder.toMutableList()
+                                                val tmp = mutable[fullIdx + 1]
+                                                mutable[fullIdx + 1] = mutable[fullIdx]
+                                                mutable[fullIdx] = tmp
+                                                onReorderHabits(mutable.map { it.id })
                                             }
-                                            val hStreak = stats?.currentStreak ?: 0
-                                            if (hStreak > 0) {
-                                                val flameColor = Color(0xFFFF9F43)
-                                                Row(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                        .background(flameColor.copy(alpha = if (done) 0.22f else 0.12f))
-                                                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.LocalFireDepartment,
-                                                        contentDescription = null,
-                                                        tint = flameColor,
-                                                        modifier = Modifier.size(12.dp)
-                                                    )
-                                                    Text(
-                                                        text = "${hStreak}d",
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontFeatureSettings = "tnum",
-                                                            fontWeight = FontWeight.SemiBold
-                                                        ),
-                                                        color = flameColor
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.width(2.dp))
+                                        },
+                                        onArchive = { onArchiveHabit(habit.id, !showArchived) },
+                                        onDelete = { deleteConfirmHabit = habit },
+                                        onOpenNumeric = {
+                                            numericDialogDateIso = selectedIso
+                                            numericDialogHabit = habit
+                                        },
+                                        onToggleDone = { willComplete ->
+                                            if (willComplete) {
+                                                streakPulseCounter++
+                                                streakBannerTarget = habit.id to habit.name
                                             }
-                                            IconButton(
-                                                onClick = {
-                                                    haptics.buttonPress()
-                                                    onToggleTopThree(habit)
-                                                },
-                                                modifier = Modifier.size(30.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (habit.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                                    contentDescription = "Star priority",
-                                                    tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                            onToggleHabitOnDate(habit, selectedIso)
+                                        },
+                                        onSwipeDone = {
+                                            streakPulseCounter++
+                                            streakBannerTarget = habit.id to habit.name
+                                            if (habit.type == HabitType.NUMERICAL) {
+                                                onLogHabitValue(habit, selectedIso, habit.targetValue.coerceAtLeast(1.0))
+                                            } else {
+                                                onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
                                             }
-                                        }
-
-                                        Box {
-                                            IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(30.dp)) {
-                                                Icon(Icons.Outlined.MoreVert, contentDescription = "Task options", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
-                                            }
-                                            DropdownMenu(
-                                                expanded = menuOpen,
-                                                onDismissRequest = { menuOpen = false },
-                                                shape = RoundedCornerShape(ExecutingRadii.md),
-                                                containerColor = colors.surfaceElevated
-                                            ) {
-                                                if (!showArchived) {
-                                                    if (!isFutureSelected) {
-                                                        DropdownMenuItem(
-                                                            text = { Text("Skip ${formatFriendlyDate(selectedDate, today)}") },
-                                                            onClick = {
-                                                                menuOpen = false
-                                                                onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED)
-                                                            }
-                                                        )
-                                                    }
-                                                    DropdownMenuItem(
-                                                        text = { Text("Edit") },
-                                                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                        onClick = {
-                                                            menuOpen = false
-                                                            editingTask = habit
-                                                            showTaskSheet = true
-                                                        }
-                                                    )
-                                                    DropdownMenuItem(
-                                                        text = { Text("Duplicate") },
-                                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                        onClick = {
-                                                            menuOpen = false
-                                                            onDuplicateHabit(habit)
-                                                        }
-                                                    )
-                                                    if (index > 0 && canDragReorderTasks && localTaskOrder[index - 1].isTopThree == habit.isTopThree) {
-                                                        DropdownMenuItem(
-                                                            text = { Text("Move Up") },
-                                                            leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            onClick = {
-                                                                menuOpen = false
-                                                                val mutable = localTaskOrder.toMutableList()
-                                                                val tmp = mutable[index - 1]
-                                                                mutable[index - 1] = mutable[index]
-                                                                mutable[index] = tmp
-                                                                onReorderHabits(mutable.map { it.id })
-                                                            }
-                                                        )
-                                                    }
-                                                    if (index < localTaskOrder.lastIndex && canDragReorderTasks && localTaskOrder[index + 1].isTopThree == habit.isTopThree) {
-                                                        DropdownMenuItem(
-                                                            text = { Text("Move Down") },
-                                                            leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            onClick = {
-                                                                menuOpen = false
-                                                                val mutable = localTaskOrder.toMutableList()
-                                                                val tmp = mutable[index + 1]
-                                                                mutable[index + 1] = mutable[index]
-                                                                mutable[index] = tmp
-                                                                onReorderHabits(mutable.map { it.id })
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                                DropdownMenuItem(
-                                                    text = { Text(if (showArchived) "Restore" else "Archive") },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            if (showArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        menuOpen = false
-                                                        onArchiveHabit(habit.id, !showArchived)
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Delete", color = colors.danger) },
-                                                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp)) },
-                                                    onClick = {
-                                                        menuOpen = false
-                                                        deleteConfirmHabit = habit
-                                                    }
-                                                )
-                                            }
-                                        }
-
-                                        if (!showArchived) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(30.dp)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        when {
-                                                            done -> colors.success
-                                                            partial -> colors.accentSoft
-                                                            skipped -> colors.surfaceMuted
-                                                            else -> colors.surfaceElevated
-                                                        }
-                                                    )
-                                                    .border(
-                                                        width = ExecutingBorders.standard,
-                                                        color = when {
-                                                            done -> colors.success
-                                                            skipped -> colors.skipped
-                                                            else -> colors.border
-                                                        },
-                                                        shape = CircleShape
-                                                    )
-                                                    .alpha(if (isFutureSelected) 0.45f else 1f)
-                                                    .clickable(enabled = !isFutureSelected) {
-                                                        if (habit.type == HabitType.NUMERICAL && !done) {
-                                                            haptics.buttonPress()
-                                                            numericDialogDateIso = selectedIso
-                                                            numericDialogHabit = habit
-                                                        } else {
-                                                            val willComplete = !done
-                                                            haptics.habitCheck(willComplete)
-                                                            if (willComplete) {
-                                                                streakPulseCounter++
-                                                                streakBannerTarget = habit.id to habit.name
-                                                            }
-                                                            onToggleHabitOnDate(habit, selectedIso)
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                when {
-                                                    done -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(15.dp))
-                                                    partial -> Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(colors.accent))
-                                                    skipped -> Text("–", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (!showArchived && !isFutureSelected) {
-                                    val swipeState = rememberSwipeToDismissBoxState(
-                                        confirmValueChange = { target ->
-                                            when (target) {
-                                                SwipeToDismissBoxValue.StartToEnd -> {
-                                                    haptics.habitCheck(true)
-                                                    streakPulseCounter++
-                                                    streakBannerTarget = habit.id to habit.name
-                                                    if (habit.type == HabitType.NUMERICAL && !done) {
-                                                        onLogHabitValue(habit, selectedIso, habit.targetValue.coerceAtLeast(1.0))
-                                                    } else {
-                                                        onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
-                                                    }
-                                                }
-                                                SwipeToDismissBoxValue.EndToStart -> {
-                                                    haptics.buttonPress()
-                                                    onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED)
-                                                }
-                                                SwipeToDismissBoxValue.Settled -> Unit
-                                            }
-                                            false
                                         }
                                     )
-                                    SwipeToDismissBox(
-                                        state = swipeState,
-                                        enableDismissFromStartToEnd = true,
-                                        enableDismissFromEndToStart = true,
-                                        backgroundContent = {
-                                            val dir = swipeState.dismissDirection
-                                            val isDoneSwipe = dir == SwipeToDismissBoxValue.StartToEnd
-                                            val bgColor = when (dir) {
-                                                SwipeToDismissBoxValue.StartToEnd -> colors.success.copy(alpha = 0.22f)
-                                                SwipeToDismissBoxValue.EndToStart -> colors.surfaceMuted
-                                                else -> colors.surface
-                                            }
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(bgColor)
-                                                    .padding(horizontal = 20.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = if (isDoneSwipe) Arrangement.Start else Arrangement.End
-                                            ) {
-                                                if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.success, modifier = Modifier.size(20.dp))
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Text("Done", style = MaterialTheme.typography.labelLarge, color = colors.success)
-                                                } else if (dir == SwipeToDismissBoxValue.EndToStart) {
-                                                    Text("Skip", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Icon(Icons.Outlined.SkipNext, contentDescription = null, tint = colors.skipped, modifier = Modifier.size(20.dp))
-                                                }
-                                            }
-                                        }
-                                    ) {
-                                        rowContent()
+                                    if (index < remainingTasks.lastIndex) {
+                                        ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
                                     }
-                                } else {
-                                    rowContent()
                                 }
+                            }
+                        }
+                    }
+                }
 
-                                if (index < localTaskOrder.lastIndex) {
-                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                if (completedTasks.isNotEmpty()) {
+                    item(key = "completed_tasks_unified_card") {
+                        var completedSectionExpanded by rememberSaveable { mutableStateOf(false) }
+                        ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        completedSectionExpanded = !completedSectionExpanded
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Completed (${completedTasks.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.success
+                                )
+                                Icon(
+                                    imageVector = if (completedSectionExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            AnimatedVisibility(visible = completedSectionExpanded) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    completedTasks.forEachIndexed { index, habit ->
+                                        ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                        val hLogs = logsByHabit[habit.id].orEmpty()
+                                        val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                                        val state = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today)
+                                        val stats = habitStatsById[habit.id]
+                                        TasksScreenHabitRow(
+                                            habit = habit,
+                                            selLog = selLog,
+                                            state = state,
+                                            stats = stats,
+                                            showArchived = showArchived,
+                                            isFutureSelected = isFutureSelected,
+                                            selectedDate = selectedDate,
+                                            selectedIso = selectedIso,
+                                            today = today,
+                                            canMoveUp = false,
+                                            canMoveDown = false,
+                                            onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                            onEdit = {
+                                                editingTask = habit
+                                                showTaskSheet = true
+                                            },
+                                            onToggleTopThree = { onToggleTopThree(habit) },
+                                            onSkip = { onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
+                                            onDuplicate = { onDuplicateHabit(habit) },
+                                            onMoveUp = {},
+                                            onMoveDown = {},
+                                            onArchive = { onArchiveHabit(habit.id, !showArchived) },
+                                            onDelete = { deleteConfirmHabit = habit },
+                                            onOpenNumeric = {
+                                                numericDialogDateIso = selectedIso
+                                                numericDialogHabit = habit
+                                            },
+                                            onToggleDone = { onToggleHabitOnDate(habit, selectedIso) },
+                                            onSwipeDone = { onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED) }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1870,4 +1598,423 @@ fun NumericHabitLogDialog(
             TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) }
         }
     )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TasksScreenHabitRow(
+    habit: HabitEntity,
+    selLog: HabitLogEntity?,
+    state: HabitDayState,
+    stats: HabitStatsSummary?,
+    showArchived: Boolean,
+    isFutureSelected: Boolean,
+    selectedDate: LocalDate,
+    selectedIso: String,
+    today: LocalDate,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit,
+    onToggleTopThree: () -> Unit,
+    onSkip: () -> Unit,
+    onDuplicate: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+    onOpenNumeric: () -> Unit,
+    onToggleDone: (Boolean) -> Unit,
+    onSwipeDone: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
+    var menuOpen by remember { mutableStateOf(false) }
+    val done = state == HabitDayState.COMPLETED
+    val partial = state == HabitDayState.PARTIALLY_COMPLETED
+    val skipped = state == HabitDayState.INTENTIONALLY_SKIPPED
+
+    if (!showArchived && !isFutureSelected) {
+        val swipeState = rememberSwipeToDismissBoxState(
+            confirmValueChange = { target ->
+                when (target) {
+                    SwipeToDismissBoxValue.StartToEnd -> {
+                        haptics.habitCheck(true)
+                        onSwipeDone()
+                    }
+                    SwipeToDismissBoxValue.EndToStart -> {
+                        haptics.buttonPress()
+                        onSkip()
+                    }
+                    SwipeToDismissBoxValue.Settled -> Unit
+                }
+                false
+            }
+        )
+        SwipeToDismissBox(
+            state = swipeState,
+            enableDismissFromStartToEnd = true,
+            enableDismissFromEndToStart = true,
+            backgroundContent = {
+                val dir = swipeState.dismissDirection
+                val isDoneSwipe = dir == SwipeToDismissBoxValue.StartToEnd
+                val bgColor = when (dir) {
+                    SwipeToDismissBoxValue.StartToEnd -> colors.success.copy(alpha = 0.22f)
+                    SwipeToDismissBoxValue.EndToStart -> colors.surfaceMuted
+                    else -> colors.surface
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(bgColor)
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (isDoneSwipe) Arrangement.Start else Arrangement.End
+                ) {
+                    if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                        Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.success, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Done", style = MaterialTheme.typography.labelLarge, color = colors.success)
+                    } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                        Text("Skip", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(Icons.Outlined.SkipNext, contentDescription = null, tint = colors.skipped, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        ) {
+            TasksScreenHabitRowInner(
+                habit = habit,
+                selLog = selLog,
+                done = done,
+                partial = partial,
+                skipped = skipped,
+                stats = stats,
+                showArchived = showArchived,
+                isFutureSelected = isFutureSelected,
+                selectedDate = selectedDate,
+                today = today,
+                canMoveUp = canMoveUp,
+                canMoveDown = canMoveDown,
+                menuOpen = menuOpen,
+                onMenuOpenChange = { menuOpen = it },
+                onOpenDetail = onOpenDetail,
+                onEdit = onEdit,
+                onToggleTopThree = onToggleTopThree,
+                onSkip = onSkip,
+                onDuplicate = onDuplicate,
+                onMoveUp = onMoveUp,
+                onMoveDown = onMoveDown,
+                onArchive = onArchive,
+                onDelete = onDelete,
+                onOpenNumeric = onOpenNumeric,
+                onToggleDone = onToggleDone
+            )
+        }
+    } else {
+        TasksScreenHabitRowInner(
+            habit = habit,
+            selLog = selLog,
+            done = done,
+            partial = partial,
+            skipped = skipped,
+            stats = stats,
+            showArchived = showArchived,
+            isFutureSelected = isFutureSelected,
+            selectedDate = selectedDate,
+            today = today,
+            canMoveUp = canMoveUp,
+            canMoveDown = canMoveDown,
+            menuOpen = menuOpen,
+            onMenuOpenChange = { menuOpen = it },
+            onOpenDetail = onOpenDetail,
+            onEdit = onEdit,
+            onToggleTopThree = onToggleTopThree,
+            onSkip = onSkip,
+            onDuplicate = onDuplicate,
+            onMoveUp = onMoveUp,
+            onMoveDown = onMoveDown,
+            onArchive = onArchive,
+            onDelete = onDelete,
+            onOpenNumeric = onOpenNumeric,
+            onToggleDone = onToggleDone
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TasksScreenHabitRowInner(
+    habit: HabitEntity,
+    selLog: HabitLogEntity?,
+    done: Boolean,
+    partial: Boolean,
+    skipped: Boolean,
+    stats: HabitStatsSummary?,
+    showArchived: Boolean,
+    isFutureSelected: Boolean,
+    selectedDate: LocalDate,
+    today: LocalDate,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit,
+    onToggleTopThree: () -> Unit,
+    onSkip: () -> Unit,
+    onDuplicate: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+    onOpenNumeric: () -> Unit,
+    onToggleDone: (Boolean) -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .sharedTaskBounds("task_card_${habit.id}")
+            .background(colors.surface)
+            .combinedClickable(
+                onClick = onOpenDetail,
+                onLongClick = {
+                    haptics.buttonPress()
+                    onEdit()
+                }
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TaskIconTile(
+            iconKey = habit.iconKey,
+            category = habit.category,
+            isCompleted = done,
+            size = 34.dp
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = habit.name,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    textDecoration = if (done) TextDecoration.LineThrough else null
+                ),
+                color = if (done) colors.textTertiary else colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.sharedTaskBounds("task_title_${habit.id}")
+            )
+            val metaParts = buildList {
+                add(habit.category)
+                habit.startTimeMinutes?.let { add(formatTime12Hour(it)) }
+                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                    val valNow = selLog?.recordedValue ?: 0.0
+                    add("${valNow.toInt()}/${habit.targetValue.toInt()} ${habit.unit}".trim())
+                }
+                if (stats != null) {
+                    add("${stats.currentStreak}d")
+                    add("${stats.completionRatePercent}%")
+                }
+            }
+            Text(
+                text = metaParts.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (!showArchived) {
+            if (habit.reminderMode == ReminderMode.ALARM) {
+                Icon(
+                    imageVector = Icons.Outlined.Alarm,
+                    contentDescription = "Alarm",
+                    tint = Color(0xFFFB7185),
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            } else if (habit.reminderMode == ReminderMode.NOTIFICATION) {
+                Icon(
+                    imageVector = Icons.Outlined.Notifications,
+                    contentDescription = "Notification",
+                    tint = Color(0xFF60A5FA),
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            val hStreak = stats?.currentStreak ?: 0
+            if (hStreak > 0) {
+                val flameColor = Color(0xFFFF9F43)
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(ExecutingRadii.pill))
+                        .background(flameColor.copy(alpha = if (done) 0.22f else 0.12f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = flameColor,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = "${hStreak}d",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = flameColor
+                    )
+                }
+                Spacer(modifier = Modifier.width(2.dp))
+            }
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
+                    onToggleTopThree()
+                },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = if (habit.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    contentDescription = "Star priority",
+                    tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        Box {
+            IconButton(onClick = { onMenuOpenChange(true) }, modifier = Modifier.size(30.dp)) {
+                Icon(Icons.Outlined.MoreVert, contentDescription = "Task options", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { onMenuOpenChange(false) },
+                shape = RoundedCornerShape(ExecutingRadii.md),
+                containerColor = colors.surfaceElevated
+            ) {
+                if (!showArchived) {
+                    if (!isFutureSelected) {
+                        DropdownMenuItem(
+                            text = { Text("Skip ${formatFriendlyDate(selectedDate, today)}") },
+                            onClick = {
+                                onMenuOpenChange(false)
+                                onSkip()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Edit") },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            onMenuOpenChange(false)
+                            onEdit()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Duplicate") },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            onMenuOpenChange(false)
+                            onDuplicate()
+                        }
+                    )
+                    if (canMoveUp) {
+                        DropdownMenuItem(
+                            text = { Text("Move Up") },
+                            leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                onMenuOpenChange(false)
+                                onMoveUp()
+                            }
+                        )
+                    }
+                    if (canMoveDown) {
+                        DropdownMenuItem(
+                            text = { Text("Move Down") },
+                            leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                onMenuOpenChange(false)
+                                onMoveDown()
+                            }
+                        )
+                    }
+                }
+                DropdownMenuItem(
+                    text = { Text(if (showArchived) "Restore" else "Archive") },
+                    leadingIcon = {
+                        Icon(
+                            if (showArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        onMenuOpenChange(false)
+                        onArchive()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete", color = colors.danger) },
+                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        onMenuOpenChange(false)
+                        onDelete()
+                    }
+                )
+            }
+        }
+
+        if (!showArchived) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            done -> colors.success
+                            partial -> colors.accentSoft
+                            skipped -> colors.surfaceMuted
+                            else -> colors.surfaceElevated
+                        }
+                    )
+                    .border(
+                        width = ExecutingBorders.standard,
+                        color = when {
+                            done -> colors.success
+                            skipped -> colors.skipped
+                            else -> colors.border
+                        },
+                        shape = CircleShape
+                    )
+                    .alpha(if (isFutureSelected) 0.45f else 1f)
+                    .clickable(enabled = !isFutureSelected) {
+                        if (habit.type == HabitType.NUMERICAL && !done) {
+                            haptics.buttonPress()
+                            onOpenNumeric()
+                        } else {
+                            val willComplete = !done
+                            haptics.habitCheck(willComplete)
+                            onToggleDone(willComplete)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    done -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(15.dp))
+                    partial -> Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(colors.accent))
+                    skipped -> Text("–", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
+                }
+            }
+        }
+    }
 }

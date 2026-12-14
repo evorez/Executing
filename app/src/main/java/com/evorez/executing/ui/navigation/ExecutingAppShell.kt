@@ -16,6 +16,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -610,7 +611,20 @@ fun ExecutingAppShell(
                                         val to = targetState.destination.route
                                         when {
                                             liveReduceMotion -> EnterTransition.None
-                                            isTabSwitch(from, to) || isOnboardingFlow(from, to) ->
+                                            isOnboardingFlow(from, to) ->
+                                                fadeIn(
+                                                    tween(
+                                                        durationMillis = 420,
+                                                        easing = ExecutingMotion.StandardEasing
+                                                    )
+                                                ) + scaleIn(
+                                                    initialScale = 0.96f,
+                                                    animationSpec = tween(
+                                                        durationMillis = 420,
+                                                        easing = ExecutingMotion.StandardEasing
+                                                    )
+                                                )
+                                            isTabSwitch(from, to) ->
                                                 fadeIn(
                                                     tween(
                                                         durationMillis = ExecutingMotion.TabFadeDurationMs,

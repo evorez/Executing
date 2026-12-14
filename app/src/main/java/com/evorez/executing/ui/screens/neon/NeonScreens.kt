@@ -120,6 +120,7 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
@@ -384,6 +385,15 @@ private fun NeonHomeTab(
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.inkSecondary
                         )
+                        Spacer(Modifier.height(4.dp))
+                        HabitRhythmPulsePill(
+                            completed = completedForDate,
+                            total = scheduledForDate.size,
+                            accent = palette.cyan,
+                            surfaceColor = palette.cardBg,
+                            borderColor = palette.cardBorder,
+                            textColor = palette.inkPrimary
+                        )
                     }
                     Surface(
                         shape = RoundedCornerShape(999.dp),
@@ -561,11 +571,15 @@ private fun NeonHomeTab(
                                     remainingForDate.forEachIndexed { idx, habit ->
                                         val log = logByHabitAndDate[habit.id to selectedDateIso]
                                         val frac = HabitScheduleEngine.progressFraction(habit, log)
+                                        val hStreak = remember(habit, allLogs, today) {
+                                            StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                        }
                                         NeonHabitProgressRow(
                                             habit = habit,
                                             log = log,
                                             done = false,
                                             progressFraction = frac,
+                                            streakDays = hStreak,
                                             showCard = false,
                                             onToggle = {
                                                 if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
@@ -627,11 +641,15 @@ private fun NeonHomeTab(
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         completedListForDate.forEachIndexed { idx, habit ->
                                             val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                            val hStreak = remember(habit, allLogs, today) {
+                                                StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                            }
                                             NeonHabitProgressRow(
                                                 habit = habit,
                                                 log = log,
                                                 done = true,
                                                 progressFraction = 1f,
+                                                streakDays = hStreak,
                                                 showCard = false,
                                                 onToggle = {
                                                     if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
@@ -683,6 +701,7 @@ private fun NeonHabitProgressRow(
     log: HabitLogEntity?,
     done: Boolean,
     progressFraction: Float,
+    streakDays: Int = 0,
     showCard: Boolean = true,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
@@ -695,6 +714,7 @@ private fun NeonHabitProgressRow(
                 log = log,
                 done = done,
                 progressFraction = progressFraction,
+                streakDays = streakDays,
                 onToggle = onToggle,
                 onOpenDetail = onOpenDetail,
                 onEdit = onEdit
@@ -706,6 +726,7 @@ private fun NeonHabitProgressRow(
             log = log,
             done = done,
             progressFraction = progressFraction,
+            streakDays = streakDays,
             onToggle = onToggle,
             onOpenDetail = onOpenDetail,
             onEdit = onEdit
@@ -720,6 +741,7 @@ private fun NeonHabitProgressRowContent(
     log: HabitLogEntity?,
     done: Boolean,
     progressFraction: Float,
+    streakDays: Int = 0,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {}
@@ -775,14 +797,30 @@ private fun NeonHabitProgressRowContent(
             Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1)
         }
 
-        // Center glowing progress bar
-        Box(
-            modifier = Modifier
-                .width(74.dp)
-                .height(6.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(palette.cardSoft)
-        ) {
+            // Streak badge + Center glowing progress bar
+            if (streakDays > 0) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.cardSoft,
+                    border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(11.dp))
+                        Text("${streakDays}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.inkPrimary)
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.cardSoft)
+            ) {
             val barFrac = progressFraction.coerceIn(if (done) 1f else 0.12f, 1f)
             Box(
                 modifier = Modifier
@@ -912,6 +950,7 @@ private fun NeonCalendarAndStreaksView(
     }
     val neonCalController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
     var dayDetailsExpanded by remember(selectedDateIso) { mutableStateOf(true) }
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
     LaunchedEffect(selectedDate) {
         if (neonCalController.selectedDate != selectedDate) {
@@ -1078,69 +1117,194 @@ private fun NeonCalendarAndStreaksView(
                                 color = palette.inkSecondary
                             )
                         } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(palette.cardSoft)
-                            ) {
-                                selectedDayHabits.forEachIndexed { idx, habit ->
-                                    val log = logByHabitAndDate[habit.id to selectedDateIso]
-                                    val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                            val remainingDayHabits = selectedDayHabits.filter { habit ->
+                                val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) != HabitDayState.COMPLETED
+                            }
+                            val completedDayHabits = selectedDayHabits.filter { habit ->
+                                val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (remainingDayHabits.isNotEmpty()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(palette.cardSoft)
+                                    ) {
+                                        remainingDayHabits.forEachIndexed { idx, habit ->
+                                            val hStreak = remember(habit, allLogs, today) {
+                                                StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                            }
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .combinedClickable(
+                                                        onClick = { onOpenHabitDetail(habit.id) },
+                                                        onLongClick = {
+                                                            haptics.buttonPress()
+                                                            onEditHabit(habit)
+                                                        }
+                                                    )
+                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = habit.name,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = palette.inkPrimary,
+                                                    modifier = Modifier.weight(1f),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (hStreak > 0) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = palette.cardBg,
+                                                        border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.4f))
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(11.dp))
+                                                            Text("${hStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.inkPrimary)
+                                                        }
+                                                    }
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(24.dp)
+                                                        .clip(CircleShape)
+                                                        .border(1.4.dp, palette.inkMuted, CircleShape)
+                                                        .clickable {
+                                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                                haptics.buttonPress()
+                                                                onOpenNumericLog(habit)
+                                                            } else {
+                                                                haptics.habitCheck(true)
+                                                                onToggleHabitOnDate(habit, selectedDateIso)
+                                                            }
+                                                        }
+                                                )
+                                            }
+                                            if (idx < remainingDayHabits.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = palette.cardBorder.copy(alpha = 0.4f),
+                                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (completedDayHabits.isNotEmpty()) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .combinedClickable(
-                                                onClick = { onOpenHabitDetail(habit.id) },
-                                                onLongClick = {
-                                                    haptics.buttonPress()
-                                                    onEditHabit(habit)
-                                                }
-                                            )
-                                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                haptics.buttonPress()
+                                                completedExpanded = !completedExpanded
+                                            }
+                                            .padding(horizontal = 2.dp, vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = habit.name,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
-                                            ),
-                                            color = if (done) palette.inkSecondary else palette.inkPrimary,
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            text = "Completed (${completedDayHabits.size})",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = palette.inkSecondary
                                         )
-                                        Text(
-                                            text = if (done) "Done" else "Pending",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (done) palette.cyan else palette.inkMuted
+                                        Icon(
+                                            imageVector = if (completedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                            contentDescription = null,
+                                            tint = palette.inkSecondary,
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .then(if (done) Modifier.background(palette.cyan) else Modifier.border(1.4.dp, palette.inkMuted, CircleShape))
-                                                .clickable {
-                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                        haptics.buttonPress()
-                                                        onOpenNumericLog(habit)
-                                                    } else {
-                                                        haptics.habitCheck(!done)
-                                                        onToggleHabitOnDate(habit, selectedDateIso)
-                                                    }
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (done) Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(13.dp))
-                                        }
                                     }
-                                    if (idx < selectedDayHabits.lastIndex) {
-                                        HorizontalDivider(
-                                            color = palette.cardBorder.copy(alpha = 0.4f),
-                                            modifier = Modifier.padding(horizontal = 10.dp)
-                                        )
+                                    AnimatedVisibility(visible = completedExpanded) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(palette.cardSoft)
+                                        ) {
+                                            completedDayHabits.forEachIndexed { idx, habit ->
+                                                val hStreak = remember(habit, allLogs, today) {
+                                                    StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                                }
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .combinedClickable(
+                                                            onClick = { onOpenHabitDetail(habit.id) },
+                                                            onLongClick = {
+                                                                haptics.buttonPress()
+                                                                onEditHabit(habit)
+                                                            }
+                                                        )
+                                                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Text(
+                                                        text = habit.name,
+                                                        style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            textDecoration = TextDecoration.LineThrough
+                                                        ),
+                                                        color = palette.inkSecondary,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    if (hStreak > 0) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(999.dp),
+                                                            color = palette.cardBg,
+                                                            border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.4f))
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                            ) {
+                                                                Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(11.dp))
+                                                                Text("${hStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.inkPrimary)
+                                                            }
+                                                        }
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(24.dp)
+                                                            .clip(CircleShape)
+                                                            .background(palette.cyan)
+                                                            .clickable {
+                                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                                    haptics.buttonPress()
+                                                                    onOpenNumericLog(habit)
+                                                                } else {
+                                                                    haptics.habitCheck(false)
+                                                                    onToggleHabitOnDate(habit, selectedDateIso)
+                                                                }
+                                                            },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(13.dp))
+                                                    }
+                                                }
+                                                if (idx < completedDayHabits.lastIndex) {
+                                                    HorizontalDivider(
+                                                        color = palette.cardBorder.copy(alpha = 0.4f),
+                                                        modifier = Modifier.padding(horizontal = 10.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1164,78 +1328,6 @@ private fun NeonCalendarAndStreaksView(
                     NeonBannerStat(Icons.Outlined.LocalFireDepartment, palette.flameOrange, "Current streak", "$currentBestStreak days", Modifier.weight(1f))
                     NeonBannerStat(Icons.Outlined.EmojiEvents, palette.violet, "Best streak", "$allTimeBestStreak days", Modifier.weight(1f))
                     NeonBannerStat(Icons.Outlined.TrackChanges, palette.cyan, "Consistency", consistencyRate?.let { "$it%" } ?: "—", Modifier.weight(1f))
-                }
-            }
-        }
-
-        // Current Streaks list
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Current Streaks", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                Text("${activeHabits.size} habits tracking", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-            }
-        }
-
-        if (activeHabits.isNotEmpty()) {
-            item {
-                NeonGlassCard(cornerRadius = 18.dp) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        activeHabits.forEachIndexed { idx, habit ->
-                            val stats = remember(habit, allLogs, today) { StreakCalculator.calculate(habit, allLogs, today) }
-                            val frac = (stats.currentStreak / 30f).coerceIn(0.08f, 1f)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { onOpenHabitDetail(habit.id) },
-                                        onLongClick = {
-                                            haptics.buttonPress()
-                                            onEditHabit(habit)
-                                        }
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(palette.cyan.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(neonIconForKey(habit.iconKey, habit.category), contentDescription = null, tint = palette.cyan, modifier = Modifier.size(15.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(habit.name, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${stats.currentStreak}d streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkSecondary)
-                                }
-                                Box(
-                                    modifier = Modifier.width(56.dp).height(5.dp).clip(RoundedCornerShape(999.dp)).background(palette.cardSoft)
-                                ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(Brush.horizontalGradient(listOf(palette.cyan, palette.violet)))
-                                    )
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = palette.cardSoft,
-                                    border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.55f))
-                                ) {
-                                    Row(modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(11.dp))
-                                        Text("${stats.currentStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.inkPrimary)
-                                    }
-                                }
-                            }
-                            if (idx < activeHabits.lastIndex) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp)
-                                        .height(0.8.dp)
-                                        .background(palette.cardBorder.copy(alpha = 0.45f))
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }

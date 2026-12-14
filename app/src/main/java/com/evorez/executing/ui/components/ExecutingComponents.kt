@@ -4,7 +4,13 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -917,5 +923,64 @@ fun executingWordmark(
             end = idx + 2
         )
         searchFrom = idx + 9
+    }
+}
+
+/**
+ * Subtle animated habit-rhythm indicator linking the onboarding flow to each edition's default Home screen.
+ */
+@Composable
+fun HabitRhythmPulsePill(
+    completed: Int,
+    total: Int,
+    accent: Color,
+    surfaceColor: Color,
+    borderColor: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val pulseTransition = rememberInfiniteTransition(label = "habit_rhythm_pulse")
+    val phase by pulseTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse_phase"
+    )
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = surfaceColor,
+        border = BorderStroke(0.7.dp, borderColor)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            repeat(3) { idx ->
+                val dist = if (reduceMotion) 1f else kotlin.math.abs(phase - idx.toFloat()).coerceAtMost(1f)
+                val dotAlpha = if (reduceMotion) 0.7f else (0.35f + (1f - dist) * 0.65f)
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = dotAlpha))
+                )
+            }
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = if (total == 0) "Ready" else "$completed/$total",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = textColor,
+                maxLines = 1
+            )
+        }
     }
 }

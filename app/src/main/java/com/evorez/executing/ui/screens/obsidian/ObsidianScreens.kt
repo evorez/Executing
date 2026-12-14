@@ -158,6 +158,7 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.ui.components.UniversalCalendarStyle
@@ -582,17 +583,32 @@ private fun ObsidianHomeTab(
         val obsidianHomeSections = buildList<HomeNativeSection> {
             add(
                 HomeNativeSection(id = "obsidian_greeting", label = "Greeting") {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
-                        Text(
-                            text = "$greetingText$nameSuffix",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = "Small steps. Bigger change.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.inkSecondary
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
+                            Text(
+                                text = "$greetingText$nameSuffix",
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "Small steps. Bigger change.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.inkSecondary
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        HabitRhythmPulsePill(
+                            completed = completedForDate,
+                            total = scheduledForDate.size,
+                            accent = palette.accentBright,
+                            surfaceColor = palette.cardBg,
+                            borderColor = palette.cardBorder,
+                            textColor = palette.inkPrimary
                         )
                     }
                 }
@@ -857,9 +873,13 @@ private fun ObsidianHomeTab(
                                 ObsidianGlassCard(cornerRadius = 18.dp) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         remainingHabits.forEachIndexed { idx, habit ->
+                                            val hStreak = remember(habit, allLogs, today) {
+                                                StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                            }
                                             ObsidianHabitCheckRow(
                                                 habit = habit,
                                                 done = false,
+                                                streakDays = hStreak,
                                                 showCard = false,
                                                 onToggle = {
                                                     if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
@@ -917,9 +937,13 @@ private fun ObsidianHomeTab(
                                     ObsidianGlassCard(cornerRadius = 18.dp) {
                                         Column(modifier = Modifier.fillMaxWidth()) {
                                             completedHabits.forEachIndexed { idx, habit ->
+                                                val hStreak = remember(habit, allLogs, today) {
+                                                    StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                                }
                                                 ObsidianHabitCheckRow(
                                                     habit = habit,
                                                     done = true,
+                                                    streakDays = hStreak,
                                                     showCard = false,
                                                     onToggle = {
                                                         if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
@@ -1072,6 +1096,7 @@ private fun ObsidianMetricCard(
 private fun ObsidianHabitCheckRow(
     habit: HabitEntity,
     done: Boolean,
+    streakDays: Int = 0,
     showCard: Boolean = true,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
@@ -1082,6 +1107,7 @@ private fun ObsidianHabitCheckRow(
             ObsidianHabitCheckRowContent(
                 habit = habit,
                 done = done,
+                streakDays = streakDays,
                 onToggle = onToggle,
                 onOpenDetail = onOpenDetail,
                 onEdit = onEdit
@@ -1091,6 +1117,7 @@ private fun ObsidianHabitCheckRow(
         ObsidianHabitCheckRowContent(
             habit = habit,
             done = done,
+            streakDays = streakDays,
             onToggle = onToggle,
             onOpenDetail = onOpenDetail,
             onEdit = onEdit
@@ -1103,6 +1130,7 @@ private fun ObsidianHabitCheckRow(
 private fun ObsidianHabitCheckRowContent(
     habit: HabitEntity,
     done: Boolean,
+    streakDays: Int = 0,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {}
@@ -1165,9 +1193,35 @@ private fun ObsidianHabitCheckRowContent(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .size(26.dp)
+            if (streakDays > 0) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.cardSoft,
+                    border = BorderStroke(1.dp, palette.amber.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = palette.amber,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "${streakDays}d",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                            color = palette.inkPrimary
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
                 .clip(CircleShape)
                 .background(if (done) palette.accent else Color.Transparent)
                 .border(
@@ -1218,6 +1272,7 @@ private fun ObsidianHabitsTab(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showLastWeek by rememberSaveable { mutableStateOf(false) }
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
     val logByHabitAndDate = remember(allLogs) {
         allLogs.associateBy { it.habitId to it.dateIso }
@@ -1378,36 +1433,115 @@ private fun ObsidianHabitsTab(
                     }
                 }
             } else {
-                item {
-                    ObsidianGlassCard(cornerRadius = 18.dp) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            filteredHabits.forEachIndexed { idx, habit ->
-                                val log = logByHabitAndDate[habit.id to selectedDateIso]
-                                val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                                ObsidianHabitCheckRow(
-                                    habit = habit,
-                                    done = done,
-                                    showCard = false,
-                                    onToggle = {
-                                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                val remainingFiltered = filteredHabits.filter { habit ->
+                    val log = logByHabitAndDate[habit.id to selectedDateIso]
+                    HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) != HabitDayState.COMPLETED
+                }
+                val completedFiltered = filteredHabits.filter { habit ->
+                    val log = logByHabitAndDate[habit.id to selectedDateIso]
+                    HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                }
+                if (remainingFiltered.isNotEmpty()) {
+                    item {
+                        ObsidianGlassCard(cornerRadius = 18.dp) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                remainingFiltered.forEachIndexed { idx, habit ->
+                                    val hStreak = remember(habit, allLogs, today) {
+                                        StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                    }
+                                    ObsidianHabitCheckRow(
+                                        habit = habit,
+                                        done = false,
+                                        streakDays = hStreak,
+                                        showCard = false,
+                                        onToggle = {
+                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                haptics.buttonPress()
+                                                onOpenNumericLog(habit)
+                                            } else {
+                                                haptics.habitCheck(true)
+                                                onToggleHabitOnDate(habit, selectedDateIso)
+                                            }
+                                        },
+                                        onOpenDetail = {
                                             haptics.buttonPress()
-                                            onOpenNumericLog(habit)
-                                        } else {
-                                            haptics.habitCheck(!done)
-                                            onToggleHabitOnDate(habit, selectedDateIso)
-                                        }
-                                    },
-                                    onOpenDetail = {
-                                        haptics.buttonPress()
-                                        onOpenHabitDetail(habit.id)
-                                    },
-                                    onEdit = { onEditHabit(habit) }
-                                )
-                                if (idx < filteredHabits.lastIndex) {
-                                    HorizontalDivider(
-                                        color = palette.cardBorder.copy(alpha = 0.5f),
-                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                            onOpenHabitDetail(habit.id)
+                                        },
+                                        onEdit = { onEditHabit(habit) }
                                     )
+                                    if (idx < remainingFiltered.lastIndex) {
+                                        HorizontalDivider(
+                                            color = palette.cardBorder.copy(alpha = 0.5f),
+                                            modifier = Modifier.padding(horizontal = 14.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (completedFiltered.isNotEmpty()) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        completedExpanded = !completedExpanded
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Completed (${completedFiltered.size})",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.inkSecondary
+                                )
+                                Icon(
+                                    imageVector = if (completedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    tint = palette.inkSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            AnimatedVisibility(visible = completedExpanded) {
+                                ObsidianGlassCard(cornerRadius = 18.dp) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        completedFiltered.forEachIndexed { idx, habit ->
+                                            val hStreak = remember(habit, allLogs, today) {
+                                                StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                            }
+                                            ObsidianHabitCheckRow(
+                                                habit = habit,
+                                                done = true,
+                                                streakDays = hStreak,
+                                                showCard = false,
+                                                onToggle = {
+                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                        haptics.buttonPress()
+                                                        onOpenNumericLog(habit)
+                                                    } else {
+                                                        haptics.habitCheck(false)
+                                                        onToggleHabitOnDate(habit, selectedDateIso)
+                                                    }
+                                                },
+                                                onOpenDetail = {
+                                                    haptics.buttonPress()
+                                                    onOpenHabitDetail(habit.id)
+                                                },
+                                                onEdit = { onEditHabit(habit) }
+                                            )
+                                            if (idx < completedFiltered.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = palette.cardBorder.copy(alpha = 0.5f),
+                                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
