@@ -2,6 +2,7 @@ package com.evorez.executing.ui.components
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -118,11 +119,17 @@ fun rememberUniversalProfilePhotoController(
 
     val launchSafePicker: () -> Unit = {
         AppLockManager.suppressNextRelockForSystemActivity()
-        val launched = runCatching {
-            pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }.isSuccess || runCatching {
-            openDocumentPicker.launch(arrayOf("image/*"))
-        }.isSuccess
+        val launched = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }.isSuccess || runCatching {
+                openDocumentPicker.launch(arrayOf("image/*"))
+            }.isSuccess
+        } else {
+            runCatching {
+                openDocumentPicker.launch(arrayOf("image/*"))
+            }.isSuccess
+        }
 
         if (!launched) {
             val msg = "No photo picker is available on this device."

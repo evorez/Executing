@@ -1,16 +1,13 @@
 package com.evorez.executing.ui.screens.settings
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.ActivityCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -88,34 +85,16 @@ fun NotificationsSettingsScreen(
 ) {
     val colors = ExecutingTheme.colors
     val context = LocalContext.current
-    val activity = remember(context) { context.findFragmentActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val permPrefs = remember(context) {
-        context.getSharedPreferences("executing_perm_prefs", Context.MODE_PRIVATE)
-    }
 
     var hasSystemPermission by remember {
-        mutableStateOf(NotificationChannels.hasNotificationPermission(context))
-    }
-    var permissionDeniedNote by remember {
-        mutableStateOf(false)
-    }
-    var pendingEnableAfterSettings by remember {
-        mutableStateOf(false)
+        mutableStateOf(NotificationChannels.hasPostNotificationsPermission(context))
     }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                val nowGranted = NotificationChannels.hasNotificationPermission(context)
-                hasSystemPermission = nowGranted
-                if (nowGranted) {
-                    permissionDeniedNote = false
-                    if (pendingEnableAfterSettings) {
-                        pendingEnableAfterSettings = false
-                        onUpdateSettings { it.copy(notificationsEnabled = true) }
-                    }
-                }
+                hasSystemPermission = NotificationChannels.hasPostNotificationsPermission(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -125,50 +104,21 @@ fun NotificationsSettingsScreen(
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val fullAccess = granted && NotificationChannels.hasNotificationPermission(context)
-        hasSystemPermission = fullAccess
-        if (fullAccess) {
-            permissionDeniedNote = false
-            pendingEnableAfterSettings = false
-            onUpdateSettings { it.copy(notificationsEnabled = true) }
-        } else {
-            permissionDeniedNote = true
-            pendingEnableAfterSettings = true
-            onUpdateSettings { it.copy(notificationsEnabled = false) }
-        }
+        hasSystemPermission = granted
+        onUpdateSettings { it.copy(notificationsEnabled = granted) }
     }
 
-    fun requestOrOpenNotificationSettings() {
+    fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !NotificationChannels.hasPostNotificationsPermission(context)
         ) {
-            val wasRequested = permPrefs.getBoolean("notif_perm_requested", false)
-            val shouldShowRationale = activity != null &&
-                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
-            if (!wasRequested || shouldShowRationale) {
-                permPrefs.edit().putBoolean("notif_perm_requested", true).apply()
-                AppLockManager.suppressNextRelockForSystemActivity()
-                runCatching {
-                    permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }.onFailure {
-                    permissionDeniedNote = true
-                    pendingEnableAfterSettings = true
-                    openSystemNotificationSettings(context)
-                }
-            } else {
-                permissionDeniedNote = true
-                pendingEnableAfterSettings = true
-                openSystemNotificationSettings(context)
-            }
+            AppLockManager.suppressNextRelockForSystemActivity()
+            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            permissionDeniedNote = true
-            pendingEnableAfterSettings = true
-            openSystemNotificationSettings(context)
+            hasSystemPermission = true
+            onUpdateSettings { it.copy(notificationsEnabled = true) }
         }
     }
-
-    val showSystemSettingsAction = permissionDeniedNote ||
-        !hasSystemPermission
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(title = "Notifications", subtitle = "Calm, non-intrusive reminders", onBack = onBack)
@@ -190,45 +140,30 @@ fun NotificationsSettingsScreen(
                         }
                     ) { enable ->
                         if (!enable) {
-                            pendingEnableAfterSettings = false
                             onUpdateSettings { it.copy(notificationsEnabled = false) }
-                        } else if (!NotificationChannels.hasNotificationPermission(context)) {
-                            requestOrOpenNotificationSettings()
                         } else {
-                            permissionDeniedNote = false
-                            pendingEnableAfterSettings = false
-                            onUpdateSettings { it.copy(notificationsEnabled = true) }
+                            requestNotificationPermissionIfNeeded()
                         }
                     }
 
-                    if (showSystemSettingsAction) {
+                    if (!hasSystemPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = executingWordmark(
-                                if (permissionDeniedNote) {
-                                    "Notification permission is blocked. Allow notifications for EXECUTING in Android System Settings to turn reminders on."
-                                } else {
-                                    "Grant Android notification permission so EXECUTING can deliver scheduled reminders."
-                                },
-                                baseColor = if (permissionDeniedNote) colors.warning else colors.textSecondary
+                                "Grant Android notification permission so EXECUTING can deliver scheduled reminders.",
+                                baseColor = colors.textSecondary
                             ),
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
-                            onClick = {
-                                pendingEnableAfterSettings = true
-                                requestOrOpenNotificationSettings()
-                            },
+                            onClick = { requestNotificationPermissionIfNeeded() },
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            border = BorderStroke(
-                                ExecutingBorders.standard,
-                                if (permissionDeniedNote) colors.warning.copy(alpha = 0.6f) else colors.border
-                            )
+                            border = BorderStroke(ExecutingBorders.standard, colors.border)
                         ) {
                             Text(
-                                text = if (permissionDeniedNote) "Open System Notification Settings" else "Allow Notification Permission",
+                                text = "Allow Notification Permission",
                                 color = colors.textPrimary
                             )
                         }
@@ -785,25 +720,6 @@ fun LicensesScreen(onBack: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-private fun openSystemNotificationSettings(context: Context) {
-    AppLockManager.suppressNextRelockForSystemActivity()
-    val appSettingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val fallbackIntent = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", context.packageName, null)
-    ).apply {
-        if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching {
-        context.startActivity(appSettingsIntent)
-    }.onFailure {
-        runCatching { context.startActivity(fallbackIntent) }
     }
 }
 

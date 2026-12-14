@@ -224,7 +224,6 @@ fun VertexEditionRoot(
     var creatorDefaultDateIso by remember { mutableStateOf(LocalDate.now().toString()) }
     var creatorDefaultSchedule by remember { mutableStateOf(ScheduleType.DAILY) }
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
-    var showNotificationPrompt by remember { mutableStateOf(false) }
 
     BackHandler(enabled = activeSubScreen == VertexSettingsSubScreen.NONE && selectedTab != VertexTab.HOME) {
         selectedTab = VertexTab.HOME
@@ -238,9 +237,14 @@ fun VertexEditionRoot(
         }
     }
 
+    var notificationsGranted by remember {
+        mutableStateOf(NotificationChannels.hasPostNotificationsPermission(context))
+    }
+
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        notificationsGranted = granted
         if (granted) {
             onEnsureRemindersEnabled()
         } else {
@@ -248,8 +252,16 @@ fun VertexEditionRoot(
         }
     }
 
-    val notificationsGranted = remember(settings.notificationsEnabled) {
-        NotificationChannels.hasPostNotificationsPermission(context)
+    fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationChannels.hasPostNotificationsPermission(context)
+        ) {
+            AppLockManager.suppressNextRelockForSystemActivity()
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            notificationsGranted = true
+            onEnsureRemindersEnabled()
+        }
     }
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
@@ -367,11 +379,7 @@ fun VertexEditionRoot(
                             }
                         },
                         onNavigateSubScreen = { activeSubScreen = it },
-                        onRequestNotifPermission = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                showNotificationPrompt = true
-                            }
-                        },
+                        onRequestNotifPermission = { requestNotificationPermission() },
                         onOpenFontStudio = onOpenFontStudio,
                         onOpenBackup = onOpenBackup,
                         onOpenLicenses = onOpenLicenses,
@@ -390,7 +398,7 @@ fun VertexEditionRoot(
                             onNotificationsClick = {
                                 haptics.buttonPress()
                                 if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    showNotificationPrompt = true
+                                    requestNotificationPermission()
                                 } else {
                                     selectedTab = VertexTab.SETTINGS
                                     activeSubScreen = VertexSettingsSubScreen.NOTIFICATIONS
@@ -508,68 +516,6 @@ fun VertexEditionRoot(
                     }
                     showCreatorSheet = false
                     editingHabit = null
-                }
-            )
-        }
-
-        if (showNotificationPrompt) {
-            AlertDialog(
-                onDismissRequest = { showNotificationPrompt = false },
-                containerColor = palette.cardBg.copy(alpha = 0.98f),
-                titleContentColor = palette.inkPrimary,
-                textContentColor = palette.inkSecondary,
-                icon = {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(palette.accentSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.NotificationsActive,
-                            contentDescription = null,
-                            tint = palette.accent
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = "Allow Executing to send you notifications?",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                },
-                text = {
-                    Text(
-                        text = "Standard notifications remind you when habits or tasks are due.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showNotificationPrompt = false
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !NotificationChannels.hasPostNotificationsPermission(context)
-                            ) {
-                                AppLockManager.suppressNextRelockForSystemActivity()
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                onEnsureRemindersEnabled()
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent,
-                            contentColor = palette.onAccent
-                        )
-                    ) {
-                        Text("Allow")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showNotificationPrompt = false }) {
-                        Text("Don't allow", color = palette.inkSecondary)
-                    }
                 }
             )
         }
