@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
@@ -102,10 +103,10 @@ import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.db.JournalEntryEntity
+import com.evorez.executing.data.db.PersonalTrackerEntity
+import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.RoutineWithHabits
 import com.evorez.executing.data.db.TaskEntity
-import com.evorez.executing.data.db.TimeBlockEntity
-import com.evorez.executing.data.db.TrackerEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
@@ -160,10 +161,10 @@ fun NeonEditionRoot(
     goals: List<GoalWithMilestones>,
     allHabits: List<HabitEntity> = activeHabits,
     allTasks: List<TaskEntity> = emptyList(),
-    allBlocks: List<TimeBlockEntity> = emptyList(),
+    allBlocks: List<PlannerBlockEntity> = emptyList(),
     routines: List<RoutineWithHabits> = emptyList(),
     journalEntries: List<JournalEntryEntity> = emptyList(),
-    trackers: List<TrackerEntity> = emptyList(),
+    trackers: List<PersonalTrackerEntity> = emptyList(),
     trackerLogs: List<TrackerLogEntity> = emptyList(),
     focusSessions: List<FocusSessionEntity> = emptyList(),
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
@@ -456,7 +457,7 @@ private fun NeonHomeTab(
     val pct = if (scheduledForDate.isNotEmpty()) ((completedForDate * 100f) / scheduledForDate.size).toInt() else 0
 
     val tasksForDate = remember(allTasks, selectedDateIso) {
-        allTasks.filter { it.scheduledDateIso == selectedDateIso }
+        allTasks.filter { it.dateIso == selectedDateIso }
     }
 
     val bestStreak = remember(activeHabits, allLogs, today) {
@@ -484,7 +485,7 @@ private fun NeonHomeTab(
                 date = selectedDate,
                 habits = activeHabits,
                 logsForDate = allLogs.filter { it.dateIso == selectedDateIso },
-                tasksForDate = allTasks.filter { it.scheduledDateIso == selectedDateIso },
+                tasksForDate = allTasks.filter { it.dateIso == selectedDateIso },
                 journalEntriesForDate = journalEntries.filter { it.dateIso == selectedDateIso },
                 trackerLogsForDate = trackerLogs.filter { it.dateIso == selectedDateIso },
                 weights = settings.scoreWeights,
@@ -870,9 +871,11 @@ private fun NeonHomeTab(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = task.scheduledTimeMinutes?.let { formatTime12Hour(it) } ?: "Scheduled task",
+                                            text = task.notes.takeIf { it.isNotBlank() } ?: "Scheduled task",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = palette.inkSecondary
+                                            color = palette.inkSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     if (task.isTopThree) {
@@ -1585,7 +1588,7 @@ private fun NeonPlanTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
-    allBlocks: List<TimeBlockEntity>,
+    allBlocks: List<PlannerBlockEntity>,
     goals: List<GoalWithMilestones>,
     routines: List<RoutineWithHabits>,
     selectedDateIso: String,
@@ -1632,7 +1635,7 @@ private fun NeonPlanTab(
         selectedDayHabits.filter { it.isTopThree }.take(3)
     }
     val selectedDayTasks = remember(allTasks, selectedDateIso) {
-        allTasks.filter { it.scheduledDateIso == selectedDateIso }
+        allTasks.filter { it.dateIso == selectedDateIso }
     }
     val selectedDayBlocks = remember(allBlocks, selectedDateIso) {
         allBlocks.filter { it.dateIso == selectedDateIso }.sortedBy { it.startMinutes }
@@ -2138,7 +2141,7 @@ private fun NeonStatusTab(
     allTasks: List<TaskEntity>,
     goals: List<GoalWithMilestones>,
     journalEntries: List<JournalEntryEntity>,
-    trackers: List<TrackerEntity>,
+    trackers: List<PersonalTrackerEntity>,
     trackerLogs: List<TrackerLogEntity>,
     focusSessions: List<FocusSessionEntity>,
     bottomClearance: Dp = 104.dp,
@@ -2211,7 +2214,7 @@ private fun NeonStatusTab(
     val focusMinutesInPeriod = remember(focusSessions, activeHabits, allLogs, startDate) {
         val sessionMin = focusSessions.filter { s ->
             s.completed && runCatching { !LocalDate.parse(s.dateIso).isBefore(startDate) }.getOrDefault(false)
-        }.sumOf { it.actualDurationSec / 60 }
+        }.sumOf { it.elapsedSeconds / 60 }
         val durationHabitMin = activeHabits.filter { it.type == HabitType.DURATION }.sumOf { h ->
             val cnt = allLogs.count { l ->
                 l.habitId == h.id && l.state == HabitDayState.COMPLETED &&
@@ -2761,7 +2764,7 @@ private fun NeonProfileTab(
                 date = today,
                 habits = activeHabits,
                 logsForDate = allLogs.filter { it.dateIso == today.toString() },
-                tasksForDate = allTasks.filter { it.scheduledDateIso == today.toString() },
+                tasksForDate = allTasks.filter { it.dateIso == today.toString() },
                 journalEntriesForDate = journalEntries.filter { it.dateIso == today.toString() },
                 trackerLogsForDate = trackerLogs.filter { it.dateIso == today.toString() },
                 weights = settings.scoreWeights,
@@ -2770,7 +2773,7 @@ private fun NeonProfileTab(
         }
     }
     val totalFocusMinutes = remember(focusSessions) {
-        focusSessions.filter { it.completed }.sumOf { it.actualDurationSec / 60 }
+        focusSessions.filter { it.completed }.sumOf { it.elapsedSeconds / 60 }
     }
 
     var showEditName by rememberSaveable { mutableStateOf(false) }
