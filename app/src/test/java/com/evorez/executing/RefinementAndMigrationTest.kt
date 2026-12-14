@@ -78,7 +78,7 @@ class RefinementAndMigrationTest {
         assertEquals(BaseAppearance.AMOLED, defaults.baseAppearance)
         assertEquals(HapticIntensity.STANDARD, defaults.hapticIntensity)
         assertTrue(defaults.hapticsEnabled)
-        assertTrue(defaults.autoHideNavOnScroll)
+        assertFalse(defaults.autoHideNavOnScroll)
         assertTrue(defaults.highRefreshRatePreferred)
         assertTrue(defaults.showNavLabels)
         assertEquals(1.0f, defaults.accentIntensity, 0.001f)
