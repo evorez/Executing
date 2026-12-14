@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.rounded.Star
@@ -129,8 +130,6 @@ import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
-import com.evorez.executing.domain.model.WidgetScreenScope
-import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
@@ -145,7 +144,6 @@ import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
-import com.evorez.executing.ui.components.SectionHeader
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.executingTextFieldColors
@@ -222,6 +220,7 @@ fun TasksScreen(
     var searchExpanded by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("All") }
     var showArchived by remember { mutableStateOf(false) }
+    var manageTaskActions by rememberSaveable { mutableStateOf(false) }
 
     var showTaskSheet by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<HabitEntity?>(null) }
@@ -613,9 +612,9 @@ fun TasksScreen(
                     journalEntries.filter { it.dateIso == selectedIso }
                 }
 
-                var showDetailsExpanded by remember(selectedIso) { mutableStateOf(false) }
-                var expandTrackers by remember(selectedIso) { mutableStateOf(false) }
-                var expandJournal by remember(selectedIso) { mutableStateOf(false) }
+                var showDetailsExpanded by rememberSaveable { mutableStateOf(false) }
+                var expandTrackers by rememberSaveable { mutableStateOf(false) }
+                var expandJournal by rememberSaveable { mutableStateOf(false) }
 
                 ExecutingCard {
                     Row(
@@ -744,11 +743,55 @@ fun TasksScreen(
             // Task List Section (Active/Archived + Category Filters + Star Auto-Sort + Drag-to-Reorder)
             item(key = "tasks_list_controls") {
                 Spacer(modifier = Modifier.height(4.dp))
-                SectionHeader(
-                    title = "All Tasks (${localTaskOrder.size})",
-                    actionLabel = "+ New",
-                    onAction = { openNewTaskSheet(schedule = ScheduleType.DAILY, startMinutes = null) }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = colors.accentSoft,
+                        border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(ExecutingRadii.pill))
+                            .clickable {
+                                haptics.buttonPress()
+                                openNewTaskSheet(schedule = ScheduleType.DAILY, startMinutes = null)
+                            }
+                    ) {
+                        Text(
+                            text = "+ New",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = if (manageTaskActions) colors.accentSoft else colors.surface,
+                        border = BorderStroke(
+                            ExecutingBorders.hairline,
+                            if (manageTaskActions) colors.accentBorder else colors.borderSubtle
+                        ),
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                haptics.buttonPress()
+                                manageTaskActions = !manageTaskActions
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = if (manageTaskActions) "Done managing tasks" else "Manage tasks",
+                                tint = if (manageTaskActions) colors.accent else colors.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -844,6 +887,7 @@ fun TasksScreen(
                                         state = state,
                                         stats = stats,
                                         showArchived = showArchived,
+                                        showManageActions = manageTaskActions,
                                         isFutureSelected = isFutureSelected,
                                         selectedDate = selectedDate,
                                         selectedIso = selectedIso,
@@ -951,6 +995,7 @@ fun TasksScreen(
                                             state = state,
                                             stats = stats,
                                             showArchived = showArchived,
+                                            showManageActions = manageTaskActions,
                                             isFutureSelected = isFutureSelected,
                                             selectedDate = selectedDate,
                                             selectedIso = selectedIso,
@@ -982,13 +1027,6 @@ fun TasksScreen(
                         }
                     }
                 }
-            }
-
-            item(key = "universal_widgets_tasks") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.TASKS,
-                    sectionTitle = "Tasks Widgets"
-                )
             }
         }
     }
@@ -1609,6 +1647,7 @@ private fun TasksScreenHabitRow(
     state: HabitDayState,
     stats: HabitStatsSummary?,
     showArchived: Boolean,
+    showManageActions: Boolean,
     isFutureSelected: Boolean,
     selectedDate: LocalDate,
     selectedIso: String,
@@ -1692,6 +1731,7 @@ private fun TasksScreenHabitRow(
                 skipped = skipped,
                 stats = stats,
                 showArchived = showArchived,
+                showManageActions = showManageActions,
                 isFutureSelected = isFutureSelected,
                 selectedDate = selectedDate,
                 today = today,
@@ -1721,6 +1761,7 @@ private fun TasksScreenHabitRow(
             skipped = skipped,
             stats = stats,
             showArchived = showArchived,
+            showManageActions = showManageActions,
             isFutureSelected = isFutureSelected,
             selectedDate = selectedDate,
             today = today,
@@ -1753,6 +1794,7 @@ private fun TasksScreenHabitRowInner(
     skipped: Boolean,
     stats: HabitStatsSummary?,
     showArchived: Boolean,
+    showManageActions: Boolean,
     isFutureSelected: Boolean,
     selectedDate: LocalDate,
     today: LocalDate,
@@ -1870,129 +1912,133 @@ private fun TasksScreenHabitRowInner(
                 }
                 Spacer(modifier = Modifier.width(2.dp))
             }
-            IconButton(
-                onClick = {
-                    haptics.buttonPress()
-                    onToggleTopThree()
-                },
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(
-                    imageVector = if (habit.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                    contentDescription = "Star priority",
-                    tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            IconButton(
-                onClick = {
-                    haptics.buttonPress()
-                    onEdit()
-                },
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Edit task",
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-            IconButton(
-                onClick = {
-                    haptics.buttonPress()
-                    onDelete()
-                },
-                modifier = Modifier.size(30.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = "Delete task",
-                    tint = colors.danger,
-                    modifier = Modifier.size(17.dp)
-                )
+            if (showManageActions) {
+                IconButton(
+                    onClick = {
+                        haptics.buttonPress()
+                        onToggleTopThree()
+                    },
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = if (habit.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        contentDescription = "Star priority",
+                        tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        haptics.buttonPress()
+                        onEdit()
+                    },
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Edit task",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        haptics.buttonPress()
+                        onDelete()
+                    },
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Delete task",
+                        tint = colors.danger,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
         }
 
-        Box {
-            IconButton(onClick = { onMenuOpenChange(true) }, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.MoreVert, contentDescription = "Task options", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
-            }
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { onMenuOpenChange(false) },
-                shape = RoundedCornerShape(ExecutingRadii.md),
-                containerColor = colors.surfaceElevated
-            ) {
-                if (!showArchived) {
-                    if (!isFutureSelected) {
-                        DropdownMenuItem(
-                            text = { Text("Skip ${formatFriendlyDate(selectedDate, today)}") },
-                            onClick = {
-                                onMenuOpenChange(false)
-                                onSkip()
-                            }
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text("Edit") },
-                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        onClick = {
-                            onMenuOpenChange(false)
-                            onEdit()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Duplicate") },
-                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        onClick = {
-                            onMenuOpenChange(false)
-                            onDuplicate()
-                        }
-                    )
-                    if (canMoveUp) {
-                        DropdownMenuItem(
-                            text = { Text("Move Up") },
-                            leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            onClick = {
-                                onMenuOpenChange(false)
-                                onMoveUp()
-                            }
-                        )
-                    }
-                    if (canMoveDown) {
-                        DropdownMenuItem(
-                            text = { Text("Move Down") },
-                            leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            onClick = {
-                                onMenuOpenChange(false)
-                                onMoveDown()
-                            }
-                        )
-                    }
+        if (showManageActions) {
+            Box {
+                IconButton(onClick = { onMenuOpenChange(true) }, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "Task options", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                 }
-                DropdownMenuItem(
-                    text = { Text(if (showArchived) "Restore" else "Archive") },
-                    leadingIcon = {
-                        Icon(
-                            if (showArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { onMenuOpenChange(false) },
+                    shape = RoundedCornerShape(ExecutingRadii.md),
+                    containerColor = colors.surfaceElevated
+                ) {
+                    if (!showArchived) {
+                        if (!isFutureSelected) {
+                            DropdownMenuItem(
+                                text = { Text("Skip ${formatFriendlyDate(selectedDate, today)}") },
+                                onClick = {
+                                    onMenuOpenChange(false)
+                                    onSkip()
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                onMenuOpenChange(false)
+                                onEdit()
+                            }
                         )
-                    },
-                    onClick = {
-                        onMenuOpenChange(false)
-                        onArchive()
+                        DropdownMenuItem(
+                            text = { Text("Duplicate") },
+                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                onMenuOpenChange(false)
+                                onDuplicate()
+                            }
+                        )
+                        if (canMoveUp) {
+                            DropdownMenuItem(
+                                text = { Text("Move Up") },
+                                leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                onClick = {
+                                    onMenuOpenChange(false)
+                                    onMoveUp()
+                                }
+                            )
+                        }
+                        if (canMoveDown) {
+                            DropdownMenuItem(
+                                text = { Text("Move Down") },
+                                leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                onClick = {
+                                    onMenuOpenChange(false)
+                                    onMoveDown()
+                                }
+                            )
+                        }
                     }
-                )
-                DropdownMenuItem(
-                    text = { Text("Delete", color = colors.danger) },
-                    leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp)) },
-                    onClick = {
-                        onMenuOpenChange(false)
-                        onDelete()
-                    }
-                )
+                    DropdownMenuItem(
+                        text = { Text(if (showArchived) "Restore" else "Archive") },
+                        leadingIcon = {
+                            Icon(
+                                if (showArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            onMenuOpenChange(false)
+                            onArchive()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = colors.danger) },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            onMenuOpenChange(false)
+                            onDelete()
+                        }
+                    )
+                }
             }
         }
 

@@ -108,7 +108,7 @@ fun CompletionCelebrationOverlay(
 
     val themePalette = remember(edition, colors.accent) {
         when (edition) {
-            AppEdition.CLASSIC, AppEdition.CUSTOM -> listOf(
+            AppEdition.CLASSIC -> listOf(
                 colors.accent,
                 Color(0xFFEF232C),
                 Color(0xFFF59E0B),
@@ -117,28 +117,28 @@ fun CompletionCelebrationOverlay(
                 Color(0xFFFFFFFF)
             )
             AppEdition.VERTEX -> listOf(
-                Color(0xFF7CFF1B),
+                colors.accent,
                 Color(0xFF22C55E),
                 Color(0xFFA3E635),
                 Color(0xFF00F5A0),
                 Color(0xFFEFFFE3)
             )
             AppEdition.OBSIDIAN -> listOf(
-                Color(0xFFA855F7),
+                colors.accent,
                 Color(0xFFD946EF),
                 Color(0xFF8B5CF6),
                 Color(0xFF38BDF8),
                 Color(0xFFF3E8FF)
             )
             AppEdition.NEON -> listOf(
-                Color(0xFF00F0FF),
+                colors.accent,
                 Color(0xFF8B5CF6),
                 Color(0xFFFF2CF7),
                 Color(0xFF38BDF8),
                 Color(0xFF2EE59D)
             )
             AppEdition.LUMINA -> listOf(
-                Color(0xFF7B61FF),
+                colors.accent,
                 Color(0xFFFF7A59),
                 Color(0xFFFBBF24),
                 Color(0xFF34D399),
@@ -165,14 +165,14 @@ fun CompletionCelebrationOverlay(
                 AppEdition.VERTEX, AppEdition.NEON -> if (fromCenterBurst) 460f + rng.nextFloat() * 860f else 180f + rng.nextFloat() * 420f
                 AppEdition.OBSIDIAN -> if (fromCenterBurst) 360f + rng.nextFloat() * 720f else 140f + rng.nextFloat() * 340f
                 AppEdition.LUMINA -> if (fromCenterBurst) 300f + rng.nextFloat() * 620f else 130f + rng.nextFloat() * 300f
-                AppEdition.CLASSIC, AppEdition.CUSTOM -> if (fromCenterBurst) 380f + rng.nextFloat() * 760f else 160f + rng.nextFloat() * 360f
+                AppEdition.CLASSIC -> if (fromCenterBurst) 380f + rng.nextFloat() * 760f else 160f + rng.nextFloat() * 360f
             }
             val shapeKind = when (edition) {
                 AppEdition.VERTEX -> if (idx % 3 == 0) 3 else 2 // sharp laser streaks & geometric shards
                 AppEdition.NEON -> if (idx % 2 == 0) 3 else 2 // electric bolts & glowing shards
                 AppEdition.OBSIDIAN -> if (idx % 2 == 0) 2 else 0 // royal diamonds & ribbon shards
                 AppEdition.LUMINA -> if (idx % 2 == 0) 0 else 2 // pastel confetti ribbons & petals
-                AppEdition.CLASSIC, AppEdition.CUSTOM -> when (idx % 3) {
+                AppEdition.CLASSIC -> when (idx % 3) {
                     0 -> 0
                     1 -> 2
                     else -> 3
@@ -215,11 +215,10 @@ fun CompletionCelebrationOverlay(
 
     val bannerMeta = when (edition) {
         AppEdition.CLASSIC -> Triple(Icons.Outlined.EmojiEvents, "100% Daily Execution!", colors.accent)
-        AppEdition.CUSTOM -> Triple(Icons.Outlined.AutoAwesome, "100% Custom Execution!", colors.accent)
-        AppEdition.VERTEX -> Triple(Icons.Outlined.Bolt, "TARGET LOCKED · 100%", Color(0xFF7CFF1B))
-        AppEdition.OBSIDIAN -> Triple(Icons.Outlined.AutoAwesome, "PEAK EXECUTION · 100%", Color(0xFFA855F7))
-        AppEdition.NEON -> Triple(Icons.Outlined.Bolt, "OVERDRIVE · 100%", Color(0xFF00F0FF))
-        AppEdition.LUMINA -> Triple(Icons.Outlined.WbSunny, "Day Complete · 100%", Color(0xFF7B61FF))
+        AppEdition.VERTEX -> Triple(Icons.Outlined.Bolt, "TARGET LOCKED · 100%", colors.accent)
+        AppEdition.OBSIDIAN -> Triple(Icons.Outlined.AutoAwesome, "PEAK EXECUTION · 100%", colors.accent)
+        AppEdition.NEON -> Triple(Icons.Outlined.Bolt, "OVERDRIVE · 100%", colors.accent)
+        AppEdition.LUMINA -> Triple(Icons.Outlined.WbSunny, "Day Complete · 100%", colors.accent)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -291,10 +290,10 @@ fun CompletionCelebrationOverlay(
                 AppEdition.OBSIDIAN -> Color(0xFF120B21).copy(alpha = 0.96f)
                 AppEdition.NEON -> Color(0xFF08142E).copy(alpha = 0.96f)
                 AppEdition.LUMINA -> Color(0xFFFFFAF7).copy(alpha = 0.97f)
-                AppEdition.CLASSIC, AppEdition.CUSTOM -> colors.surfaceElevated.copy(alpha = 0.96f)
+                AppEdition.CLASSIC -> colors.surfaceElevated.copy(alpha = 0.96f)
             }
-            val titleInk = if (edition == AppEdition.LUMINA) Color(0xFF1B1630) else if (edition == AppEdition.CLASSIC || edition == AppEdition.CUSTOM) colors.textPrimary else Color.White
-            val subInk = if (edition == AppEdition.LUMINA) Color(0xFF5F567C) else if (edition == AppEdition.CLASSIC || edition == AppEdition.CUSTOM) colors.textSecondary else Color.White.copy(alpha = 0.78f)
+            val titleInk = if (edition == AppEdition.LUMINA) Color(0xFF1B1630) else if (edition == AppEdition.CLASSIC) colors.textPrimary else Color.White
+            val subInk = if (edition == AppEdition.LUMINA) Color(0xFF5F567C) else if (edition == AppEdition.CLASSIC) colors.textSecondary else Color.White.copy(alpha = 0.78f)
 
             Surface(
                 shape = RoundedCornerShape(ExecutingRadii.pill),

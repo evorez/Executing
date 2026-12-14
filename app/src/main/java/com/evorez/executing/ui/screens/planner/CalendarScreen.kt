@@ -55,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,8 +78,6 @@ import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
-import com.evorez.executing.domain.model.WidgetScreenScope
-import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.model.ExecutionScoreBreakdown
 import com.evorez.executing.domain.model.ExecutionScoreWeights
@@ -736,7 +735,7 @@ fun CalendarScreen(
             // 2. Tasks / Habits Section (collapsible card, right-side check circle, tap->detail, long-press->edit)
             item(key = "day_tasks") {
                 val selHabitItems = selectedDay?.selHabits.orEmpty()
-                var tasksExpanded by remember(selIso) { mutableStateOf(true) }
+                var tasksExpanded by rememberSaveable { mutableStateOf(true) }
                 ExecutingCard {
                     Row(
                         modifier = Modifier
@@ -887,7 +886,7 @@ fun CalendarScreen(
                 val selBlocks = selectedDay?.selBlocks.orEmpty()
                 val selFocus = selectedDay?.selFocus.orEmpty()
                 val totalPlanItems = selTasks.size + selBlocks.size + selFocus.size
-                var planExpanded by remember(selIso, totalPlanItems) { mutableStateOf(totalPlanItems <= 3) }
+                var planExpanded by rememberSaveable { mutableStateOf(true) }
                 val top3 = selTasks.filter { it.isTopThree }
                 val generalTasks = selTasks.filter { !it.isTopThree }
                 ExecutingCard {
@@ -1016,7 +1015,7 @@ fun CalendarScreen(
             item(key = "day_trackers") {
                 val enabledTrackers = selectedDay?.enabledTrackers.orEmpty()
                 val selTrackerLogs = selectedDay?.selTrackerLogsById.orEmpty()
-                var trackersExpanded by remember(selIso) { mutableStateOf(selTrackerLogs.isNotEmpty() && enabledTrackers.size <= 3) }
+                var trackersExpanded by rememberSaveable { mutableStateOf(false) }
                 ExecutingCard {
                     Row(
                         modifier = Modifier
@@ -1107,7 +1106,7 @@ fun CalendarScreen(
             // 5. Journal & Daily Debrief (collapsible, respecting App Lock privacy)
             item(key = "day_journal") {
                 val selJournals = selectedDay?.selJournals.orEmpty()
-                var journalExpanded by remember(selIso, selJournals.size) { mutableStateOf(selJournals.size in 1..2) }
+                var journalExpanded by rememberSaveable { mutableStateOf(false) }
                 ExecutingCard {
                     Row(
                         modifier = Modifier
@@ -1189,13 +1188,6 @@ fun CalendarScreen(
                         }
                     }
                 }
-            }
-
-            item(key = "universal_widgets_plan") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.PLAN,
-                    sectionTitle = "Plan Widgets"
-                )
             }
         }
     }

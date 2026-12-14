@@ -1,7 +1,5 @@
 package com.evorez.executing.ui.screens.vertex
 
-import android.Manifest
-import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -144,27 +142,28 @@ import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.HabitStatsSummary
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
+import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
-import com.evorez.executing.platform.notifications.NotificationChannels
-import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
-import com.evorez.executing.ui.widgets.HomeNativeSection
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
+import com.evorez.executing.ui.theme.resolveAccentOnColor
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -210,10 +209,11 @@ fun VertexEditionRoot(
     val context = LocalContext.current
     val haptics = LocalExecutingHaptics.current
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark, settings.vertexAccentHex, resolved.effectiveGlassIntensity) {
+    val palette = remember(resolved.isDark, settings.accentPalette, settings.accentIntensity, resolved.effectiveGlassIntensity) {
         vertexColorsFor(
             isDark = resolved.isDark,
-            accentHex = settings.vertexAccentHex,
+            accentPalette = settings.accentPalette,
+            accentIntensity = settings.accentIntensity,
             glassIntensity = resolved.effectiveGlassIntensity
         )
     }
@@ -237,29 +237,13 @@ fun VertexEditionRoot(
         }
     }
 
-    var notificationsGranted by remember {
-        mutableStateOf(NotificationChannels.hasPostNotificationsPermission(context))
-    }
-
-    val notificationLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        notificationsGranted = granted
-        if (granted) {
-            onEnsureRemindersEnabled()
-        } else {
-            onUpdateSettings { it.copy(notificationsEnabled = false) }
-        }
-    }
+    val notifController = rememberNotificationPermissionController(onUpdateSettings)
+    val notificationsGranted = notifController.hasSystemPermission
 
     fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !NotificationChannels.hasPostNotificationsPermission(context)
-        ) {
-            AppLockManager.suppressNextRelockForSystemActivity()
-            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (!notifController.hasSystemPermission) {
+            notifController.requestEnable()
         } else {
-            notificationsGranted = true
             onEnsureRemindersEnabled()
         }
     }
@@ -509,6 +493,7 @@ fun VertexEditionRoot(
                     showCreatorSheet = false
                     editingHabit = null
                 },
+                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                 onSave = { entity ->
                     onSaveHabit(entity)
                     if (entity.reminderEnabled) {
@@ -570,42 +555,41 @@ private fun VertexHomeTab(
         (0..6).map { monday.plusDays(it.toLong()) }
     }
 
-    val vertexHomeSections = buildList<HomeNativeSection> {
-        add(
-            HomeNativeSection(id = "vertex_greeting", label = "Greeting") {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val greetingName = settings.userName.ifBlank { "Builder" }
-                    Text(
-                        text = "Welcome back, $greetingName",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.accent
-                    )
-                    Text(
-                        text = today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)),
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.4).sp
-                        ),
-                        color = palette.inkPrimary
-                    )
-                }
-            }
-        )
-
-        add(
-            HomeNativeSection(id = "vertex_score", label = "Execution Score") {
-                VertexExecutionScoreCard(
-                    scorePercent = executionSummary.first,
-                    deltaLabel = executionSummary.second,
-                    barHeights = executionSummary.third,
-                    onClick = onOpenScoreStats
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "vertex_greeting") {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val greetingName = settings.userName.ifBlank { "Builder" }
+                Text(
+                    text = "Welcome back, $greetingName",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.accent
+                )
+                Text(
+                    text = today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp
+                    ),
+                    color = palette.inkPrimary
                 )
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "vertex_progress_ring", label = "Progress Ring") {
-                VertexGlassCard {
+        item(key = "vertex_score") {
+            VertexExecutionScoreCard(
+                scorePercent = executionSummary.first,
+                deltaLabel = executionSummary.second,
+                barHeights = executionSummary.third,
+                onClick = onOpenScoreStats
+            )
+        }
+
+        item(key = "vertex_progress_ring") {
+            VertexGlassCard {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -675,16 +659,13 @@ private fun VertexHomeTab(
                                     borderColor = palette.cardBorder,
                                     textColor = palette.inkPrimary
                                 )
-                            }
-                        }
                     }
                 }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "vertex_weekly_pulse", label = "Weekly Pulse") {
-                VertexGlassCard {
+        item(key = "vertex_weekly_pulse") {
+            VertexGlassCard {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -757,18 +738,14 @@ private fun VertexHomeTab(
                                                 color = if (isToday) palette.accent else palette.inkMuted
                                             )
                                         }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "vertex_today_execution", label = "Today's Execution") {
-                if (todayItems.isEmpty()) {
+        item(key = "vertex_today_execution") {
+            if (todayItems.isEmpty()) {
                     VertexGlassCard {
                         Column(
                             modifier = Modifier
@@ -887,28 +864,12 @@ private fun VertexHomeTab(
                                             )
                                             if (idx < completedItems.lastIndex) {
                                                 HorizontalDivider(
-                                                    color = palette.cardBorder.copy(alpha = 0.55f),
-                                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-        )
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        items(items = vertexHomeSections, key = { it.id }) { section ->
-            section.content()
         }
     }
 }
@@ -1111,6 +1072,7 @@ private fun VertexCalendarTab(
         selectedScheduled.count { selectedDayLogs[it.id]?.state == HabitDayState.COMPLETED }
     }
     var filter by rememberSaveable { mutableStateOf(VertexTaskFilter.ALL) }
+    var manageTaskActions by rememberSaveable { mutableStateOf(false) }
     var completedTasksExpanded by rememberSaveable { mutableStateOf(true) }
     val filteredAllTasks = remember(activeHabits, filter, selectedDate) {
         when (filter) {
@@ -1270,22 +1232,48 @@ private fun VertexCalendarTab(
                             color = palette.inkSecondary
                         )
                     }
-                    Surface(
-                        modifier = Modifier.clickable {
-                            haptics.buttonPress()
-                            onAddForDate(selectedDate)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.accentSoft,
-                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            modifier = Modifier.clickable {
+                                haptics.buttonPress()
+                                onAddForDate(selectedDate)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.accentSoft,
+                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
                         ) {
-                            Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
-                            Text("Add", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+                                Text("Add", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    haptics.buttonPress()
+                                    manageTaskActions = !manageTaskActions
+                                },
+                            shape = CircleShape,
+                            color = if (manageTaskActions) palette.accentSoft else palette.cardSoft,
+                            border = BorderStroke(1.dp, if (manageTaskActions) palette.accent else palette.cardBorder)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = if (manageTaskActions) "Done managing tasks" else "Manage tasks",
+                                    tint = if (manageTaskActions) palette.accent else palette.inkSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1359,7 +1347,7 @@ private fun VertexCalendarTab(
                                     onClick = { onOpenHabitDetail(habit.id) },
                                     onEdit = { onEditHabit(habit) },
                                     onDelete = { onDeleteHabit(habit.id) },
-                                    showEditActions = true
+                                    showEditActions = manageTaskActions
                                 )
                                 if (idx < remainingFilteredTasks.lastIndex) {
                                     HorizontalDivider(
@@ -1415,7 +1403,7 @@ private fun VertexCalendarTab(
                                             onClick = { onOpenHabitDetail(habit.id) },
                                             onEdit = { onEditHabit(habit) },
                                             onDelete = { onDeleteHabit(habit.id) },
-                                            showEditActions = true
+                                            showEditActions = manageTaskActions
                                         )
                                         if (idx < completedFilteredTasks.lastIndex) {
                                             HorizontalDivider(
@@ -2352,33 +2340,61 @@ private fun VertexAppearanceScreen(
             }
         }
 
-        // Accent Color swatches (1172.png Screen 2)
+        // Accent Color swatches (10 unified colors in 5x2 grid + Vibrancy slider)
         item {
+            var vibrancyDraft by remember(settings.accentIntensity) { mutableStateOf(settings.accentIntensity) }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Accent Color", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    VertexAccentSwatches.forEach { hex ->
-                        val c = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(palette.accent)
-                        val selected = settings.vertexAccentHex.equals(hex, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(c)
-                                .then(
-                                    if (selected) Modifier.border(3.dp, palette.inkPrimary, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable {
-                                    haptics.buttonPress()
-                                    onUpdateSettings { it.copy(vertexAccentHex = hex) }
+                Text("Accent Color & Vibrancy", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AccentPalette.entries.chunked(5).forEach { rowPalettes ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            rowPalettes.forEach { ap ->
+                                val c = Color(android.graphics.Color.parseColor(ap.hexPreview))
+                                val selected = settings.accentPalette == ap
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(c)
+                                        .then(
+                                            if (selected) Modifier.border(3.dp, palette.inkPrimary, CircleShape)
+                                            else Modifier
+                                        )
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            onUpdateSettings { it.copy(accentPalette = ap) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = ap.label,
+                                            tint = resolveAccentOnColor(c),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
-                        )
+                            }
+                        }
                     }
                 }
+                Slider(
+                    value = vibrancyDraft,
+                    onValueChange = { vibrancyDraft = it },
+                    onValueChangeFinished = {
+                        onUpdateSettings { it.copy(accentIntensity = vibrancyDraft) }
+                    },
+                    valueRange = 0.65f..1.1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accent,
+                        activeTrackColor = palette.accent,
+                        inactiveTrackColor = palette.cardSoft
+                    )
+                )
             }
         }
 
@@ -2511,7 +2527,6 @@ private fun VertexDesignEditionScreen(
                     modifier = Modifier.fillMaxSize(),
                     accentOverride = when (previewEdition) {
                         AppEdition.CLASSIC -> Color(0xFF64748B)
-                        AppEdition.CUSTOM -> Color(0xFF38BDF8)
                         AppEdition.OBSIDIAN -> Color(0xFF9333EA)
                         AppEdition.NEON -> Color(0xFF00F0FF)
                         AppEdition.LUMINA -> Color(0xFF7C3AED)
@@ -2531,7 +2546,6 @@ private fun VertexDesignEditionScreen(
                             AppEdition.OBSIDIAN -> "Obsidian Edition"
                             AppEdition.NEON -> "Neon Edition"
                             AppEdition.LUMINA -> "Lumina Edition"
-                            AppEdition.CUSTOM -> "Customisable"
                             AppEdition.CLASSIC -> "EXECUTING Basic"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -2543,7 +2557,6 @@ private fun VertexDesignEditionScreen(
                             AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                             AppEdition.NEON -> "Futuristic & Electric"
                             AppEdition.LUMINA -> "Pastel Sunrise & Clarity"
-                            AppEdition.CUSTOM -> "Unlimited Theme & Widget Studio"
                             AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -2579,7 +2592,6 @@ private fun VertexDesignEditionScreen(
                 ) {
                     val cards = listOf(
                         Triple(AppEdition.CLASSIC, "Basic", listOf(Color(0xFF1F242D), Color(0xFF0A0C10))),
-                        Triple(AppEdition.CUSTOM, "Customisable", listOf(Color(0xFF1A1038), Color(0xFF0A2E36))),
                         Triple(AppEdition.VERTEX, "Vertex", listOf(Color(0xFF2B6018), Color(0xFF070C07))),
                         Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C))),
                         Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658))),
@@ -2669,13 +2681,6 @@ private fun VertexDesignEditionScreen(
                             "Focused Tasks & Calendar",
                             "All 6 Schedule Frequencies"
                         )
-                        AppEdition.CUSTOM -> listOf(
-                            "Full Custom Hex Background, Surface & Accents",
-                            "43+ Drag-and-Drop Cards Across All Tabs",
-                            "Unlimited Multi-Instance Widgets & Sizing",
-                            "Custom Corner Radius & Glass Opacity",
-                            "All 6 Schedule Frequencies"
-                        )
                     }
                     features.forEach { feat ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2700,13 +2705,7 @@ private fun VertexDesignEditionScreen(
             OutlinedButton(
                 onClick = {
                     haptics.saveSuccess()
-                    onUpdateSettings {
-                        if (previewEdition == AppEdition.CUSTOM) {
-                            it.copy(appEdition = previewEdition, universalWidgetsEnabled = true)
-                        } else {
-                            it.copy(appEdition = previewEdition)
-                        }
-                    }
+                    onUpdateSettings { it.copy(appEdition = previewEdition) }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2736,7 +2735,7 @@ private fun VertexNotificationsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val palette = LocalVertexColors.current
-    val context = LocalContext.current
+    var showDebriefTimePicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2814,17 +2813,7 @@ private fun VertexNotificationsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                TimePickerDialog(
-                                    context,
-                                    { _, h, m ->
-                                        onUpdateSettings { it.copy(dailyDebriefTimeMinutes = h * 60 + m) }
-                                    },
-                                    settings.dailyDebriefTimeMinutes / 60,
-                                    settings.dailyDebriefTimeMinutes % 60,
-                                    false
-                                ).show()
-                            }
+                            .clickable { showDebriefTimePicker = true }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -2853,6 +2842,18 @@ private fun VertexNotificationsScreen(
                 }
             }
         }
+    }
+
+    if (showDebriefTimePicker) {
+        ExecutingTimePickerDialog(
+            initialHour = (settings.dailyDebriefTimeMinutes / 60).coerceIn(0, 23),
+            initialMinute = (settings.dailyDebriefTimeMinutes % 60).coerceIn(0, 59),
+            onDismiss = { showDebriefTimePicker = false },
+            onConfirm = { h, m ->
+                onUpdateSettings { it.copy(dailyDebriefTimeMinutes = h * 60 + m) }
+                showDebriefTimePicker = false
+            }
+        )
     }
 }
 

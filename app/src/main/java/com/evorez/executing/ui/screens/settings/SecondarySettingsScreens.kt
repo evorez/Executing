@@ -84,41 +84,8 @@ fun NotificationsSettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    var hasSystemPermission by remember {
-        mutableStateOf(NotificationChannels.hasPostNotificationsPermission(context))
-    }
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasSystemPermission = NotificationChannels.hasPostNotificationsPermission(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val permLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasSystemPermission = granted
-        onUpdateSettings { it.copy(notificationsEnabled = granted) }
-    }
-
-    fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !NotificationChannels.hasPostNotificationsPermission(context)
-        ) {
-            AppLockManager.suppressNextRelockForSystemActivity()
-            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            hasSystemPermission = true
-            onUpdateSettings { it.copy(notificationsEnabled = true) }
-        }
-    }
+    val notifController = com.evorez.executing.ui.components.rememberNotificationPermissionController(onUpdateSettings)
+    val hasSystemPermission = notifController.hasSystemPermission
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(title = "Notifications", subtitle = "Calm, non-intrusive reminders", onBack = onBack)
@@ -132,18 +99,14 @@ fun NotificationsSettingsScreen(
                 ExecutingCard(elevated = true) {
                     SettingsSwitchRow(
                         title = "Enable Reminders",
-                        checked = settings.notificationsEnabled && hasSystemPermission,
+                        checked = notifController.isChecked(settings),
                         subtitle = if (!hasSystemPermission) {
                             "Android notification permission required"
                         } else {
                             "Receive scheduled task and review reminders"
                         }
                     ) { enable ->
-                        if (!enable) {
-                            onUpdateSettings { it.copy(notificationsEnabled = false) }
-                        } else {
-                            requestNotificationPermissionIfNeeded()
-                        }
+                        notifController.setEnabled(enable)
                     }
 
                     if (!hasSystemPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -157,7 +120,7 @@ fun NotificationsSettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
-                            onClick = { requestNotificationPermissionIfNeeded() },
+                            onClick = { notifController.requestEnable() },
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             border = BorderStroke(ExecutingBorders.standard, colors.border)

@@ -1,18 +1,12 @@
 package com.evorez.executing.ui.screens.lumina
 
-import android.Manifest
-import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.graphics.Bitmap
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -42,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,7 +114,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.viewinterop.AndroidView
@@ -148,8 +140,6 @@ import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
-import com.evorez.executing.platform.notifications.NotificationChannels
-import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
@@ -157,12 +147,12 @@ import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
-import com.evorez.executing.ui.widgets.HomeNativeSection
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -202,7 +192,9 @@ fun LuminaEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark) { buildLuminaPalette(resolved.isDark) }
+    val palette = remember(resolved.isDark, settings.accentPalette, settings.accentIntensity) {
+        buildLuminaPalette(resolved.isDark, settings.accentPalette, settings.accentIntensity)
+    }
     var currentTab by rememberSaveable { mutableStateOf(LuminaTab.TODAY) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
@@ -277,6 +269,7 @@ fun LuminaEditionRoot(
                             LuminaCreateHabitScreen(
                                 initial = editingHabit,
                                 defaultDateIso = selectedDateIso,
+                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                                 onBack = {
                                     showCreateHabit = false
                                     editingHabitId = null
@@ -479,10 +472,13 @@ private fun LuminaTodayTab(
         }
     }
 
-    val luminaHomeSections = buildList<HomeNativeSection> {
-        add(
-            HomeNativeSection(id = "lumina_greeting", label = "Greeting") {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "lumina_greeting") {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = greetingPrefix,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
@@ -526,13 +522,11 @@ private fun LuminaTodayTab(
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
-                }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "lumina_week_strip", label = "Weekly Strip") {
-                LuminaGlassCard(cornerRadius = 18.dp) {
+        item(key = "lumina_week_strip") {
+            LuminaGlassCard(cornerRadius = 18.dp) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -605,13 +599,11 @@ private fun LuminaTodayTab(
                             }
                         }
                     }
-                }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "lumina_hero_bento", label = "Progress & Trend") {
-                Row(
+        item(key = "lumina_hero_bento") {
+            Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -730,13 +722,11 @@ private fun LuminaTodayTab(
                             }
                         }
                     }
-                }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "lumina_today_habits", label = "Today's Habits") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(key = "lumina_today_habits") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -893,13 +883,11 @@ private fun LuminaTodayTab(
                                 }
                             }
                         }
-                }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "lumina_insights", label = "Daily Insights") {
-                Row(
+        item(key = "lumina_insights") {
+            Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -971,18 +959,7 @@ private fun LuminaTodayTab(
                             }
                         }
                     }
-                }
             }
-        )
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(items = luminaHomeSections, key = { it.id }) { section ->
-            section.content()
         }
     }
 }
@@ -1148,7 +1125,8 @@ private fun LuminaCalendarTab(
         }
     }
     val visibleMonth = luminaCalController.visibleMonth
-    var dayDetailsExpanded by remember(selectedDateIso) { mutableStateOf(true) }
+    var dayDetailsExpanded by rememberSaveable { mutableStateOf(true) }
+    var manageTaskActions by rememberSaveable { mutableStateOf(false) }
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
 
@@ -1302,6 +1280,26 @@ private fun LuminaCalendarTab(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
+                                shape = CircleShape,
+                                color = if (manageTaskActions) palette.violetSoft else palette.cardSoft,
+                                border = BorderStroke(1.dp, if (manageTaskActions) palette.violet else palette.cardBorder),
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        manageTaskActions = !manageTaskActions
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (manageTaskActions) Icons.Outlined.Check else Icons.Outlined.Settings,
+                                        contentDescription = if (manageTaskActions) "Done managing tasks" else "Manage tasks",
+                                        tint = if (manageTaskActions) palette.violet else palette.inkSecondary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                            }
+                            Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = palette.violetSoft,
                                 modifier = Modifier.clickable {
@@ -1388,23 +1386,25 @@ private fun LuminaCalendarTab(
                                                         }
                                                     }
                                                 }
-                                                IconButton(
-                                                    onClick = {
-                                                        haptics.buttonPress()
-                                                        onEditHabit(habit)
-                                                    },
-                                                    modifier = Modifier.size(26.dp)
-                                                ) {
-                                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        haptics.buttonPress()
-                                                        onDeleteHabit(habit.id)
-                                                    },
-                                                    modifier = Modifier.size(26.dp)
-                                                ) {
-                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                if (manageTaskActions) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.buttonPress()
+                                                            onEditHabit(habit)
+                                                        },
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                    }
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.buttonPress()
+                                                            onDeleteHabit(habit.id)
+                                                        },
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                    }
                                                 }
                                                 Box(
                                                     modifier = Modifier
@@ -1504,23 +1504,25 @@ private fun LuminaCalendarTab(
                                                             }
                                                         }
                                                     }
-                                                    IconButton(
-                                                        onClick = {
-                                                            haptics.buttonPress()
-                                                            onEditHabit(habit)
-                                                        },
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
-                                                        Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
-                                                    }
-                                                    IconButton(
-                                                        onClick = {
-                                                            haptics.buttonPress()
-                                                            onDeleteHabit(habit.id)
-                                                        },
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
-                                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                    if (manageTaskActions) {
+                                                        IconButton(
+                                                            onClick = {
+                                                                haptics.buttonPress()
+                                                                onEditHabit(habit)
+                                                            },
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                        }
+                                                        IconButton(
+                                                            onClick = {
+                                                                haptics.buttonPress()
+                                                                onDeleteHabit(habit.id)
+                                                            },
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                        }
                                                     }
                                                     Box(
                                                         modifier = Modifier
@@ -2085,17 +2087,20 @@ private fun LuminaInsightsTab(
                     color = palette.inkPrimary
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     LuminaGlassCard(
-                        modifier = Modifier.width(172.dp),
+                        modifier = Modifier.width(176.dp).fillMaxHeight(),
                         cornerRadius = 18.dp,
                         tint = palette.emeraldSoft,
                         borderColor = palette.emerald.copy(alpha = 0.25f),
                         onClick = { mostConsistent?.first?.let { onOpenHabitDetail(it.id) } }
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Most consistent", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text(
                                 text = mostConsistent?.first?.name ?: "Build your first habit",
@@ -2107,40 +2112,46 @@ private fun LuminaInsightsTab(
                             Text(
                                 text = mostConsistent?.let { "${it.second.completionRatePercent}% completion rate" } ?: "Start tracking today",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary
+                                color = palette.inkSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     LuminaGlassCard(
-                        modifier = Modifier.width(172.dp),
+                        modifier = Modifier.width(176.dp).fillMaxHeight(),
                         cornerRadius = 18.dp,
                         tint = palette.violetSoft.copy(alpha = 0.7f),
                         borderColor = palette.violet.copy(alpha = 0.22f)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Focus momentum", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text(
                                 text = "$periodFocusMinutes minutes",
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.violet
+                                color = palette.violet,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${focusSessions.size} total deep sessions logged",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary
+                                color = palette.inkSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     LuminaGlassCard(
-                        modifier = Modifier.width(172.dp),
+                        modifier = Modifier.width(176.dp).fillMaxHeight(),
                         cornerRadius = 18.dp,
                         tint = palette.peachSoft,
                         borderColor = palette.orange.copy(alpha = 0.25f),
                         onClick = { needsAttention?.first?.let { onOpenHabitDetail(it.id) } }
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Needs attention", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text(
                                 text = needsAttention?.first?.name ?: "All steady!",
@@ -2152,7 +2163,9 @@ private fun LuminaInsightsTab(
                             Text(
                                 text = needsAttention?.let { "At ${it.second.completionRatePercent}% — try an easier target" } ?: "No lagging habits right now",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary
+                                color = palette.inkSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -2453,7 +2466,6 @@ private fun LuminaProfileTab(
 ) {
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
 
     var showNameDialog by rememberSaveable { mutableStateOf(false) }
     var draftName by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }
@@ -2473,13 +2485,7 @@ private fun LuminaProfileTab(
         }
     )
 
-    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            onEnsureRemindersEnabled()
-        } else {
-            Toast.makeText(context, "Notification permission is off", Toast.LENGTH_SHORT).show()
-        }
-    }
+    val notifController = rememberNotificationPermissionController(onGranted = onEnsureRemindersEnabled)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2581,13 +2587,10 @@ private fun LuminaProfileTab(
                             onCheckedChange = { enabled ->
                                 haptics.segmentSwitch()
                                 if (enabled) {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        !NotificationChannels.hasPostNotificationsPermission(context)
-                                    ) {
-                                        AppLockManager.suppressNextRelockForSystemActivity()
-                                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
+                                    if (notifController.hasPermission) {
                                         onEnsureRemindersEnabled()
+                                    } else {
+                                        notifController.requestPermission()
                                     }
                                 } else {
                                     onUpdateSettings { s -> s.copy(notificationsEnabled = false) }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,12 +28,10 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.SettingsBrightness
-import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -55,10 +51,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.evorez.executing.data.preferences.AppSettings
@@ -75,7 +70,8 @@ import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.ui.theme.parseHexColorPure
+import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
+import com.evorez.executing.ui.theme.resolveAccentOnColor
 import kotlin.math.roundToInt
 
 private data class EditionOptionMeta(
@@ -115,15 +111,8 @@ fun AppearanceStudioScreen(
         mutableIntStateOf((settings.surfaceTransparency * 20f).roundToInt())
     }
 
-    val previewAccent = remember(colors.accent, colors.surfaceMuted, settings.accentIntensity, vibrancyDraft) {
-        val ratio = (vibrancyDraft - 0.65f) / (1.1f - 0.65f)
-        val baseRatio = (settings.accentIntensity - 0.65f) / (1.1f - 0.65f)
-        if (vibrancyDraft == settings.accentIntensity) colors.accent
-        else lerp(
-            colors.surfaceMuted,
-            colors.accent,
-            ((0.65f + ratio * 0.45f).coerceIn(0.55f, 1f) / (0.65f + baseRatio * 0.45f).coerceAtLeast(0.55f)).coerceIn(0f, 1f)
-        )
+    val previewAccent = remember(resolved.isDark, settings.accentPalette, vibrancyDraft) {
+        resolveAccentColorForDarkMode(resolved.isDark, settings.accentPalette, vibrancyDraft)
     }
 
     val editionOptions = remember(colors.background, colors.surfaceElevated, colors.accent, colors.isDark) {
@@ -137,16 +126,6 @@ fun AppearanceStudioScreen(
                 badgeBg = colors.accent,
                 badgeText = colors.onAccent,
                 lightInk = !colors.isDark
-            ),
-            EditionOptionMeta(
-                edition = AppEdition.CUSTOM,
-                title = "Customisable",
-                subtitle = "Unlimited custom theme studio & 43+ drag-and-drop cards across all tabs",
-                gradientColors = listOf(Color(0xFF1A1038), Color(0xFF0A2E36)),
-                borderColor = Color(0xFF38BDF8),
-                badgeBg = Color(0xFF38BDF8),
-                badgeText = Color(0xFF06131A),
-                lightInk = false
             ),
             EditionOptionMeta(
                 edition = AppEdition.VERTEX,
@@ -454,176 +433,9 @@ fun AppearanceStudioScreen(
                 }
             }
 
-            if (settings.appEdition == AppEdition.CUSTOM) {
-                item(key = "customisable_theme_studio") {
-                    var bgHexDraft by remember(settings.customBackgroundHex) { mutableStateOf(settings.customBackgroundHex) }
-                    var surfaceHexDraft by remember(settings.customSurfaceHex) { mutableStateOf(settings.customSurfaceHex) }
-                    var accentHexDraft by remember(settings.customAccentHex) { mutableStateOf(settings.customAccentHex) }
-
-                    ExecutingCard(elevated = true) {
-                        Text("CUSTOMISABLE THEME & WIDGET STUDIO", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Build your own unlimited theme, surfaces, corner radii & drag-and-drop cards across Home, Tasks, Plan, and Insights.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(colors.accent.copy(alpha = 0.14f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Widgets,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        text = "Custom Cards & Widgets",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.textPrimary
-                                    )
-                                    Text(
-                                        text = "All 43+ cards unlocked across every tab with zero limits",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Switch(
-                                checked = settings.universalWidgetsEnabled,
-                                onCheckedChange = { enabled ->
-                                    haptics.buttonPress()
-                                    onUpdateSettings { it.copy(universalWidgetsEnabled = enabled) }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colors.onAccent,
-                                    checkedTrackColor = colors.accent
-                                )
-                            )
-                        }
-
-                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                        Text("BACKGROUND & SURFACE COLORS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(
-                                "Auto" to "",
-                                "AMOLED" to "#000000",
-                                "Obsidian" to "#090612",
-                                "Navy" to "#071024",
-                                "Forest" to "#070C07",
-                                "Pure White" to "#FFFFFF",
-                                "Sunrise" to "#FFF9F5"
-                            ).forEach { (label, hex) ->
-                                val selected = settings.customBackgroundHex.equals(hex, ignoreCase = true)
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (selected) colors.accentSoft else colors.surfaceRecessed,
-                                    border = BorderStroke(ExecutingBorders.hairline, if (selected) colors.accent else colors.borderSubtle),
-                                    modifier = Modifier.clickable {
-                                        haptics.segmentSwitch()
-                                        bgHexDraft = hex
-                                        onUpdateSettings { it.copy(customBackgroundHex = hex) }
-                                    }
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                                        color = if (selected) colors.accent else colors.textPrimary,
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = bgHexDraft,
-                            onValueChange = { hex ->
-                                bgHexDraft = hex
-                                if (hex.isBlank() || parseHexColorPure(hex) != null) {
-                                    onUpdateSettings { it.copy(customBackgroundHex = hex.trim()) }
-                                }
-                            },
-                            label = { Text("Custom Background Hex (blank = auto)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = surfaceHexDraft,
-                            onValueChange = { hex ->
-                                surfaceHexDraft = hex
-                                if (hex.isBlank() || parseHexColorPure(hex) != null) {
-                                    onUpdateSettings { it.copy(customSurfaceHex = hex.trim()) }
-                                }
-                            },
-                            label = { Text("Custom Card Surface Hex (blank = auto)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = accentHexDraft,
-                            onValueChange = { hex ->
-                                accentHexDraft = hex
-                                if (parseHexColorPure(hex) != null) {
-                                    onUpdateSettings { it.copy(customAccentHex = hex.trim()) }
-                                }
-                            },
-                            label = { Text("Custom Primary Accent Hex (e.g. #00F0FF)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Card Corner Radius", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                            Text("${settings.customCardCornerRadiusDp} dp", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                        }
-                        Slider(
-                            value = settings.customCardCornerRadiusDp.toFloat().coerceIn(0f, 36f),
-                            onValueChange = { v -> onUpdateSettings { it.copy(customCardCornerRadiusDp = v.roundToInt()) } },
-                            valueRange = 0f..36f
-                        )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Widget Glass Opacity", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                            Text("${(settings.customGlassOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                        }
-                        Slider(
-                            value = settings.customGlassOpacity.coerceIn(0.10f, 1.0f),
-                            onValueChange = { v -> onUpdateSettings { it.copy(customGlassOpacity = v) } },
-                            valueRange = 0.10f..1.0f
-                        )
-                    }
-                }
-            }
-
             item(key = "appearance_styles") {
                 val basicOption = editionOptions.first { it.edition == AppEdition.CLASSIC }
-                val customOption = editionOptions.first { it.edition == AppEdition.CUSTOM }
-                val specialOptions = editionOptions.filter { it.edition != AppEdition.CLASSIC && it.edition != AppEdition.CUSTOM }
+                val specialOptions = editionOptions.filter { it.edition != AppEdition.CLASSIC }
                 var showExpandedPreview by remember { mutableStateOf(false) }
                 val previewTarget = specialOptions.firstOrNull { it.edition == settings.appEdition } ?: specialOptions.first()
 
@@ -701,83 +513,7 @@ fun AppearanceStudioScreen(
                         }
                     }
 
-                    // 1b. CUSTOMISABLE THEME — standalone card with unlimited custom theme & all-cards widgets
-                    ExecutingCard(elevated = true) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("CUSTOMISABLE THEME", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Surface(
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = if (settings.appEdition == AppEdition.CUSTOM) customOption.badgeBg.copy(alpha = 0.16f) else colors.surfaceMuted
-                            ) {
-                                Text(
-                                    text = if (settings.appEdition == AppEdition.CUSTOM) "ACTIVE" else "UNLIMITED",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (settings.appEdition == AppEdition.CUSTOM) customOption.borderColor else colors.textTertiary,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        val isCustomSelected = settings.appEdition == AppEdition.CUSTOM
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.md))
-                                .background(Brush.linearGradient(customOption.gradientColors))
-                                .border(
-                                    width = if (isCustomSelected) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                    color = if (isCustomSelected) customOption.borderColor else colors.borderSubtle,
-                                    shape = RoundedCornerShape(ExecutingRadii.md)
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings {
-                                        it.copy(
-                                            appEdition = AppEdition.CUSTOM,
-                                            universalWidgetsEnabled = true
-                                        )
-                                    }
-                                }
-                                .padding(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        text = customOption.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = customOption.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.82f)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isCustomSelected) customOption.badgeBg else colors.surfaceMuted
-                                ) {
-                                    Text(
-                                        text = if (isCustomSelected) "Active" else "Build",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isCustomSelected) customOption.badgeText else colors.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 2. SPECIAL EDITIONS — ONE cohesive parent card containing ONLY Vertex, Obsidian, Neon, Lumina
+                    // 2. SPECIAL EDITIONS — ONE cohesive parent card containing Vertex, Obsidian, Neon, Lumina
                     ExecutingCard(elevated = true) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -839,7 +575,7 @@ fun AppearanceStudioScreen(
                                             AppEdition.OBSIDIAN -> "AMOLED royal violet"
                                             AppEdition.NEON -> "Electric cyan-violet"
                                             AppEdition.LUMINA -> "Pastel sunrise glass"
-                                            AppEdition.CLASSIC, AppEdition.CUSTOM -> ""
+                                            AppEdition.CLASSIC -> ""
                                         }
                                         val tileShape = RoundedCornerShape(ExecutingRadii.md)
                                         Column(
@@ -1077,55 +813,63 @@ fun AppearanceStudioScreen(
                 ExecutingCard {
                     Text("ACCENT COLOR & VIBRANCY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        AccentPalette.entries.forEach { palette ->
-                            val selected = settings.accentPalette == palette
-                            val swatch = Color(android.graphics.Color.parseColor(palette.hexPreview))
-                            val checkTint = if (palette == AccentPalette.GOLDEN) Color(0xFF1F1600) else Color.White
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        haptics.segmentSwitch()
-                                        onUpdateSettings { it.copy(accentPalette = palette) }
-                                    }
-                                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AccentPalette.entries.chunked(5).forEach { rowPalettes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(swatch.copy(alpha = if (selected) 0.22f else 0f))
-                                        .padding(3.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
+                                rowPalettes.forEach { palette ->
+                                    val selected = settings.accentPalette == palette
+                                    val swatch = Color(android.graphics.Color.parseColor(palette.hexPreview))
+                                    val checkTint = resolveAccentOnColor(swatch)
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(CircleShape)
-                                            .background(swatch)
-                                            .border(
-                                                width = if (selected) 2.dp else 0.75.dp,
-                                                color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
-                                                shape = CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                haptics.segmentSwitch()
+                                                onUpdateSettings { it.copy(accentPalette = palette) }
+                                            }
+                                            .padding(horizontal = 2.dp, vertical = 4.dp)
                                     ) {
-                                        if (selected) {
-                                            Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = checkTint, modifier = Modifier.size(17.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(swatch.copy(alpha = if (selected) 0.22f else 0f))
+                                                .padding(3.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(CircleShape)
+                                                    .background(swatch)
+                                                    .border(
+                                                        width = if (selected) 2.dp else 0.75.dp,
+                                                        color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                                                        shape = CircleShape
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (selected) {
+                                                    Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = checkTint, modifier = Modifier.size(16.dp))
+                                                }
+                                            }
                                         }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = palette.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) colors.textPrimary else colors.textTertiary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Text(
-                                    text = palette.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) colors.textPrimary else colors.textTertiary
-                                )
                             }
                         }
                     }

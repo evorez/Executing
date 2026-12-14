@@ -80,8 +80,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
+import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
 
 @Immutable
 data class NeonColors(
@@ -100,7 +102,12 @@ data class NeonColors(
     val navBg: Color
 )
 
-fun neonColorsFor(isDark: Boolean): NeonColors {
+fun neonColorsFor(
+    isDark: Boolean,
+    accentPalette: AccentPalette = AccentPalette.OCEAN_BLUE,
+    accentIntensity: Float = 0.85f
+): NeonColors {
+    val primaryAccent = resolveAccentColorForDarkMode(isDark, accentPalette, accentIntensity)
     return if (isDark) {
         NeonColors(
             isDark = true,
@@ -108,7 +115,7 @@ fun neonColorsFor(isDark: Boolean): NeonColors {
             cardBg = Color(0xFF0E1326).copy(alpha = 0.88f),
             cardSoft = Color(0xFF151C36),
             cardBorder = Color(0xFF28325C),
-            cyan = Color(0xFF00F0FF),
+            cyan = primaryAccent,
             violet = Color(0xFF8B5CF6),
             magenta = Color(0xFFD946EF),
             inkPrimary = Color(0xFFF6F8FF),
@@ -124,7 +131,7 @@ fun neonColorsFor(isDark: Boolean): NeonColors {
             cardBg = Color.White.copy(alpha = 0.95f),
             cardSoft = Color(0xFFE9EFFC),
             cardBorder = Color(0xFFD0DBF5),
-            cyan = Color(0xFF00A6C4),
+            cyan = primaryAccent,
             violet = Color(0xFF7C3AED),
             magenta = Color(0xFFC026D3),
             inkPrimary = Color(0xFF0D142B),

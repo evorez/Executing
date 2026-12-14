@@ -1,6 +1,5 @@
 package com.evorez.executing.ui.screens.neon
 
-import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -58,7 +57,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -70,6 +68,8 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.LocalDate
 
 private enum class NeonScheduleChoice(val label: String, val type: ScheduleType) {
@@ -110,11 +110,16 @@ fun NeonCreateHabitScreen(
     defaultDateIso: String = LocalDate.now().toString(),
     bottomClearance: Dp = 104.dp,
     onCancelEdit: (() -> Unit)? = null,
+    onEnsureRemindersEnabled: (() -> Unit)? = null,
     onSave: (HabitEntity) -> Unit
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
+    var showTimePicker by remember { mutableStateOf(false) }
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(com.evorez.executing.data.preferences.AppSettings())
+        if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
+    }
 
     var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var iconKey by remember(initial) {
@@ -467,15 +472,7 @@ fun NeonCreateHabitScreen(
                         shape = RoundedCornerShape(12.dp),
                         color = palette.cardSoft,
                         border = BorderStroke(1.dp, palette.cardBorder),
-                        modifier = Modifier.clickable {
-                            TimePickerDialog(
-                                context,
-                                { _, h, m -> reminderMinutes = h * 60 + m },
-                                reminderMinutes / 60,
-                                reminderMinutes % 60,
-                                false
-                            ).show()
-                        }
+                        modifier = Modifier.clickable { showTimePicker = true }
                     ) {
                         Text(
                             text = formatTime12Hour(reminderMinutes),
@@ -486,9 +483,12 @@ fun NeonCreateHabitScreen(
                     }
                     Switch(
                         checked = reminderEnabled,
-                        onCheckedChange = {
+                        onCheckedChange = { enable ->
                             haptics.buttonPress()
-                            reminderEnabled = it
+                            if (enable && !notifController.hasSystemPermission) {
+                                notifController.requestEnable()
+                            }
+                            reminderEnabled = enable
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -509,7 +509,7 @@ fun NeonCreateHabitScreen(
                 subtitle = "What are you tracking?"
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(NeonGoalType.DURATION, NeonGoalType.COUNT).forEach { gt ->
+                    listOf(NeonGoalType.COUNT, NeonGoalType.DURATION, NeonGoalType.NONE).forEach { gt ->
                         val selected = goalType == gt
                         Box(
                             modifier = Modifier
@@ -521,10 +521,11 @@ fun NeonCreateHabitScreen(
                                 .clickable {
                                     haptics.segmentSwitch()
                                     goalType = gt
-                                    if (gt == NeonGoalType.COUNT && targetValue > 20) targetValue = 8
+                                    if (gt == NeonGoalType.COUNT && targetValue <= 1) targetValue = 2
                                     if (gt == NeonGoalType.DURATION && targetValue < 10) targetValue = 30
+                                    if (gt == NeonGoalType.NONE) targetValue = 1
                                 }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .padding(horizontal = 11.dp, vertical = 7.dp)
                         ) {
                             Text(gt.label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (selected) Color.White else palette.inkSecondary)
                         }
@@ -722,6 +723,22 @@ fun NeonCreateHabitScreen(
         }
 
         item { Spacer(Modifier.height(14.dp)) }
+    }
+
+    if (showTimePicker) {
+        ExecutingTimePickerDialog(
+            initialHour = (reminderMinutes / 60).coerceIn(0, 23),
+            initialMinute = (reminderMinutes % 60).coerceIn(0, 59),
+            onDismiss = { showTimePicker = false },
+            onConfirm = { h, m ->
+                reminderMinutes = h * 60 + m
+                reminderEnabled = true
+                if (!notifController.hasSystemPermission) {
+                    notifController.requestEnable()
+                }
+                showTimePicker = false
+            }
+        )
     }
 }
 

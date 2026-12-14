@@ -49,16 +49,16 @@ private data class AccentTones(
 )
 
 private fun accentTonesFor(palette: AccentPalette): AccentTones = when (palette) {
-    AccentPalette.CRIMSON -> AccentTones(
-        darkPrimary = Color(0xFFFF2E3B),
-        lightPrimary = Color(0xFFD91E2A),
-        darkOnAccent = Color(0xFFFFFFFF),
-        lightOnAccent = Color(0xFFFFFFFF)
-    )
     AccentPalette.SAPPHIRE -> AccentTones(
         darkPrimary = Color(0xFF2E7BFF),
         lightPrimary = Color(0xFF195CE0),
         darkOnAccent = Color(0xFFFFFFFF),
+        lightOnAccent = Color(0xFFFFFFFF)
+    )
+    AccentPalette.OCEAN_BLUE -> AccentTones(
+        darkPrimary = Color(0xFF0EA5E9),
+        lightPrimary = Color(0xFF0284C7),
+        darkOnAccent = Color(0xFF04141F),
         lightOnAccent = Color(0xFFFFFFFF)
     )
     AccentPalette.AMETHYST -> AccentTones(
@@ -67,10 +67,16 @@ private fun accentTonesFor(palette: AccentPalette): AccentTones = when (palette)
         darkOnAccent = Color(0xFFFFFFFF),
         lightOnAccent = Color(0xFFFFFFFF)
     )
-    AccentPalette.EMERALD -> AccentTones(
-        darkPrimary = Color(0xFF18D46B),
-        lightPrimary = Color(0xFF0E9F50),
-        darkOnAccent = Color(0xFF031F10),
+    AccentPalette.ROSE_PINK -> AccentTones(
+        darkPrimary = Color(0xFFEC4899),
+        lightPrimary = Color(0xFFDB2777),
+        darkOnAccent = Color(0xFFFFFFFF),
+        lightOnAccent = Color(0xFFFFFFFF)
+    )
+    AccentPalette.CRIMSON -> AccentTones(
+        darkPrimary = Color(0xFFFF2E3B),
+        lightPrimary = Color(0xFFD91E2A),
+        darkOnAccent = Color(0xFFFFFFFF),
         lightOnAccent = Color(0xFFFFFFFF)
     )
     AccentPalette.GOLDEN -> AccentTones(
@@ -79,6 +85,61 @@ private fun accentTonesFor(palette: AccentPalette): AccentTones = when (palette)
         darkOnAccent = Color(0xFF211700),
         lightOnAccent = Color(0xFFFFFFFF)
     )
+    AccentPalette.LIME -> AccentTones(
+        darkPrimary = Color(0xFF7CFF1B),
+        lightPrimary = Color(0xFF4D9E00),
+        darkOnAccent = Color(0xFF071204),
+        lightOnAccent = Color(0xFFFFFFFF)
+    )
+    AccentPalette.EMERALD -> AccentTones(
+        darkPrimary = Color(0xFF16A34A),
+        lightPrimary = Color(0xFF15803D),
+        darkOnAccent = Color(0xFFFFFFFF),
+        lightOnAccent = Color(0xFFFFFFFF)
+    )
+    AccentPalette.SUNSET_ORANGE -> AccentTones(
+        darkPrimary = Color(0xFFF97316),
+        lightPrimary = Color(0xFFEA580C),
+        darkOnAccent = Color(0xFF1F0D02),
+        lightOnAccent = Color(0xFFFFFFFF)
+    )
+    AccentPalette.INDIGO -> AccentTones(
+        darkPrimary = Color(0xFF6366F1),
+        lightPrimary = Color(0xFF4F46E5),
+        darkOnAccent = Color(0xFFFFFFFF),
+        lightOnAccent = Color(0xFFFFFFFF)
+    )
+}
+
+fun resolveAccentOnColor(accent: Color): Color =
+    if (accent.luminance() > 0.50f) Color(0xFF0E1117) else Color.White
+
+fun tuneAccentVibrancy(
+    rawAccent: Color,
+    isDark: Boolean,
+    accentIntensity: Float
+): Color {
+    val neutralAnchor = if (isDark) Color(0xFFB8BDC8) else Color(0xFF5B616E)
+    val clamped = accentIntensity.coerceIn(0.6f, 1.15f)
+    return when {
+        clamped < 1f -> lerp(neutralAnchor, rawAccent, clamped)
+        clamped > 1f -> {
+            val boostT = ((clamped - 1f) / 0.15f).coerceIn(0f, 1f) * 0.25f
+            val boostTarget = if (isDark) Color.White else Color.Black
+            lerp(rawAccent, boostTarget, boostT)
+        }
+        else -> rawAccent
+    }
+}
+
+fun resolveAccentColorForDarkMode(
+    isDark: Boolean,
+    accentPalette: AccentPalette,
+    accentIntensity: Float
+): Color {
+    val tones = accentTonesFor(accentPalette)
+    val rawAccent = if (isDark) tones.darkPrimary else tones.lightPrimary
+    return tuneAccentVibrancy(rawAccent, isDark, accentIntensity)
 }
 
 fun resolveAccentColor(
@@ -92,11 +153,7 @@ fun resolveAccentColor(
         BaseAppearance.WHITE -> false
         BaseAppearance.SYSTEM -> systemIsDark
     }
-    val tones = accentTonesFor(accentPalette)
-    val rawAccent = if (resolvedDark) tones.darkPrimary else tones.lightPrimary
-    val neutralAnchor = if (resolvedDark) Color(0xFFB8BDC8) else Color(0xFF5B616E)
-    val clamped = accentIntensity.coerceIn(0.6f, 1.15f)
-    return if (clamped < 1f) lerp(neutralAnchor, rawAccent, clamped) else rawAccent
+    return resolveAccentColorForDarkMode(resolvedDark, accentPalette, accentIntensity)
 }
 
 fun buildExecutingColors(
@@ -111,13 +168,10 @@ fun buildExecutingColors(
     }
 
     val tones = accentTonesFor(accentPalette)
-    val clampedIntensity = accentIntensity.coerceIn(0.6f, 1.15f)
 
     return when (resolvedBase) {
         BaseAppearance.AMOLED, BaseAppearance.SYSTEM -> {
-            val rawAccent = tones.darkPrimary
-            val neutralAnchor = Color(0xFFB8BDC8)
-            val accent = if (clampedIntensity < 1f) lerp(neutralAnchor, rawAccent, clampedIntensity) else rawAccent
+            val accent = tuneAccentVibrancy(tones.darkPrimary, isDark = true, accentIntensity = accentIntensity)
             ExecutingColors(
                 isDark = true,
                 isAmoled = true,
@@ -132,7 +186,7 @@ fun buildExecutingColors(
                 textSecondary = Color(0xFFB4BAC6),
                 textTertiary = Color(0xFF8C94A3),
                 accent = accent,
-                onAccent = tones.darkOnAccent,
+                onAccent = resolveAccentOnColor(accent),
                 accentSoft = accent.copy(alpha = 0.14f),
                 accentBorder = accent.copy(alpha = 0.36f),
                 success = Color(0xFF18D46B),
@@ -152,9 +206,7 @@ fun buildExecutingColors(
         }
 
         BaseAppearance.WHITE -> {
-            val rawAccent = tones.lightPrimary
-            val neutralAnchor = Color(0xFF5B616E)
-            val accent = if (clampedIntensity < 1f) lerp(neutralAnchor, rawAccent, clampedIntensity) else rawAccent
+            val accent = tuneAccentVibrancy(tones.lightPrimary, isDark = false, accentIntensity = accentIntensity)
             ExecutingColors(
                 isDark = false,
                 isAmoled = false,
@@ -169,7 +221,7 @@ fun buildExecutingColors(
                 textSecondary = Color(0xFF4A5262),
                 textTertiary = Color(0xFF687080),
                 accent = accent,
-                onAccent = tones.lightOnAccent,
+                onAccent = resolveAccentOnColor(accent),
                 accentSoft = accent.copy(alpha = 0.10f),
                 accentBorder = accent.copy(alpha = 0.32f),
                 success = Color(0xFF158A5E),
@@ -190,10 +242,13 @@ fun buildExecutingColors(
     }
 }
 
-fun buildVertexExecutingColors(darkMode: Boolean, accentHex: String): ExecutingColors {
-    val parsed = runCatching { Color(android.graphics.Color.parseColor(accentHex)) }
-        .getOrDefault(if (darkMode) Color(0xFF7CFF1B) else Color(0xFF15803D))
-    val accent = if (!darkMode && parsed == Color(0xFF7CFF1B)) Color(0xFF16A34A) else parsed
+fun buildVertexExecutingColors(
+    darkMode: Boolean,
+    accentPalette: AccentPalette = AccentPalette.LIME,
+    accentIntensity: Float = 1.0f
+): ExecutingColors {
+    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    val onAccent = resolveAccentOnColor(accent)
     return if (!darkMode) {
         ExecutingColors(
             isDark = false,
@@ -209,7 +264,7 @@ fun buildVertexExecutingColors(darkMode: Boolean, accentHex: String): ExecutingC
             textSecondary = Color(0xFF425945),
             textTertiary = Color(0xFF6B846F),
             accent = accent,
-            onAccent = Color.White,
+            onAccent = onAccent,
             accentSoft = accent.copy(alpha = 0.12f),
             accentBorder = accent.copy(alpha = 0.36f),
             success = Color(0xFF16A34A),
@@ -241,7 +296,7 @@ fun buildVertexExecutingColors(darkMode: Boolean, accentHex: String): ExecutingC
             textSecondary = Color(0xFFAEC7AE),
             textTertiary = Color(0xFF6F8F70),
             accent = accent,
-            onAccent = Color(0xFF061204),
+            onAccent = onAccent,
             accentSoft = accent.copy(alpha = 0.16f),
             accentBorder = accent.copy(alpha = 0.44f),
             success = accent,
@@ -261,9 +316,14 @@ fun buildVertexExecutingColors(darkMode: Boolean, accentHex: String): ExecutingC
     }
 }
 
-fun buildObsidianExecutingColors(darkMode: Boolean, amoledBlack: Boolean, accentHex: String): ExecutingColors {
-    val accent = runCatching { Color(android.graphics.Color.parseColor(accentHex)) }
-        .getOrDefault(if (darkMode) Color(0xFF9333EA) else Color(0xFF7E22CE))
+fun buildObsidianExecutingColors(
+    darkMode: Boolean,
+    amoledBlack: Boolean,
+    accentPalette: AccentPalette = AccentPalette.AMETHYST,
+    accentIntensity: Float = 1.0f
+): ExecutingColors {
+    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    val onAccent = resolveAccentOnColor(accent)
     return if (!darkMode) {
         ExecutingColors(
             isDark = false,
@@ -279,7 +339,7 @@ fun buildObsidianExecutingColors(darkMode: Boolean, amoledBlack: Boolean, accent
             textSecondary = Color(0xFF5D5278),
             textTertiary = Color(0xFF8B7FAA),
             accent = accent,
-            onAccent = Color.White,
+            onAccent = onAccent,
             accentSoft = accent.copy(alpha = 0.12f),
             accentBorder = accent.copy(alpha = 0.36f),
             success = Color(0xFF16A34A),
@@ -312,7 +372,7 @@ fun buildObsidianExecutingColors(darkMode: Boolean, amoledBlack: Boolean, accent
             textSecondary = Color(0xFFC5B8E6),
             textTertiary = Color(0xFF897AAD),
             accent = accent,
-            onAccent = Color.White,
+            onAccent = onAccent,
             accentSoft = accent.copy(alpha = 0.18f),
             accentBorder = accent.copy(alpha = 0.44f),
             success = Color(0xFF34D399),
@@ -332,205 +392,164 @@ fun buildObsidianExecutingColors(darkMode: Boolean, amoledBlack: Boolean, accent
     }
 }
 
-fun buildNeonExecutingColors(darkMode: Boolean): ExecutingColors = if (!darkMode) {
-    ExecutingColors(
-        isDark = false,
-        isAmoled = false,
-        background = Color(0xFFF0F7FF),
-        surfaceRecessed = Color(0xFFE2EFFE),
-        surface = Color(0xFFFFFFFF),
-        surfaceElevated = Color(0xFFFFFFFF),
-        surfaceMuted = Color(0xFFDCEBFF),
-        border = Color(0xFFC2DCFF),
-        borderSubtle = Color(0xFFE3EFFF),
-        textPrimary = Color(0xFF0C182E),
-        textSecondary = Color(0xFF475C80),
-        textTertiary = Color(0xFF7B8FB3),
-        accent = Color(0xFF0284C7),
-        onAccent = Color.White,
-        accentSoft = Color(0xFF0284C7).copy(alpha = 0.12f),
-        accentBorder = Color(0xFF0284C7).copy(alpha = 0.36f),
-        success = Color(0xFF059669),
-        successSoft = Color(0xFF059669).copy(alpha = 0.12f),
-        warning = Color(0xFFD97706),
-        warningSoft = Color(0xFFD97706).copy(alpha = 0.12f),
-        danger = Color(0xFFE11D48),
-        dangerSoft = Color(0xFFE11D48).copy(alpha = 0.12f),
-        skipped = Color(0xFF7B8FB3),
-        glassFill = Color(0xCCFFFFFF),
-        glassBottomFill = Color(0xD9FFFFFF),
-        glassLensFill = Color(0x200284C7),
-        glassHighlight = Color(0xEBFFFFFF),
-        glassRimBottom = Color(0x240284C7),
-        scrim = Color(0x660C182E)
-    )
-} else {
-    ExecutingColors(
-        isDark = true,
-        isAmoled = false,
-        background = Color(0xFF080D1F),
-        surfaceRecessed = Color(0xFF0D142E),
-        surface = Color(0xFF121C3D),
-        surfaceElevated = Color(0xFF18244D),
-        surfaceMuted = Color(0xFF1F2D5E),
-        border = Color(0xFF2D4285),
-        borderSubtle = Color(0xFF1E2D5E),
-        textPrimary = Color(0xFFF0F8FF),
-        textSecondary = Color(0xFFB5CCEB),
-        textTertiary = Color(0xFF758FBD),
-        accent = Color(0xFF00E5FF),
-        onAccent = Color(0xFF041220),
-        accentSoft = Color(0xFF00E5FF).copy(alpha = 0.18f),
-        accentBorder = Color(0xFF00E5FF).copy(alpha = 0.44f),
-        success = Color(0xFF2CE68F),
-        successSoft = Color(0xFF2CE68F).copy(alpha = 0.16f),
-        warning = Color(0xFFFBBF24),
-        warningSoft = Color(0xFFFBBF24).copy(alpha = 0.16f),
-        danger = Color(0xFFFB7185),
-        dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
-        skipped = Color(0xFF758FBD),
-        glassFill = Color(0xB3121C3D),
-        glassBottomFill = Color(0xCC121C3D),
-        glassLensFill = Color(0x2600E5FF),
-        glassHighlight = Color(0x36FFFFFF),
-        glassRimBottom = Color(0x22FFFFFF),
-        scrim = Color(0xAA050914)
-    )
-}
-
-fun buildLuminaExecutingColors(darkMode: Boolean): ExecutingColors = if (!darkMode) {
-    ExecutingColors(
-        isDark = false,
-        isAmoled = false,
-        background = Color(0xFFF5F1FF),
-        surfaceRecessed = Color(0xFFECE4FA),
-        surface = Color(0xFFFFFFFF),
-        surfaceElevated = Color(0xFFFFFFFF),
-        surfaceMuted = Color(0xFFEBE2FB),
-        border = Color(0xFFDFD1F9),
-        borderSubtle = Color(0xFFF0E9FE),
-        textPrimary = Color(0xFF1F1638),
-        textSecondary = Color(0xFF5E5380),
-        textTertiary = Color(0xFF9085B2),
-        accent = Color(0xFF7C3AED),
-        onAccent = Color.White,
-        accentSoft = Color(0xFF7C3AED).copy(alpha = 0.12f),
-        accentBorder = Color(0xFF7C3AED).copy(alpha = 0.34f),
-        success = Color(0xFF10B981),
-        successSoft = Color(0xFF10B981).copy(alpha = 0.13f),
-        warning = Color(0xFFF59E0B),
-        warningSoft = Color(0xFFF59E0B).copy(alpha = 0.13f),
-        danger = Color(0xFFEF4444),
-        dangerSoft = Color(0xFFEF4444).copy(alpha = 0.12f),
-        skipped = Color(0xFF9085B2),
-        glassFill = Color(0xC9FFFFFF),
-        glassBottomFill = Color(0xD6FFFFFF),
-        glassLensFill = Color(0x247C3AED),
-        glassHighlight = Color(0xF0FFFFFF),
-        glassRimBottom = Color(0x247C3AED),
-        scrim = Color(0x661F1638)
-    )
-} else {
-    ExecutingColors(
-        isDark = true,
-        isAmoled = false,
-        background = Color(0xFF120E24),
-        surfaceRecessed = Color(0xFF181330),
-        surface = Color(0xFF1F183B),
-        surfaceElevated = Color(0xFF271F4A),
-        surfaceMuted = Color(0xFF302659),
-        border = Color(0xFF423573),
-        borderSubtle = Color(0xFF2E2454),
-        textPrimary = Color(0xFFF6F2FF),
-        textSecondary = Color(0xFFC9BFE8),
-        textTertiary = Color(0xFF9285B8),
-        accent = Color(0xFFA78BFA),
-        onAccent = Color(0xFF120C24),
-        accentSoft = Color(0xFFA78BFA).copy(alpha = 0.18f),
-        accentBorder = Color(0xFFA78BFA).copy(alpha = 0.42f),
-        success = Color(0xFF34D399),
-        successSoft = Color(0xFF34D399).copy(alpha = 0.16f),
-        warning = Color(0xFFFBBF24),
-        warningSoft = Color(0xFFFBBF24).copy(alpha = 0.16f),
-        danger = Color(0xFFFB7185),
-        dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
-        skipped = Color(0xFF9285B8),
-        glassFill = Color(0xB31F183B),
-        glassBottomFill = Color(0xCC1F183B),
-        glassLensFill = Color(0x26A78BFA),
-        glassHighlight = Color(0x36FFFFFF),
-        glassRimBottom = Color(0x22FFFFFF),
-        scrim = Color(0xAA0A0716)
-    )
-}
-
-fun parseHexColorPure(hex: String?): Color? {
-    if (hex.isNullOrBlank()) return null
-    val cleaned = hex.trim().removePrefix("#")
-    if (cleaned.length != 6 && cleaned.length != 8) return null
-    val parsed = cleaned.toLongOrNull(16) ?: return null
-    val argb = if (cleaned.length == 6) (0xFF000000L or parsed) else parsed
-    return Color(argb.toInt())
-}
-
-fun buildCustomExecutingColors(
-    settings: AppSettings,
-    systemIsDark: Boolean,
-    darkModeOverride: Boolean? = null
+fun buildNeonExecutingColors(
+    darkMode: Boolean,
+    accentPalette: AccentPalette = AccentPalette.OCEAN_BLUE,
+    accentIntensity: Float = 1.0f
 ): ExecutingColors {
-    val isDark = darkModeOverride ?: when (settings.baseAppearance) {
-        BaseAppearance.AMOLED -> true
-        BaseAppearance.WHITE -> false
-        BaseAppearance.SYSTEM -> systemIsDark
-    }
-    val base = buildExecutingColors(
-        baseAppearance = if (isDark) BaseAppearance.AMOLED else BaseAppearance.WHITE,
-        accentPalette = settings.accentPalette,
-        systemIsDark = isDark,
-        accentIntensity = settings.accentIntensity
-    )
-    val customAccent = parseHexColorPure(settings.customAccentHex) ?: base.accent
-    val customBg = parseHexColorPure(settings.customBackgroundHex) ?: base.background
-    val customSurface = parseHexColorPure(settings.customSurfaceHex) ?: base.surface
-    val customElevated = if (parseHexColorPure(settings.customSurfaceHex) != null) {
-        lerp(customSurface, if (isDark) Color.White else Color.Black, if (isDark) 0.05f else 0.02f)
+    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    val onAccent = resolveAccentOnColor(accent)
+    return if (!darkMode) {
+        ExecutingColors(
+            isDark = false,
+            isAmoled = false,
+            background = Color(0xFFF0F7FF),
+            surfaceRecessed = Color(0xFFE2EFFE),
+            surface = Color(0xFFFFFFFF),
+            surfaceElevated = Color(0xFFFFFFFF),
+            surfaceMuted = Color(0xFFDCEBFF),
+            border = Color(0xFFC2DCFF),
+            borderSubtle = Color(0xFFE3EFFF),
+            textPrimary = Color(0xFF0C182E),
+            textSecondary = Color(0xFF475C80),
+            textTertiary = Color(0xFF7B8FB3),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accent.copy(alpha = 0.12f),
+            accentBorder = accent.copy(alpha = 0.36f),
+            success = Color(0xFF059669),
+            successSoft = Color(0xFF059669).copy(alpha = 0.12f),
+            warning = Color(0xFFD97706),
+            warningSoft = Color(0xFFD97706).copy(alpha = 0.12f),
+            danger = Color(0xFFE11D48),
+            dangerSoft = Color(0xFFE11D48).copy(alpha = 0.12f),
+            skipped = Color(0xFF7B8FB3),
+            glassFill = Color(0xCCFFFFFF),
+            glassBottomFill = Color(0xD9FFFFFF),
+            glassLensFill = accent.copy(alpha = 0.14f),
+            glassHighlight = Color(0xEBFFFFFF),
+            glassRimBottom = accent.copy(alpha = 0.18f),
+            scrim = Color(0x660C182E)
+        )
     } else {
-        base.surfaceElevated
+        ExecutingColors(
+            isDark = true,
+            isAmoled = false,
+            background = Color(0xFF080D1F),
+            surfaceRecessed = Color(0xFF0D142E),
+            surface = Color(0xFF121C3D),
+            surfaceElevated = Color(0xFF18244D),
+            surfaceMuted = Color(0xFF1F2D5E),
+            border = Color(0xFF2D4285),
+            borderSubtle = Color(0xFF1E2D5E),
+            textPrimary = Color(0xFFF0F8FF),
+            textSecondary = Color(0xFFB5CCEB),
+            textTertiary = Color(0xFF758FBD),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accent.copy(alpha = 0.18f),
+            accentBorder = accent.copy(alpha = 0.44f),
+            success = Color(0xFF2CE68F),
+            successSoft = Color(0xFF2CE68F).copy(alpha = 0.16f),
+            warning = Color(0xFFFBBF24),
+            warningSoft = Color(0xFFFBBF24).copy(alpha = 0.16f),
+            danger = Color(0xFFFB7185),
+            dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
+            skipped = Color(0xFF758FBD),
+            glassFill = Color(0xB3121C3D),
+            glassBottomFill = Color(0xCC121C3D),
+            glassLensFill = accent.copy(alpha = 0.18f),
+            glassHighlight = Color(0x36FFFFFF),
+            glassRimBottom = Color(0x22FFFFFF),
+            scrim = Color(0xAA050914)
+        )
     }
-    val customRecessed = if (parseHexColorPure(settings.customSurfaceHex) != null) {
-        lerp(customSurface, customBg, 0.45f)
+}
+
+fun buildLuminaExecutingColors(
+    darkMode: Boolean,
+    accentPalette: AccentPalette = AccentPalette.AMETHYST,
+    accentIntensity: Float = 1.0f
+): ExecutingColors {
+    val accent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    val onAccent = resolveAccentOnColor(accent)
+    return if (!darkMode) {
+        ExecutingColors(
+            isDark = false,
+            isAmoled = false,
+            background = Color(0xFFF5F1FF),
+            surfaceRecessed = Color(0xFFECE4FA),
+            surface = Color(0xFFFFFFFF),
+            surfaceElevated = Color(0xFFFFFFFF),
+            surfaceMuted = Color(0xFFEBE2FB),
+            border = Color(0xFFDFD1F9),
+            borderSubtle = Color(0xFFF0E9FE),
+            textPrimary = Color(0xFF1F1638),
+            textSecondary = Color(0xFF5E5380),
+            textTertiary = Color(0xFF9085B2),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accent.copy(alpha = 0.12f),
+            accentBorder = accent.copy(alpha = 0.34f),
+            success = Color(0xFF10B981),
+            successSoft = Color(0xFF10B981).copy(alpha = 0.13f),
+            warning = Color(0xFFF59E0B),
+            warningSoft = Color(0xFFF59E0B).copy(alpha = 0.13f),
+            danger = Color(0xFFEF4444),
+            dangerSoft = Color(0xFFEF4444).copy(alpha = 0.12f),
+            skipped = Color(0xFF9085B2),
+            glassFill = Color(0xC9FFFFFF),
+            glassBottomFill = Color(0xD6FFFFFF),
+            glassLensFill = accent.copy(alpha = 0.15f),
+            glassHighlight = Color(0xF0FFFFFF),
+            glassRimBottom = accent.copy(alpha = 0.18f),
+            scrim = Color(0x661F1638)
+        )
     } else {
-        base.surfaceRecessed
+        ExecutingColors(
+            isDark = true,
+            isAmoled = false,
+            background = Color(0xFF120E24),
+            surfaceRecessed = Color(0xFF181330),
+            surface = Color(0xFF1F183B),
+            surfaceElevated = Color(0xFF271F4A),
+            surfaceMuted = Color(0xFF302659),
+            border = Color(0xFF423573),
+            borderSubtle = Color(0xFF2E2454),
+            textPrimary = Color(0xFFF6F2FF),
+            textSecondary = Color(0xFFC9BFE8),
+            textTertiary = Color(0xFF9285B8),
+            accent = accent,
+            onAccent = onAccent,
+            accentSoft = accent.copy(alpha = 0.18f),
+            accentBorder = accent.copy(alpha = 0.42f),
+            success = Color(0xFF34D399),
+            successSoft = Color(0xFF34D399).copy(alpha = 0.16f),
+            warning = Color(0xFFFBBF24),
+            warningSoft = Color(0xFFFBBF24).copy(alpha = 0.16f),
+            danger = Color(0xFFFB7185),
+            dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
+            skipped = Color(0xFF9285B8),
+            glassFill = Color(0xB31F183B),
+            glassBottomFill = Color(0xCC1F183B),
+            glassLensFill = accent.copy(alpha = 0.18f),
+            glassHighlight = Color(0x36FFFFFF),
+            glassRimBottom = Color(0x22FFFFFF),
+            scrim = Color(0xAA0A0716)
+        )
     }
-    val onAccent = if (customAccent.luminance() > 0.42f) Color(0xFF0E1014) else Color.White
-    return base.copy(
-        isDark = isDark,
-        background = customBg,
-        surface = customSurface.copy(alpha = 1f),
-        surfaceElevated = customElevated.copy(alpha = 1f),
-        surfaceRecessed = customRecessed.copy(alpha = 1f),
-        accent = customAccent,
-        onAccent = onAccent,
-        accentSoft = customAccent.copy(alpha = if (isDark) 0.16f else 0.12f),
-        accentBorder = customAccent.copy(alpha = 0.42f),
-        glassLensFill = customAccent.copy(alpha = if (isDark) 0.18f else 0.14f),
-        glassRimBottom = customAccent.copy(alpha = 0.24f)
-    )
 }
 
 fun applyResolvedAppearanceToColors(
     base: ExecutingColors,
     resolved: ResolvedAppearance
 ): ExecutingColors {
-    val neutralAnchor = if (base.isDark) Color(0xFFB8BDC8) else Color(0xFF5B616E)
-    val tunedAccent = if (resolved.accentIntensity < 1f) {
-        lerp(neutralAnchor, base.accent, resolved.accentIntensity)
-    } else {
-        base.accent
-    }
+    val tunedAccent = resolveAccentColorForDarkMode(base.isDark, resolved.accentPalette, resolved.accentIntensity)
+    val tunedOnAccent = resolveAccentOnColor(tunedAccent)
     if (resolved.liteMode) {
         return base.copy(
             accent = tunedAccent,
+            onAccent = tunedOnAccent,
             accentSoft = tunedAccent.copy(alpha = if (base.isDark) 0.16f else 0.11f),
             accentBorder = tunedAccent.copy(alpha = 0.32f),
             surface = base.surface.copy(alpha = 1f),
@@ -544,6 +563,7 @@ fun applyResolvedAppearanceToColors(
     }
     return base.copy(
         accent = tunedAccent,
+        onAccent = tunedOnAccent,
         accentSoft = tunedAccent.copy(alpha = if (base.isDark) 0.16f else 0.11f),
         accentBorder = tunedAccent.copy(alpha = 0.36f),
         surface = base.surface.copy(alpha = 1f),

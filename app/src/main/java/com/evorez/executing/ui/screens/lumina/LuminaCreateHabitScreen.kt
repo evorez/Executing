@@ -1,6 +1,5 @@
 package com.evorez.executing.ui.screens.lumina
 
-import android.app.TimePickerDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -64,7 +63,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +74,8 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -89,9 +89,9 @@ private enum class LuminaScheduleChoice(val label: String, val type: ScheduleTyp
 }
 
 private enum class LuminaGoalType(val label: String) {
-    DURATION("Duration"),
     COUNT("Count"),
-    YES_NO("Yes / No")
+    DURATION("Duration"),
+    NONE("None")
 }
 
 private val LuminaIconChoices = listOf(
@@ -115,12 +115,13 @@ private val LuminaSwatches = listOf(
 fun LuminaCreateHabitScreen(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
+    onEnsureRemindersEnabled: () -> Unit = {},
     onBack: () -> Unit,
     onSave: (HabitEntity) -> Unit
 ) {
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
+    var showReminderTimePicker by remember { mutableStateOf(false) }
 
     var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var notes by remember(initial) { mutableStateOf(initial?.notes ?: "") }
@@ -159,6 +160,12 @@ fun LuminaCreateHabitScreen(
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
     var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: true) }
     var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (11 * 60)) }
+    val notifController = rememberNotificationPermissionController(
+        onGranted = {
+            reminderEnabled = true
+            onEnsureRemindersEnabled()
+        }
+    )
     var smartReminders by remember { mutableStateOf(true) }
     var focusModeLinked by remember(initial) {
         mutableStateOf(initial?.type == HabitType.DURATION || initial == null)
@@ -168,7 +175,7 @@ fun LuminaCreateHabitScreen(
         mutableStateOf(
             when (initial?.type) {
                 HabitType.NUMERICAL -> LuminaGoalType.COUNT
-                HabitType.BOOLEAN -> LuminaGoalType.YES_NO
+                HabitType.BOOLEAN -> LuminaGoalType.NONE
                 else -> LuminaGoalType.DURATION
             }
         )
@@ -218,7 +225,7 @@ fun LuminaCreateHabitScreen(
     val targetChipLabel = when (goalType) {
         LuminaGoalType.DURATION -> "$targetValue min"
         LuminaGoalType.COUNT -> "$targetValue times"
-        LuminaGoalType.YES_NO -> "Yes / No"
+        LuminaGoalType.NONE -> "None"
     }
 
     LazyColumn(
@@ -741,16 +748,7 @@ fun LuminaCreateHabitScreen(
                         border = BorderStroke(1.dp, palette.cardBorder),
                         modifier = Modifier.clickable {
                             haptics.buttonPress()
-                            TimePickerDialog(
-                                context,
-                                { _, h, m ->
-                                    reminderMinutes = h * 60 + m
-                                    reminderEnabled = true
-                                },
-                                reminderMinutes / 60,
-                                reminderMinutes % 60,
-                                false
-                            ).show()
+                            showReminderTimePicker = true
                         }
                     ) {
                         Row(
@@ -768,9 +766,18 @@ fun LuminaCreateHabitScreen(
                     }
                     Switch(
                         checked = reminderEnabled,
-                        onCheckedChange = {
+                        onCheckedChange = { enabled ->
                             haptics.segmentSwitch()
-                            reminderEnabled = it
+                            if (enabled) {
+                                if (notifController.hasPermission) {
+                                    reminderEnabled = true
+                                    onEnsureRemindersEnabled()
+                                } else {
+                                    notifController.requestPermission()
+                                }
+                            } else {
+                                reminderEnabled = false
+                            }
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -827,7 +834,7 @@ fun LuminaCreateHabitScreen(
                         }
                     }
 
-                    AnimatedVisibility(visible = goalType != LuminaGoalType.YES_NO) {
+                    AnimatedVisibility(visible = goalType != LuminaGoalType.NONE) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1094,8 +1101,8 @@ fun LuminaCreateHabitScreen(
                         haptics.saveSuccess()
                         val resolvedType = when (goalType) {
                             LuminaGoalType.DURATION -> HabitType.DURATION
-                            LuminaGoalType.COUNT -> HabitType.NUMERICAL
-                            LuminaGoalType.YES_NO -> HabitType.BOOLEAN
+                            LuminaGoalType.COUNT -> if (targetValue <= 1) HabitType.BOOLEAN else HabitType.NUMERICAL
+                            LuminaGoalType.NONE -> HabitType.BOOLEAN
                         }
                         val entity = HabitEntity(
                             id = initial?.id ?: 0L,
@@ -1152,6 +1159,24 @@ fun LuminaCreateHabitScreen(
                 }
             }
         }
+    }
+
+    if (showReminderTimePicker) {
+        ExecutingTimePickerDialog(
+            initialMinutes = reminderMinutes,
+            title = "Reminder Time",
+            onDismiss = { showReminderTimePicker = false },
+            onConfirm = { pickedMinutes ->
+                reminderMinutes = pickedMinutes
+                if (notifController.hasPermission) {
+                    reminderEnabled = true
+                    onEnsureRemindersEnabled()
+                } else {
+                    notifController.requestPermission()
+                }
+                showReminderTimePicker = false
+            }
+        )
     }
 }
 

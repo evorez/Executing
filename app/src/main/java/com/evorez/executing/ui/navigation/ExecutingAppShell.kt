@@ -94,11 +94,6 @@ import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CompletionCelebrationOverlay
 import com.evorez.executing.ui.components.CompletionCelebrationPolicy
 import com.evorez.executing.ui.components.LocalAllowTaskSharedElements
-import com.evorez.executing.ui.widgets.LocalUniversalWidgetActions
-import com.evorez.executing.ui.widgets.LocalUniversalWidgetData
-import com.evorez.executing.ui.widgets.LocalUniversalWidgetSettingsUpdater
-import com.evorez.executing.ui.widgets.UniversalWidgetActions
-import com.evorez.executing.ui.widgets.UniversalWidgetData
 import com.evorez.executing.ui.components.LocalAnimatedVisibilityScope
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.LocalExecutingSafeInsets
@@ -259,7 +254,7 @@ fun ExecutingAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
-    val usesUnifiedShell = settings.appEdition == AppEdition.CLASSIC || settings.appEdition == AppEdition.CUSTOM
+    val usesUnifiedShell = settings.appEdition == AppEdition.CLASSIC
     val showBottomBar = settings.onboardingCompleted &&
         currentRoute in primaryTabRoutes &&
         usesUnifiedShell
@@ -524,77 +519,12 @@ fun ExecutingAppShell(
                         }
                     }
 
-                    var liveAvatarBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-                    LaunchedEffect(liveSettings.profilePhotoPath) {
-                        liveAvatarBitmap = if (liveSettings.profilePhotoPath.isNotBlank()) {
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                AvatarImageHelper.decodeSampledAvatarBitmap(liveSettings.profilePhotoPath)
-                            }
-                        } else null
-                    }
-
-                    val widgetDataBundle = remember(
-                        liveSettings,
-                        liveActiveHabits,
-                        liveAllLogs,
-                        liveGoals,
-                        liveAllTasks,
-                        liveAllBlocks,
-                        liveRoutines,
-                        liveTrackers,
-                        liveTrackerLogs,
-                        liveFocusSessions,
-                        liveJournalEntries,
-                        liveReviews,
-                        liveAvatarBitmap
-                    ) {
-                        UniversalWidgetData(
-                            settings = liveSettings,
-                            activeHabits = liveActiveHabits,
-                            allLogs = liveAllLogs,
-                            goals = liveGoals,
-                            allTasks = liveAllTasks,
-                            allBlocks = liveAllBlocks,
-                            routines = liveRoutines,
-                            trackers = liveTrackers,
-                            trackerLogs = liveTrackerLogs,
-                            focusSessions = liveFocusSessions,
-                            journalEntries = liveJournalEntries,
-                            reviews = liveReviews,
-                            avatarBitmap = liveAvatarBitmap
-                        )
-                    }
-
-                    val widgetActionsBundle = remember(viewModel, navController) {
-                        UniversalWidgetActions(
-                            onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d.toString()) },
-                            onOpenHabitNumericLog = { quickNumericHabit = it },
-                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                            onToggleTaskComplete = { t -> viewModel.toggleTask(t) },
-                            onLogTrackerValue = { tid, dateIso, value -> viewModel.logTrackerValue(tid, dateIso, value) },
-                            onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                            onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                            onOpenDailyDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                            onOpenTasks = { navigateToPrimaryTab(PrimaryTab.TASKS) },
-                            onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
-                            onOpenGoals = { navController.navigate(Routes.GOALS) },
-                            onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                            onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
-                            onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                            onOpenHabitCreator = { showQuickHabitSheet = true }
-                        )
-                    }
-
                     SharedTransitionLayout {
                         CompositionLocalProvider(
                             LocalExecutingSafeInsets provides liveSafeInsets,
                             LocalExecutingBottomClearance provides dynamicBottomClearance,
                             LocalSharedTransitionScope provides this,
-                            LocalAllowTaskSharedElements provides allowTaskSharedElements,
-                            LocalUniversalWidgetData provides widgetDataBundle,
-                            LocalUniversalWidgetActions provides widgetActionsBundle,
-                            LocalUniversalWidgetSettingsUpdater provides { transform -> viewModel.updateSettings(transform) }
+                            LocalAllowTaskSharedElements provides allowTaskSharedElements
                         ) {
                             Box(
                                 modifier = Modifier
@@ -815,7 +745,7 @@ fun ExecutingAppShell(
                                                 onUpdateSettings = { viewModel.updateSettings(it) }
                                             )
 
-                                            AppEdition.CLASSIC, AppEdition.CUSTOM -> HomeScreen(
+                                            AppEdition.CLASSIC -> HomeScreen(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
                                                 allLogs = liveAllLogs,
@@ -1244,7 +1174,6 @@ fun ExecutingAppShell(
 
                             // Overlay positioning cleanly above raised nav/gesture bar in ALL 5 themes
                             val editionHasFloatingNav = liveSettings.appEdition != AppEdition.CLASSIC &&
-                                liveSettings.appEdition != AppEdition.CUSTOM &&
                                 activeEntry?.destination?.route == PrimaryTab.HOME.route
                             val navClearsOverlay = (liveShowBottomBar && liveNavVisible) || editionHasFloatingNav
                             val overlayBottomPad = liveSafeInsets.bottom +

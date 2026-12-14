@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,10 +43,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.rememberTimePickerState
 import com.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -486,22 +481,37 @@ fun TaskEditorSheet(
                         }
                     }
 
-                    Text("TRACKING TYPE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text("GOAL TYPE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ExecutingPillChip("Checkoff", type == HabitType.BOOLEAN, { type = HabitType.BOOLEAN })
-                        ExecutingPillChip("Numeric", type == HabitType.NUMERICAL, { type = HabitType.NUMERICAL })
                         ExecutingPillChip(
-                            "Duration",
-                            type == HabitType.DURATION,
-                            {
+                            label = "Count",
+                            selected = type == HabitType.NUMERICAL,
+                            onClick = {
+                                type = HabitType.NUMERICAL
+                                if ((targetStr.toDoubleOrNull() ?: 1.0) <= 1.0) targetStr = "2"
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "Duration",
+                            selected = type == HabitType.DURATION,
+                            onClick = {
                                 type = HabitType.DURATION
+                                if ((targetStr.toDoubleOrNull() ?: 1.0) <= 1.0) targetStr = "30"
                                 if (unit.isBlank()) unit = "min"
                             }
                         )
-                        ExecutingPillChip("Avoidance", type == HabitType.AVOIDANCE, { type = HabitType.AVOIDANCE })
+                        ExecutingPillChip(
+                            label = "None",
+                            selected = type == HabitType.BOOLEAN || type == HabitType.AVOIDANCE,
+                            onClick = {
+                                type = HabitType.BOOLEAN
+                                targetStr = "1"
+                                unit = ""
+                            }
+                        )
                     }
 
                     if (type == HabitType.NUMERICAL || type == HabitType.DURATION) {
@@ -558,7 +568,9 @@ fun TaskEditorSheet(
                         DayOfWeek.entries.forEachIndexed { idx, dow ->
                             if (dow in selectedDays) mask = mask or (1 shl idx)
                         }
-                        val target = targetStr.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                        val rawTarget = targetStr.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                        val resolvedType = if (type == HabitType.NUMERICAL && rawTarget <= 1.0) HabitType.BOOLEAN else type
+                        val target = if (resolvedType == HabitType.BOOLEAN || resolvedType == HabitType.AVOIDANCE) 1.0 else rawTarget
                         val effectiveStartTime = if (reminderMode != ReminderMode.NONE) {
                             startTimeMinutes ?: 9 * 60
                         } else {
@@ -573,9 +585,9 @@ fun TaskEditorSheet(
                                 name = name.trim(),
                                 description = description.trim(),
                                 category = category,
-                                type = type,
+                                type = resolvedType,
                                 targetValue = target,
-                                unit = unit.trim(),
+                                unit = if (resolvedType == HabitType.BOOLEAN) "" else unit.trim(),
                                 scheduleType = scheduleType,
                                 scheduleDaysMask = if (mask == 0) 0b1111111 else mask,
                                 intervalDays = if (scheduleType == ScheduleType.HOURLY) hourlyIntervalHours else base.intervalDays,
@@ -605,44 +617,13 @@ fun TaskEditorSheet(
 
     if (showTimePicker) {
         val initMins = startTimeMinutes ?: 9 * 60
-        val pickerState = rememberTimePickerState(
+        ExecutingTimePickerDialog(
             initialHour = (initMins / 60).coerceIn(0, 23),
             initialMinute = (initMins % 60).coerceIn(0, 59),
-            is24Hour = false
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            shape = RoundedCornerShape(ExecutingRadii.lg),
-            containerColor = colors.surfaceElevated,
-            title = { Text("Select Time", color = colors.textPrimary) },
-            text = {
-                TimePicker(
-                    state = pickerState,
-                    colors = TimePickerDefaults.colors(
-                        clockDialColor = colors.surface,
-                        selectorColor = colors.accent,
-                        containerColor = colors.surfaceElevated,
-                        timeSelectorSelectedContainerColor = colors.accentSoft,
-                        timeSelectorUnselectedContainerColor = colors.surface,
-                        timeSelectorSelectedContentColor = colors.accent,
-                        timeSelectorUnselectedContentColor = colors.textPrimary
-                    )
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        startTimeMinutes = pickerState.hour * 60 + pickerState.minute
-                        showTimePicker = false
-                    },
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Set") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancel", color = colors.textSecondary)
-                }
+            onDismiss = { showTimePicker = false },
+            onConfirm = { h, m ->
+                startTimeMinutes = h * 60 + m
+                showTimePicker = false
             }
         )
     }

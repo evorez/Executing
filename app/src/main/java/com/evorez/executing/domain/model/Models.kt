@@ -83,7 +83,6 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
 @Serializable(with = AppEditionSerializer::class)
 enum class AppEdition(val label: String, val subtitle: String) {
     CLASSIC("Basic", "Clean minimal focus · Adaptive dark, light & system surfaces"),
-    CUSTOM("Customisable", "Build your own unlimited theme, colors, surfaces & custom cards across every tab"),
     VERTEX("Vertex", "Special Edition · Obsidian-emerald glass UI, execution score & discipline suite"),
     OBSIDIAN("Obsidian", "Special Edition · Pure black AMOLED, royal purple & moonlit mountain visuals"),
     NEON("Neon", "Special Edition · Electric cyan-violet glass, summit art & streak calendar"),
@@ -91,7 +90,6 @@ enum class AppEdition(val label: String, val subtitle: String) {
 }
 
 fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
-    "CUSTOM", "CUSTOMISABLE", "CUSTOMIZABLE" -> AppEdition.CUSTOM
     "VERTEX" -> AppEdition.VERTEX
     "OBSIDIAN" -> AppEdition.OBSIDIAN
     "NEON" -> AppEdition.NEON
@@ -140,11 +138,16 @@ object BaseAppearanceSerializer : KSerializer<BaseAppearance> {
 
 @Serializable
 enum class AccentPalette(val label: String, val hexPreview: String) {
-    CRIMSON("Red", "#FF2E3B"),
     SAPPHIRE("Blue", "#2E7BFF"),
+    OCEAN_BLUE("Ocean Blue", "#0EA5E9"),
     AMETHYST("Purple", "#9456FF"),
-    EMERALD("Green", "#18D46B"),
-    GOLDEN("Yellow", "#FFCA28")
+    ROSE_PINK("Pink", "#EC4899"),
+    CRIMSON("Red", "#FF2E3B"),
+    GOLDEN("Yellow", "#FFCA28"),
+    LIME("Lime", "#7CFF1B"),
+    EMERALD("Dark Green", "#15803D"),
+    SUNSET_ORANGE("Orange", "#F97316"),
+    INDIGO("Indigo", "#6366F1")
 }
 
 @Serializable

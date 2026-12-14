@@ -47,10 +47,12 @@ import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -112,54 +114,61 @@ data class LuminaPalette(
     val divider: Color
 )
 
-fun buildLuminaPalette(darkMode: Boolean): LuminaPalette = if (!darkMode) {
-    LuminaPalette(
-        isDark = false,
-        bgTop = Color(0xFFDAD3FF),
-        bgMid = Color(0xFFF3ECFF),
-        bgBottom = Color(0xFFFFEAD9),
-        cardBg = Color(0x9EFFFFFF),
-        cardSoft = Color(0x88EEE8FF),
-        cardBorder = Color(0xD8FFFFFF),
-        navBg = Color(0x68FFFFFF),
-        inkPrimary = Color(0xFF1A152E),
-        inkSecondary = Color(0xFF564F73),
-        inkMuted = Color(0xFF8C84AA),
-        violet = Color(0xFF7C3AED),
-        violetSoft = Color(0xAEE9E1FF),
-        indigo = Color(0xFF6366F1),
-        emerald = Color(0xFF16A34A),
-        emeraldSoft = Color(0x9CD6FCE5),
-        orange = Color(0xFFF97316),
-        peachSoft = Color(0x9CFFE7D6),
-        sky = Color(0xFF2563EB),
-        pink = Color(0xFFEC4899),
-        divider = Color(0x80DCD3F5)
-    )
-} else {
-    LuminaPalette(
-        isDark = true,
-        bgTop = Color(0xFF161136),
-        bgMid = Color(0xFF0F0C24),
-        bgBottom = Color(0xFF201336),
-        cardBg = Color(0x8E231D46),
-        cardSoft = Color(0x842C2558),
-        cardBorder = Color(0x4CFFFFFF),
-        navBg = Color(0x6C161130),
-        inkPrimary = Color(0xFFF8F6FF),
-        inkSecondary = Color(0xFFC5BCE3),
-        inkMuted = Color(0xFF8980AC),
-        violet = Color(0xFF8B5CF6),
-        violetSoft = Color(0x88352968),
-        indigo = Color(0xFF818CF8),
-        emerald = Color(0xFF22C55E),
-        emeraldSoft = Color(0x78153C2C),
-        orange = Color(0xFFFB923C),
-        peachSoft = Color(0x783E231D),
-        sky = Color(0xFF60A5FA),
-        pink = Color(0xFFF472B6),
-        divider = Color(0x4D473C78)
-    )
+fun buildLuminaPalette(
+    darkMode: Boolean,
+    accentPalette: AccentPalette = AccentPalette.AMETHYST,
+    accentIntensity: Float = 0.85f
+): LuminaPalette {
+    val primaryAccent = resolveAccentColorForDarkMode(darkMode, accentPalette, accentIntensity)
+    return if (!darkMode) {
+        LuminaPalette(
+            isDark = false,
+            bgTop = Color(0xFFDAD3FF),
+            bgMid = Color(0xFFF3ECFF),
+            bgBottom = Color(0xFFFFEAD9),
+            cardBg = Color(0x9EFFFFFF),
+            cardSoft = Color(0x88EEE8FF),
+            cardBorder = Color(0xD8FFFFFF),
+            navBg = Color(0x68FFFFFF),
+            inkPrimary = Color(0xFF1A152E),
+            inkSecondary = Color(0xFF564F73),
+            inkMuted = Color(0xFF8C84AA),
+            violet = primaryAccent,
+            violetSoft = primaryAccent.copy(alpha = 0.14f),
+            indigo = Color(0xFF6366F1),
+            emerald = Color(0xFF16A34A),
+            emeraldSoft = Color(0x9CD6FCE5),
+            orange = Color(0xFFF97316),
+            peachSoft = Color(0x9CFFE7D6),
+            sky = Color(0xFF2563EB),
+            pink = Color(0xFFEC4899),
+            divider = Color(0x80DCD3F5)
+        )
+    } else {
+        LuminaPalette(
+            isDark = true,
+            bgTop = Color(0xFF161136),
+            bgMid = Color(0xFF0F0C24),
+            bgBottom = Color(0xFF201336),
+            cardBg = Color(0x8E231D46),
+            cardSoft = Color(0x842C2558),
+            cardBorder = Color(0x4CFFFFFF),
+            navBg = Color(0x6C161130),
+            inkPrimary = Color(0xFFF8F6FF),
+            inkSecondary = Color(0xFFC5BCE3),
+            inkMuted = Color(0xFF8980AC),
+            violet = primaryAccent,
+            violetSoft = primaryAccent.copy(alpha = 0.24f),
+            indigo = Color(0xFF818CF8),
+            emerald = Color(0xFF22C55E),
+            emeraldSoft = Color(0x78153C2C),
+            orange = Color(0xFFFB923C),
+            peachSoft = Color(0x783E231D),
+            sky = Color(0xFF60A5FA),
+            pink = Color(0xFFF472B6),
+            divider = Color(0x4D473C78)
+        )
+    }
 }
 
 val LocalLuminaColors = compositionLocalOf { buildLuminaPalette(false) }

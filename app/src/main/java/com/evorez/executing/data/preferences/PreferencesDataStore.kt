@@ -58,11 +58,9 @@ data class AppSettings(
     // Appearance Studio
     val appEdition: AppEdition = AppEdition.CLASSIC,
     val vertexDarkMode: Boolean = true,
-    val vertexAccentHex: String = "#7CFF1B",
     val vertexWidgetStyle: String = "MODERN",
     val obsidianDarkMode: Boolean = true,
     val obsidianAmoledBlack: Boolean = true,
-    val obsidianAccentHex: String = "#9333EA",
     val obsidianBackdropStyle: String = "VIOLET_MOUNTAINS",
     val neonDarkMode: Boolean = true,
     val luminaDarkMode: Boolean = false,
@@ -149,16 +147,7 @@ data class AppSettings(
     val activeFocusLinkedTaskId: Long = -1L,
     val activeFocusLinkedGoalId: Long = -1L,
     val activeFocusLabel: String = "",
-    val universalWidgetsEnabled: Boolean = false,
-    val universalWidgetWorkspaceJson: String = "",
-    val launcherWidgetTheme: String = "FOLLOW_APP",
-    // Customisable Edition (AppEdition.CUSTOM) unlimited theme builder fields
-    val customBackgroundHex: String = "",
-    val customSurfaceHex: String = "",
-    val customAccentHex: String = "#FF2E3B",
-    val customSecondaryAccentHex: String = "#38BDF8",
-    val customCardCornerRadiusDp: Int = 18,
-    val customGlassOpacity: Float = 0.90f
+    val launcherWidgetTheme: String = "FOLLOW_APP"
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -166,11 +155,9 @@ class PreferencesRepository(private val context: Context) {
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
         val APP_EDITION = stringPreferencesKey("app_edition")
         val VERTEX_DARK_MODE = booleanPreferencesKey("vertex_dark_mode")
-        val VERTEX_ACCENT_HEX = stringPreferencesKey("vertex_accent_hex")
         val VERTEX_WIDGET_STYLE = stringPreferencesKey("vertex_widget_style")
         val OBSIDIAN_DARK_MODE = booleanPreferencesKey("obsidian_dark_mode")
         val OBSIDIAN_AMOLED_BLACK = booleanPreferencesKey("obsidian_amoled_black")
-        val OBSIDIAN_ACCENT_HEX = stringPreferencesKey("obsidian_accent_hex")
         val OBSIDIAN_BACKDROP_STYLE = stringPreferencesKey("obsidian_backdrop_style")
         val NEON_DARK_MODE = booleanPreferencesKey("neon_dark_mode")
         val LUMINA_DARK_MODE = booleanPreferencesKey("lumina_dark_mode")
@@ -253,15 +240,7 @@ class PreferencesRepository(private val context: Context) {
         val AF_TASK_ID = longPreferencesKey("af_task_id")
         val AF_GOAL_ID = longPreferencesKey("af_goal_id")
         val AF_LABEL = stringPreferencesKey("af_label")
-        val UNIVERSAL_WIDGETS_ENABLED = booleanPreferencesKey("universal_widgets_enabled")
-        val UNIVERSAL_WIDGET_WORKSPACE_JSON = stringPreferencesKey("universal_widget_workspace_json")
         val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
-        val CUSTOM_BG_HEX = stringPreferencesKey("custom_bg_hex")
-        val CUSTOM_SURFACE_HEX = stringPreferencesKey("custom_surface_hex")
-        val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex")
-        val CUSTOM_SECONDARY_ACCENT_HEX = stringPreferencesKey("custom_secondary_accent_hex")
-        val CUSTOM_CORNER_RADIUS_DP = intPreferencesKey("custom_corner_radius_dp")
-        val CUSTOM_GLASS_OPACITY = floatPreferencesKey("custom_glass_opacity")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -287,11 +266,9 @@ class PreferencesRepository(private val context: Context) {
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
             appEdition = migrateAppEdition(p[Keys.APP_EDITION]),
             vertexDarkMode = p[Keys.VERTEX_DARK_MODE] ?: true,
-            vertexAccentHex = p[Keys.VERTEX_ACCENT_HEX] ?: "#7CFF1B",
             vertexWidgetStyle = p[Keys.VERTEX_WIDGET_STYLE] ?: "MODERN",
             obsidianDarkMode = p[Keys.OBSIDIAN_DARK_MODE] ?: true,
             obsidianAmoledBlack = p[Keys.OBSIDIAN_AMOLED_BLACK] ?: true,
-            obsidianAccentHex = p[Keys.OBSIDIAN_ACCENT_HEX] ?: "#9333EA",
             obsidianBackdropStyle = p[Keys.OBSIDIAN_BACKDROP_STYLE] ?: "VIOLET_MOUNTAINS",
             neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
             luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
@@ -390,15 +367,7 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLinkedTaskId = p[Keys.AF_TASK_ID] ?: -1L,
             activeFocusLinkedGoalId = p[Keys.AF_GOAL_ID] ?: -1L,
             activeFocusLabel = p[Keys.AF_LABEL] ?: "",
-            universalWidgetsEnabled = p[Keys.UNIVERSAL_WIDGETS_ENABLED] ?: false,
-            universalWidgetWorkspaceJson = p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] ?: "",
-            launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
-            customBackgroundHex = p[Keys.CUSTOM_BG_HEX] ?: "",
-            customSurfaceHex = p[Keys.CUSTOM_SURFACE_HEX] ?: "",
-            customAccentHex = p[Keys.CUSTOM_ACCENT_HEX] ?: "#FF2E3B",
-            customSecondaryAccentHex = p[Keys.CUSTOM_SECONDARY_ACCENT_HEX] ?: "#38BDF8",
-            customCardCornerRadiusDp = p[Keys.CUSTOM_CORNER_RADIUS_DP] ?: 18,
-            customGlassOpacity = p[Keys.CUSTOM_GLASS_OPACITY] ?: 0.90f
+            launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP"
         )
     }
 
@@ -455,11 +424,9 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.ONBOARDING] = s.onboardingCompleted
         p[Keys.APP_EDITION] = s.appEdition.name
         p[Keys.VERTEX_DARK_MODE] = s.vertexDarkMode
-        p[Keys.VERTEX_ACCENT_HEX] = s.vertexAccentHex
         p[Keys.VERTEX_WIDGET_STYLE] = s.vertexWidgetStyle
         p[Keys.OBSIDIAN_DARK_MODE] = s.obsidianDarkMode
         p[Keys.OBSIDIAN_AMOLED_BLACK] = s.obsidianAmoledBlack
-        p[Keys.OBSIDIAN_ACCENT_HEX] = s.obsidianAccentHex
         p[Keys.OBSIDIAN_BACKDROP_STYLE] = s.obsidianBackdropStyle
         p[Keys.NEON_DARK_MODE] = s.neonDarkMode
         p[Keys.LUMINA_DARK_MODE] = s.luminaDarkMode
@@ -542,15 +509,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_TASK_ID] = s.activeFocusLinkedTaskId
         p[Keys.AF_GOAL_ID] = s.activeFocusLinkedGoalId
         p[Keys.AF_LABEL] = s.activeFocusLabel
-        p[Keys.UNIVERSAL_WIDGETS_ENABLED] = s.universalWidgetsEnabled
-        p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] = s.universalWidgetWorkspaceJson
         p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
-        p[Keys.CUSTOM_BG_HEX] = s.customBackgroundHex
-        p[Keys.CUSTOM_SURFACE_HEX] = s.customSurfaceHex
-        p[Keys.CUSTOM_ACCENT_HEX] = s.customAccentHex
-        p[Keys.CUSTOM_SECONDARY_ACCENT_HEX] = s.customSecondaryAccentHex
-        p[Keys.CUSTOM_CORNER_RADIUS_DP] = s.customCardCornerRadiusDp
-        p[Keys.CUSTOM_GLASS_OPACITY] = s.customGlassOpacity
     }
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {
@@ -578,11 +537,9 @@ fun AppSettings.withBaseAppearanceMode(base: BaseAppearance): AppSettings = when
 fun AppSettings.withResetAppearance(): AppSettings = copy(
     appEdition = AppEdition.CLASSIC,
     vertexDarkMode = true,
-    vertexAccentHex = "#7CFF1B",
     vertexWidgetStyle = "MODERN",
     obsidianDarkMode = true,
     obsidianAmoledBlack = true,
-    obsidianAccentHex = "#9333EA",
     obsidianBackdropStyle = "VIOLET_MOUNTAINS",
     neonDarkMode = true,
     luminaDarkMode = false,

@@ -779,34 +779,39 @@ private fun StepThemeAndIdentityFirst(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AccentPalette.entries.forEach { accent ->
-                            val swatch = Color(android.graphics.Color.parseColor(accent.hexPreview))
-                            val active = selectedAccent == accent
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(swatch)
-                                    .border(
-                                        width = if (active) 2.5.dp else 0.75.dp,
-                                        color = if (active) colors.textPrimary else swatch.copy(alpha = 0.5f),
-                                        shape = CircleShape
-                                    )
-                                    .clickable { onPickAppearance(selectedBase, accent) },
-                                contentAlignment = Alignment.Center
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AccentPalette.entries.chunked(5).forEach { rowAccents ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (active) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = accent.label,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
-                                    )
+                                rowAccents.forEach { accent ->
+                                    val swatch = Color(android.graphics.Color.parseColor(accent.hexPreview))
+                                    val active = selectedAccent == accent
+                                    val checkTint = com.evorez.executing.ui.theme.resolveAccentOnColor(swatch)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(swatch)
+                                            .border(
+                                                width = if (active) 2.5.dp else 0.75.dp,
+                                                color = if (active) colors.textPrimary else swatch.copy(alpha = 0.5f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable { onPickAppearance(selectedBase, accent) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (active) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = accent.label,
+                                                tint = checkTint,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -1,6 +1,5 @@
 package com.evorez.executing.ui.screens.vertex
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,6 +61,8 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -114,12 +115,17 @@ fun VertexTaskCreatorSheet(
     defaultDateIso: String = LocalDate.now().toString(),
     defaultScheduleType: ScheduleType = ScheduleType.DAILY,
     onDismiss: () -> Unit,
+    onEnsureRemindersEnabled: (() -> Unit)? = null,
     onSave: (HabitEntity) -> Unit
 ) {
     val palette = LocalVertexColors.current
-    val context = LocalContext.current
     val haptics = LocalExecutingHaptics.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showTimePicker by remember { mutableStateOf(false) }
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(com.evorez.executing.data.preferences.AppSettings())
+        if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
+    }
 
     var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var selectedCategory by remember(initial) {
@@ -445,18 +451,7 @@ fun VertexTaskCreatorSheet(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable {
-                                TimePickerDialog(
-                                    context,
-                                    { _, hour, minute ->
-                                        reminderMinutes = hour * 60 + minute
-                                        reminderEnabled = true
-                                    },
-                                    reminderMinutes / 60,
-                                    reminderMinutes % 60,
-                                    false
-                                ).show()
-                            },
+                            .clickable { showTimePicker = true },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -493,7 +488,12 @@ fun VertexTaskCreatorSheet(
                     }
                     Switch(
                         checked = reminderEnabled,
-                        onCheckedChange = { reminderEnabled = it },
+                        onCheckedChange = { enable ->
+                            if (enable && !notifController.hasSystemPermission) {
+                                notifController.requestEnable()
+                            }
+                            reminderEnabled = enable
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = palette.onAccent,
                             checkedTrackColor = palette.accent
@@ -774,5 +774,21 @@ fun VertexTaskCreatorSheet(
 
             Spacer(Modifier.height(6.dp))
         }
+    }
+
+    if (showTimePicker) {
+        ExecutingTimePickerDialog(
+            initialHour = (reminderMinutes / 60).coerceIn(0, 23),
+            initialMinute = (reminderMinutes % 60).coerceIn(0, 59),
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                reminderMinutes = hour * 60 + minute
+                reminderEnabled = true
+                if (!notifController.hasSystemPermission) {
+                    notifController.requestEnable()
+                }
+                showTimePicker = false
+            }
+        )
     }
 }

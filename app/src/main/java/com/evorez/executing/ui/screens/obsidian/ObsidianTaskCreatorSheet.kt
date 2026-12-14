@@ -1,6 +1,5 @@
 package com.evorez.executing.ui.screens.obsidian
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +60,8 @@ import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -113,12 +113,17 @@ fun ObsidianTaskCreatorSheet(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
     onDismiss: () -> Unit,
+    onEnsureRemindersEnabled: (() -> Unit)? = null,
     onSave: (HabitEntity) -> Unit
 ) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showTimePicker by remember { mutableStateOf(false) }
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(com.evorez.executing.data.preferences.AppSettings())
+        if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
+    }
 
     var title by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
     var selectedCategory by remember(initial) {
@@ -519,9 +524,12 @@ fun ObsidianTaskCreatorSheet(
                         }
                         Switch(
                             checked = reminderEnabled,
-                            onCheckedChange = {
+                            onCheckedChange = { enable ->
                                 haptics.buttonPress()
-                                reminderEnabled = it
+                                if (enable && !notifController.hasSystemPermission) {
+                                    notifController.requestEnable()
+                                }
+                                reminderEnabled = enable
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
@@ -537,17 +545,7 @@ fun ObsidianTaskCreatorSheet(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(palette.cardSoft)
-                                .clickable {
-                                    TimePickerDialog(
-                                        context,
-                                        { _, hour, minute ->
-                                            reminderMinutes = hour * 60 + minute
-                                        },
-                                        reminderMinutes / 60,
-                                        reminderMinutes % 60,
-                                        false
-                                    ).show()
-                                }
+                                .clickable { showTimePicker = true }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -711,5 +709,21 @@ fun ObsidianTaskCreatorSheet(
 
             Spacer(Modifier.height(6.dp))
         }
+    }
+
+    if (showTimePicker) {
+        ExecutingTimePickerDialog(
+            initialHour = (reminderMinutes / 60).coerceIn(0, 23),
+            initialMinute = (reminderMinutes % 60).coerceIn(0, 59),
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                reminderMinutes = hour * 60 + minute
+                reminderEnabled = true
+                if (!notifController.hasSystemPermission) {
+                    notifController.requestEnable()
+                }
+                showTimePicker = false
+            }
+        )
     }
 }

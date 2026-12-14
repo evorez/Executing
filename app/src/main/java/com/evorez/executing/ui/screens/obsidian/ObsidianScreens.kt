@@ -1,12 +1,8 @@
 package com.evorez.executing.ui.screens.obsidian
 
-import android.Manifest
-import android.app.TimePickerDialog
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -126,7 +122,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,6 +140,7 @@ import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
+import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.FontChoice
@@ -152,19 +148,19 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
-import com.evorez.executing.platform.notifications.NotificationChannels
-import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
-import com.evorez.executing.ui.widgets.HomeNativeSection
+import com.evorez.executing.ui.theme.resolveAccentOnColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -179,7 +175,6 @@ import kotlin.math.roundToInt
 private enum class ObsidianSettingsPage {
     MAIN,
     APPEARANCE,
-    ACCENT_COLOR,
     TYPOGRAPHY,
     DESIGN_EDITION,
     NOTIFICATIONS,
@@ -232,14 +227,14 @@ fun ObsidianEditionRoot(
         resolved.isDark,
         settings.obsidianAmoledBlack,
         settings.baseAppearance,
-        settings.obsidianAccentHex,
+        settings.accentPalette,
         resolved.accentIntensity,
         resolved.effectiveGlassIntensity
     ) {
         obsidianColorsFor(
             isDark = resolved.isDark,
             amoledBlack = settings.obsidianAmoledBlack || settings.baseAppearance == BaseAppearance.AMOLED,
-            accentHex = settings.obsidianAccentHex,
+            accentPalette = settings.accentPalette,
             accentIntensity = resolved.accentIntensity,
             glassIntensity = resolved.effectiveGlassIntensity
         )
@@ -434,6 +429,7 @@ fun ObsidianEditionRoot(
                             showCreatorSheet = false
                             editingHabit = null
                         },
+                        onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                         onSave = { habit ->
                             onSaveHabit(habit)
                             if (habit.reminderEnabled) onEnsureRemindersEnabled()
@@ -571,43 +567,44 @@ private fun ObsidianHomeTab(
             }
         }
 
-        val obsidianHomeSections = buildList<HomeNativeSection> {
-            add(
-                HomeNativeSection(id = "obsidian_greeting", label = "Greeting") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
-                            Text(
-                                text = "$greetingText$nameSuffix",
-                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary
-                            )
-                            Text(
-                                text = "Small steps. Bigger change.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.inkSecondary
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        HabitRhythmPulsePill(
-                            completed = completedForDate,
-                            total = scheduledForDate.size,
-                            accent = palette.accentBright,
-                            surfaceColor = palette.cardBg,
-                            borderColor = palette.cardBorder,
-                            textColor = palette.inkPrimary
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item(key = "obsidian_greeting") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val nameSuffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
+                        Text(
+                            text = "$greetingText$nameSuffix",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Small steps. Bigger change.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.inkSecondary
                         )
                     }
+                    Spacer(Modifier.width(10.dp))
+                    HabitRhythmPulsePill(
+                        completed = completedForDate,
+                        total = scheduledForDate.size,
+                        accent = palette.accentBright,
+                        surfaceColor = palette.cardBg,
+                        borderColor = palette.cardBorder,
+                        textColor = palette.inkPrimary
+                    )
                 }
-            )
+            }
 
-            add(
-                HomeNativeSection(id = "obsidian_calendar", label = "Calendar") {
-                    val obsidianCalStyle = UniversalCalendarStyle(
+            item(key = "obsidian_calendar") {
+                val obsidianCalStyle = UniversalCalendarStyle(
                         containerBg = palette.cardBg,
                         containerBorder = palette.cardBorder,
                         containerCornerRadius = 18.dp,
@@ -665,60 +662,55 @@ private fun ObsidianHomeTab(
                         }
                     )
                 }
-            )
+            }
 
-            add(
-                HomeNativeSection(id = "obsidian_ring", label = "Progress Ring") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ObsidianProgressRing(
-                            completed = completedForDate,
-                            total = scheduledForDate.size,
-                            size = 166.dp
-                        )
-                    }
+            item(key = "obsidian_ring") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ObsidianProgressRing(
+                        completed = completedForDate,
+                        total = scheduledForDate.size,
+                        size = 166.dp
+                    )
                 }
-            )
+            }
 
-            add(
-                HomeNativeSection(id = "obsidian_metrics", label = "Metrics") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ObsidianMetricCard(
-                            icon = Icons.Outlined.LocalFireDepartment,
-                            iconTint = palette.flameOrange,
-                            value = bestStreak.toString(),
-                            label = "Day Streak",
-                            modifier = Modifier.weight(1f)
-                        )
-                        ObsidianMetricCard(
-                            icon = Icons.Outlined.TrackChanges,
-                            iconTint = palette.accentBright,
-                            value = completionPct?.let { "$it%" } ?: "—",
-                            label = "Completion",
-                            modifier = Modifier.weight(1f)
-                        )
-                        ObsidianMetricCard(
-                            icon = Icons.Outlined.BarChart,
-                            iconTint = palette.accent,
-                            value = totalCompletions.toString(),
-                            label = "Total",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+            item(key = "obsidian_metrics") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ObsidianMetricCard(
+                        icon = Icons.Outlined.LocalFireDepartment,
+                        iconTint = palette.flameOrange,
+                        value = bestStreak.toString(),
+                        label = "Day Streak",
+                        modifier = Modifier.weight(1f)
+                    )
+                    ObsidianMetricCard(
+                        icon = Icons.Outlined.TrackChanges,
+                        iconTint = palette.accentBright,
+                        value = completionPct?.let { "$it%" } ?: "—",
+                        label = "Completion",
+                        modifier = Modifier.weight(1f)
+                    )
+                    ObsidianMetricCard(
+                        icon = Icons.Outlined.BarChart,
+                        iconTint = palette.accent,
+                        value = totalCompletions.toString(),
+                        label = "Total",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-            )
+            }
 
             if (nextUpHabit != null) {
-                add(
-                    HomeNativeSection(id = "obsidian_next_up", label = "Next Up") {
-                        val isDone = HabitScheduleEngine.resolveDayState(
+                item(key = "obsidian_next_up") {
+                    val isDone = HabitScheduleEngine.resolveDayState(
                             nextUpHabit,
                             selectedDate,
                             logByHabitAndDate[nextUpHabit.id to selectedDateIso],
@@ -804,12 +796,11 @@ private fun ObsidianHomeTab(
                             }
                         }
                     }
-                )
+                }
             }
 
-            add(
-                HomeNativeSection(id = "obsidian_checklist", label = "Today's Habits") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "obsidian_checklist") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -965,16 +956,6 @@ private fun ObsidianHomeTab(
                         }
                     }
                 }
-            )
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(items = obsidianHomeSections, key = { it.id }) { section ->
-                section.content()
             }
         }
     }
@@ -1300,6 +1281,7 @@ private fun ObsidianHabitsTab(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showLastWeek by rememberSaveable { mutableStateOf(false) }
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
+    var manageTaskActions by rememberSaveable { mutableStateOf(false) }
 
     val logByHabitAndDate = remember(allLogs) {
         allLogs.associateBy { it.habitId to it.dateIso }
@@ -1370,8 +1352,16 @@ private fun ObsidianHabitsTab(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Task", tint = Color.White, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = "Add Task", tint = palette.onAccent, modifier = Modifier.size(19.dp))
                 }
+                ObsidianCircleIconButton(
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = if (manageTaskActions) "Done managing tasks" else "Manage tasks",
+                    onClick = {
+                        haptics.buttonPress()
+                        manageTaskActions = !manageTaskActions
+                    }
+                )
             }
         }
 
@@ -1422,25 +1412,6 @@ private fun ObsidianHabitsTab(
                             )
                         }
                     }
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = if (selectedFilter == ObsidianHabitFilter.TODAY) "Today's Tasks" else "${selectedFilter.label} Tasks",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "$doneCount / ${filteredHabits.size}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = palette.accentBright
-                    )
                 }
             }
 
@@ -1496,7 +1467,7 @@ private fun ObsidianHabitsTab(
                                         },
                                         onEdit = { onEditHabit(habit) },
                                         onDelete = { onDeleteHabit(habit.id) },
-                                        showEditActions = true
+                                        showEditActions = manageTaskActions
                                     )
                                     if (idx < remainingFiltered.lastIndex) {
                                         HorizontalDivider(
@@ -1563,7 +1534,7 @@ private fun ObsidianHabitsTab(
                                                 },
                                                 onEdit = { onEditHabit(habit) },
                                                 onDelete = { onDeleteHabit(habit.id) },
-                                                showEditActions = true
+                                                showEditActions = manageTaskActions
                                             )
                                             if (idx < completedFiltered.lastIndex) {
                                                 HorizontalDivider(
@@ -2370,7 +2341,6 @@ private fun ObsidianSettingsSuite(
     val title = when (page) {
         ObsidianSettingsPage.MAIN -> "Settings"
         ObsidianSettingsPage.APPEARANCE -> "Appearance"
-        ObsidianSettingsPage.ACCENT_COLOR -> "Accent Color"
         ObsidianSettingsPage.TYPOGRAPHY -> "Typography"
         ObsidianSettingsPage.DESIGN_EDITION -> "Design Edition"
         ObsidianSettingsPage.NOTIFICATIONS -> "Notifications"
@@ -2398,7 +2368,6 @@ private fun ObsidianSettingsSuite(
                 onUpdateSettings = onUpdateSettings
             )
             ObsidianSettingsPage.APPEARANCE -> ObsidianAppearanceScreen(settings, onUpdateSettings)
-            ObsidianSettingsPage.ACCENT_COLOR -> ObsidianAccentColorScreen(settings, onUpdateSettings)
             ObsidianSettingsPage.TYPOGRAPHY -> ObsidianTypographyScreen(settings, onUpdateSettings)
             ObsidianSettingsPage.DESIGN_EDITION -> ObsidianDesignEditionScreen(settings, onUpdateSettings)
             ObsidianSettingsPage.NOTIFICATIONS -> ObsidianNotificationsScreen(settings, onEnsureRemindersEnabled, onUpdateSettings)
@@ -2441,7 +2410,6 @@ private fun ObsidianMainSettingsScreen(
 ) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var avatarBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -2464,8 +2432,7 @@ private fun ObsidianMainSettingsScreen(
 
     val itemsList = remember {
         listOf(
-            Triple(ObsidianSettingsPage.APPEARANCE, Icons.Outlined.Palette, "Appearance" to "Theme, display & visuals"),
-            Triple(ObsidianSettingsPage.ACCENT_COLOR, Icons.Outlined.AutoAwesome, "Accent Color" to "App highlight & brand color"),
+            Triple(ObsidianSettingsPage.APPEARANCE, Icons.Outlined.Palette, "Appearance" to "Theme, accent & visuals"),
             Triple(ObsidianSettingsPage.TYPOGRAPHY, Icons.Outlined.FormatSize, "Typography" to "Fonts, size & text style"),
             Triple(ObsidianSettingsPage.DESIGN_EDITION, Icons.Outlined.Style, "Design Edition" to "UI style & edition"),
             Triple(ObsidianSettingsPage.NOTIFICATIONS, Icons.Outlined.NotificationsActive, "Notifications" to "Alerts, reminders & updates"),
@@ -2771,112 +2738,59 @@ private fun ObsidianAppearanceScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ObsidianAccentColorScreen(
-    settings: AppSettings,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
-) {
-    val palette = LocalObsidianColors.current
-    val haptics = LocalExecutingHaptics.current
-    var intensity by remember(settings.accentIntensity) { mutableFloatStateOf(settings.accentIntensity) }
-    var applyNav by remember { mutableStateOf(true) }
-    var applyButtons by remember { mutableStateOf(true) }
-    var applyCharts by remember { mutableStateOf(true) }
-    var applyHighlights by remember { mutableStateOf(true) }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Text("Choose your signature accent.", style = MaterialTheme.typography.bodyMedium, color = palette.inkSecondary)
-            Spacer(Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(108.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(1.dp, palette.cardBorder, RoundedCornerShape(20.dp))
-            ) {
-                ObsidianMountainHeroArt(backdropStyle = settings.obsidianBackdropStyle, modifier = Modifier.fillMaxSize())
-            }
-        }
 
         item {
+            var accentIntensityDraft by remember(settings.accentIntensity) { mutableFloatStateOf(settings.accentIntensity) }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ObsidianAccentSwatches.chunked(5).forEach { row ->
+                Text("Accent Color & Vibrancy", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                AccentPalette.entries.chunked(5).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        row.forEach { hex ->
-                            val swatchColor = Color(android.graphics.Color.parseColor(hex))
-                            val selected = settings.obsidianAccentHex.equals(hex, ignoreCase = true)
+                        row.forEach { ap ->
+                            val swatchColor = Color(android.graphics.Color.parseColor(ap.hexPreview))
+                            val selected = settings.accentPalette == ap
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
                                     .background(swatchColor)
                                     .then(
-                                        if (selected) Modifier.border(3.dp, Color.White, CircleShape)
+                                        if (selected) Modifier.border(3.dp, palette.inkPrimary, CircleShape)
                                         else Modifier
                                     )
                                     .clickable {
                                         haptics.buttonPress()
-                                        onUpdateSettings { it.copy(obsidianAccentHex = hex) }
-                                    }
-                            )
+                                        onUpdateSettings { it.copy(accentPalette = ap) }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = ap.label,
+                                        tint = resolveAccentOnColor(swatchColor),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        item {
-            ObsidianGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Accent Intensity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                        Text("${(intensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.accentBright)
-                    }
-                    Slider(
-                        value = intensity,
-                        valueRange = 0.4f..1f,
-                        onValueChange = { intensity = it },
-                        onValueChangeFinished = { onUpdateSettings { it.copy(accentIntensity = intensity) } },
-                        colors = SliderDefaults.colors(thumbColor = palette.accentBright, activeTrackColor = palette.accent)
-                    )
-                }
-            }
-        }
-
-        item {
-            Text("Apply To", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-            Spacer(Modifier.height(8.dp))
-            ObsidianGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    listOf(
-                        Triple("Navigation & Tabs", applyNav) { v: Boolean -> applyNav = v },
-                        Triple("Buttons & Primary Actions", applyButtons) { v: Boolean -> applyButtons = v },
-                        Triple("Progress & Charts", applyCharts) { v: Boolean -> applyCharts = v },
-                        Triple("Highlights & Selections", applyHighlights) { v: Boolean -> applyHighlights = v }
-                    ).forEach { (lbl, checked, setter) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { setter(!checked) }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(lbl, style = MaterialTheme.typography.bodyMedium, color = palette.inkPrimary)
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = setter,
-                                colors = CheckboxDefaults.colors(checkedColor = palette.accent, checkmarkColor = Color.White)
-                            )
+                ObsidianGlassCard(cornerRadius = 18.dp) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Accent Intensity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text("${(accentIntensityDraft * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.accentBright)
                         }
+                        Slider(
+                            value = accentIntensityDraft,
+                            valueRange = 0.65f..1.1f,
+                            onValueChange = { accentIntensityDraft = it },
+                            onValueChangeFinished = { onUpdateSettings { it.copy(accentIntensity = accentIntensityDraft) } },
+                            colors = SliderDefaults.colors(thumbColor = palette.accentBright, activeTrackColor = palette.accent)
+                        )
                     }
                 }
             }
@@ -2972,7 +2886,6 @@ private fun ObsidianDesignEditionScreen(
 
     val editionOptions = listOf(
         Triple(AppEdition.CLASSIC, "Basic", "Original EXECUTING style"),
-        Triple(AppEdition.CUSTOM, "Customisable", "Unlimited theme & 43+ drag-and-drop cards"),
         Triple(AppEdition.VERTEX, "Vertex", "Performance and discipline"),
         Triple(AppEdition.OBSIDIAN, "Obsidian", "Dark, cinematic and focused"),
         Triple(AppEdition.NEON, "Neon", "Futuristic and electric"),
@@ -2993,7 +2906,6 @@ private fun ObsidianDesignEditionScreen(
                             AppEdition.VERTEX -> Color(0xFF7CFF1B)
                             AppEdition.NEON -> Color(0xFF00F0FF)
                             AppEdition.LUMINA -> Color(0xFF7C3AED)
-                            AppEdition.CUSTOM -> Color(0xFF38BDF8)
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> palette.accent
                         },
@@ -3011,7 +2923,6 @@ private fun ObsidianDesignEditionScreen(
                                 AppEdition.NEON -> "Futuristic · Electric · Momentum"
                                 AppEdition.LUMINA -> "Pastel Sunrise · Calm · Insights"
                                 AppEdition.VERTEX -> "Performance & Discipline"
-                                AppEdition.CUSTOM -> "Unlimited Theme & Widget Studio"
                                 AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -3024,9 +2935,7 @@ private fun ObsidianDesignEditionScreen(
 
         item {
             val basicOpt = editionOptions.first { it.first == AppEdition.CLASSIC }
-            val customOpt = editionOptions.first { it.first == AppEdition.CUSTOM }
             val isBasicSelected = previewEdition == AppEdition.CLASSIC
-            val isCustomSelected = previewEdition == AppEdition.CUSTOM
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Basic Appearance", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                 ObsidianGlassCard(
@@ -3057,38 +2966,9 @@ private fun ObsidianDesignEditionScreen(
                     }
                 }
 
-                Text("Customisable Theme", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                ObsidianGlassCard(
-                    cornerRadius = 16.dp,
-                    highlighted = isCustomSelected,
-                    onClick = {
-                        haptics.segmentSwitch()
-                        previewEdition = customOpt.first
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(customOpt.second, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text(customOpt.third, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                        }
-                        if (isCustomSelected) {
-                            Box(
-                                modifier = Modifier.size(22.dp).clip(CircleShape).background(palette.accent),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                            }
-                        }
-                    }
-                }
-
                 Text("Special Editions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                 ObsidianGlassCard(cornerRadius = 18.dp) {
-                    val specials = editionOptions.filter { it.first != AppEdition.CLASSIC && it.first != AppEdition.CUSTOM }
+                    val specials = editionOptions.filter { it.first != AppEdition.CLASSIC }
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3105,7 +2985,6 @@ private fun ObsidianDesignEditionScreen(
                                         AppEdition.OBSIDIAN -> palette.accentBright
                                         AppEdition.NEON -> Color(0xFF00F0FF)
                                         AppEdition.LUMINA -> Color(0xFF7C3AED)
-                                        AppEdition.CUSTOM -> Color(0xFF38BDF8)
                                         AppEdition.CLASSIC -> palette.inkMuted
                                     }
                                     Column(
@@ -3181,12 +3060,6 @@ private fun ObsidianDesignEditionScreen(
                     "Basic AMOLED, White & System themes",
                     "Full multi-hub workspace"
                 )
-                AppEdition.CUSTOM -> listOf(
-                    "Full custom hex background, surface & accents",
-                    "43+ drag-and-drop cards across every tab",
-                    "Unlimited multi-instance widgets & sizing",
-                    "Custom corner radius & glass opacity"
-                )
             }
             ObsidianGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3204,13 +3077,7 @@ private fun ObsidianDesignEditionScreen(
             Button(
                 onClick = {
                     haptics.saveSuccess()
-                    onUpdateSettings {
-                        if (previewEdition == AppEdition.CUSTOM) {
-                            it.copy(appEdition = previewEdition, universalWidgetsEnabled = true)
-                        } else {
-                            it.copy(appEdition = previewEdition)
-                        }
-                    }
+                    onUpdateSettings { it.copy(appEdition = previewEdition) }
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -3232,16 +3099,10 @@ private fun ObsidianNotificationsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val palette = LocalObsidianColors.current
-    val context = LocalContext.current
-    val notifLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            onUpdateSettings { it.copy(notificationsEnabled = true) }
-            onEnsureRemindersEnabled()
-        } else {
-            Toast.makeText(context, "Notification permission denied", Toast.LENGTH_SHORT).show()
-        }
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(settings)
+        onUpdateSettings { updated }
+        if (updated.notificationsEnabled) onEnsureRemindersEnabled()
     }
 
     LazyColumn(
@@ -3266,18 +3127,11 @@ private fun ObsidianNotificationsScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ObsidianToggleRow(
                         title = "Enable Notifications",
-                        subtitle = "Receive important updates and reminders",
-                        checked = settings.notificationsEnabled,
+                        subtitle = if (notifController.hasSystemPermission) "Receive important updates and reminders" else "Android notification permission required",
+                        checked = notifController.isChecked(settings),
                         onCheckedChange = { enabled ->
-                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !NotificationChannels.hasPostNotificationsPermission(context)
-                            ) {
-                                AppLockManager.suppressNextRelockForSystemActivity()
-                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                onUpdateSettings { it.copy(notificationsEnabled = enabled) }
-                                if (enabled) onEnsureRemindersEnabled()
-                            }
+                            notifController.setEnabled(enabled)
+                            if (enabled && notifController.hasSystemPermission) onEnsureRemindersEnabled()
                         }
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
@@ -3321,8 +3175,8 @@ private fun ObsidianRemindersScreen(
 ) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
     var reminderStyle by rememberSaveable { mutableStateOf("Standard") }
+    var activeTimePickerField by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -3335,15 +3189,7 @@ private fun ObsidianRemindersScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                TimePickerDialog(
-                                    context,
-                                    { _, h, m -> onUpdateSettings { it.copy(dailyDebriefTimeMinutes = h * 60 + m) } },
-                                    settings.dailyDebriefTimeMinutes / 60,
-                                    settings.dailyDebriefTimeMinutes % 60,
-                                    false
-                                ).show()
-                            },
+                            .clickable { activeTimePickerField = "DEBRIEF" },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3372,15 +3218,7 @@ private fun ObsidianRemindersScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable {
-                                        TimePickerDialog(
-                                            context,
-                                            { _, h, m -> onUpdateSettings { it.copy(quietHoursStartMinutes = h * 60 + m) } },
-                                            settings.quietHoursStartMinutes / 60,
-                                            settings.quietHoursStartMinutes % 60,
-                                            false
-                                        ).show()
-                                    },
+                                    .clickable { activeTimePickerField = "QUIET_START" },
                                 shape = RoundedCornerShape(12.dp),
                                 color = palette.cardSoft
                             ) {
@@ -3394,15 +3232,7 @@ private fun ObsidianRemindersScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable {
-                                        TimePickerDialog(
-                                            context,
-                                            { _, h, m -> onUpdateSettings { it.copy(quietHoursEndMinutes = h * 60 + m) } },
-                                            settings.quietHoursEndMinutes / 60,
-                                            settings.quietHoursEndMinutes % 60,
-                                            false
-                                        ).show()
-                                    },
+                                    .clickable { activeTimePickerField = "QUIET_END" },
                                 shape = RoundedCornerShape(12.dp),
                                 color = palette.cardSoft
                             ) {
@@ -3447,6 +3277,30 @@ private fun ObsidianRemindersScreen(
                 }
             }
         }
+    }
+
+    activeTimePickerField?.let { field ->
+        val initMins = when (field) {
+            "QUIET_START" -> settings.quietHoursStartMinutes
+            "QUIET_END" -> settings.quietHoursEndMinutes
+            else -> settings.dailyDebriefTimeMinutes
+        }
+        ExecutingTimePickerDialog(
+            initialHour = (initMins / 60).coerceIn(0, 23),
+            initialMinute = (initMins % 60).coerceIn(0, 59),
+            onDismiss = { activeTimePickerField = null },
+            onConfirm = { h, m ->
+                val total = h * 60 + m
+                onUpdateSettings {
+                    when (field) {
+                        "QUIET_START" -> it.copy(quietHoursStartMinutes = total)
+                        "QUIET_END" -> it.copy(quietHoursEndMinutes = total)
+                        else -> it.copy(dailyDebriefTimeMinutes = total)
+                    }
+                }
+                activeTimePickerField = null
+            }
+        )
     }
 }
 

@@ -120,8 +120,6 @@ import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.executingWordmark
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
-import com.evorez.executing.ui.widgets.HomeNativeSection
-import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
 import com.evorez.executing.ui.components.resolveSemanticCategoryColor
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingMotion
@@ -454,44 +452,50 @@ fun HomeScreen(
             }
         }
 
-        val homeSections = buildList {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 4.dp,
+                bottom = bottomClearance
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             if (settings.showGreetings) {
-                add(
-                    HomeNativeSection(id = "greeting", label = "Greeting") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = greetingTitle,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = colors.textPrimary
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "$greetingSub · $dateLabel",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            HabitRhythmPulsePill(
-                                completed = completedToday,
-                                total = effectiveScheduledToday,
-                                accent = colors.accent,
-                                surfaceColor = colors.surfaceElevated,
-                                borderColor = colors.borderSubtle,
-                                textColor = colors.textPrimary
+                item(key = "greeting") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = greetingTitle,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "$greetingSub · $dateLabel",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
                             )
                         }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        HabitRhythmPulsePill(
+                            completed = completedToday,
+                            total = effectiveScheduledToday,
+                            accent = colors.accent,
+                            surfaceColor = colors.surfaceElevated,
+                            borderColor = colors.borderSubtle,
+                            textColor = colors.textPrimary
+                        )
                     }
-                )
+                }
             }
 
-            add(
-                HomeNativeSection(id = "week_strip", label = "Weekly Strip") {
+            item(key = "week_strip") {
                     ExecutingCard(customPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -568,11 +572,9 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
-            )
+            }
 
-            add(
-                HomeNativeSection(id = "progress_ring", label = "Daily Progress") {
+            item(key = "progress_ring") {
                     Surface(
                         shape = RoundedCornerShape(ExecutingRadii.md),
                         color = colors.surfaceElevated,
@@ -668,11 +670,9 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
-            )
+            }
 
-            add(
-                HomeNativeSection(id = "top_3_section", label = "Top 3 Priorities") {
+            item(key = "top_3_section") {
                     ExecutingCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -867,8 +867,7 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
-            )
+            }
 
             // Vertex-style Today's Execution section: unified Remaining card + collapsible Completed card
             if (scheduledToday.isNotEmpty()) {
@@ -878,9 +877,8 @@ fun HomeScreen(
                 val doneListToday = scheduledToday.filter { t ->
                     HabitScheduleEngine.resolveDayState(t, today, todayLogsMap[t.id], today) == HabitDayState.COMPLETED
                 }
-                add(
-                    HomeNativeSection(id = "todays_execution", label = "Today's Execution") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item(key = "todays_execution") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1083,12 +1081,10 @@ fun HomeScreen(
                                 }
                             }
                         }
-                    }
-                )
+                }
             }
 
-            add(
-                HomeNativeSection(id = "quick_workspace_hub", label = "Workspace Hub") {
+            item(key = "quick_workspace_hub") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = "WORKSPACE",
@@ -1147,25 +1143,11 @@ fun HomeScreen(
                                 onClick = {
                                     haptics.buttonPress()
                                     onOpenGoals()
-                                }
-                            )
                         }
                     }
                 }
-            )
+            }
         }
-
-        UniversalHomeFeedLazyColumn(
-            nativeSections = homeSections,
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 4.dp,
-                bottom = bottomClearance
-            ),
-            verticalSpacing = 12.dp,
-            sectionTitle = "Custom Ui/Widgets"
-        )
     }
 
     if (showProfileSheet) {

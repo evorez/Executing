@@ -83,17 +83,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
-
-val VertexAccentSwatches = listOf(
-    "#7CFF1B", // Electric Lime (Signature Vertex)
-    "#8B5CF6", // Violet
-    "#06B6D4", // Cyan
-    "#3B82F6", // Sapphire Blue
-    "#EC4899", // Neon Rose
-    "#F97316"  // Solar Amber
-)
+import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
+import com.evorez.executing.ui.theme.resolveAccentOnColor
 
 @Immutable
 data class VertexColors(
@@ -116,11 +110,12 @@ data class VertexColors(
 
 fun vertexColorsFor(
     isDark: Boolean,
-    accentHex: String = "#7CFF1B",
+    accentPalette: AccentPalette = AccentPalette.LIME,
+    accentIntensity: Float = 0.85f,
     glassIntensity: Float = 0.85f
 ): VertexColors {
-    val rawAccent = runCatching { Color(android.graphics.Color.parseColor(accentHex)) }
-        .getOrDefault(Color(0xFF7CFF1B))
+    val rawAccent = resolveAccentColorForDarkMode(isDark, accentPalette, accentIntensity)
+    val onAccent = resolveAccentOnColor(rawAccent)
     val cardAlpha = (0.70f + glassIntensity.coerceIn(0f, 1f) * 0.26f)
 
     return if (isDark) {
@@ -135,7 +130,7 @@ fun vertexColorsFor(
             accent = rawAccent,
             accentDeep = lerp(Color(0xFF1A2B14), rawAccent, 0.55f),
             accentSoft = softBg,
-            onAccent = Color(0xFF071104),
+            onAccent = onAccent,
             inkPrimary = Color(0xFFF3F8F1),
             inkSecondary = Color(0xFFA9B9A6),
             inkMuted = Color(0xFF6B7B69),
@@ -144,18 +139,16 @@ fun vertexColorsFor(
             navBg = Color(0xFF0A0F0A)
         )
     } else {
-        // High-contrast vivid accent in light mode
-        val lightAccent = lerp(rawAccent, Color(0xFF14532D), 0.32f)
         VertexColors(
             isDark = false,
             canvasBg = Color(0xFFF3F7F2),
             cardBg = Color(0xFFFFFFFF).copy(alpha = cardAlpha.coerceAtLeast(0.88f)),
             cardSoft = Color(0xFFEAF1E8),
-            cardBorder = lerp(Color(0xFFD5E1D2), lightAccent, 0.25f),
-            accent = lightAccent,
-            accentDeep = lerp(lightAccent, Color.Black, 0.22f),
+            cardBorder = lerp(Color(0xFFD5E1D2), rawAccent, 0.25f),
+            accent = rawAccent,
+            accentDeep = lerp(rawAccent, Color.Black, 0.22f),
             accentSoft = lerp(Color(0xFFFFFFFF), rawAccent, 0.16f),
-            onAccent = Color.White,
+            onAccent = onAccent,
             inkPrimary = Color(0xFF0E180D),
             inkSecondary = Color(0xFF475845),
             inkMuted = Color(0xFF7E8E7C),

@@ -82,21 +82,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
-
-val ObsidianAccentSwatches = listOf(
-    "#9333EA", // Royal Purple (Signature Obsidian)
-    "#A855F7", // Vivid Orchid
-    "#38BDF8", // Sky Blue
-    "#06B6D4", // Cyan
-    "#EC4899", // Hot Pink
-    "#34D399", // Mint Emerald
-    "#F59E0B", // Amber
-    "#FB7185", // Coral Rose
-    "#6366F1", // Electric Indigo
-    "#E879F9"  // Luminous Magenta
-)
+import com.evorez.executing.ui.theme.resolveAccentColorForDarkMode
+import com.evorez.executing.ui.theme.resolveAccentOnColor
 
 @Immutable
 data class ObsidianColors(
@@ -121,13 +111,12 @@ data class ObsidianColors(
 fun obsidianColorsFor(
     isDark: Boolean,
     amoledBlack: Boolean = true,
-    accentHex: String = "#9333EA",
-    accentIntensity: Float = 1.0f,
+    accentPalette: AccentPalette = AccentPalette.AMETHYST,
+    accentIntensity: Float = 0.85f,
     glassIntensity: Float = 0.85f
 ): ObsidianColors {
-    val parsedAccent = runCatching { Color(android.graphics.Color.parseColor(accentHex)) }
-        .getOrDefault(Color(0xFF9333EA))
-    val rawAccent = lerp(Color(0xFF7C3AED), parsedAccent, accentIntensity.coerceIn(0.35f, 1f))
+    val rawAccent = resolveAccentColorForDarkMode(isDark, accentPalette, accentIntensity)
+    val onAccent = resolveAccentOnColor(rawAccent)
     val cardAlpha = (0.72f + glassIntensity.coerceIn(0f, 1f) * 0.24f)
 
     return if (isDark) {
@@ -144,7 +133,7 @@ fun obsidianColorsFor(
             accentBright = lerp(rawAccent, Color.White, 0.26f),
             accentDeep = lerp(rawAccent, Color(0xFF1D0B38), 0.55f),
             accentSoft = rawAccent.copy(alpha = 0.18f),
-            onAccent = Color.White,
+            onAccent = onAccent,
             inkPrimary = Color(0xFFF6F4FB),
             inkSecondary = Color(0xFFA99EC2),
             inkMuted = Color(0xFF6F6586),
@@ -160,11 +149,11 @@ fun obsidianColorsFor(
             cardBg = Color.White.copy(alpha = 0.94f),
             cardSoft = Color(0xFFEEEAF8),
             cardBorder = borderTint,
-            accent = lerp(rawAccent, Color(0xFF5B21B6), 0.22f),
-            accentBright = rawAccent,
-            accentDeep = lerp(rawAccent, Color(0xFF3B0764), 0.45f),
+            accent = rawAccent,
+            accentBright = lerp(rawAccent, Color.White, 0.18f),
+            accentDeep = lerp(rawAccent, Color(0xFF1B1033), 0.40f),
             accentSoft = rawAccent.copy(alpha = 0.12f),
-            onAccent = Color.White,
+            onAccent = onAccent,
             inkPrimary = Color(0xFF140E24),
             inkSecondary = Color(0xFF554A70),
             inkMuted = Color(0xFF83789E),

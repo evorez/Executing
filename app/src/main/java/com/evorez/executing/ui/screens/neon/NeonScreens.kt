@@ -1,13 +1,8 @@
 package com.evorez.executing.ui.screens.neon
 
-import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -57,6 +52,7 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.WbSunny
@@ -113,12 +109,9 @@ import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
-import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
-import com.evorez.executing.platform.notifications.NotificationChannels
-import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
@@ -126,12 +119,12 @@ import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
-import com.evorez.executing.ui.widgets.HomeNativeSection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -174,7 +167,13 @@ fun NeonEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark) { neonColorsFor(isDark = resolved.isDark) }
+    val palette = remember(resolved.isDark, settings.accentPalette, settings.accentIntensity) {
+        neonColorsFor(
+            isDark = resolved.isDark,
+            accentPalette = settings.accentPalette,
+            accentIntensity = settings.accentIntensity
+        )
+    }
     var selectedTab by rememberSaveable { mutableStateOf(NeonTab.HOME) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
@@ -283,6 +282,7 @@ fun NeonEditionRoot(
                                         selectedTab = NeonTab.HOME
                                     }
                                 } else null,
+                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                                 onSave = { habit ->
                                     onSaveHabit(habit)
                                     if (habit.reminderEnabled) onEnsureRemindersEnabled()
@@ -376,60 +376,61 @@ private fun NeonHomeTab(
         }
     }
 
-    val neonHomeSections = buildList<HomeNativeSection> {
-        add(
-            HomeNativeSection(id = "neon_greeting", label = "Greeting & Streak") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "neon_greeting") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val suffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
+                    Text(
+                        text = "$greeting$suffix",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = "Keep the momentum going!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    HabitRhythmPulsePill(
+                        completed = completedForDate,
+                        total = scheduledForDate.size,
+                        accent = palette.cyan,
+                        surfaceColor = palette.cardBg,
+                        borderColor = palette.cardBorder,
+                        textColor = palette.inkPrimary
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.cardBg,
+                    border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(palette.violet, palette.cyan)))
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        val suffix = settings.userName.trim().takeIf { it.isNotEmpty() }?.let { ", $it" }.orEmpty()
-                        Text(
-                            text = "$greeting$suffix",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = "Keep the momentum going!",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkSecondary
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        HabitRhythmPulsePill(
-                            completed = completedForDate,
-                            total = scheduledForDate.size,
-                            accent = palette.cyan,
-                            surfaceColor = palette.cardBg,
-                            borderColor = palette.cardBorder,
-                            textColor = palette.inkPrimary
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.cardBg,
-                        border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(palette.violet, palette.cyan)))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(18.dp))
-                            Column {
-                                Text("$bestStreak-day", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkSecondary)
-                            }
+                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(18.dp))
+                        Column {
+                            Text("$bestStreak-day", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text("streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkSecondary)
                         }
                     }
                 }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "neon_week_strip", label = "Weekly Strip") {
-                NeonGlassCard(cornerRadius = 18.dp) {
+        item(key = "neon_week_strip") {
+            NeonGlassCard(cornerRadius = 18.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -482,16 +483,13 @@ private fun NeonHomeTab(
                                         Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(14.dp))
                                     }
                                 }
-                            }
-                        }
                     }
                 }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "neon_hero_progress", label = "Progress Card") {
-                NeonGlassCard(
+        item(key = "neon_hero_progress") {
+            NeonGlassCard(
                     cornerRadius = 22.dp,
                     borderBrush = Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.5f), palette.violet.copy(alpha = 0.65f)))
                 ) {
@@ -526,16 +524,14 @@ private fun NeonHomeTab(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSecondary
                                 )
-                            }
                         }
                     }
                 }
             }
-        )
+        }
 
-        add(
-            HomeNativeSection(id = "neon_today_habits", label = "Today's Habits") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(key = "neon_today_habits") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -682,10 +678,6 @@ private fun NeonHomeTab(
                                             )
                                             if (idx < completedListForDate.lastIndex) {
                                                 HorizontalDivider(
-                                                    color = palette.cardBorder.copy(alpha = 0.45f),
-                                                    modifier = Modifier.padding(horizontal = 14.dp)
-                                                )
-                                            }
                                         }
                                     }
                                 }
@@ -694,16 +686,6 @@ private fun NeonHomeTab(
                     }
                 }
             }
-        )
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        items(items = neonHomeSections, key = { it.id }) { section ->
-            section.content()
         }
     }
 }
@@ -963,7 +945,8 @@ private fun NeonCalendarAndStreaksView(
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
     val neonCalController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
-    var dayDetailsExpanded by remember(selectedDateIso) { mutableStateOf(true) }
+    var dayDetailsExpanded by rememberSaveable { mutableStateOf(true) }
+    var manageTaskActions by rememberSaveable { mutableStateOf(false) }
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
     LaunchedEffect(selectedDate) {
@@ -1115,6 +1098,27 @@ private fun NeonCalendarAndStreaksView(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (manageTaskActions) palette.cyan.copy(alpha = 0.16f) else palette.cardSoft,
+                                border = BorderStroke(1.dp, if (manageTaskActions) palette.cyan else palette.cardBorder),
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        manageTaskActions = !manageTaskActions
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Settings,
+                                        contentDescription = if (manageTaskActions) "Done managing tasks" else "Manage tasks",
+                                        tint = if (manageTaskActions) palette.cyan else palette.inkSecondary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
                             Icon(
                                 imageVector = if (dayDetailsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                 contentDescription = null,
@@ -1183,23 +1187,25 @@ private fun NeonCalendarAndStreaksView(
                                                         }
                                                     }
                                                 }
-                                                IconButton(
-                                                    onClick = {
-                                                        haptics.buttonPress()
-                                                        onEditHabit(habit)
-                                                    },
-                                                    modifier = Modifier.size(26.dp)
-                                                ) {
-                                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        haptics.buttonPress()
-                                                        onDeleteHabit(habit.id)
-                                                    },
-                                                    modifier = Modifier.size(26.dp)
-                                                ) {
-                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                if (manageTaskActions) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.buttonPress()
+                                                            onEditHabit(habit)
+                                                        },
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                    }
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.buttonPress()
+                                                            onDeleteHabit(habit.id)
+                                                        },
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                    }
                                                 }
                                                 Box(
                                                     modifier = Modifier
@@ -1298,23 +1304,25 @@ private fun NeonCalendarAndStreaksView(
                                                             }
                                                         }
                                                     }
-                                                    IconButton(
-                                                        onClick = {
-                                                            haptics.buttonPress()
-                                                            onEditHabit(habit)
-                                                        },
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
-                                                        Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
-                                                    }
-                                                    IconButton(
-                                                        onClick = {
-                                                            haptics.buttonPress()
-                                                            onDeleteHabit(habit.id)
-                                                        },
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
-                                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                    if (manageTaskActions) {
+                                                        IconButton(
+                                                            onClick = {
+                                                                haptics.buttonPress()
+                                                                onEditHabit(habit)
+                                                            },
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                        }
+                                                        IconButton(
+                                                            onClick = {
+                                                                haptics.buttonPress()
+                                                                onDeleteHabit(habit.id)
+                                                            },
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                        }
                                                     }
                                                     Box(
                                                         modifier = Modifier
@@ -1893,15 +1901,10 @@ private fun NeonProfileTab(
         }
     )
 
-    val notifLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            onUpdateSettings { it.copy(notificationsEnabled = true) }
-            onEnsureRemindersEnabled()
-        } else {
-            Toast.makeText(context, "Notification permission denied", Toast.LENGTH_SHORT).show()
-        }
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(settings)
+        onUpdateSettings { updated }
+        if (updated.notificationsEnabled) onEnsureRemindersEnabled()
     }
 
     var showEditName by rememberSaveable { mutableStateOf(false) }
@@ -1979,18 +1982,11 @@ private fun NeonProfileTab(
                             }
                         }
                         Switch(
-                            checked = settings.notificationsEnabled,
+                            checked = notifController.isChecked(settings),
                             onCheckedChange = { enabled ->
                                 haptics.buttonPress()
-                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    !NotificationChannels.hasPostNotificationsPermission(context)
-                                ) {
-                                    AppLockManager.suppressNextRelockForSystemActivity()
-                                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    onUpdateSettings { it.copy(notificationsEnabled = enabled) }
-                                    if (enabled) onEnsureRemindersEnabled()
-                                }
+                                notifController.setEnabled(enabled)
+                                if (enabled && notifController.hasSystemPermission) onEnsureRemindersEnabled()
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
                         )
