@@ -777,139 +777,30 @@ private fun LuminaTodayTab(
                             }
                             var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
-                            @Composable
-                            fun LuminaHabitRowBlock(habit: HabitEntity) {
-                                val log = selectedLogsMap[habit.id]
-                                val dayState = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
-                                val isDone = dayState == HabitDayState.COMPLETED
-                                val progress = HabitScheduleEngine.progressFraction(habit, log)
-                                val visual = luminaHabitVisual(habit.iconKey, habit.colorKey)
-
-                                val subtitle = when (habit.type) {
-                                    HabitType.NUMERICAL -> {
-                                        val cur = (log?.recordedValue ?: 0.0).toInt()
-                                        val tgt = habit.targetValue.toInt().coerceAtLeast(1)
-                                        val unitLabel = habit.unit.ifBlank { "times" }
-                                        "$cur of $tgt $unitLabel"
-                                    }
-                                    HabitType.DURATION -> {
-                                        val cur = (log?.recordedValue ?: 0.0).toInt()
-                                        val tgt = habit.durationMinutes.coerceAtLeast(1)
-                                        if (cur > 0) "$cur of $tgt min" else "$tgt min · Anytime today"
-                                    }
-                                    else -> {
-                                        val rem = habit.reminderTimeMinutes ?: habit.startTimeMinutes
-                                        if (rem != null) "Target: ${formatTime12Hour(rem)}" else habit.category
-                                    }
-                                }
-
-                                val chipText = when {
-                                    habit.type == HabitType.DURATION -> "${habit.durationMinutes} min"
-                                    (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
-                                        formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
-                                    else -> null
-                                }
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            onClick = { onOpenHabitDetail(habit.id) },
-                                            onLongClick = {
-                                                haptics.buttonPress()
-                                                actionHabit = habit
-                                            }
-                                        )
-                                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(visual.badgeBg),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(21.dp))
-                                    }
-
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = habit.name,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                                            ),
-                                            color = if (isDone) palette.inkSecondary else palette.inkPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = subtitle,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.inkSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    if (habit.type != HabitType.BOOLEAN) {
-                                        LuminaSegmentedProgressDots(
-                                            fraction = progress,
-                                            accentColor = visual.tint,
-                                            segments = if (habit.type == HabitType.NUMERICAL) 6 else 4
-                                        )
-                                    }
-
-                                    if (chipText != null) {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = palette.cardSoft
-                                        ) {
-                                            Text(
-                                                text = chipText,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
-                                                color = palette.inkSecondary,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isDone) palette.emerald else Color.Transparent)
-                                            .border(
-                                                width = if (isDone) 0.dp else 1.8.dp,
-                                                color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
-                                                shape = CircleShape
-                                            )
-                                            .clickable {
-                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                    haptics.buttonPress()
-                                                    onOpenNumericLog(habit)
-                                                } else {
-                                                    haptics.habitCheck(!isDone)
-                                                    onToggleHabit(habit, selectedDateIso)
-                                                }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isDone) {
-                                            Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (remainingHabits.isNotEmpty()) {
                                     LuminaGlassCard(cornerRadius = 18.dp) {
                                         Column(modifier = Modifier.fillMaxWidth()) {
                                             remainingHabits.forEachIndexed { idx, habit ->
-                                                LuminaHabitRowBlock(habit)
+                                                LuminaTodayHabitRow(
+                                                    habit = habit,
+                                                    log = selectedLogsMap[habit.id],
+                                                    isDone = false,
+                                                    onClick = { onOpenHabitDetail(habit.id) },
+                                                    onLongClick = {
+                                                        haptics.buttonPress()
+                                                        actionHabit = habit
+                                                    },
+                                                    onCheck = {
+                                                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                            haptics.buttonPress()
+                                                            onOpenNumericLog(habit)
+                                                        } else {
+                                                            haptics.habitCheck(true)
+                                                            onToggleHabit(habit, selectedDateIso)
+                                                        }
+                                                    }
+                                                )
                                                 if (idx < remainingHabits.lastIndex) {
                                                     HorizontalDivider(
                                                         color = palette.divider,
@@ -951,7 +842,25 @@ private fun LuminaTodayTab(
                                         LuminaGlassCard(cornerRadius = 18.dp) {
                                             Column(modifier = Modifier.fillMaxWidth()) {
                                                 completedHabits.forEachIndexed { idx, habit ->
-                                                    LuminaHabitRowBlock(habit)
+                                                    LuminaTodayHabitRow(
+                                                        habit = habit,
+                                                        log = selectedLogsMap[habit.id],
+                                                        isDone = true,
+                                                        onClick = { onOpenHabitDetail(habit.id) },
+                                                        onLongClick = {
+                                                            haptics.buttonPress()
+                                                            actionHabit = habit
+                                                        },
+                                                        onCheck = {
+                                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                                haptics.buttonPress()
+                                                                onOpenNumericLog(habit)
+                                                            } else {
+                                                                haptics.habitCheck(false)
+                                                                onToggleHabit(habit, selectedDateIso)
+                                                            }
+                                                        }
+                                                    )
                                                     if (idx < completedHabits.lastIndex) {
                                                         HorizontalDivider(
                                                             color = palette.divider,
@@ -1154,6 +1063,128 @@ private fun LuminaTodayTab(
                 }
             }
         )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LuminaTodayHabitRow(
+    habit: HabitEntity,
+    log: HabitLogEntity?,
+    isDone: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onCheck: () -> Unit
+) {
+    val palette = LocalLuminaColors.current
+    val progress = HabitScheduleEngine.progressFraction(habit, log)
+    val visual = luminaHabitVisual(habit.iconKey, habit.colorKey)
+
+    val subtitle = when (habit.type) {
+        HabitType.NUMERICAL -> {
+            val cur = (log?.recordedValue ?: 0.0).toInt()
+            val tgt = habit.targetValue.toInt().coerceAtLeast(1)
+            val unitLabel = habit.unit.ifBlank { "times" }
+            "$cur of $tgt $unitLabel"
+        }
+        HabitType.DURATION -> {
+            val cur = (log?.recordedValue ?: 0.0).toInt()
+            val tgt = habit.durationMinutes.coerceAtLeast(1)
+            if (cur > 0) "$cur of $tgt min" else "$tgt min · Anytime today"
+        }
+        else -> {
+            val rem = habit.reminderTimeMinutes ?: habit.startTimeMinutes
+            if (rem != null) "Target: ${formatTime12Hour(rem)}" else habit.category
+        }
+    }
+
+    val chipText = when {
+        habit.type == HabitType.DURATION -> "${habit.durationMinutes} min"
+        (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
+            formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
+        else -> null
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(visual.badgeBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(21.dp))
+        }
+
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = habit.name,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                ),
+                color = if (isDone) palette.inkSecondary else palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.inkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (habit.type != HabitType.BOOLEAN) {
+            LuminaSegmentedProgressDots(
+                fraction = progress,
+                accentColor = visual.tint,
+                segments = if (habit.type == HabitType.NUMERICAL) 6 else 4
+            )
+        }
+
+        if (chipText != null) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = palette.cardSoft
+            ) {
+                Text(
+                    text = chipText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
+                    color = palette.inkSecondary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(if (isDone) palette.emerald else Color.Transparent)
+                .border(
+                    width = if (isDone) 0.dp else 1.8.dp,
+                    color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
+                    shape = CircleShape
+                )
+                .clickable(onClick = onCheck),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isDone) {
+                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }
 
