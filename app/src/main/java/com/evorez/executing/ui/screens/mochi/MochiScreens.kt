@@ -583,22 +583,35 @@ private fun MochiHabitsTab(
             UniversalExpandableCalendar(
                 controller = calController,
                 style = UniversalCalendarStyle(
-                    accentColor = palette.purpleBottom,
-                    onAccentColor = Color.White,
-                    containerColor = palette.clayElevated,
-                    borderColor = palette.cardBorder,
-                    textPrimary = palette.inkPrimary,
-                    textSecondary = palette.inkSecondary,
-                    textMuted = palette.inkMuted,
-                    dayPillColor = palette.clayWell,
-                    selectedPillColor = palette.purpleBottom,
-                    completedDotColor = palette.mint,
-                    partialDotColor = palette.flameOrange,
-                    missedDotColor = palette.inkMuted.copy(alpha = 0.45f),
-                    todayRingColor = palette.purpleTop,
-                    cornerRadius = 24.dp
+                    containerBg = palette.clayElevated,
+                    containerBorder = palette.cardBorder,
+                    containerCornerRadius = 24.dp,
+                    titleColor = palette.inkPrimary,
+                    weekdayColor = palette.inkMuted,
+                    navButtonBg = palette.clayWell,
+                    navButtonIcon = palette.inkPrimary,
+                    accent = palette.purpleBottom,
+                    onAccent = Color.White,
+                    selectedBg = palette.purpleBottom,
+                    selectedBorder = Color.White.copy(alpha = 0.45f),
+                    selectedText = Color.White,
+                    todayBorder = palette.purpleTop,
+                    todayText = palette.purpleBottom,
+                    defaultCellBg = palette.clayWell,
+                    defaultCellBorder = Color.Transparent,
+                    defaultCellText = palette.inkPrimary,
+                    futureMutedText = palette.inkMuted,
+                    allDoneBg = palette.mint.copy(alpha = 0.20f),
+                    allDoneText = palette.inkPrimary,
+                    partialBg = palette.purpleSoft,
+                    missedBg = palette.rose.copy(alpha = 0.14f),
+                    plannedBg = palette.gold.copy(alpha = 0.16f),
+                    primaryDotColor = palette.mint,
+                    secondaryDotColor = palette.flameOrange,
+                    tertiaryDotColor = palette.purpleBottom,
+                    cellCornerRadius = 12.dp
                 ),
-                dayStateProvider = { day ->
+                dayVisualFor = { day: LocalDate ->
                     val iso = day.toString()
                     val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
                     val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
@@ -1003,7 +1016,7 @@ private fun MochiPlanTab(
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
     }
     val dayTasks = remember(allTasks, selectedDateIso) {
-        allTasks.filter { it.dueDateIso == selectedDateIso }
+        allTasks.filter { it.dateIso == selectedDateIso }
     }
 
     LazyColumn(
@@ -1037,7 +1050,7 @@ private fun MochiPlanTab(
                     allDoneText = palette.inkPrimary,
                     partialBg = palette.purpleSoft,
                     missedBg = palette.rose.copy(alpha = 0.14f),
-                    plannedBg = palette.amber.copy(alpha = 0.16f),
+                    plannedBg = palette.gold.copy(alpha = 0.16f),
                     primaryDotColor = palette.mint,
                     secondaryDotColor = palette.flameOrange,
                     tertiaryDotColor = palette.purpleBottom,

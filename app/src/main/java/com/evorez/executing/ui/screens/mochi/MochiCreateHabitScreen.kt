@@ -99,7 +99,21 @@ fun MochiCreateHabitScreen(
     val reduced = ExecutingTheme.reduceMotion
 
     val parsedInitialSpec = remember(initial?.id) {
-        initial?.let { HabitScheduleEngine.parseSpec(it.scheduleSpecJson) } ?: HabitScheduleSpec()
+        if (initial == null) {
+            HabitScheduleSpec()
+        } else {
+            HabitScheduleSpec(
+                type = initial.scheduleType,
+                weekdays = HabitScheduleEngine.daysFromMask(initial.scheduleDaysMask),
+                targetPerPeriod = initial.frequencyTarget,
+                intervalDays = initial.intervalDays,
+                customDatesIso = initial.customDatesCsv
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+            )
+        }
     }
 
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
@@ -648,7 +662,7 @@ fun MochiCreateHabitScreen(
                     if (reminderEnabled) {
                         onEnsureRemindersEnabled()
                     }
-                    val entity = (initial ?: HabitEntity(name = trimmedName)).copy(
+                    val entity = (initial ?: HabitEntity(name = trimmedName, startDateIso = defaultDateIso)).copy(
                         name = trimmedName,
                         category = category,
                         type = habitType,
@@ -656,7 +670,11 @@ fun MochiCreateHabitScreen(
                         unit = resolvedUnit,
                         durationMinutes = durationMin,
                         scheduleType = scheduleSpec.type,
-                        scheduleSpecJson = HabitScheduleEngine.encodeSpec(scheduleSpec),
+                        scheduleDaysMask = HabitScheduleEngine.maskFromDays(scheduleSpec.weekdays),
+                        frequencyTarget = scheduleSpec.targetPerPeriod,
+                        intervalDays = scheduleSpec.intervalDays,
+                        customDatesCsv = scheduleSpec.customDatesIso.sorted().joinToString(","),
+                        reminderEnabled = reminderEnabled,
                         reminderMode = resolvedMode,
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         isTopThree = isTopThree,
@@ -673,8 +691,8 @@ fun MochiCreateHabitScreen(
             initialMinutes = reminderMinutes,
             title = "Reminder Time",
             onDismiss = { showTimePicker = false },
-            onConfirm = { picked ->
-                reminderMinutes = picked
+            onConfirm = { hour, minute ->
+                reminderMinutes = hour * 60 + minute
                 reminderEnabled = true
                 showTimePicker = false
             }
