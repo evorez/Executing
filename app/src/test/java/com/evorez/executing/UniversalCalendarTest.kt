@@ -83,7 +83,7 @@ class UniversalCalendarTest {
     @Test
     fun controller_tracksSlideDirectionAcrossWeekAndMonthNavigation() {
         val controller = UniversalCalendarController(initialSelectedDate = LocalDate.of(2026, 12, 13))
-        assertEquals(1, controller.slideDirection)
+        assertEquals(0, controller.slideDirection)
 
         controller.previousWeek()
         assertEquals(-1, controller.slideDirection)
@@ -92,6 +92,8 @@ class UniversalCalendarTest {
         assertEquals(1, controller.slideDirection)
 
         controller.expand()
+        assertEquals(0, controller.slideDirection)
+
         controller.previousMonth()
         assertEquals(-1, controller.slideDirection)
 

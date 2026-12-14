@@ -132,7 +132,7 @@ class UniversalWidgetLayoutEngineTest {
         val defaultOrder = UniversalWidgetLayoutEngine.resolveHomeFeedOrder(
             config = UniversalWidgetWorkspaceConfig(),
             edition = AppEdition.CLASSIC,
-            nativeSectionIds = nativeIds,
+            sectionIds = nativeIds,
             widgets = widgets
         )
         // Native sections first, all widgets at bottom by default
@@ -148,9 +148,9 @@ class UniversalWidgetLayoutEngineTest {
         val movedToTop = UniversalWidgetLayoutEngine.moveFeedTokenToBlockIndex(
             feedOrder = defaultOrder,
             widgets = widgets,
-            columns = 2,
-            movingToken = w2Token,
-            targetBlockIndex = 0
+            token = w2Token,
+            targetBlockIndex = 0,
+            columns = 2
         )
         assertEquals(w2Token, movedToTop.first())
         // Remaining widgets stay at the bottom
@@ -162,28 +162,28 @@ class UniversalWidgetLayoutEngineTest {
         val movedBetween = UniversalWidgetLayoutEngine.moveFeedTokenToBlockIndex(
             feedOrder = movedToTop,
             widgets = widgets,
-            columns = 2,
-            movingToken = w1Token,
-            targetBlockIndex = 2
+            token = w1Token,
+            targetBlockIndex = 2,
+            columns = 2
         )
         val blocks = UniversalWidgetLayoutEngine.buildHomeFeedBlocks(movedBetween, widgets, columns = 2)
-        assertEquals(WidgetType.DAILY_PROGRESS, (blocks[0] as HomeFeedRenderBlock.WidgetRowBlock).items.first().type)
-        assertEquals("greeting", (blocks[1] as HomeFeedRenderBlock.NativeSectionBlock).sectionId)
-        assertEquals(WidgetType.CURRENT_STREAK, (blocks[2] as HomeFeedRenderBlock.WidgetRowBlock).items.first().type)
-        assertEquals("week_strip", (blocks[3] as HomeFeedRenderBlock.NativeSectionBlock).sectionId)
+        assertEquals(WidgetType.DAILY_PROGRESS, (blocks[0] as HomeFeedRenderBlock.WidgetRowBlock).widgets.first().type)
+        assertEquals("greeting", (blocks[1] as HomeFeedRenderBlock.NativeSection).sectionId)
+        assertEquals(WidgetType.CURRENT_STREAK, (blocks[2] as HomeFeedRenderBlock.WidgetRowBlock).widgets.first().type)
+        assertEquals("week_strip", (blocks[3] as HomeFeedRenderBlock.NativeSection).sectionId)
 
         // Save, encode, decode, and verify persistence
         val savedCfg = UniversalWidgetLayoutEngine.saveHomeFeedLayout(
             config = UniversalWidgetWorkspaceConfig(),
             edition = AppEdition.CLASSIC,
-            widgets = widgets,
+            items = widgets,
             feedOrder = movedBetween
         )
         val roundTripped = UniversalWidgetLayoutEngine.decodeConfig(UniversalWidgetLayoutEngine.encodeConfig(savedCfg))
         val restoredOrder = UniversalWidgetLayoutEngine.resolveHomeFeedOrder(
             config = roundTripped,
             edition = AppEdition.CLASSIC,
-            nativeSectionIds = nativeIds,
+            sectionIds = nativeIds,
             widgets = UniversalWidgetLayoutEngine.resolveLayout(roundTripped, AppEdition.CLASSIC, WidgetScreenScope.HOME)
         )
         assertEquals(movedBetween, restoredOrder)
@@ -204,17 +204,17 @@ class UniversalWidgetLayoutEngineTest {
 
         val swappedOrder = UniversalWidgetLayoutEngine.swapWidgetWithinRow(
             feedOrder = order,
-            movingWidgetId = widgets[0].id,
-            targetWidgetId = widgets[1].id
+            widgetId = widgets[0].id,
+            moveRight = true
         )
         history.commitStep(widgets, swappedOrder)
         assertTrue(history.canUndo)
-        val blocksAfterSwap = UniversalWidgetLayoutEngine.buildHomeFeedBlocks(history.currentFeedOrder, history.currentWidgets, columns = 2)
+        val blocksAfterSwap = UniversalWidgetLayoutEngine.buildHomeFeedBlocks(history.current.feedOrder, history.current.widgets, columns = 2)
         val rowBlock = blocksAfterSwap.last() as HomeFeedRenderBlock.WidgetRowBlock
-        assertEquals(listOf(WidgetType.BEST_STREAK, WidgetType.CURRENT_STREAK), rowBlock.items.map { it.type })
+        assertEquals(listOf(WidgetType.BEST_STREAK, WidgetType.CURRENT_STREAK), rowBlock.widgets.map { it.type })
 
         val undone = history.undo()
-        assertEquals(order, undone.second)
+        assertEquals(order, undone.feedOrder)
         assertTrue(history.canRedo)
     }
 }
