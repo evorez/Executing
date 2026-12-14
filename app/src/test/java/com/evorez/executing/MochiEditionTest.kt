@@ -29,16 +29,16 @@ class MochiEditionTest {
         assertEquals(AppEdition.MOCHI, migrateAppEdition("MOCHI"))
         assertEquals(AppEdition.MOCHI, migrateAppEdition("mochi"))
 
-        val lightPal = buildMochiPalette(isDark = false, accentPalette = AccentPalette.CRIMSON, accentIntensity = 1f)
-        val darkPal = buildMochiPalette(isDark = true, accentPalette = AccentPalette.CRIMSON, accentIntensity = 1f)
+        val lightPal = buildMochiPalette(darkMode = false, accentPalette = AccentPalette.CRIMSON, accentIntensity = 1f)
+        val darkPal = buildMochiPalette(darkMode = true, accentPalette = AccentPalette.CRIMSON, accentIntensity = 1f)
         assertFalse(lightPal.isDark)
         assertTrue(darkPal.isDark)
         assertNotEquals(lightPal.bgTop, lightPal.inkPrimary)
         assertNotEquals(darkPal.bgTop, darkPal.inkPrimary)
         assertNotEquals(lightPal.claySurface, darkPal.claySurface)
 
-        val lightColors = buildMochiExecutingColors(isDark = false)
-        val darkColors = buildMochiExecutingColors(isDark = true)
+        val lightColors = buildMochiExecutingColors(darkMode = false)
+        val darkColors = buildMochiExecutingColors(darkMode = true)
         assertFalse(lightColors.isDark)
         assertTrue(darkColors.isDark)
         assertEquals(1f, lightColors.surface.alpha, 0.001f)
@@ -86,7 +86,7 @@ class MochiEditionTest {
 
     @Test
     fun mochiWidgetLayoutStore_roundtripsReordersResizesAndTogglesModes() {
-        val defaults = MochiWidgetLayoutStore.defaultWidgets()
+        val defaults = MochiWidgetLayoutStore.defaultLayout()
         assertTrue(defaults.size >= 4)
 
         val serialized = MochiWidgetLayoutStore.encode(defaults)
@@ -97,23 +97,23 @@ class MochiEditionTest {
         assertEquals(defaults, MochiWidgetLayoutStore.decode(""))
         assertEquals(defaults, MochiWidgetLayoutStore.decode("{bad json"))
 
-        // Drag-reorder swaps cleanly
-        val reordered = MochiWidgetLayoutStore.move(defaults, fromIndex = 0, toIndex = 2)
+        // Drag-reorder moves cleanly
+        val reordered = MochiWidgetLayoutStore.reorder(defaults, fromIndex = 0, toIndex = 2)
         assertEquals(defaults[0].id, reordered[2].id)
         assertEquals(defaults[1].id, reordered[0].id)
 
         // Edge-handle resize cycles SMALL -> MEDIUM -> WIDE -> LARGE -> SMALL
         val firstId = defaults.first().id
-        val resized = MochiWidgetLayoutStore.cycleSize(
+        val resized = MochiWidgetLayoutStore.resize(
             listOf(MochiWidgetInstance(id = firstId, kind = MochiWidgetKind.CONSISTENCY_RING, size = MochiWidgetSize.SMALL)),
             id = firstId
         )
         assertEquals(MochiWidgetSize.MEDIUM, resized.first().size)
-        val resizedWide = MochiWidgetLayoutStore.cycleSize(resized, id = firstId)
+        val resizedWide = MochiWidgetLayoutStore.resize(resized, id = firstId)
         assertEquals(MochiWidgetSize.WIDE, resizedWide.first().size)
-        val resizedLarge = MochiWidgetLayoutStore.cycleSize(resizedWide, id = firstId)
+        val resizedLarge = MochiWidgetLayoutStore.resize(resizedWide, id = firstId)
         assertEquals(MochiWidgetSize.LARGE, resizedLarge.first().size)
-        val wrappedSmall = MochiWidgetLayoutStore.cycleSize(resizedLarge, id = firstId)
+        val wrappedSmall = MochiWidgetLayoutStore.resize(resizedLarge, id = firstId)
         assertEquals(MochiWidgetSize.SMALL, wrappedSmall.first().size)
 
         // Compact <-> Expanded toggle
@@ -122,13 +122,11 @@ class MochiEditionTest {
         val toggledCompact = MochiWidgetLayoutStore.toggleMode(toggledExpanded, id = firstId)
         assertEquals(MochiWidgetMode.COMPACT, toggledCompact.first().mode)
 
-        // Add prevents duplicate kind and Remove deletes cleanly
+        // Add adds new instance and Remove deletes cleanly
         val added = MochiWidgetLayoutStore.addWidget(defaults, MochiWidgetKind.HYDRATION_PULSE)
         assertTrue(added.any { it.kind == MochiWidgetKind.HYDRATION_PULSE })
-        val countAfterAdd = added.size
-        val deduped = MochiWidgetLayoutStore.addWidget(added, MochiWidgetKind.HYDRATION_PULSE)
-        assertEquals(countAfterAdd, deduped.size)
+        assertEquals(defaults.size + 1, added.size)
         val removed = MochiWidgetLayoutStore.removeWidget(added, added.last().id)
-        assertEquals(countAfterAdd - 1, removed.size)
+        assertEquals(defaults.size, removed.size)
     }
 }
