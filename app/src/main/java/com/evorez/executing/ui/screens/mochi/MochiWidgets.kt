@@ -760,7 +760,7 @@ private fun MochiWidgetContent(
             val valToday = remember(data.trackerLogs, water?.id, todayIso) {
                 data.trackerLogs.firstOrNull { it.trackerId == water?.id && it.dateIso == todayIso }?.value ?: 0.0
             }
-            val target = water?.targetValue ?: 8.0
+            val target = water?.dailyTarget ?: 8.0
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 MochiClayIcon3D(iconKey = "water", size = 26.dp)
                 Text(

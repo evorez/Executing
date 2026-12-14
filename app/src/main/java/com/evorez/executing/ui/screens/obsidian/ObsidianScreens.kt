@@ -3021,6 +3021,7 @@ private fun ObsidianDesignEditionScreen(
                                         AppEdition.OBSIDIAN -> palette.accentBright
                                         AppEdition.NEON -> Color(0xFF00F0FF)
                                         AppEdition.LUMINA -> Color(0xFF7C3AED)
+                                        AppEdition.MOCHI -> Color(0xFF7B5BF2)
                                         AppEdition.CLASSIC -> palette.inkMuted
                                     }
                                     Column(
@@ -3085,6 +3086,12 @@ private fun ObsidianDesignEditionScreen(
                     "Weekly & Monthly insights curve",
                     "Calendar streaks & champion badges",
                     "Integrated Focus timer tab"
+                )
+                AppEdition.MOCHI -> listOf(
+                    "Soft 3D claymorphism aesthetic",
+                    "Original 3D icons & illustrations",
+                    "Universal drag & resize widgets",
+                    "Expandable week-to-month calendar"
                 )
                 AppEdition.VERTEX -> listOf(
                     "Obsidian-emerald glass cards",

@@ -1624,7 +1624,7 @@ fun MochiClayAvatarFrame(
     var bitmap by remember(profilePhotoPath) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(profilePhotoPath) {
         bitmap = if (profilePhotoPath.isNotBlank()) {
-            withContext(Dispatchers.IO) { AvatarImageHelper.loadBitmap(profilePhotoPath) }
+            withContext(Dispatchers.IO) { AvatarImageHelper.decodeSampledAvatarBitmap(profilePhotoPath) }
         } else null
     }
     val initials = remember(userName) {

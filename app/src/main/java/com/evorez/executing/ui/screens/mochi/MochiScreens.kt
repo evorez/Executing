@@ -123,9 +123,9 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
-import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
@@ -134,7 +134,10 @@ import com.evorez.executing.ui.components.rememberUniversalProfilePhotoControlle
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
+import android.graphics.Bitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -898,7 +901,25 @@ private fun MochiHabitRowCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (streak > 0) {
-                        HabitRhythmPulsePill(streak = streak, accentColor = palette.flameOrange)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.clayWell,
+                            border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.25f)),
+                            shadowElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                MochiClayFlame3D(size = 13.dp, animate = false)
+                                Text(
+                                    text = "${streak}d",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.flameOrange
+                                )
+                            }
+                        }
                     }
                 }
                 Text(
@@ -994,22 +1015,35 @@ private fun MochiPlanTab(
             UniversalExpandableCalendar(
                 controller = calController,
                 style = UniversalCalendarStyle(
-                    accentColor = palette.purpleBottom,
-                    onAccentColor = Color.White,
-                    containerColor = palette.clayElevated,
-                    borderColor = palette.cardBorder,
-                    textPrimary = palette.inkPrimary,
-                    textSecondary = palette.inkSecondary,
-                    textMuted = palette.inkMuted,
-                    dayPillColor = palette.clayWell,
-                    selectedPillColor = palette.purpleBottom,
-                    completedDotColor = palette.mint,
-                    partialDotColor = palette.flameOrange,
-                    missedDotColor = palette.inkMuted.copy(alpha = 0.45f),
-                    todayRingColor = palette.purpleTop,
-                    cornerRadius = 24.dp
+                    containerBg = palette.clayElevated,
+                    containerBorder = palette.cardBorder,
+                    containerCornerRadius = 24.dp,
+                    titleColor = palette.inkPrimary,
+                    weekdayColor = palette.inkMuted,
+                    navButtonBg = palette.clayWell,
+                    navButtonIcon = palette.inkPrimary,
+                    accent = palette.purpleBottom,
+                    onAccent = Color.White,
+                    selectedBg = palette.purpleBottom,
+                    selectedBorder = Color.White.copy(alpha = 0.45f),
+                    selectedText = Color.White,
+                    todayBorder = palette.purpleTop,
+                    todayText = palette.purpleBottom,
+                    defaultCellBg = palette.clayWell,
+                    defaultCellBorder = Color.Transparent,
+                    defaultCellText = palette.inkPrimary,
+                    futureMutedText = palette.inkMuted,
+                    allDoneBg = palette.mint.copy(alpha = 0.20f),
+                    allDoneText = palette.inkPrimary,
+                    partialBg = palette.purpleSoft,
+                    missedBg = palette.rose.copy(alpha = 0.14f),
+                    plannedBg = palette.amber.copy(alpha = 0.16f),
+                    primaryDotColor = palette.mint,
+                    secondaryDotColor = palette.flameOrange,
+                    tertiaryDotColor = palette.purpleBottom,
+                    cellCornerRadius = 12.dp
                 ),
-                dayStateProvider = { day ->
+                dayVisualFor = { day: LocalDate ->
                     val iso = day.toString()
                     val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
                     val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
@@ -1371,7 +1405,25 @@ private fun MochiStatusTab(
                             color = palette.inkSecondary
                         )
                     }
-                    HabitRhythmPulsePill(streak = hStreak, accentColor = palette.flameOrange)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.clayWell,
+                        border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.25f)),
+                        shadowElevation = 0.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            MochiClayFlame3D(size = 15.dp, animate = hStreak > 0 && !ExecutingTheme.reduceMotion)
+                            Text(
+                                text = "${hStreak}d",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1422,7 +1474,7 @@ private fun MochiFocusTab(
     val progress = (1f - (remainingSec.toFloat() / plannedSeconds.toFloat())).coerceIn(0f, 1f)
     val todayIso = remember { LocalDate.now().toString() }
     val todayFocusMin = remember(focusSessions, todayIso) {
-        focusSessions.filter { it.dateIso == todayIso }.sumOf { it.actualDurationSeconds } / 60
+        focusSessions.filter { it.dateIso == todayIso }.sumOf { it.elapsedSeconds } / 60
     }
 
     LazyColumn(
@@ -1645,8 +1697,17 @@ private fun MochiProfileTab(
 
     var showNameDialog by remember { mutableStateOf(false) }
     var nameDraft by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var avatarBitmap by remember(settings.profilePhotoPath) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(settings.profilePhotoPath) {
+        avatarBitmap = if (settings.profilePhotoPath.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                AvatarImageHelper.decodeSampledAvatarBitmap(settings.profilePhotoPath)
+            }
+        } else null
+    }
     val photoController = rememberUniversalProfilePhotoController(
         currentPhotoPath = settings.profilePhotoPath,
+        avatarBitmap = avatarBitmap,
         onPhotoUpdated = { path ->
             onUpdateSettings { it.copy(profilePhotoPath = path) }
         }
@@ -1669,7 +1730,7 @@ private fun MochiProfileTab(
                         profilePhotoPath = settings.profilePhotoPath,
                         userName = settings.userName,
                         size = 86.dp,
-                        onClick = { photoController.openPickerSheet() }
+                        onClick = { photoController.openActionMenu() }
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1927,7 +1988,7 @@ private fun MochiAchievementsSheet(
     val palette = LocalMochiColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val totalCompleted = remember(allLogs) { allLogs.count { it.state == HabitDayState.COMPLETED } }
-    val totalFocusMin = remember(focusSessions) { focusSessions.sumOf { it.actualDurationSeconds } / 60 }
+    val totalFocusMin = remember(focusSessions) { focusSessions.sumOf { it.elapsedSeconds } / 60 }
 
     val milestones = listOf(
         Triple("First Step", "Complete 1 habit", totalCompleted >= 1),
