@@ -578,7 +578,7 @@ private fun ObsidianHomeTab(
             }
         }
 
-        val obsidianHomeSections = buildList {
+        val obsidianHomeSections = buildList<HomeNativeSection> {
             add(
                 HomeNativeSection(id = "obsidian_greeting", label = "Greeting") {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1076,93 +1076,116 @@ private fun ObsidianHabitCheckRow(
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {}
 ) {
+    if (showCard) {
+        ObsidianGlassCard(cornerRadius = 16.dp, highlighted = done) {
+            ObsidianHabitCheckRowContent(
+                habit = habit,
+                done = done,
+                onToggle = onToggle,
+                onOpenDetail = onOpenDetail,
+                onEdit = onEdit
+            )
+        }
+    } else {
+        ObsidianHabitCheckRowContent(
+            habit = habit,
+            done = done,
+            onToggle = onToggle,
+            onOpenDetail = onOpenDetail,
+            onEdit = onEdit
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ObsidianHabitCheckRowContent(
+    habit: HabitEntity,
+    done: Boolean,
+    onToggle: () -> Unit,
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit = {}
+) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
-    val rowBody: @Composable () -> Unit = {
-        Row(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onOpenDetail,
+                onLongClick = {
+                    haptics.buttonPress()
+                    onEdit()
+                }
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = onOpenDetail,
-                    onLongClick = {
-                        haptics.buttonPress()
-                        onEdit()
-                    }
-                )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.cardSoft),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.cardSoft),
-                contentAlignment = Alignment.Center
-            ) {
+            Icon(
+                imageVector = obsidianCategoryIcon(habit.category),
+                contentDescription = null,
+                tint = if (done) palette.accentBright else palette.inkSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = habit.name,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+                ),
+                color = if (done) palette.inkMuted else palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val subtitle = buildString {
+                if (habit.type == HabitType.DURATION) append("${habit.targetValue.toInt()} min")
+                else if (habit.type == HabitType.NUMERICAL) append("Goal ${habit.targetValue.toInt()} ${habit.unit}".trim())
+                else append(habit.category)
+                if (habit.scheduleType == ScheduleType.HOURLY) append(" · Every ${habit.intervalDays}h")
+                else if (habit.reminderTimeMinutes != null) append(" · ${formatTime12Hour(habit.reminderTimeMinutes)}")
+            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.inkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(if (done) palette.accent else Color.Transparent)
+                .border(
+                    width = 1.6.dp,
+                    color = if (done) palette.accentBright else palette.inkMuted,
+                    shape = CircleShape
+                )
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center
+        ) {
+            if (done) {
                 Icon(
-                    imageVector = obsidianCategoryIcon(habit.category),
-                    contentDescription = null,
-                    tint = if (done) palette.accentBright else palette.inkSecondary,
-                    modifier = Modifier.size(18.dp)
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = "Completed",
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp)
                 )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = habit.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
-                    ),
-                    color = if (done) palette.inkMuted else palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val subtitle = buildString {
-                    if (habit.type == HabitType.DURATION) append("${habit.targetValue.toInt()} min")
-                    else if (habit.type == HabitType.NUMERICAL) append("Goal ${habit.targetValue.toInt()} ${habit.unit}".trim())
-                    else append(habit.category)
-                    if (habit.scheduleType == ScheduleType.HOURLY) append(" · Every ${habit.intervalDays}h")
-                    else if (habit.reminderTimeMinutes != null) append(" · ${formatTime12Hour(habit.reminderTimeMinutes)}")
-                }
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.inkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .background(if (done) palette.accent else Color.Transparent)
-                    .border(
-                        width = 1.6.dp,
-                        color = if (done) palette.accentBright else palette.inkMuted,
-                        shape = CircleShape
-                    )
-                    .clickable(onClick = onToggle),
-                contentAlignment = Alignment.Center
-            ) {
-                if (done) {
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = "Completed",
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
             }
         }
-    }
-    if (showCard) {
-        ObsidianGlassCard(cornerRadius = 16.dp, highlighted = done) { rowBody() }
-    } else {
-        rowBody()
     }
 }
 

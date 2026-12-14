@@ -474,7 +474,7 @@ private fun LuminaTodayTab(
     var pendingDeleteHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var actionHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
-    val luminaHomeSections = buildList {
+    val luminaHomeSections = buildList<HomeNativeSection> {
         add(
             HomeNativeSection(id = "lumina_greeting", label = "Greeting") {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {

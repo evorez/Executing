@@ -364,7 +364,7 @@ private fun NeonHomeTab(
         }
     }
 
-    val neonHomeSections = buildList {
+    val neonHomeSections = buildList<HomeNativeSection> {
         add(
             HomeNativeSection(id = "neon_greeting", label = "Greeting & Streak") {
                 Row(
@@ -688,98 +688,127 @@ private fun NeonHabitProgressRow(
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {}
 ) {
+    if (showCard) {
+        NeonGlassCard(cornerRadius = 18.dp) {
+            NeonHabitProgressRowContent(
+                habit = habit,
+                log = log,
+                done = done,
+                progressFraction = progressFraction,
+                onToggle = onToggle,
+                onOpenDetail = onOpenDetail,
+                onEdit = onEdit
+            )
+        }
+    } else {
+        NeonHabitProgressRowContent(
+            habit = habit,
+            log = log,
+            done = done,
+            progressFraction = progressFraction,
+            onToggle = onToggle,
+            onOpenDetail = onOpenDetail,
+            onEdit = onEdit
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NeonHabitProgressRowContent(
+    habit: HabitEntity,
+    log: HabitLogEntity?,
+    done: Boolean,
+    progressFraction: Float,
+    onToggle: () -> Unit,
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit = {}
+) {
     val palette = LocalNeonColors.current
     val leadColor = if (habit.colorKey == "violet" || habit.colorKey == "amethyst") palette.violet else palette.cyan
 
-    val rowBody: @Composable () -> Unit = {
-        Row(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onOpenDetail,
+                onLongClick = onEdit
+            )
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = onOpenDetail,
-                    onLongClick = onEdit
-                )
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(leadColor.copy(alpha = 0.14f))
+                .border(1.dp, leadColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(
+                imageVector = neonIconForKey(habit.iconKey, habit.category),
+                contentDescription = null,
+                tint = leadColor,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = habit.name,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+                ),
+                color = if (done) palette.inkSecondary else palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val curVal = (log?.recordedValue ?: 0.0).toInt()
+            val target = habit.targetValue.toInt().coerceAtLeast(1)
+            val sub = when (habit.type) {
+                HabitType.DURATION -> "${if (done) target else curVal} of $target min"
+                HabitType.NUMERICAL -> "${if (done) target else curVal} of $target ${habit.unit}".trim()
+                else -> if (habit.reminderTimeMinutes != null) formatTime12Hour(habit.reminderTimeMinutes) else habit.category
+            }
+            Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1)
+        }
+
+        // Center glowing progress bar
+        Box(
+            modifier = Modifier
+                .width(74.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.cardSoft)
+        ) {
+            val barFrac = progressFraction.coerceIn(if (done) 1f else 0.12f, 1f)
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(leadColor.copy(alpha = 0.14f))
-                    .border(1.dp, leadColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = neonIconForKey(habit.iconKey, habit.category),
-                    contentDescription = null,
-                    tint = leadColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = habit.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
-                    ),
-                    color = if (done) palette.inkSecondary else palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val curVal = (log?.recordedValue ?: 0.0).toInt()
-                val target = habit.targetValue.toInt().coerceAtLeast(1)
-                val sub = when (habit.type) {
-                    HabitType.DURATION -> "${if (done) target else curVal} of $target min"
-                    HabitType.NUMERICAL -> "${if (done) target else curVal} of $target ${habit.unit}".trim()
-                    else -> if (habit.reminderTimeMinutes != null) formatTime12Hour(habit.reminderTimeMinutes) else habit.category
-                }
-                Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1)
-            }
-
-            // Center glowing progress bar
-            Box(
-                modifier = Modifier
-                    .width(74.dp)
-                    .height(6.dp)
+                    .fillMaxWidth(barFrac)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(999.dp))
-                    .background(palette.cardSoft)
-            ) {
-                val barFrac = progressFraction.coerceIn(if (done) 1f else 0.12f, 1f)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(barFrac)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (done) palette.cyan else palette.violet)
-                )
-            }
+                    .background(if (done) palette.cyan else palette.violet)
+            )
+        }
 
-            // Right glowing check circle
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .then(
-                        if (done) Modifier.background(palette.cyan)
-                        else Modifier.border(1.6.dp, palette.inkMuted, CircleShape)
-                    )
-                    .clickable(onClick = onToggle),
-                contentAlignment = Alignment.Center
-            ) {
-                if (done) {
-                    Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color(0xFF061020), modifier = Modifier.size(16.dp))
-                }
+        // Right glowing check circle
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .then(
+                    if (done) Modifier.background(palette.cyan)
+                    else Modifier.border(1.6.dp, palette.inkMuted, CircleShape)
+                )
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center
+        ) {
+            if (done) {
+                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color(0xFF061020), modifier = Modifier.size(16.dp))
             }
         }
-    }
-    if (showCard) {
-        NeonGlassCard(cornerRadius = 18.dp) { rowBody() }
-    } else {
-        rowBody()
     }
 }
 

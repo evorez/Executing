@@ -626,7 +626,7 @@ private fun VertexHomeTab(
         (0..6).map { monday.plusDays(it.toLong()) }
     }
 
-    val vertexHomeSections = buildList {
+    val vertexHomeSections = buildList<HomeNativeSection> {
         add(
             HomeNativeSection(id = "vertex_greeting", label = "Greeting") {
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
