@@ -614,19 +614,25 @@ fun VertexHeroRing(
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val isNoData = centerLabel.equals("No Data", ignoreCase = true)
             Text(
                 text = centerLabel,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
+                    fontSize = if (isNoData) 13.sp else 16.sp,
                     fontFeatureSettings = "tnum"
                 ),
-                color = palette.inkPrimary
+                color = if (isNoData) palette.inkSecondary else palette.inkPrimary,
+                maxLines = 1
             )
-            Text(
-                text = subLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.inkSecondary
-            )
+            if (subLabel.isNotBlank()) {
+                Text(
+                    text = subLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = palette.inkSecondary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

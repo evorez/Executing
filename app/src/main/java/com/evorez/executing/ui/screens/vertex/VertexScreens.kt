@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -81,6 +82,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -669,8 +671,8 @@ private fun VertexHomeTab(
                     ) {
                         VertexHeroRing(
                             progress = animatedProgress,
-                            centerLabel = "$doneCount/$totalCount",
-                            subLabel = "$pct%",
+                            centerLabel = if (totalCount == 0) "No Data" else "$doneCount/$totalCount",
+                            subLabel = if (totalCount == 0) "No tasks" else "$pct%",
                             size = 86.dp
                         )
                         Column(
@@ -947,7 +949,7 @@ private fun VertexHomeTab(
         nativeSections = vertexHomeSections,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalSpacing = 14.dp,
-        sectionTitle = "Vertex Widgets"
+        sectionTitle = "Custom Ui/Widgets"
     )
 }
 
@@ -1163,6 +1165,8 @@ private fun VertexCalendarTab(
 
     val currentOverallStreak = statsByHabit.values.maxOfOrNull { it.currentStreak } ?: 0
     val longestStreak = statsByHabit.values.maxOfOrNull { it.longestStreak } ?: 0
+    var daySummaryExpanded by remember(selectedIso) { mutableStateOf(true) }
+    var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1252,6 +1256,10 @@ private fun VertexCalendarTab(
                 style = vertexCalStyle,
                 today = today,
                 visualCacheKey = activeHabits to logsByDate,
+                onDateLongClick = { d ->
+                    haptics.buttonPress()
+                    longPressedDate = d
+                },
                 dayVisualFor = { d ->
                     val dLogs = logsByDate[d.toString()].orEmpty()
                     val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
@@ -1272,7 +1280,7 @@ private fun VertexCalendarTab(
             )
         }
 
-        // Selected Date Full Details (all scheduled tasks & habits)
+        // Selected Date Full Details (collapsible + unified card with dividers)
         item {
             VertexGlassCard(highlighted = true) {
                 Column(
@@ -1280,11 +1288,16 @@ private fun VertexCalendarTab(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                daySummaryExpanded = !daySummaryExpanded
+                            },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = formatFriendlyDateWithDay(selectedDate, today),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -1300,62 +1313,70 @@ private fun VertexCalendarTab(
                                 color = palette.inkSecondary
                             )
                         }
-                        Surface(
-                            modifier = Modifier.clickable {
-                                haptics.buttonPress()
-                                onAddForDate(selectedDate)
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = palette.accentSoft,
-                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                modifier = Modifier.clickable {
+                                    haptics.buttonPress()
+                                    onAddForDate(selectedDate)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.accentSoft,
+                                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
                             ) {
-                                Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
-                                Text("Add", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+                                    Text("Add", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
+                                }
                             }
+                            Icon(
+                                imageVector = if (daySummaryExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
 
-                    if (selectedScheduled.isEmpty()) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = palette.cardSoft
-                        ) {
-                            Text(
-                                text = "Tap + Add to schedule a task or habit for this date.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkSecondary,
-                                modifier = Modifier.padding(14.dp)
-                            )
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            selectedScheduled.forEach { habit ->
-                                val log = selectedDayLogs[habit.id]
-                                val isDone = log?.state == HabitDayState.COMPLETED
-                                val canCheck = !selectedDate.isAfter(today)
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            onClick = { onOpenHabitDetail(habit.id) },
-                                            onLongClick = {
-                                                haptics.buttonPress()
-                                                onEditHabit(habit)
-                                            }
-                                        ),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = palette.cardSoft,
-                                    border = BorderStroke(1.dp, palette.cardBorder)
-                                ) {
+                    AnimatedVisibility(visible = daySummaryExpanded) {
+                        if (selectedScheduled.isEmpty()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = palette.cardSoft
+                            ) {
+                                Text(
+                                    text = "Tap + Add to schedule a task or habit for this date.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.cardSoft)
+                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                            ) {
+                                selectedScheduled.forEachIndexed { idx, habit ->
+                                    val log = selectedDayLogs[habit.id]
+                                    val isDone = log?.state == HabitDayState.COMPLETED
+                                    val canCheck = !selectedDate.isAfter(today)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .combinedClickable(
+                                                onClick = { onOpenHabitDetail(habit.id) },
+                                                onLongClick = {
+                                                    haptics.buttonPress()
+                                                    onEditHabit(habit)
+                                                }
+                                            )
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1430,6 +1451,12 @@ private fun VertexCalendarTab(
                                                 )
                                             }
                                         }
+                                    }
+                                    if (idx < selectedScheduled.lastIndex) {
+                                        HorizontalDivider(
+                                            color = palette.cardBorder.copy(alpha = 0.55f),
+                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                        )
                                     }
                                 }
                             }
@@ -1511,16 +1538,79 @@ private fun VertexCalendarTab(
         item(key = "vertex_widgets_tasks") {
             UniversalWidgetSectionSlot(
                 screenScope = WidgetScreenScope.TASKS,
-                sectionTitle = "Tasks Widgets"
+                sectionTitle = "Custom Ui/Widgets"
             )
         }
 
         item(key = "vertex_widgets_plan") {
             UniversalWidgetSectionSlot(
                 screenScope = WidgetScreenScope.PLAN,
-                sectionTitle = "Plan Widgets"
+                sectionTitle = "Custom Ui/Widgets"
             )
         }
+    }
+
+    longPressedDate?.let { targetDate ->
+        AlertDialog(
+            onDismissRequest = { longPressedDate = null },
+            containerColor = palette.cardBg,
+            title = {
+                Text(
+                    text = formatFriendlyDateWithDay(targetDate, today),
+                    color = palette.inkPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Quick actions for this date",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary
+                    )
+                    VertexGlassCard(
+                        onClick = {
+                            haptics.buttonPress()
+                            calendarController.selectDate(targetDate)
+                            onAddForDate(targetDate)
+                            longPressedDate = null
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent)
+                            Text("Create Task / Habit for this date", color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (targetDate != today) {
+                        VertexGlassCard(
+                            onClick = {
+                                haptics.buttonPress()
+                                calendarController.selectDate(today)
+                                longPressedDate = null
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = palette.inkSecondary)
+                                Text("Jump to Today", color = palette.inkPrimary, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { longPressedDate = null }) {
+                    Text("Close", color = palette.accent)
+                }
+            }
+        )
     }
 }
 
@@ -1564,7 +1654,7 @@ private fun VertexStatsTab(
             completed += dayDone
             if (daySched.isEmpty()) 0f else dayDone.toFloat() / daySched.size.toFloat()
         }
-        val pct = if (scheduled == 0) 0 else ((completed.toFloat() / scheduled.toFloat()) * 100).toInt()
+        val pct: Int? = if (scheduled == 0) null else ((completed.toFloat() / scheduled.toFloat()) * 100).toInt()
         Triple(completed, pct, dailyRatios)
     }
 
@@ -1642,9 +1732,9 @@ private fun VertexStatsTab(
                 VertexGlassCard(modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "${periodStats.second}%",
+                            text = periodStats.second?.let { "$it%" } ?: "No Data",
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.accent
+                            color = if (periodStats.second != null) palette.accent else palette.inkSecondary
                         )
                         Text("Completion Rate", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                     }
@@ -1800,7 +1890,7 @@ private fun VertexStatsTab(
             item(key = "vertex_widgets_insights") {
                 UniversalWidgetSectionSlot(
                     screenScope = WidgetScreenScope.INSIGHTS,
-                    sectionTitle = "Insights Widgets"
+                    sectionTitle = "Custom Ui/Widgets"
                 )
             }
         }
@@ -1873,7 +1963,7 @@ private fun VertexMainSettingsTab(
             VertexSettingsNavItem("Data & Backup", "Export or restore local data", Icons.Outlined.Backup, Color(0xFF06B6D4), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.DATA_BACKUP)
             },
-            VertexSettingsNavItem("Widgets", "Home screen widgets & style", Icons.Outlined.Widgets, Color(0xFFA855F7), null) {
+            VertexSettingsNavItem("Custom Ui/Widgets", "UI widgets & launcher style", Icons.Outlined.Widgets, Color(0xFFA855F7), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.WIDGETS)
             },
             VertexSettingsNavItem("About Executing", "Version 1.6.0 · EVOREZ LABS", Icons.Outlined.Info, Color(0xFF3B82F6), null) {
@@ -2017,6 +2107,23 @@ private fun VertexMainSettingsTab(
                 deltaLabel = executionSummary.second,
                 barHeights = executionSummary.third
             )
+        }
+
+        // Sound Effects & Quick Feedback card
+        item {
+            VertexGlassCard {
+                VertexSwitchRow(
+                    icon = Icons.Outlined.VolumeUp,
+                    tint = palette.accent,
+                    title = "Sound Effects",
+                    subtitle = "Crisp UI clicks, check-offs & completion cues",
+                    checked = settings.focusSoundEnabled,
+                    onCheckedChange = { enabled ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
+                    }
+                )
+            }
         }
 
         // Settings List Card (1172.png Screen 1)

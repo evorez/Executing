@@ -416,10 +416,11 @@ fun NeonProgressRing(
     subtitle: String = "Progress",
     size: Dp = 112.dp,
     strokeDp: Dp = 10.dp,
+    hasData: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNeonColors.current
-    val ratio = (percent.coerceIn(0, 100)) / 100f
+    val ratio = if (hasData) (percent.coerceIn(0, 100)) / 100f else 0f
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
@@ -455,15 +456,20 @@ fun NeonProgressRing(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "$percent%",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = palette.inkPrimary
+                text = if (hasData) "$percent%" else "No Data",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (hasData) 20.sp else if (size < 80.dp) 10.5.sp else 15.sp
+                ),
+                color = if (hasData) palette.inkPrimary else palette.inkSecondary,
+                maxLines = 1
             )
-            if (subtitle.isNotEmpty()) {
+            if (hasData && subtitle.isNotEmpty()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = palette.inkSecondary
+                    color = palette.inkSecondary,
+                    maxLines = 1
                 )
             }
         }

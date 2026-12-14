@@ -1,12 +1,15 @@
 package com.evorez.executing.ui.screens.neon
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -15,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +34,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronLeft
@@ -43,13 +50,17 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -119,6 +130,10 @@ import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.widgets.HomeNativeSection
 import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
 import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
+import com.evorez.executing.widget.DailyProgressWidgetReceiver
+import com.evorez.executing.widget.HabitChecklistWidgetReceiver
+import com.evorez.executing.widget.QuickFocusWidgetReceiver
+import com.evorez.executing.widget.TopPrioritiesWidgetReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -338,6 +353,7 @@ private fun NeonHomeTab(
     val bestStreak = remember(activeHabits, allLogs, today) {
         activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
     }
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
     val greeting = remember {
         val hour = LocalTime.now().hour
@@ -471,7 +487,13 @@ private fun NeonHomeTab(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            NeonProgressRing(percent = pct, subtitle = "Progress", size = 114.dp, strokeDp = 11.dp)
+                            NeonProgressRing(
+                                percent = pct,
+                                subtitle = "Progress",
+                                size = 114.dp,
+                                strokeDp = 11.dp,
+                                hasData = scheduledForDate.isNotEmpty()
+                            )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "$completedForDate of ${scheduledForDate.size}\nhabits done",
@@ -524,33 +546,120 @@ private fun NeonHomeTab(
                             }
                         }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            scheduledForDate.forEach { habit ->
-                                val log = logByHabitAndDate[habit.id to selectedDateIso]
-                                val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                                val frac = if (done) 1f else HabitScheduleEngine.progressFraction(habit, log)
-                                NeonHabitProgressRow(
-                                    habit = habit,
-                                    log = log,
-                                    done = done,
-                                    progressFraction = frac,
-                                    onToggle = {
-                                        haptics.habitCheck(!done)
-                                        if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
-                                            onOpenNumericLog(habit)
-                                        } else {
-                                            onToggleHabitOnDate(habit, selectedDateIso)
+                        val remainingForDate = scheduledForDate.filter { habit ->
+                            val log = logByHabitAndDate[habit.id to selectedDateIso]
+                            HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) != HabitDayState.COMPLETED
+                        }
+                        val completedListForDate = scheduledForDate.filter { habit ->
+                            val log = logByHabitAndDate[habit.id to selectedDateIso]
+                            HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                        }
+
+                        if (remainingForDate.isNotEmpty()) {
+                            NeonGlassCard(cornerRadius = 18.dp) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    remainingForDate.forEachIndexed { idx, habit ->
+                                        val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                        val frac = HabitScheduleEngine.progressFraction(habit, log)
+                                        NeonHabitProgressRow(
+                                            habit = habit,
+                                            log = log,
+                                            done = false,
+                                            progressFraction = frac,
+                                            showCard = false,
+                                            onToggle = {
+                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                    haptics.buttonPress()
+                                                    onOpenNumericLog(habit)
+                                                } else {
+                                                    haptics.habitCheck(true)
+                                                    onToggleHabitOnDate(habit, selectedDateIso)
+                                                }
+                                            },
+                                            onOpenDetail = {
+                                                haptics.buttonPress()
+                                                onOpenHabitDetail(habit.id)
+                                            },
+                                            onEdit = {
+                                                haptics.buttonPress()
+                                                onEditHabit(habit)
+                                            }
+                                        )
+                                        if (idx < remainingForDate.lastIndex) {
+                                            HorizontalDivider(
+                                                color = palette.cardBorder.copy(alpha = 0.45f),
+                                                modifier = Modifier.padding(horizontal = 14.dp)
+                                            )
                                         }
-                                    },
-                                    onOpenDetail = {
-                                        haptics.buttonPress()
-                                        onOpenHabitDetail(habit.id)
-                                    },
-                                    onEdit = {
-                                        haptics.buttonPress()
-                                        onEditHabit(habit)
                                     }
+                                }
+                            }
+                        }
+
+                        if (completedListForDate.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        completedExpanded = !completedExpanded
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Completed (${completedListForDate.size})",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.inkSecondary
                                 )
+                                Icon(
+                                    imageVector = if (completedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    tint = palette.inkSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            AnimatedVisibility(visible = completedExpanded) {
+                                NeonGlassCard(cornerRadius = 18.dp) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        completedListForDate.forEachIndexed { idx, habit ->
+                                            val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                            NeonHabitProgressRow(
+                                                habit = habit,
+                                                log = log,
+                                                done = true,
+                                                progressFraction = 1f,
+                                                showCard = false,
+                                                onToggle = {
+                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                        haptics.buttonPress()
+                                                        onOpenNumericLog(habit)
+                                                    } else {
+                                                        haptics.habitCheck(false)
+                                                        onToggleHabitOnDate(habit, selectedDateIso)
+                                                    }
+                                                },
+                                                onOpenDetail = {
+                                                    haptics.buttonPress()
+                                                    onOpenHabitDetail(habit.id)
+                                                },
+                                                onEdit = {
+                                                    haptics.buttonPress()
+                                                    onEditHabit(habit)
+                                                }
+                                            )
+                                            if (idx < completedListForDate.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = palette.cardBorder.copy(alpha = 0.45f),
+                                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -563,7 +672,7 @@ private fun NeonHomeTab(
         nativeSections = neonHomeSections,
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
         verticalSpacing = 14.dp,
-        sectionTitle = "Neon Widgets"
+        sectionTitle = "Custom Ui/Widgets"
     )
 }
 
@@ -574,6 +683,7 @@ private fun NeonHabitProgressRow(
     log: HabitLogEntity?,
     done: Boolean,
     progressFraction: Float,
+    showCard: Boolean = true,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {}
@@ -581,7 +691,7 @@ private fun NeonHabitProgressRow(
     val palette = LocalNeonColors.current
     val leadColor = if (habit.colorKey == "violet" || habit.colorKey == "amethyst") palette.violet else palette.cyan
 
-    NeonGlassCard(cornerRadius = 18.dp) {
+    val rowBody: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -665,6 +775,11 @@ private fun NeonHabitProgressRow(
                 }
             }
         }
+    }
+    if (showCard) {
+        NeonGlassCard(cornerRadius = 18.dp) { rowBody() }
+    } else {
+        rowBody()
     }
 }
 
@@ -767,6 +882,8 @@ private fun NeonCalendarAndStreaksView(
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
     val neonCalController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
+    var dayDetailsExpanded by remember(selectedDateIso) { mutableStateOf(true) }
+    var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
     LaunchedEffect(selectedDate) {
         if (neonCalController.selectedDate != selectedDate) {
             neonCalController.selectDate(selectedDate)
@@ -855,6 +972,10 @@ private fun NeonCalendarAndStreaksView(
                 today = today,
                 visualCacheKey = activeHabits to logByHabitAndDate,
                 onDateSelected = { d -> onSelectDateIso(d.toString()) },
+                onDateLongClick = { d ->
+                    haptics.buttonPress()
+                    longPressedDate = d
+                },
                 dayVisualFor = { d ->
                     val iso = d.toString()
                     val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
@@ -872,16 +993,21 @@ private fun NeonCalendarAndStreaksView(
             )
         }
 
-        // Inline Selected Date Details Card (always shown for any tapped date!)
+        // Inline Selected Date Details Card (collapsible + unified divider list)
         item {
             NeonGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                dayDetailsExpanded = !dayDetailsExpanded
+                            },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = formatFriendlyDateWithDay(selectedDate),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
@@ -893,78 +1019,100 @@ private fun NeonCalendarAndStreaksView(
                                 color = palette.inkSecondary
                             )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = palette.cyan.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.55f)),
-                            modifier = Modifier.clickable { onOpenAddForDate() }
-                        ) {
-                            Text(
-                                text = "+ Add",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.cyan,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.cyan.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.55f)),
+                                modifier = Modifier.clickable { onOpenAddForDate() }
+                            ) {
+                                Text(
+                                    text = "+ Add",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.cyan,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = if (dayDetailsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    if (selectedDayHabits.isEmpty()) {
-                        Text(
-                            text = "No habits scheduled on this date.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkSecondary
-                        )
-                    } else {
-                        selectedDayHabits.forEach { habit ->
-                            val log = logByHabitAndDate[habit.id to selectedDateIso]
-                            val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                            Row(
+                    AnimatedVisibility(visible = dayDetailsExpanded) {
+                        if (selectedDayHabits.isEmpty()) {
+                            Text(
+                                text = "No habits scheduled on this date.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.inkSecondary
+                            )
+                        } else {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(palette.cardSoft)
-                                    .combinedClickable(
-                                        onClick = { onOpenHabitDetail(habit.id) },
-                                        onLongClick = {
-                                            haptics.buttonPress()
-                                            onEditHabit(habit)
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = habit.name,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
-                                    ),
-                                    color = if (done) palette.inkSecondary else palette.inkPrimary,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (done) "Done" else "Pending",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (done) palette.cyan else palette.inkMuted
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .then(if (done) Modifier.background(palette.cyan) else Modifier.border(1.4.dp, palette.inkMuted, CircleShape))
-                                        .clickable {
-                                            haptics.habitCheck(!done)
-                                            if (habit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
-                                                onOpenNumericLog(habit)
-                                            } else {
-                                                onToggleHabitOnDate(habit, selectedDateIso)
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (done) Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(13.dp))
+                                selectedDayHabits.forEachIndexed { idx, habit ->
+                                    val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                    val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .combinedClickable(
+                                                onClick = { onOpenHabitDetail(habit.id) },
+                                                onLongClick = {
+                                                    haptics.buttonPress()
+                                                    onEditHabit(habit)
+                                                }
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = habit.name,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+                                            ),
+                                            color = if (done) palette.inkSecondary else palette.inkPrimary,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (done) "Done" else "Pending",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (done) palette.cyan else palette.inkMuted
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .then(if (done) Modifier.background(palette.cyan) else Modifier.border(1.4.dp, palette.inkMuted, CircleShape))
+                                                .clickable {
+                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                        haptics.buttonPress()
+                                                        onOpenNumericLog(habit)
+                                                    } else {
+                                                        haptics.habitCheck(!done)
+                                                        onToggleHabitOnDate(habit, selectedDateIso)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (done) Icon(Icons.Outlined.Check, contentDescription = null, tint = Color(0xFF061020), modifier = Modifier.size(13.dp))
+                                        }
+                                    }
+                                    if (idx < selectedDayHabits.lastIndex) {
+                                        HorizontalDivider(
+                                            color = palette.cardBorder.copy(alpha = 0.4f),
+                                            modifier = Modifier.padding(horizontal = 10.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1066,11 +1214,76 @@ private fun NeonCalendarAndStreaksView(
         item(key = "neon_widgets_plan") {
             UniversalWidgetSectionSlot(
                 screenScope = WidgetScreenScope.PLAN,
-                sectionTitle = "Plan Widgets"
+                sectionTitle = "Custom Ui/Widgets"
             )
         }
 
         item { Spacer(Modifier.height(12.dp)) }
+    }
+
+    longPressedDate?.let { targetDate ->
+        AlertDialog(
+            onDismissRequest = { longPressedDate = null },
+            containerColor = palette.cardBg,
+            title = {
+                Text(
+                    text = formatFriendlyDateWithDay(targetDate),
+                    color = palette.inkPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Quick actions for this date",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary
+                    )
+                    NeonGlassCard(
+                        cornerRadius = 14.dp,
+                        onClick = {
+                            haptics.buttonPress()
+                            onSelectDateIso(targetDate.toString())
+                            onOpenAddForDate()
+                            longPressedDate = null
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.cyan)
+                            Text("Create Task / Habit for this date", color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (targetDate != today) {
+                        NeonGlassCard(
+                            cornerRadius = 14.dp,
+                            onClick = {
+                                haptics.buttonPress()
+                                onSelectDateIso(today.toString())
+                                longPressedDate = null
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = palette.inkSecondary)
+                                Text("Jump to Today", color = palette.inkPrimary, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { longPressedDate = null }) {
+                    Text("Close", color = palette.cyan)
+                }
+            }
+        )
     }
 }
 
@@ -1204,7 +1417,13 @@ private fun NeonStatsAndInsightsView(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeonGlassCard(cornerRadius = 18.dp, modifier = Modifier.weight(1f)) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeonProgressRing(percent = if (hasHistory) (summary.ratePercent ?: 0) else 0, subtitle = "", size = 64.dp, strokeDp = 7.dp)
+                            NeonProgressRing(
+                                percent = if (hasHistory) (summary.ratePercent ?: 0) else 0,
+                                subtitle = "",
+                                size = 64.dp,
+                                strokeDp = 7.dp,
+                                hasData = hasHistory && summary.scheduledCount > 0
+                            )
                             Column {
                                 Text("Completion\nRate", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                                 Text(if (hasHistory) "Last ${lookbackDays}d" else "< 4 days", style = MaterialTheme.typography.labelSmall, color = palette.cyan)
@@ -1371,7 +1590,7 @@ private fun NeonStatsAndInsightsView(
         item(key = "neon_widgets_insights") {
             UniversalWidgetSectionSlot(
                 screenScope = WidgetScreenScope.INSIGHTS,
-                sectionTitle = "Insights Widgets"
+                sectionTitle = "Custom Ui/Widgets"
             )
         }
 
@@ -1500,7 +1719,7 @@ private fun NeonGoalsTab(
         item(key = "neon_widgets_tasks") {
             UniversalWidgetSectionSlot(
                 screenScope = WidgetScreenScope.TASKS,
-                sectionTitle = "Tasks & Goals Widgets"
+                sectionTitle = "Custom Ui/Widgets"
             )
         }
     }
@@ -1636,6 +1855,42 @@ private fun NeonProfileTab(
                         )
                     }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.cyan)
+                            Column {
+                                Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("UI clicks, check-offs & celebration cues", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.focusSoundEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.cyan)
+                        )
+                    }
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.violet)
+                            Column {
+                                Text("Custom Ui/Widgets", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("Customizable in-app widgets on every tab", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.universalWidgetsEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(universalWidgetsEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
+                        )
+                    }
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     Row(modifier = Modifier.fillMaxWidth().clickable { onOpenAppearanceStudio() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.Palette, contentDescription = null, tint = palette.cyan)
@@ -1658,6 +1913,82 @@ private fun NeonProfileTab(
                             Text("Full Settings", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted)
+                    }
+                }
+            }
+        }
+
+        item {
+            val launcherThemeChoices = remember {
+                listOf(
+                    "FOLLOW_APP" to "Follow App",
+                    "CLASSIC" to "Classic",
+                    "VERTEX" to "Vertex",
+                    "OBSIDIAN" to "Obsidian",
+                    "NEON" to "Neon",
+                    "LUMINA" to "Lumina"
+                )
+            }
+            val launcherWidgets = remember {
+                listOf(
+                    "Habit Checklist" to HabitChecklistWidgetReceiver::class.java,
+                    "Daily Progress" to DailyProgressWidgetReceiver::class.java,
+                    "Top Priorities" to TopPrioritiesWidgetReceiver::class.java,
+                    "Quick Focus" to QuickFocusWidgetReceiver::class.java
+                )
+            }
+            NeonGlassCard(cornerRadius = 18.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Launcher Home Screen Widgets", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        launcherThemeChoices.forEach { (key, label) ->
+                            val selected = settings.launcherWidgetTheme.equals(key, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (selected) palette.cyan else palette.cardSoft,
+                                border = BorderStroke(1.dp, if (selected) palette.cyan else palette.cardBorder),
+                                modifier = Modifier.clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.copy(launcherWidgetTheme = key) }
+                                }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                    color = if (selected) Color(0xFF061020) else palette.inkSecondary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    launcherWidgets.forEach { (title, receiverCls) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(title, style = MaterialTheme.typography.bodySmall, color = palette.inkPrimary)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.cyan.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.5f)),
+                                modifier = Modifier.clickable {
+                                    haptics.buttonPress()
+                                    val mgr = AppWidgetManager.getInstance(context)
+                                    val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported) {
+                                        mgr.requestPinAppWidget(ComponentName(context, receiverCls), null, null)
+                                    } else false
+                                    if (!pinned) {
+                                        Toast.makeText(context, "Long-press home screen -> Widgets -> Executing", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            ) {
+                                Text("Add", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.cyan, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                            }
+                        }
                     }
                 }
             }

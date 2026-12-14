@@ -845,18 +845,21 @@ fun LuminaProgressRing(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val isNoData = percentText.equals("No Data", ignoreCase = true)
             Text(
                 text = percentText,
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 23.sp
+                    fontSize = if (isNoData) 15.sp else 23.sp
                 ),
-                color = palette.inkPrimary
+                color = if (isNoData) palette.inkSecondary else palette.inkPrimary,
+                maxLines = 1
             )
             Text(
                 text = subtitleText,
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.inkSecondary
+                color = palette.inkSecondary,
+                maxLines = 1
             )
             if (deltaText != null) {
                 Text(

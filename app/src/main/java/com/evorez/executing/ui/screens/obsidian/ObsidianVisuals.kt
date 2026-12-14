@@ -599,25 +599,43 @@ fun ObsidianProgressRing(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Check,
-                contentDescription = null,
-                tint = palette.accentBright,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = "$completed / $total",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp
-                ),
-                color = palette.inkPrimary
-            )
-            Text(
-                text = "Habits Done",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.inkSecondary
-            )
+            if (total == 0) {
+                Text(
+                    text = "No Data",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (size < 130.dp) 13.sp else 18.sp
+                    ),
+                    color = palette.inkSecondary,
+                    maxLines = 1
+                )
+                Text(
+                    text = "No tasks",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.inkMuted,
+                    maxLines = 1
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    tint = palette.accentBright,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "$completed / $total",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = palette.inkPrimary
+                )
+                Text(
+                    text = "Tasks Done",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.inkSecondary
+                )
+            }
         }
     }
 }

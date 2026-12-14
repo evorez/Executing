@@ -104,7 +104,7 @@ fun UniversalHomeFeedLazyColumn(
     nativeSections: List<HomeNativeSection>,
     contentPadding: PaddingValues,
     verticalSpacing: Dp = 12.dp,
-    sectionTitle: String = "Dashboard Widgets",
+    sectionTitle: String = "Custom Ui/Widgets",
     modifier: Modifier = Modifier
 ) {
     val data = LocalUniversalWidgetData.current
