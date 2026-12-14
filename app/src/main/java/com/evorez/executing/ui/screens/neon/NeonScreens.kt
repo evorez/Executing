@@ -487,6 +487,7 @@ private fun NeonHomeTab(
                 }
             }
         }
+        }
 
         item(key = "neon_hero_progress") {
             NeonGlassCard(
@@ -685,7 +686,6 @@ private fun NeonHomeTab(
                                         }
                                     }
                                 }
-                            }
                         }
                     }
                 }

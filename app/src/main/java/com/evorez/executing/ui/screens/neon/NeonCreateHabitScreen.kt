@@ -727,8 +727,7 @@ fun NeonCreateHabitScreen(
 
     if (showTimePicker) {
         ExecutingTimePickerDialog(
-            initialHour = (reminderMinutes / 60).coerceIn(0, 23),
-            initialMinute = (reminderMinutes % 60).coerceIn(0, 59),
+            initialMinutes = reminderMinutes,
             onDismiss = { showTimePicker = false },
             onConfirm = { h, m ->
                 reminderMinutes = h * 60 + m

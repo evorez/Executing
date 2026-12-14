@@ -3283,8 +3283,7 @@ private fun ObsidianRemindersScreen(
             else -> settings.dailyDebriefTimeMinutes
         }
         ExecutingTimePickerDialog(
-            initialHour = (initMins / 60).coerceIn(0, 23),
-            initialMinute = (initMins % 60).coerceIn(0, 59),
+            initialMinutes = initMins,
             onDismiss = { activeTimePickerField = null },
             onConfirm = { h, m ->
                 val total = h * 60 + m

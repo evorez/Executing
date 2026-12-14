@@ -75,6 +75,7 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Style
@@ -745,6 +746,7 @@ private fun VertexHomeTab(
                 }
             }
         }
+        }
 
         item(key = "vertex_today_execution") {
             if (todayItems.isEmpty()) {
@@ -873,7 +875,6 @@ private fun VertexHomeTab(
                                         }
                                     }
                                 }
-                            }
                         }
                     }
                 }
@@ -2854,8 +2855,7 @@ private fun VertexNotificationsScreen(
 
     if (showDebriefTimePicker) {
         ExecutingTimePickerDialog(
-            initialHour = (settings.dailyDebriefTimeMinutes / 60).coerceIn(0, 23),
-            initialMinute = (settings.dailyDebriefTimeMinutes % 60).coerceIn(0, 59),
+            initialMinutes = settings.dailyDebriefTimeMinutes,
             onDismiss = { showDebriefTimePicker = false },
             onConfirm = { h, m ->
                 onUpdateSettings { it.copy(dailyDebriefTimeMinutes = h * 60 + m) }

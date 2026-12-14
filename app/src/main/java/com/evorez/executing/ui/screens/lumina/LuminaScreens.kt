@@ -2485,7 +2485,14 @@ private fun LuminaProfileTab(
         }
     )
 
-    val notifController = rememberNotificationPermissionController(onGranted = onEnsureRemindersEnabled)
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(settings)
+        if (updated.notificationsEnabled) {
+            onEnsureRemindersEnabled()
+        } else {
+            onUpdateSettings { s -> s.copy(notificationsEnabled = false) }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2587,10 +2594,10 @@ private fun LuminaProfileTab(
                             onCheckedChange = { enabled ->
                                 haptics.segmentSwitch()
                                 if (enabled) {
-                                    if (notifController.hasPermission) {
+                                    if (notifController.hasSystemPermission) {
                                         onEnsureRemindersEnabled()
                                     } else {
-                                        notifController.requestPermission()
+                                        notifController.requestEnable()
                                     }
                                 } else {
                                     onUpdateSettings { s -> s.copy(notificationsEnabled = false) }

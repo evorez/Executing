@@ -160,12 +160,13 @@ fun LuminaCreateHabitScreen(
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
     var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: true) }
     var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (11 * 60)) }
-    val notifController = rememberNotificationPermissionController(
-        onGranted = {
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(com.evorez.executing.data.preferences.AppSettings())
+        if (updated.notificationsEnabled) {
             reminderEnabled = true
             onEnsureRemindersEnabled()
         }
-    )
+    }
     var smartReminders by remember { mutableStateOf(true) }
     var focusModeLinked by remember(initial) {
         mutableStateOf(initial?.type == HabitType.DURATION || initial == null)
@@ -769,11 +770,11 @@ fun LuminaCreateHabitScreen(
                         onCheckedChange = { enabled ->
                             haptics.segmentSwitch()
                             if (enabled) {
-                                if (notifController.hasPermission) {
+                                if (notifController.hasSystemPermission) {
                                     reminderEnabled = true
                                     onEnsureRemindersEnabled()
                                 } else {
-                                    notifController.requestPermission()
+                                    notifController.requestEnable()
                                 }
                             } else {
                                 reminderEnabled = false
@@ -1166,13 +1167,13 @@ fun LuminaCreateHabitScreen(
             initialMinutes = reminderMinutes,
             title = "Reminder Time",
             onDismiss = { showReminderTimePicker = false },
-            onConfirm = { pickedMinutes ->
-                reminderMinutes = pickedMinutes
-                if (notifController.hasPermission) {
+            onConfirm = { h, m ->
+                reminderMinutes = h * 60 + m
+                if (notifController.hasSystemPermission) {
                     reminderEnabled = true
                     onEnsureRemindersEnabled()
                 } else {
-                    notifController.requestPermission()
+                    notifController.requestEnable()
                 }
                 showReminderTimePicker = false
             }

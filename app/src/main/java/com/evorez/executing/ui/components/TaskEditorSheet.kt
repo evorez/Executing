@@ -618,8 +618,7 @@ fun TaskEditorSheet(
     if (showTimePicker) {
         val initMins = startTimeMinutes ?: 9 * 60
         ExecutingTimePickerDialog(
-            initialHour = (initMins / 60).coerceIn(0, 23),
-            initialMinute = (initMins % 60).coerceIn(0, 59),
+            initialMinutes = initMins,
             onDismiss = { showTimePicker = false },
             onConfirm = { h, m ->
                 startTimeMinutes = h * 60 + m

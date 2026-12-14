@@ -778,8 +778,7 @@ fun VertexTaskCreatorSheet(
 
     if (showTimePicker) {
         ExecutingTimePickerDialog(
-            initialHour = (reminderMinutes / 60).coerceIn(0, 23),
-            initialMinute = (reminderMinutes % 60).coerceIn(0, 59),
+            initialMinutes = reminderMinutes,
             onDismiss = { showTimePicker = false },
             onConfirm = { hour, minute ->
                 reminderMinutes = hour * 60 + minute
