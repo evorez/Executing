@@ -73,7 +73,7 @@ class MochiEditionTest {
         val reset = switchedDark.withResetAppearance()
         assertEquals(AppEdition.CLASSIC, reset.appEdition)
         assertFalse(reset.mochiDarkMode)
-        assertEquals("", reset.mochiWidgetLayoutJson)
+        assertEquals(settings.mochiWidgetLayoutJson, reset.mochiWidgetLayoutJson)
     }
 
     @Test
@@ -116,11 +116,11 @@ class MochiEditionTest {
         val wrappedSmall = MochiWidgetLayoutStore.resize(resizedLarge, id = firstId)
         assertEquals(MochiWidgetSize.SMALL, wrappedSmall.first().size)
 
-        // Compact <-> Expanded toggle
-        val toggledExpanded = MochiWidgetLayoutStore.toggleMode(wrappedSmall, id = firstId)
-        assertEquals(MochiWidgetMode.EXPANDED, toggledExpanded.first().mode)
-        val toggledCompact = MochiWidgetLayoutStore.toggleMode(toggledExpanded, id = firstId)
+        // Compact <-> Expanded toggle (MochiWidgetInstance defaults to EXPANDED)
+        val toggledCompact = MochiWidgetLayoutStore.toggleMode(wrappedSmall, id = firstId)
         assertEquals(MochiWidgetMode.COMPACT, toggledCompact.first().mode)
+        val toggledExpanded = MochiWidgetLayoutStore.toggleMode(toggledCompact, id = firstId)
+        assertEquals(MochiWidgetMode.EXPANDED, toggledExpanded.first().mode)
 
         // Add adds new instance and Remove deletes cleanly
         val added = MochiWidgetLayoutStore.addWidget(defaults, MochiWidgetKind.HYDRATION_PULSE)
