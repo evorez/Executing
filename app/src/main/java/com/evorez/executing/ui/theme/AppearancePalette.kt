@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.model.AccentPalette
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 
 @Immutable

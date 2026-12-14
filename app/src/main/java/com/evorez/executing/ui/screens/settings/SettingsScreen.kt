@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
