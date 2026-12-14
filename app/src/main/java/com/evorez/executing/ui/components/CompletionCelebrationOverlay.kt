@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -42,11 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,7 +67,7 @@ private data class ConfettiParticle(
     val aspect: Float,
     val initialRotation: Float,
     val rotationSpeed: Float,
-    val shapeKind: Int, // 0 = rect, 1 = circle, 2 = diamond, 3 = streak/bolt
+    val shapeKind: Int, // 0 = rect, 2 = diamond, 3 = streak/bolt
     val color: Color
 )
 
@@ -172,10 +169,14 @@ fun CompletionCelebrationOverlay(
             }
             val shapeKind = when (edition) {
                 AppEdition.VERTEX -> if (idx % 3 == 0) 3 else 2 // sharp laser streaks & geometric shards
-                AppEdition.NEON -> if (idx % 2 == 0) 3 else 1 // electric bolts & glowing orbs
-                AppEdition.OBSIDIAN -> if (idx % 2 == 0) 2 else 1 // royal diamonds & aura sparks
-                AppEdition.LUMINA -> if (idx % 3 == 0) 1 else 0 // soft bokeh circles & pastel petals
-                AppEdition.CLASSIC -> idx % 3
+                AppEdition.NEON -> if (idx % 2 == 0) 3 else 2 // electric bolts & glowing shards
+                AppEdition.OBSIDIAN -> if (idx % 2 == 0) 2 else 0 // royal diamonds & ribbon shards
+                AppEdition.LUMINA -> if (idx % 2 == 0) 0 else 2 // pastel confetti ribbons & petals
+                AppEdition.CLASSIC -> when (idx % 3) {
+                    0 -> 0
+                    1 -> 2
+                    else -> 3
+                }
             }
             ConfettiParticle(
                 originXFrac = if (fromCenterBurst) 0.5f + (rng.nextFloat() - 0.5f) * 0.14f else rng.nextFloat(),
@@ -232,53 +233,6 @@ fun CompletionCelebrationOverlay(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-                val burstCenter = Offset(w * 0.5f, h * 0.24f)
-
-                // Theme-specific energetic radial shockwave / aura pulse
-                val waveRadius = (w * 0.85f) * (t * 1.45f).coerceIn(0f, 1f)
-                val waveAlpha = (1f - t).coerceIn(0f, 1f) * 0.48f
-                if (waveAlpha > 0.01f) {
-                    val primaryWave = bannerMeta.third
-                    val secondaryWave = themePalette.getOrElse(1) { primaryWave }
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(primaryWave.copy(alpha = waveAlpha * 0.45f), Color.Transparent),
-                            center = burstCenter,
-                            radius = waveRadius.coerceAtLeast(10f)
-                        ),
-                        radius = waveRadius.coerceAtLeast(10f),
-                        center = burstCenter
-                    )
-                    drawCircle(
-                        color = primaryWave.copy(alpha = waveAlpha),
-                        radius = waveRadius,
-                        center = burstCenter,
-                        style = Stroke(width = if (edition == AppEdition.NEON || edition == AppEdition.VERTEX) 4.dp.toPx() else 2.5.dp.toPx())
-                    )
-                    if (edition == AppEdition.NEON || edition == AppEdition.OBSIDIAN || edition == AppEdition.LUMINA) {
-                        drawCircle(
-                            color = secondaryWave.copy(alpha = waveAlpha * 0.72f),
-                            radius = (waveRadius * 0.68f).coerceAtLeast(4f),
-                            center = burstCenter,
-                            style = Stroke(width = 2.dp.toPx())
-                        )
-                    }
-                    if (edition == AppEdition.VERTEX || edition == AppEdition.NEON) {
-                        // Radiating electric beams
-                        for (ray in 0 until 12) {
-                            val a = Math.toRadians(ray * 30.0 + t * 45.0)
-                            val r0 = waveRadius * 0.28f
-                            val r1 = waveRadius * 0.92f
-                            drawLine(
-                                color = themePalette[ray % themePalette.size].copy(alpha = waveAlpha * 0.65f),
-                                start = Offset(burstCenter.x + cos(a).toFloat() * r0, burstCenter.y + sin(a).toFloat() * r0),
-                                end = Offset(burstCenter.x + cos(a).toFloat() * r1, burstCenter.y + sin(a).toFloat() * r1),
-                                strokeWidth = 2.2.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-                }
 
                 particles.forEach { p ->
                     val x = p.originXFrac * w + p.vx * seconds
@@ -295,20 +249,6 @@ fun CompletionCelebrationOverlay(
                                 topLeft = Offset(x - sizePx / 2f, y - (sizePx * p.aspect) / 2f),
                                 size = Size(sizePx, sizePx * p.aspect)
                             )
-                            1 -> {
-                                if (edition == AppEdition.LUMINA || edition == AppEdition.NEON || edition == AppEdition.OBSIDIAN) {
-                                    drawCircle(
-                                        color = c.copy(alpha = alpha * 0.28f),
-                                        radius = sizePx * 0.78f,
-                                        center = Offset(x, y)
-                                    )
-                                }
-                                drawCircle(
-                                    color = c,
-                                    radius = sizePx * 0.42f,
-                                    center = Offset(x, y)
-                                )
-                            }
                             3 -> drawLine(
                                 color = c,
                                 start = Offset(x - sizePx * 0.7f, y),
@@ -374,7 +314,7 @@ fun CompletionCelebrationOverlay(
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(badgeAccent.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {

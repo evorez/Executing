@@ -53,13 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-data class UndoHabitState(
-    val habitId: Long,
-    val habitName: String,
-    val dateIso: String,
-    val previousLog: HabitLogEntity?
-)
-
 class ExecutingViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ExecutingApplication
     val db = app.database
@@ -114,9 +107,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     val reviews: StateFlow<List<ReviewRecordEntity>> = repo.observeAllReviews()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    private val _undoState = MutableStateFlow<UndoHabitState?>(null)
-    val undoState: StateFlow<UndoHabitState?> = _undoState.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -179,39 +169,23 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     // --- Habits ---
     fun toggleHabit(habit: HabitEntity, dateIso: String = LocalDate.now().toString()) {
         viewModelScope.launch {
-            val prev = repo.toggleHabitCompletion(habit, dateIso)
-            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
+            repo.toggleHabitCompletion(habit, dateIso)
             refreshPlatform()
         }
     }
 
     fun logHabitValue(habit: HabitEntity, dateIso: String, value: Double, note: String = "") {
         viewModelScope.launch {
-            val prev = repo.logHabitValue(habit, dateIso, value, note)
-            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
+            repo.logHabitValue(habit, dateIso, value, note)
             refreshPlatform()
         }
     }
 
     fun setHabitState(habit: HabitEntity, dateIso: String, state: HabitDayState, value: Double = 0.0) {
         viewModelScope.launch {
-            val prev = repo.setHabitExplicitState(habit.id, dateIso, state, value)
-            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
+            repo.setHabitExplicitState(habit.id, dateIso, state, value)
             refreshPlatform()
         }
-    }
-
-    fun undoLastHabitAction() {
-        val undo = _undoState.value ?: return
-        _undoState.value = null
-        viewModelScope.launch {
-            repo.restoreHabitLog(undo.habitId, undo.dateIso, undo.previousLog)
-            refreshPlatform()
-        }
-    }
-
-    fun dismissUndo() {
-        _undoState.value = null
     }
 
     fun saveHabit(habit: HabitEntity) {

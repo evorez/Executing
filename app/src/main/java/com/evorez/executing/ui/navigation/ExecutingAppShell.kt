@@ -7,7 +7,6 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -18,14 +17,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
@@ -33,25 +28,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -147,9 +134,7 @@ import com.evorez.executing.ui.screens.obsidian.ObsidianEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.screens.vertex.VertexEditionRoot
 import com.evorez.executing.ui.theme.ExecutingMotion
-import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -235,7 +220,6 @@ fun ExecutingAppShell(
     val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
     val customTemplates by viewModel.customTemplates.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
-    val undoState by viewModel.undoState.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -259,13 +243,6 @@ fun ExecutingAppShell(
     LaunchedEffect(Unit) {
         viewModel.messages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
-        }
-    }
-
-    LaunchedEffect(undoState) {
-        if (undoState != null) {
-            delay(4_000L)
-            viewModel.dismissUndo()
         }
     }
 
@@ -354,7 +331,6 @@ fun ExecutingAppShell(
     val focusSessionsState = rememberUpdatedState(focusSessions)
     val customTemplatesState = rememberUpdatedState(customTemplates)
     val reviewsState = rememberUpdatedState(reviews)
-    val undoStateState = rememberUpdatedState(undoState)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
@@ -434,7 +410,6 @@ fun ExecutingAppShell(
                     val liveFocusSessions = focusSessionsState.value
                     val liveCustomTemplates = customTemplatesState.value
                     val liveReviews = reviewsState.value
-                    val liveUndoState = undoStateState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
@@ -494,7 +469,7 @@ fun ExecutingAppShell(
                     val allowTaskSharedElements =
                         activeRoute == Routes.HABIT_DETAIL || prevCommittedRoute == Routes.HABIT_DETAIL
 
-                    val hasBottomOverlay = liveUndoState != null || snackbarHostState.currentSnackbarData != null
+                    val hasBottomOverlay = snackbarHostState.currentSnackbarData != null
                     val dynamicBottomClearance = EditionNavbarLayout.bottomClearanceDp(
                         navBarBottomInsetDp = liveSafeInsets.bottom,
                         showNavLabels = liveSettings.showNavLabels,
@@ -1247,7 +1222,7 @@ fun ExecutingAppShell(
                                 }
                             }
 
-                            // Undo Check-In Pill Bar (positioned cleanly above raised nav/gesture bar in ALL 5 themes)
+                            // Overlay positioning cleanly above raised nav/gesture bar in ALL 5 themes
                             val editionHasFloatingNav = liveSettings.appEdition != AppEdition.CLASSIC &&
                                 activeEntry?.destination?.route == PrimaryTab.HOME.route
                             val navClearsOverlay = (liveShowBottomBar && liveNavVisible) || editionHasFloatingNav
@@ -1259,55 +1234,6 @@ fun ExecutingAppShell(
                                 } else {
                                     24.dp
                                 }
-                            AnimatedVisibility(
-                                visible = liveUndoState != null,
-                                enter = if (liveReduceMotion) EnterTransition.None else fadeIn() + slideInVertically { it / 2 },
-                                exit = if (liveReduceMotion) ExitTransition.None else fadeOut() + slideOutVertically { it / 2 },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(
-                                        bottom = overlayBottomPad,
-                                        start = 20.dp,
-                                        end = 20.dp
-                                    )
-                            ) {
-                                liveUndoState?.let { u ->
-                                    Surface(
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        color = liveColors.surfaceElevated,
-                                        border = androidx.compose.foundation.BorderStroke(0.75.dp, liveColors.border)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = "Updated \"${u.habitName}\"",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = liveColors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
-                                            )
-                                            TextButton(onClick = { viewModel.undoLastHabitAction() }) {
-                                                Text("UNDO", color = liveColors.accent)
-                                            }
-                                            IconButton(
-                                                onClick = { viewModel.dismissUndo() },
-                                                modifier = Modifier.size(28.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Close,
-                                                    contentDescription = "Dismiss",
-                                                    tint = liveColors.textTertiary,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
 
                             SnackbarHost(
                                 hostState = snackbarHostState,
