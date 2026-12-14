@@ -2,8 +2,10 @@ package com.evorez.executing.ui.components
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,6 +83,9 @@ fun rememberUniversalProfilePhotoController(
     var processing by remember { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val latestOnPhotoUpdated by rememberUpdatedState(onPhotoUpdated)
+    val latestOnError by rememberUpdatedState(onError)
+
     val handlePickedUri: (Uri?) -> Unit = { uri ->
         if (uri != null) {
             processing = true
@@ -91,12 +97,12 @@ fun rememberUniversalProfilePhotoController(
                 processing = false
                 when (res) {
                     is AvatarSaveResult.Success -> {
-                        onPhotoUpdated(res.path)
+                        latestOnPhotoUpdated(res.path)
                         Toast.makeText(context, "Profile photo updated", Toast.LENGTH_SHORT).show()
                     }
                     is AvatarSaveResult.Failure -> {
                         errorMessage = res.reason
-                        onError?.invoke(res.reason)
+                        latestOnError?.invoke(res.reason)
                         Toast.makeText(context, res.reason, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -104,23 +110,59 @@ fun rememberUniversalProfilePhotoController(
         }
     }
 
-    val pickPhoto = rememberLauncherForActivityResult(
+    val pickVisualMedia = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> handlePickedUri(uri) }
+
+    val getContentPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
+    ) { uri -> handlePickedUri(uri) }
+
+    val openDocumentPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri -> handlePickedUri(uri) }
 
     val launchSafePicker: () -> Unit = {
         AppLockManager.suppressNextRelockForSystemActivity()
-        runCatching {
-            pickPhoto.launch("image/*")
-        }.onFailure { t ->
-            val msg = t.message ?: "Unable to open image picker."
+        val preferPhotoPicker = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            runCatching { ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context) }.getOrDefault(true)
+
+        val launched = if (preferPhotoPicker) {
+            runCatching {
+                pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }.isSuccess ||
+                runCatching { getContentPicker.launch("image/*") }.isSuccess ||
+                runCatching { openDocumentPicker.launch(arrayOf("image/*")) }.isSuccess
+        } else {
+            runCatching { getContentPicker.launch("image/*") }.isSuccess ||
+                runCatching {
+                    pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }.isSuccess ||
+                runCatching { openDocumentPicker.launch(arrayOf("image/*")) }.isSuccess
+        }
+
+        if (!launched) {
+            val msg = "Unable to open image picker."
             errorMessage = msg
-            onError?.invoke(msg)
+            latestOnError?.invoke(msg)
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
     }
 
-    val launchFilePicker: () -> Unit = launchSafePicker
+    val launchFilePicker: () -> Unit = {
+        AppLockManager.suppressNextRelockForSystemActivity()
+        val launched = runCatching { openDocumentPicker.launch(arrayOf("image/*")) }.isSuccess ||
+            runCatching { getContentPicker.launch("image/*") }.isSuccess ||
+            runCatching {
+                pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }.isSuccess
+        if (!launched) {
+            val msg = "Unable to open file picker."
+            errorMessage = msg
+            latestOnError?.invoke(msg)
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+        }
+    }
 
     if (showActionMenu) {
         val hasPhoto = currentPhotoPath.isNotBlank() && avatarBitmap != null

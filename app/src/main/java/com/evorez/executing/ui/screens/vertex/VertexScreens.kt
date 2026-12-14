@@ -79,6 +79,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Widgets
@@ -113,6 +114,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -148,6 +150,7 @@ import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
@@ -193,7 +196,7 @@ fun VertexEditionRoot(
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onSaveHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit,
@@ -406,12 +409,13 @@ fun VertexEditionRoot(
                                 today = today,
                                 bottomClearance = bottomClearance,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
-                                    if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
+                                    if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) return@VertexHomeTab
+                                    if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE || isCurrentlyDone) {
                                         haptics.habitCheck(!isCurrentlyDone)
                                         onToggleHabitOnDate(habit, dateIso)
                                     } else {
                                         haptics.buttonPress()
-                                        onOpenNumericLog(habit)
+                                        onOpenNumericLog(habit, dateIso)
                                     }
                                 },
                                 onOpenHabitDetail = onOpenHabitDetail,
@@ -435,12 +439,13 @@ fun VertexEditionRoot(
                                 today = today,
                                 bottomClearance = bottomClearance,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
-                                    if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
+                                    if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) return@VertexCalendarTab
+                                    if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE || isCurrentlyDone) {
                                         haptics.habitCheck(!isCurrentlyDone)
                                         onToggleHabitOnDate(habit, dateIso)
                                     } else {
                                         haptics.buttonPress()
-                                        onOpenNumericLog(habit)
+                                        onOpenNumericLog(habit, dateIso)
                                     }
                                 },
                                 onOpenHabitDetail = onOpenHabitDetail,
@@ -904,12 +909,13 @@ private fun VertexHabitRow(
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: (() -> Unit)? = null,
-    showEditActions: Boolean = false
+    showEditActions: Boolean = false,
+    canComplete: Boolean = true
 ) {
     val palette = LocalVertexColors.current
     val haptics = LocalExecutingHaptics.current
     val recorded = (log?.recordedValue ?: 0.0).toInt()
-    val target = habit.targetValue.toInt().coerceAtLeast(1)
+    val target = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
     val subLabel = buildString {
         if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE) {
             append(vertexScheduleShortLabel(habit))
@@ -1021,7 +1027,8 @@ private fun VertexHabitRow(
                     color = if (isCompleted) palette.accent else palette.inkMuted.copy(alpha = 0.55f),
                     shape = CircleShape
                 )
-                .clickable(onClick = onCheck),
+                .alpha(if (canComplete) 1f else 0.38f)
+                .clickable(enabled = canComplete, onClick = onCheck),
             contentAlignment = Alignment.Center
         ) {
             if (isCompleted) {
@@ -1356,7 +1363,8 @@ private fun VertexCalendarTab(
                                     onClick = { onOpenHabitDetail(habit.id) },
                                     onEdit = { onEditHabit(habit) },
                                     onDelete = { onDeleteHabit(habit.id) },
-                                    showEditActions = manageTaskActions
+                                    showEditActions = manageTaskActions,
+                                    canComplete = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList)
                                 )
                                 if (idx < remainingFilteredTasks.lastIndex) {
                                     HorizontalDivider(
@@ -1412,7 +1420,8 @@ private fun VertexCalendarTab(
                                             onClick = { onOpenHabitDetail(habit.id) },
                                             onEdit = { onEditHabit(habit) },
                                             onDelete = { onDeleteHabit(habit.id) },
-                                            showEditActions = manageTaskActions
+                                            showEditActions = manageTaskActions,
+                                            canComplete = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList)
                                         )
                                         if (idx < completedFilteredTasks.lastIndex) {
                                             HorizontalDivider(
@@ -1987,20 +1996,45 @@ private fun VertexMainSettingsTab(
             )
         }
 
-        // Sound Effects & Quick Feedback card
+        // Sound Effects & Haptic Feedback card
         item {
             VertexGlassCard {
-                VertexSwitchRow(
-                    icon = Icons.Outlined.VolumeUp,
-                    tint = palette.accent,
-                    title = "Sound Effects",
-                    subtitle = "Crisp UI clicks, check-offs & completion cues",
-                    checked = settings.focusSoundEnabled,
-                    onCheckedChange = { enabled ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
-                    }
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.VolumeUp,
+                        tint = palette.accent,
+                        title = "Sound Effects",
+                        subtitle = "Crisp UI clicks, check-offs & completion cues",
+                        checked = settings.focusSoundEnabled,
+                        onCheckedChange = { enabled ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
+                        }
+                    )
+                    HorizontalDivider(
+                        color = palette.cardBorder.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.Vibration,
+                        tint = palette.accent,
+                        title = "Haptic Feedback",
+                        subtitle = "Tactile response on checks, switches & sliders",
+                        checked = settings.hapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings {
+                                it.copy(
+                                    hapticsEnabled = enabled,
+                                    hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                                )
+                            }
+                            if (enabled) {
+                                haptics.updateConfig(true, HapticIntensity.STANDARD)
+                                haptics.buttonPress()
+                            }
+                        }
+                    )
+                }
             }
         }
 
@@ -2398,6 +2432,7 @@ private fun VertexAppearanceScreen(
                         onUpdateSettings { it.copy(accentIntensity = vibrancyDraft) }
                     },
                     valueRange = 0.65f..1.1f,
+                    modifier = Modifier.height(34.dp),
                     colors = SliderDefaults.colors(
                         thumbColor = palette.accent,
                         activeTrackColor = palette.accent,
@@ -2441,8 +2476,8 @@ private fun VertexAppearanceScreen(
         item {
             VertexGlassCard {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("Transparency", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                     Slider(
@@ -2452,6 +2487,7 @@ private fun VertexAppearanceScreen(
                             onUpdateSettings { it.copy(glassIntensity = transparencyDraft) }
                         },
                         valueRange = 0.2f..1.0f,
+                        modifier = Modifier.height(34.dp),
                         colors = SliderDefaults.colors(
                             thumbColor = palette.accent,
                             activeTrackColor = palette.accent,
@@ -2463,7 +2499,7 @@ private fun VertexAppearanceScreen(
                         Text("Strong", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                     }
 
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 2.dp))
 
                     Text("Blur Intensity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                     Slider(
@@ -2473,6 +2509,7 @@ private fun VertexAppearanceScreen(
                             onUpdateSettings { it.copy(animationIntensity = blurDraft) }
                         },
                         valueRange = 0.2f..1.2f,
+                        modifier = Modifier.height(34.dp),
                         colors = SliderDefaults.colors(
                             thumbColor = palette.accent,
                             activeTrackColor = palette.accent,

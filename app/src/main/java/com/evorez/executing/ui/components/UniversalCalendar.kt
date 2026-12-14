@@ -478,7 +478,7 @@ fun UniversalExpandableCalendar(
                 }
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(20.dp)
                         .clip(CircleShape)
                         .background(style.navButtonBg)
                         .clickable {
@@ -491,12 +491,12 @@ fun UniversalExpandableCalendar(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                         contentDescription = if (controller.isExpanded) "Previous month" else "Previous week",
                         tint = style.navButtonIcon,
-                        modifier = Modifier.size(11.dp)
+                        modifier = Modifier.size(12.5.dp)
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(20.dp)
                         .clip(CircleShape)
                         .background(style.navButtonBg)
                         .clickable {
@@ -509,12 +509,12 @@ fun UniversalExpandableCalendar(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = if (controller.isExpanded) "Next month" else "Next week",
                         tint = style.navButtonIcon,
-                        modifier = Modifier.size(11.dp)
+                        modifier = Modifier.size(12.5.dp)
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(20.dp)
                         .clip(CircleShape)
                         .background(style.accent.copy(alpha = 0.14f))
                         .border(0.75.dp, style.accent.copy(alpha = 0.35f), CircleShape)
@@ -528,7 +528,7 @@ fun UniversalExpandableCalendar(
                         imageVector = if (controller.isExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                         contentDescription = if (controller.isExpanded) "Collapse to week" else "Expand to full month",
                         tint = style.accent,
-                        modifier = Modifier.size(11.dp)
+                        modifier = Modifier.size(12.5.dp)
                     )
                 }
             }

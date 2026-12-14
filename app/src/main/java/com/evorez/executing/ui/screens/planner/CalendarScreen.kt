@@ -506,6 +506,7 @@ fun CalendarScreen(
 
     val selIso = selectedDate.toString()
     val isFutureDate = selectedDate.isAfter(today)
+    val canCompleteSelectedDate = HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
     val monthCells = if (preparedData?.month == currentMonth) preparedData?.cellsByDay else null
     val selectedDay = if (preparedData?.selectedDay?.selectedDate == selectedDate) preparedData?.selectedDay else null
 
@@ -825,14 +826,16 @@ fun CalendarScreen(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 val subText = if (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) {
+                                                    val effTarget = HabitScheduleEngine.effectiveTargetValue(h).toInt()
                                                     val recorded = log?.recordedValue
-                                                    val p = if (recorded != null) "${recorded.toInt()}/${h.targetValue.toInt()} ${h.unit}".trim()
-                                                    else "Target ${h.targetValue.toInt()} ${h.unit}".trim()
+                                                    val unitTxt = h.unit.ifBlank { if (h.type == HabitType.DURATION) "min" else "" }
+                                                    val p = if (recorded != null) "${recorded.toInt()}/$effTarget $unitTxt".trim()
+                                                    else "Target $effTarget $unitTxt".trim()
                                                     "$p · $stateLabel"
                                                 } else stateLabel
                                                 Text(subText, style = MaterialTheme.typography.labelSmall, color = stateColor)
                                             }
-                                            if (!isFutureDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
+                                            if (canCompleteSelectedDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
                                                 Text(
                                                     text = "Skip",
                                                     style = MaterialTheme.typography.labelSmall,
@@ -853,8 +856,9 @@ fun CalendarScreen(
                                                     .clip(CircleShape)
                                                     .background(if (displayState == HabitDayState.COMPLETED) colors.success else colors.surfaceElevated)
                                                     .border(ExecutingBorders.hairline, stateColor, CircleShape)
-                                                    .clickable(enabled = !isFutureDate) {
-                                                        if (h.type == HabitType.NUMERICAL && displayState != HabitDayState.COMPLETED) {
+                                                    .alpha(if (canCompleteSelectedDate) 1f else 0.42f)
+                                                    .clickable(enabled = canCompleteSelectedDate) {
+                                                        if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) && displayState != HabitDayState.COMPLETED) {
                                                             haptics.buttonPress()
                                                             numericHabitEdit = h
                                                         } else {

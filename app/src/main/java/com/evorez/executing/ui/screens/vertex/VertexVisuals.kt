@@ -338,22 +338,6 @@ fun VertexTopBrandBar(
                 ),
                 color = palette.inkPrimary
             )
-            Surface(
-                shape = RoundedCornerShape(99.dp),
-                color = palette.accentSoft,
-                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f))
-            ) {
-                Text(
-                    text = "EXECUTING",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    ),
-                    color = palette.accent,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                )
-            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

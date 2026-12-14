@@ -30,6 +30,7 @@ import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.templates.StarterTemplate
 import com.evorez.executing.domain.engine.FocusTimerEngine
+import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.FocusModeType
@@ -168,6 +169,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Habits ---
     fun toggleHabit(habit: HabitEntity, dateIso: String = LocalDate.now().toString()) {
+        if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) {
+            _messages.tryEmit("Only today's and yesterday's tasks can be completed.")
+            return
+        }
         viewModelScope.launch {
             repo.toggleHabitCompletion(habit, dateIso)
             refreshPlatform()
@@ -175,6 +180,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun logHabitValue(habit: HabitEntity, dateIso: String, value: Double, note: String = "") {
+        if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) {
+            _messages.tryEmit("Only today's and yesterday's tasks can be logged.")
+            return
+        }
         viewModelScope.launch {
             repo.logHabitValue(habit, dateIso, value, note)
             refreshPlatform()
@@ -182,6 +191,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setHabitState(habit: HabitEntity, dateIso: String, state: HabitDayState, value: Double = 0.0) {
+        if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) {
+            _messages.tryEmit("Only today's and yesterday's tasks can be updated.")
+            return
+        }
         viewModelScope.launch {
             repo.setHabitExplicitState(habit.id, dateIso, state, value)
             refreshPlatform()
@@ -303,6 +316,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toggleTask(task: TaskEntity) {
+        if (!HabitScheduleEngine.isCompletionAllowedForDateIso(task.dateIso)) {
+            _messages.tryEmit("Only today's and yesterday's tasks can be completed.")
+            return
+        }
         viewModelScope.launch {
             repo.toggleTask(task)
             refreshPlatform()

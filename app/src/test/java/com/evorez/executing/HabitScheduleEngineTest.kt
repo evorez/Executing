@@ -122,4 +122,29 @@ class HabitScheduleEngineTest {
         // During onboarding must not trigger
         assertThat(CompletionCelebrationPolicy.shouldTrigger(false, 0 to 1, 1 to 1)).isFalse()
     }
+
+    @Test
+    fun `completion is restricted to today and yesterday only`() {
+        val today = LocalDate.parse("2026-12-11")
+        assertThat(HabitScheduleEngine.isCompletionAllowedForDate(today, today)).isTrue()
+        assertThat(HabitScheduleEngine.isCompletionAllowedForDate(today.minusDays(1), today)).isTrue()
+        assertThat(HabitScheduleEngine.isCompletionAllowedForDate(today.minusDays(2), today)).isFalse()
+        assertThat(HabitScheduleEngine.isCompletionAllowedForDate(today.plusDays(1), today)).isFalse()
+        assertThat(HabitScheduleEngine.isCompletionAllowedForDateIso("not-a-date", today)).isFalse()
+    }
+
+    @Test
+    fun `duration habit uses durationMinutes when targetValue is unset`() {
+        val durationHabit = HabitEntity(
+            id = 7,
+            name = "Meditate",
+            type = HabitType.DURATION,
+            targetValue = 1.0,
+            durationMinutes = 20,
+            startDateIso = "2026-12-01"
+        )
+        assertThat(HabitScheduleEngine.effectiveTargetValue(durationHabit)).isEqualTo(20.0)
+        assertThat(HabitScheduleEngine.evaluateLogState(durationHabit, 10.0)).isEqualTo(HabitDayState.PARTIALLY_COMPLETED)
+        assertThat(HabitScheduleEngine.evaluateLogState(durationHabit, 20.0)).isEqualTo(HabitDayState.COMPLETED)
+    }
 }

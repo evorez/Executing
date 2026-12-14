@@ -3,9 +3,11 @@ package com.evorez.executing.ui.components
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -92,26 +94,30 @@ object AvatarImageHelper {
             BitmapFactory.decodeFile(tempSource.absolutePath, boundsOpts)
             val srcW = boundsOpts.outWidth
             val srcH = boundsOpts.outHeight
-            if (srcW <= 0 || srcH <= 0) {
-                return AvatarSaveResult.Failure("Unsupported or corrupted image format.")
-            }
 
-            val sampleSize = computeInSampleSize(srcW, srcH, MAX_AVATAR_PX)
-            val decodeOpts = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val decoded = try {
-                BitmapFactory.decodeFile(tempSource.absolutePath, decodeOpts)
-            } catch (oom: OutOfMemoryError) {
-                null
-            } ?: return AvatarSaveResult.Failure("Unable to decode the selected image.")
-
-            val oriented = try {
-                applyExifOrientation(decoded, tempSource.absolutePath)
-            } catch (t: Throwable) {
-                decoded
-            }
+            val oriented = if (srcW > 0 && srcH > 0) {
+                val sampleSize = computeInSampleSize(srcW, srcH, MAX_AVATAR_PX)
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                val decoded = try {
+                    BitmapFactory.decodeFile(tempSource.absolutePath, decodeOpts)
+                } catch (oom: OutOfMemoryError) {
+                    null
+                }
+                if (decoded != null) {
+                    try {
+                        applyExifOrientation(decoded, tempSource.absolutePath)
+                    } catch (_: Throwable) {
+                        decoded
+                    }
+                } else {
+                    decodeWithImageDecoder(tempSource)
+                }
+            } else {
+                decodeWithImageDecoder(tempSource)
+            } ?: return AvatarSaveResult.Failure("Unsupported or corrupted image format.")
 
             val side = min(oriented.width, oriented.height).coerceAtLeast(1)
             val cropX = ((oriented.width - side) / 2).coerceAtLeast(0)
@@ -193,6 +199,32 @@ object AvatarImageHelper {
                 it.name.startsWith("profile_") || it.name.startsWith("profile_avatar_")
             }?.forEach { runCatching { it.delete() } }
         }
+    }
+
+    private fun decodeWithImageDecoder(file: File): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        return runCatching {
+            val source = ImageDecoder.createSource(file)
+            val decoded = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val w = info.size.width
+                val h = info.size.height
+                if (w > 0 && h > 0) {
+                    val sample = computeInSampleSize(w, h, MAX_AVATAR_PX)
+                    if (sample > 1) {
+                        decoder.setTargetSize(
+                            (w / sample).coerceAtLeast(1),
+                            (h / sample).coerceAtLeast(1)
+                        )
+                    }
+                }
+            }
+            if (decoded.config == Bitmap.Config.HARDWARE) {
+                decoded.copy(Bitmap.Config.ARGB_8888, false).also { decoded.recycle() }
+            } else {
+                decoded
+            }
+        }.getOrNull()
     }
 
     private fun applyExifOrientation(bitmap: Bitmap, path: String): Bitmap {

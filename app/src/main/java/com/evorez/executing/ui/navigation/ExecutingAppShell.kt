@@ -249,7 +249,7 @@ fun ExecutingAppShell(
     }
 
     var showQuickHabitSheet by remember { mutableStateOf(false) }
-    var quickNumericHabit by remember { mutableStateOf<HabitEntity?>(null) }
+    var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -660,7 +660,7 @@ fun ExecutingAppShell(
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                                 onSaveHabit = { viewModel.saveHabit(it) },
                                                 onDeleteHabit = { viewModel.deleteHabit(it) },
@@ -681,7 +681,7 @@ fun ExecutingAppShell(
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                                 onSaveHabit = { viewModel.saveHabit(it) },
                                                 onDeleteHabit = { viewModel.deleteHabit(it) },
@@ -708,7 +708,7 @@ fun ExecutingAppShell(
                                                 trackerLogs = liveTrackerLogs,
                                                 focusSessions = liveFocusSessions,
                                                 onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                                 onSaveHabit = { viewModel.saveHabit(it) },
                                                 onDeleteHabit = { viewModel.deleteHabit(it) },
@@ -737,7 +737,7 @@ fun ExecutingAppShell(
                                                 goals = liveGoals,
                                                 focusSessions = liveFocusSessions,
                                                 onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { quickNumericHabit = it },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                                 onSaveHabit = { viewModel.saveHabit(it) },
                                                 onDeleteHabit = { viewModel.deleteHabit(it) },
@@ -779,7 +779,7 @@ fun ExecutingAppShell(
                                                 },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                                 onOpenHabitCreator = { showQuickHabitSheet = true },
-                                                onOpenHabitNumericLog = { quickNumericHabit = it },
+                                                onOpenHabitNumericLog = { h -> quickNumericRequest = h to LocalDate.now().toString() },
                                                 onOpenTasks = { navigateToPrimaryTab(PrimaryTab.TASKS) },
                                                 onOpenFocus = { navController.navigate(Routes.FOCUS) },
                                                 onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
@@ -1543,16 +1543,15 @@ fun ExecutingAppShell(
         )
     }
 
-    quickNumericHabit?.let { habit ->
-        val todayIso = LocalDate.now().toString()
-        val cur = allLogs.firstOrNull { it.habitId == habit.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
+    quickNumericRequest?.let { (habit, targetDateIso) ->
+        val cur = allLogs.firstOrNull { it.habitId == habit.id && it.dateIso == targetDateIso }?.recordedValue ?: 0.0
         NumericHabitLogDialog(
             habit = habit,
             currentValue = cur,
-            onDismiss = { quickNumericHabit = null },
+            onDismiss = { quickNumericRequest = null },
             onSave = { v ->
-                viewModel.logHabitValue(habit, todayIso, v)
-                quickNumericHabit = null
+                viewModel.logHabitValue(habit, targetDateIso, v)
+                quickNumericRequest = null
             }
         )
     }

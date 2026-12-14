@@ -291,4 +291,11 @@ class UnifiedAppearanceTest {
         assertFalse(liteNeonResolved.illustrationsEnabled)
         assertEquals(1.0f, liteNeonResolved.effectiveTransparency, 0.001f)
     }
+
+    @Test
+    fun autoHideNavOnScroll_defaultsToFalseAndResetsToFalse() {
+        assertFalse(AppSettings().autoHideNavOnScroll)
+        val enabled = AppSettings(autoHideNavOnScroll = true)
+        assertFalse(enabled.withResetAppearance().autoHideNavOnScroll)
+    }
 }

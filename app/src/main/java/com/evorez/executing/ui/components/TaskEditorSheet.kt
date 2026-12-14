@@ -135,23 +135,14 @@ fun TaskEditorSheet(
 
     var showTimePicker by remember { mutableStateOf(false) }
 
-    var hasNotifPerm by remember { mutableStateOf(NotificationChannels.hasNotificationPermission(context)) }
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasNotifPerm = NotificationChannels.hasNotificationPermission(context)
-            }
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(com.evorez.executing.data.preferences.AppSettings())
+        if (updated.notificationsEnabled) {
+            onEnsureRemindersEnabled?.invoke()
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        updated
     }
-
-    val notifPermLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasNotifPerm = granted && NotificationChannels.hasNotificationPermission(context)
-    }
+    val hasNotifPerm = notifController.hasSystemPermission
 
     val selectedDays = remember(initial) {
         mutableStateListOf<DayOfWeek>().apply {
@@ -426,16 +417,7 @@ fun TaskEditorSheet(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         OutlinedButton(
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    !NotificationChannels.hasPostNotificationsPermission(context)
-                                ) {
-                                    AppLockManager.suppressNextRelockForSystemActivity()
-                                    runCatching {
-                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                }
-                            },
+                            onClick = { notifController.requestEnable() },
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
                             Text("Allow", color = colors.textPrimary)

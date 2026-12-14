@@ -24,6 +24,21 @@
     <!-- Haptic feedback support across Android devices -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Android 11+ package visibility for zero-permission photo & document pickers -->
+    <queries>
+        <intent>
+            <action android:name="android.provider.action.PICK_IMAGES" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ExecutingApplication"
         android:allowBackup="false"

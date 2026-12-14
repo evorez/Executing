@@ -69,6 +69,7 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.Widgets
@@ -100,6 +101,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -139,6 +141,7 @@ import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
@@ -173,7 +176,7 @@ fun LuminaEditionRoot(
     goals: List<GoalWithMilestones>,
     focusSessions: List<FocusSessionEntity>,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onSaveHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit,
@@ -376,7 +379,7 @@ private fun LuminaTodayTab(
     selectedDateIso: String,
     onSelectDate: (String) -> Unit,
     onToggleHabit: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit,
@@ -794,16 +797,19 @@ private fun LuminaTodayTab(
                                                 val hStreak = remember(habit, allLogs, today) {
                                                     StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                                 }
+                                                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                 LuminaTodayHabitRow(
                                                     habit = habit,
                                                     log = selectedLogsMap[habit.id],
                                                     isDone = false,
                                                     streakDays = hStreak,
+                                                    canComplete = canCompleteSel,
                                                     onClick = { onOpenHabitDetail(habit.id) },
                                                     onCheck = {
+                                                        if (!canCompleteSel) return@LuminaTodayHabitRow
                                                         if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                                             haptics.buttonPress()
-                                                            onOpenNumericLog(habit)
+                                                            onOpenNumericLog(habit, selectedDateIso)
                                                         } else {
                                                             haptics.habitCheck(true)
                                                             onToggleHabit(habit, selectedDateIso)
@@ -854,20 +860,18 @@ private fun LuminaTodayTab(
                                                     val hStreak = remember(habit, allLogs, today) {
                                                         StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                                     }
+                                                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                     LuminaTodayHabitRow(
                                                         habit = habit,
                                                         log = selectedLogsMap[habit.id],
                                                         isDone = true,
                                                         streakDays = hStreak,
+                                                        canComplete = canCompleteSel,
                                                         onClick = { onOpenHabitDetail(habit.id) },
                                                         onCheck = {
-                                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                                haptics.buttonPress()
-                                                                onOpenNumericLog(habit)
-                                                            } else {
-                                                                haptics.habitCheck(false)
-                                                                onToggleHabit(habit, selectedDateIso)
-                                                            }
+                                                            if (!canCompleteSel) return@LuminaTodayHabitRow
+                                                            haptics.habitCheck(false)
+                                                            onToggleHabit(habit, selectedDateIso)
                                                         }
                                                     )
                                                     if (idx < completedHabits.lastIndex) {
@@ -970,6 +974,7 @@ private fun LuminaTodayHabitRow(
     log: HabitLogEntity?,
     isDone: Boolean,
     streakDays: Int = 0,
+    canComplete: Boolean = true,
     onClick: () -> Unit,
     onCheck: () -> Unit
 ) {
@@ -980,13 +985,13 @@ private fun LuminaTodayHabitRow(
     val subtitle = when (habit.type) {
         HabitType.NUMERICAL -> {
             val cur = (log?.recordedValue ?: 0.0).toInt()
-            val tgt = habit.targetValue.toInt().coerceAtLeast(1)
+            val tgt = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
             val unitLabel = habit.unit.ifBlank { "times" }
             "$cur of $tgt $unitLabel"
         }
         HabitType.DURATION -> {
             val cur = (log?.recordedValue ?: 0.0).toInt()
-            val tgt = habit.durationMinutes.coerceAtLeast(1)
+            val tgt = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
             if (cur > 0) "$cur of $tgt min" else "$tgt min · Anytime today"
         }
         else -> {
@@ -1088,7 +1093,8 @@ private fun LuminaTodayHabitRow(
                     color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
                     shape = CircleShape
                 )
-                .clickable(onClick = onCheck),
+                .alpha(if (canComplete) 1f else 0.38f)
+                .clickable(enabled = canComplete, onClick = onCheck),
             contentAlignment = Alignment.Center
         ) {
             if (isDone) {
@@ -1106,7 +1112,7 @@ private fun LuminaCalendarTab(
     selectedDateIso: String,
     onSelectDate: (String) -> Unit,
     onToggleHabit: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit = {},
     onDeleteHabit: (Long) -> Unit = {},
@@ -1406,15 +1412,17 @@ private fun LuminaCalendarTab(
                                                         Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
                                                     }
                                                 }
+                                                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                 Box(
                                                     modifier = Modifier
                                                         .size(24.dp)
                                                         .clip(CircleShape)
                                                         .border(1.5.dp, palette.inkMuted, CircleShape)
-                                                        .clickable {
+                                                        .alpha(if (canCompleteSel) 1f else 0.38f)
+                                                        .clickable(enabled = canCompleteSel) {
                                                             if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                                                 haptics.buttonPress()
-                                                                onOpenNumericLog(habit)
+                                                                onOpenNumericLog(habit, selectedDateIso)
                                                             } else {
                                                                 haptics.habitCheck(true)
                                                                 onToggleHabit(habit, selectedDateIso)
@@ -1524,19 +1532,16 @@ private fun LuminaCalendarTab(
                                                             Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
                                                         }
                                                     }
+                                                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                     Box(
                                                         modifier = Modifier
                                                             .size(24.dp)
                                                             .clip(CircleShape)
                                                             .background(palette.emerald)
-                                                            .clickable {
-                                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                                    haptics.buttonPress()
-                                                                    onOpenNumericLog(habit)
-                                                                } else {
-                                                                    haptics.habitCheck(false)
-                                                                    onToggleHabit(habit, selectedDateIso)
-                                                                }
+                                                            .alpha(if (canCompleteSel) 1f else 0.38f)
+                                                            .clickable(enabled = canCompleteSel) {
+                                                                haptics.habitCheck(false)
+                                                                onToggleHabit(habit, selectedDateIso)
                                                             },
                                                         contentAlignment = Alignment.Center
                                                     ) {
@@ -2626,6 +2631,38 @@ private fun LuminaProfileTab(
                             onCheckedChange = { enabled ->
                                 haptics.buttonPress()
                                 onUpdateSettings { s -> s.copy(focusSoundEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
+                        )
+                    }
+
+                    HorizontalDivider(color = palette.divider)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
+                            Column {
+                                Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text("Tactile response on checks, switches & sliders", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.hapticsEnabled,
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings { s ->
+                                    s.copy(
+                                        hapticsEnabled = enabled,
+                                        hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                                    )
+                                }
+                                if (enabled) {
+                                    haptics.updateConfig(true, HapticIntensity.STANDARD)
+                                    haptics.buttonPress()
+                                }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
                         )

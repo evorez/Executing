@@ -112,6 +112,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -146,6 +147,7 @@ import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.FontChoice
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
@@ -210,7 +212,7 @@ fun ObsidianEditionRoot(
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onSaveHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit,
@@ -457,7 +459,7 @@ private fun ObsidianHomeTab(
     bottomClearance: Dp = 104.dp,
     onSelectDateIso: (String) -> Unit,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit = {},
     onQuickAdd: () -> Unit,
@@ -709,6 +711,7 @@ private fun ObsidianHomeTab(
 
             if (nextUpHabit != null) {
                 item(key = "obsidian_next_up") {
+                    val canCompleteNextUp = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                     val isDone = HabitScheduleEngine.resolveDayState(
                             nextUpHabit,
                             selectedDate,
@@ -718,10 +721,12 @@ private fun ObsidianHomeTab(
                         ObsidianGlassCard(
                             cornerRadius = 18.dp,
                             onClick = {
-                                haptics.habitCheck(!isDone)
-                                if (nextUpHabit.type == HabitType.NUMERICAL && selectedDateIso == today.toString()) {
-                                    onOpenNumericLog(nextUpHabit)
+                                if (!canCompleteNextUp) return@ObsidianGlassCard
+                                if ((nextUpHabit.type == HabitType.NUMERICAL || nextUpHabit.type == HabitType.DURATION) && !isDone) {
+                                    haptics.buttonPress()
+                                    onOpenNumericLog(nextUpHabit, selectedDateIso)
                                 } else {
+                                    haptics.habitCheck(!isDone)
                                     onToggleHabitOnDate(nextUpHabit, selectedDateIso)
                                 }
                             }
@@ -856,15 +861,18 @@ private fun ObsidianHomeTab(
                                             val hStreak = remember(habit, allLogs, today) {
                                                 StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                             }
+                                            val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                             ObsidianHabitCheckRow(
                                                 habit = habit,
                                                 done = false,
                                                 streakDays = hStreak,
                                                 showCard = false,
+                                                canComplete = canCompleteSel,
                                                 onToggle = {
+                                                    if (!canCompleteSel) return@ObsidianHabitCheckRow
                                                     if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                                         haptics.buttonPress()
-                                                        onOpenNumericLog(habit)
+                                                        onOpenNumericLog(habit, selectedDateIso)
                                                     } else {
                                                         haptics.habitCheck(true)
                                                         onToggleHabitOnDate(habit, selectedDateIso)
@@ -920,19 +928,17 @@ private fun ObsidianHomeTab(
                                                 val hStreak = remember(habit, allLogs, today) {
                                                     StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                                 }
+                                                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                 ObsidianHabitCheckRow(
                                                     habit = habit,
                                                     done = true,
                                                     streakDays = hStreak,
                                                     showCard = false,
+                                                    canComplete = canCompleteSel,
                                                     onToggle = {
-                                                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                            haptics.buttonPress()
-                                                            onOpenNumericLog(habit)
-                                                        } else {
-                                                            haptics.habitCheck(false)
-                                                            onToggleHabitOnDate(habit, selectedDateIso)
-                                                        }
+                                                        if (!canCompleteSel) return@ObsidianHabitCheckRow
+                                                        haptics.habitCheck(false)
+                                                        onToggleHabitOnDate(habit, selectedDateIso)
                                                     },
                                                     onOpenDetail = {
                                                         haptics.buttonPress()
@@ -1073,7 +1079,8 @@ private fun ObsidianHabitCheckRow(
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
-    showEditActions: Boolean = false
+    showEditActions: Boolean = false,
+    canComplete: Boolean = true
 ) {
     if (showCard) {
         ObsidianGlassCard(cornerRadius = 16.dp, highlighted = done) {
@@ -1085,7 +1092,8 @@ private fun ObsidianHabitCheckRow(
                 onOpenDetail = onOpenDetail,
                 onEdit = onEdit,
                 onDelete = onDelete,
-                showEditActions = showEditActions
+                showEditActions = showEditActions,
+                canComplete = canComplete
             )
         }
     } else {
@@ -1097,7 +1105,8 @@ private fun ObsidianHabitCheckRow(
             onOpenDetail = onOpenDetail,
             onEdit = onEdit,
             onDelete = onDelete,
-            showEditActions = showEditActions
+            showEditActions = showEditActions,
+            canComplete = canComplete
         )
     }
 }
@@ -1111,7 +1120,8 @@ private fun ObsidianHabitCheckRowContent(
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
-    showEditActions: Boolean = false
+    showEditActions: Boolean = false,
+    canComplete: Boolean = true
 ) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
@@ -1150,8 +1160,9 @@ private fun ObsidianHabitCheckRowContent(
                 overflow = TextOverflow.Ellipsis
             )
             val subtitle = buildString {
-                if (habit.type == HabitType.DURATION) append("${habit.targetValue.toInt()} min")
-                else if (habit.type == HabitType.NUMERICAL) append("Goal ${habit.targetValue.toInt()} ${habit.unit}".trim())
+                val effTarget = HabitScheduleEngine.effectiveTargetValue(habit).toInt()
+                if (habit.type == HabitType.DURATION) append("$effTarget min")
+                else if (habit.type == HabitType.NUMERICAL) append("Goal $effTarget ${habit.unit}".trim())
                 else append(habit.category)
                 if (habit.scheduleType == ScheduleType.HOURLY) append(" · Every ${habit.intervalDays}h")
                 else if (habit.reminderTimeMinutes != null) append(" · ${formatTime12Hour(habit.reminderTimeMinutes)}")
@@ -1234,7 +1245,8 @@ private fun ObsidianHabitCheckRowContent(
                     color = if (done) palette.accentBright else palette.inkMuted,
                     shape = CircleShape
                 )
-                .clickable(onClick = onToggle),
+                .alpha(if (canComplete) 1f else 0.38f)
+                .clickable(enabled = canComplete, onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             if (done) {
@@ -1260,7 +1272,7 @@ private fun ObsidianHabitsTab(
     selectedDateIso: String,
     bottomClearance: Dp = 104.dp,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit,
@@ -1444,15 +1456,18 @@ private fun ObsidianHabitsTab(
                                     val hStreak = remember(habit, allLogs, today) {
                                         StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                     }
+                                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                     ObsidianHabitCheckRow(
                                         habit = habit,
                                         done = false,
                                         streakDays = hStreak,
                                         showCard = false,
+                                        canComplete = canCompleteSel,
                                         onToggle = {
+                                            if (!canCompleteSel) return@ObsidianHabitCheckRow
                                             if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                                 haptics.buttonPress()
-                                                onOpenNumericLog(habit)
+                                                onOpenNumericLog(habit, selectedDateIso)
                                             } else {
                                                 haptics.habitCheck(true)
                                                 onToggleHabitOnDate(habit, selectedDateIso)
@@ -1511,19 +1526,17 @@ private fun ObsidianHabitsTab(
                                             val hStreak = remember(habit, allLogs, today) {
                                                 StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                             }
+                                            val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                             ObsidianHabitCheckRow(
                                                 habit = habit,
                                                 done = true,
                                                 streakDays = hStreak,
                                                 showCard = false,
+                                                canComplete = canCompleteSel,
                                                 onToggle = {
-                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                        haptics.buttonPress()
-                                                        onOpenNumericLog(habit)
-                                                    } else {
-                                                        haptics.habitCheck(false)
-                                                        onToggleHabitOnDate(habit, selectedDateIso)
-                                                    }
+                                                    if (!canCompleteSel) return@ObsidianHabitCheckRow
+                                                    haptics.habitCheck(false)
+                                                    onToggleHabitOnDate(habit, selectedDateIso)
                                                 },
                                                 onOpenDetail = {
                                                     haptics.buttonPress()
@@ -2515,15 +2528,36 @@ private fun ObsidianMainSettingsScreen(
             }
         }
 
-        // Sound Effects quick card
+        // Sound Effects & Haptic Feedback quick card
         item {
             ObsidianGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ObsidianToggleRow(
                         title = "Sound Effects",
                         subtitle = "Crisp UI clicks, check-offs & completion cues",
                         checked = settings.focusSoundEnabled,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(focusSoundEnabled = v) } }
+                        onCheckedChange = { v ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(focusSoundEnabled = v) }
+                        }
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    ObsidianToggleRow(
+                        title = "Haptic Feedback",
+                        subtitle = "Tactile response on checks, switches & sliders",
+                        checked = settings.hapticsEnabled,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings {
+                                it.copy(
+                                    hapticsEnabled = enabled,
+                                    hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                                )
+                            }
+                            if (enabled) {
+                                haptics.updateConfig(true, HapticIntensity.STANDARD)
+                                haptics.buttonPress()
+                            }
+                        }
                     )
                 }
             }
@@ -2692,7 +2726,7 @@ private fun ObsidianAppearanceScreen(
 
         item {
             ObsidianGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ObsidianToggleRow(
                         title = "True Black (AMOLED)",
                         subtitle = "Pure black background for OLED screens",
@@ -2718,6 +2752,7 @@ private fun ObsidianAppearanceScreen(
                             onValueChangeFinished = {
                                 onUpdateSettings { it.copy(glassIntensity = blurIntensity, blurIntensity = blurIntensity) }
                             },
+                            modifier = Modifier.height(34.dp),
                             colors = SliderDefaults.colors(thumbColor = palette.accentBright, activeTrackColor = palette.accent)
                         )
                     }
@@ -2729,6 +2764,7 @@ private fun ObsidianAppearanceScreen(
                         Slider(
                             value = surfaceElevation,
                             onValueChange = { surfaceElevation = it },
+                            modifier = Modifier.height(34.dp),
                             colors = SliderDefaults.colors(thumbColor = palette.accentBright, activeTrackColor = palette.accent)
                         )
                     }
@@ -3479,7 +3515,18 @@ private fun ObsidianAppPreferencesScreen(
                         title = "Haptic Feedback",
                         subtitle = "Subtle vibration for actions",
                         checked = settings.hapticsEnabled,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(hapticsEnabled = v) } }
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings {
+                                it.copy(
+                                    hapticsEnabled = enabled,
+                                    hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                                )
+                            }
+                            if (enabled) {
+                                haptics.updateConfig(true, HapticIntensity.STANDARD)
+                                haptics.buttonPress()
+                            }
+                        }
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     ObsidianToggleRow(

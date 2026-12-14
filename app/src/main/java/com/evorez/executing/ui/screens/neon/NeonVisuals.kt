@@ -247,36 +247,14 @@ fun NeonTopBrandBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             NeonCyberMonogramBadge(size = 30.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "EXECUTING",
-                        fontFamily = ExecutingFonts.ManropeFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        letterSpacing = 1.2.sp,
-                        color = palette.inkPrimary
-                    )
-                    Surface(
-                        shape = CyberChamferShape(cutDp = 4.dp),
-                        color = palette.magenta.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, palette.magenta.copy(alpha = 0.65f))
-                    ) {
-                        Text(
-                            text = "NEON",
-                            fontFamily = ExecutingFonts.IbmPlexMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
-                            letterSpacing = 0.9.sp,
-                            color = palette.magenta,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                        )
-                    }
-                }
-            }
+            Text(
+                text = "EXECUTING",
+                fontFamily = ExecutingFonts.ManropeFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp,
+                letterSpacing = 1.2.sp,
+                color = palette.inkPrimary
+            )
         }
 
         Row(

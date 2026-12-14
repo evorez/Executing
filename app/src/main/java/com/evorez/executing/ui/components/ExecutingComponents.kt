@@ -544,16 +544,6 @@ fun ExecutingTopBar(
             Spacer(modifier = Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(1.dp))
-            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,

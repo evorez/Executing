@@ -214,6 +214,7 @@ fun TasksScreen(
     var selectedDate by remember { mutableStateOf(today) }
     val selectedIso = selectedDate.toString()
     val isFutureSelected = selectedDate.isAfter(today)
+    val canCompleteSelectedDate = HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
     val friendlySelected = remember(selectedDate, today) { formatFriendlyDateWithDay(selectedDate, today) }
 
     var searchQuery by remember { mutableStateOf("") }
@@ -399,7 +400,6 @@ fun TasksScreen(
     ) {
         ExecutingTopBar(
             title = "Tasks",
-            subtitle = "$friendlySelected · ${activeHabits.size} active",
             actions = {
                 Surface(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
@@ -888,7 +888,7 @@ fun TasksScreen(
                                         stats = stats,
                                         showArchived = showArchived,
                                         showManageActions = manageTaskActions,
-                                        isFutureSelected = isFutureSelected,
+                                        canCompleteDate = canCompleteSelectedDate,
                                         selectedDate = selectedDate,
                                         selectedIso = selectedIso,
                                         today = today,
@@ -938,8 +938,8 @@ fun TasksScreen(
                                         onSwipeDone = {
                                             streakPulseCounter++
                                             streakBannerTarget = habit.id to habit.name
-                                            if (habit.type == HabitType.NUMERICAL) {
-                                                onLogHabitValue(habit, selectedIso, habit.targetValue.coerceAtLeast(1.0))
+                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
                                             } else {
                                                 onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
                                             }
@@ -996,7 +996,7 @@ fun TasksScreen(
                                             stats = stats,
                                             showArchived = showArchived,
                                             showManageActions = manageTaskActions,
-                                            isFutureSelected = isFutureSelected,
+                                            canCompleteDate = canCompleteSelectedDate,
                                             selectedDate = selectedDate,
                                             selectedIso = selectedIso,
                                             today = today,
@@ -1019,7 +1019,13 @@ fun TasksScreen(
                                                 numericDialogHabit = habit
                                             },
                                             onToggleDone = { onToggleHabitOnDate(habit, selectedIso) },
-                                            onSwipeDone = { onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED) }
+                                            onSwipeDone = {
+                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                    onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
+                                                } else {
+                                                    onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -1545,13 +1551,18 @@ fun NumericHabitLogDialog(
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
-    val maxTarget = habit.targetValue.toFloat().coerceAtLeast(1f)
+    val maxTarget = HabitScheduleEngine.effectiveTargetValue(habit).toFloat().coerceAtLeast(1f)
     var sliderVal by remember(habit.id, currentValue) {
         mutableFloatStateOf(currentValue.toFloat().coerceIn(0f, maxTarget))
     }
     val roundedVal = sliderVal.roundToInt()
     val targetInt = maxTarget.roundToInt()
-    val unitSuffix = if (habit.unit.isNotBlank()) " ${habit.unit}" else ""
+    val effectiveUnit = when {
+        habit.unit.isNotBlank() -> habit.unit
+        habit.type == HabitType.DURATION -> "min"
+        else -> ""
+    }
+    val unitSuffix = if (effectiveUnit.isNotBlank()) " $effectiveUnit" else ""
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1624,6 +1635,29 @@ fun NumericHabitLogDialog(
                         inactiveTrackColor = colors.surfaceRecessed
                     )
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = colors.successSoft,
+                        border = BorderStroke(ExecutingBorders.hairline, colors.success.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(ExecutingRadii.pill))
+                            .clickable {
+                                haptics.habitCheck(true)
+                                onSave(maxTarget.toDouble())
+                            }
+                    ) {
+                        Text(
+                            text = "Complete ($targetInt$unitSuffix)",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.success,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -1648,7 +1682,7 @@ private fun TasksScreenHabitRow(
     stats: HabitStatsSummary?,
     showArchived: Boolean,
     showManageActions: Boolean,
-    isFutureSelected: Boolean,
+    canCompleteDate: Boolean,
     selectedDate: LocalDate,
     selectedIso: String,
     today: LocalDate,
@@ -1674,7 +1708,7 @@ private fun TasksScreenHabitRow(
     val partial = state == HabitDayState.PARTIALLY_COMPLETED
     val skipped = state == HabitDayState.INTENTIONALLY_SKIPPED
 
-    if (!showArchived && !isFutureSelected) {
+    if (!showArchived && canCompleteDate) {
         val swipeState = rememberSwipeToDismissBoxState(
             confirmValueChange = { target ->
                 when (target) {
@@ -1732,7 +1766,7 @@ private fun TasksScreenHabitRow(
                 stats = stats,
                 showArchived = showArchived,
                 showManageActions = showManageActions,
-                isFutureSelected = isFutureSelected,
+                canCompleteDate = canCompleteDate,
                 selectedDate = selectedDate,
                 today = today,
                 canMoveUp = canMoveUp,
@@ -1762,7 +1796,7 @@ private fun TasksScreenHabitRow(
             stats = stats,
             showArchived = showArchived,
             showManageActions = showManageActions,
-            isFutureSelected = isFutureSelected,
+            canCompleteDate = canCompleteDate,
             selectedDate = selectedDate,
             today = today,
             canMoveUp = canMoveUp,
@@ -1795,7 +1829,7 @@ private fun TasksScreenHabitRowInner(
     stats: HabitStatsSummary?,
     showArchived: Boolean,
     showManageActions: Boolean,
-    isFutureSelected: Boolean,
+    canCompleteDate: Boolean,
     selectedDate: LocalDate,
     today: LocalDate,
     canMoveUp: Boolean,
@@ -1970,7 +2004,7 @@ private fun TasksScreenHabitRowInner(
                     containerColor = colors.surfaceElevated
                 ) {
                     if (!showArchived) {
-                        if (!isFutureSelected) {
+                        if (canCompleteDate) {
                             DropdownMenuItem(
                                 text = { Text("Skip ${formatFriendlyDate(selectedDate, today)}") },
                                 onClick = {
@@ -2065,9 +2099,9 @@ private fun TasksScreenHabitRowInner(
                         },
                         shape = CircleShape
                     )
-                    .alpha(if (isFutureSelected) 0.45f else 1f)
-                    .clickable(enabled = !isFutureSelected) {
-                        if (habit.type == HabitType.NUMERICAL && !done) {
+                    .alpha(if (!canCompleteDate) 0.42f else 1f)
+                    .clickable(enabled = canCompleteDate) {
+                        if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
                             haptics.buttonPress()
                             onOpenNumeric()
                         } else {

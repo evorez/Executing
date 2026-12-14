@@ -798,7 +798,7 @@ fun HomeScreen(
                                                 .background(if (isDone) emeraldTint else colors.surfaceMuted)
                                                 .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
                                                 .clickable {
-                                                    if (task.type == HabitType.NUMERICAL && !isDone) {
+                                                    if ((task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) && !isDone) {
                                                         haptics.buttonPress()
                                                         onOpenHabitNumericLog(task)
                                                     } else {
@@ -950,7 +950,7 @@ fun HomeScreen(
                                                         .background(colors.surfaceMuted)
                                                         .border(ExecutingBorders.hairline, colors.border, CircleShape)
                                                         .clickable {
-                                                            if (task.type == HabitType.NUMERICAL) {
+                                                            if (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) {
                                                                 haptics.buttonPress()
                                                                 onOpenHabitNumericLog(task)
                                                             } else {

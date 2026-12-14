@@ -392,22 +392,6 @@ fun ObsidianTopBrandBar(
                 ),
                 color = palette.inkPrimary
             )
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.accentSoft,
-                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f))
-            ) {
-                Text(
-                    text = "OBSIDIAN",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 9.sp,
-                        letterSpacing = 0.9.sp
-                    ),
-                    color = palette.accentBright,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
         }
 
         Row(

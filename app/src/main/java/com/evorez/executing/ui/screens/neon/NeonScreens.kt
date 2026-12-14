@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
@@ -80,6 +81,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -117,6 +119,7 @@ import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
@@ -168,7 +171,7 @@ fun NeonEditionRoot(
     trackerLogs: List<TrackerLogEntity> = emptyList(),
     focusSessions: List<FocusSessionEntity> = emptyList(),
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onSaveHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit = {},
@@ -418,7 +421,7 @@ private fun NeonHomeTab(
     onSelectDateIso: (String) -> Unit,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onOpenAdd: () -> Unit,
     onOpenFocus: () -> Unit,
@@ -798,6 +801,7 @@ private fun NeonHomeTab(
             }
 
             if (remainingForDate.isNotEmpty()) {
+                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                 item(key = "neon_missions_active") {
                     NeonGlassCard(cornerRadius = 18.dp) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -813,10 +817,12 @@ private fun NeonHomeTab(
                                     done = false,
                                     progressFraction = frac,
                                     streakDays = hStreak,
+                                    canComplete = canCompleteSel,
                                     onToggle = {
+                                        if (!canCompleteSel) return@NeonMissionRow
                                         if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                             haptics.buttonPress()
-                                            onOpenNumericLog(habit)
+                                            onOpenNumericLog(habit, selectedDateIso)
                                         } else {
                                             haptics.habitCheck(true)
                                             onToggleHabitOnDate(habit, selectedDateIso)
@@ -840,6 +846,7 @@ private fun NeonHomeTab(
             }
 
             if (tasksForDate.isNotEmpty()) {
+                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                 item(key = "neon_scheduled_tasks") {
                     NeonGlassCard(cornerRadius = 18.dp) {
                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -847,7 +854,7 @@ private fun NeonHomeTab(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .clickable(enabled = canCompleteSel) {
                                             haptics.habitCheck(!task.isCompleted)
                                             onToggleTask(task)
                                         }
@@ -855,10 +862,6 @@ private fun NeonHomeTab(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    NeonMissionCheckbox(done = task.isCompleted, onToggle = {
-                                        haptics.habitCheck(!task.isCompleted)
-                                        onToggleTask(task)
-                                    })
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = task.title,
@@ -881,6 +884,14 @@ private fun NeonHomeTab(
                                     if (task.isTopThree) {
                                         NeonBadgeChip(text = "TOP 3", accent = palette.magenta)
                                     }
+                                    NeonMissionCheckbox(
+                                        done = task.isCompleted,
+                                        enabled = canCompleteSel,
+                                        onToggle = {
+                                            haptics.habitCheck(!task.isCompleted)
+                                            onToggleTask(task)
+                                        }
+                                    )
                                 }
                                 if (idx < tasksForDate.lastIndex) {
                                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 14.dp))
@@ -892,6 +903,7 @@ private fun NeonHomeTab(
             }
 
             if (completedListForDate.isNotEmpty()) {
+                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                 item(key = "neon_missions_completed") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -934,14 +946,11 @@ private fun NeonHomeTab(
                                             done = true,
                                             progressFraction = 1f,
                                             streakDays = hStreak,
+                                            canComplete = canCompleteSel,
                                             onToggle = {
-                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                    haptics.buttonPress()
-                                                    onOpenNumericLog(habit)
-                                                } else {
-                                                    haptics.habitCheck(false)
-                                                    onToggleHabitOnDate(habit, selectedDateIso)
-                                                }
+                                                if (!canCompleteSel) return@NeonMissionRow
+                                                haptics.habitCheck(false)
+                                                onToggleHabitOnDate(habit, selectedDateIso)
                                             },
                                             onOpenDetail = {
                                                 haptics.buttonPress()
@@ -1058,6 +1067,7 @@ private fun NeonBadgeChip(
 @Composable
 private fun NeonMissionCheckbox(
     done: Boolean,
+    enabled: Boolean = true,
     onToggle: () -> Unit
 ) {
     val palette = LocalNeonColors.current
@@ -1077,7 +1087,8 @@ private fun NeonMissionCheckbox(
                         .border(1.4.dp, palette.cyan.copy(alpha = 0.65f), shape)
                 }
             )
-            .clickable(onClick = onToggle),
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(enabled = enabled, onClick = onToggle),
         contentAlignment = Alignment.Center
     ) {
         if (done) {
@@ -1093,6 +1104,7 @@ private fun NeonMissionRow(
     done: Boolean,
     progressFraction: Float,
     streakDays: Int = 0,
+    canComplete: Boolean = true,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit
 ) {
@@ -1112,8 +1124,6 @@ private fun NeonMissionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        NeonMissionCheckbox(done = done, onToggle = onToggle)
-
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -1142,7 +1152,7 @@ private fun NeonMissionRow(
                 overflow = TextOverflow.Ellipsis
             )
             val curVal = (log?.recordedValue ?: 0.0).toInt()
-            val target = habit.targetValue.toInt().coerceAtLeast(1)
+            val target = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
             val sub = when (habit.type) {
                 HabitType.DURATION -> "${if (done) target else curVal} of $target min"
                 HabitType.NUMERICAL -> "${if (done) target else curVal} of $target ${habit.unit}".trim()
@@ -1161,7 +1171,7 @@ private fun NeonMissionRow(
 
         Box(
             modifier = Modifier
-                .width(40.dp)
+                .width(36.dp)
                 .height(5.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(palette.cardSoft)
@@ -1175,6 +1185,8 @@ private fun NeonMissionRow(
                     .background(if (done) palette.lime else leadColor)
             )
         }
+
+        NeonMissionCheckbox(done = done, enabled = canComplete, onToggle = onToggle)
     }
 }
 
@@ -1190,7 +1202,7 @@ private fun NeonHabitsTab(
     selectedDateIso: String,
     bottomClearance: Dp = 104.dp,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
     onArchiveHabit: (Long, Boolean) -> Unit,
@@ -1251,18 +1263,13 @@ private fun NeonHabitsTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Habits",
                         fontFamily = ExecutingFonts.ManropeFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
                         color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "Your Daily Quests",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1559,15 +1566,19 @@ private fun NeonHabitsTab(
                                 )
                             }
                         } else {
+                            val targetIso = if (selectedDateIso.isNotBlank()) selectedDateIso else todayIso
+                            val canCompleteTarget = HabitScheduleEngine.isCompletionAllowedForDateIso(targetIso)
                             NeonMissionCheckbox(
                                 done = done,
+                                enabled = canCompleteTarget,
                                 onToggle = {
-                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                    if (!canCompleteTarget) return@NeonMissionCheckbox
+                                    if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
                                         haptics.buttonPress()
-                                        onOpenNumericLog(habit)
+                                        onOpenNumericLog(habit, targetIso)
                                     } else {
                                         haptics.habitCheck(!done)
-                                        onToggleHabitOnDate(habit, if (selectedDateIso.isNotBlank()) selectedDateIso else todayIso)
+                                        onToggleHabitOnDate(habit, targetIso)
                                     }
                                 }
                             )
@@ -1597,7 +1608,7 @@ private fun NeonPlanTab(
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onToggleTopThree: (HabitEntity) -> Unit,
-    onOpenNumericLog: (HabitEntity) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit,
@@ -1659,11 +1670,6 @@ private fun NeonPlanTab(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
                         color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "Calendar · Timeline · Priorities",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
                     )
                 }
                 Surface(
@@ -1758,6 +1764,7 @@ private fun NeonPlanTab(
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NeonSectionHeader(title = "TOP PRIORITIES", trailing = "${topThreeHabits.size}/3")
+                        val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                         topThreeHabits.forEach { habit ->
                             val log = logByHabitAndDate[habit.id to selectedDateIso]
                             val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
@@ -1771,14 +1778,6 @@ private fun NeonPlanTab(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                NeonMissionCheckbox(done = done, onToggle = {
-                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                        onOpenNumericLog(habit)
-                                    } else {
-                                        haptics.habitCheck(!done)
-                                        onToggleHabitOnDate(habit, selectedDateIso)
-                                    }
-                                })
                                 Text(
                                     text = habit.name,
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
@@ -1793,6 +1792,15 @@ private fun NeonPlanTab(
                                 ) {
                                     Icon(Icons.Outlined.Star, contentDescription = "Unpin priority", tint = palette.magenta, modifier = Modifier.size(16.dp))
                                 }
+                                NeonMissionCheckbox(done = done, enabled = canCompleteSel, onToggle = {
+                                    if (!canCompleteSel) return@NeonMissionCheckbox
+                                    if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
+                                        onOpenNumericLog(habit, selectedDateIso)
+                                    } else {
+                                        haptics.habitCheck(!done)
+                                        onToggleHabitOnDate(habit, selectedDateIso)
+                                    }
+                                })
                             }
                         }
                     }
@@ -1902,6 +1910,7 @@ private fun NeonPlanTab(
                                     HabitScheduleEngine.resolveDayState(it, selectedDate, logByHabitAndDate[it.id to selectedDateIso], today) == HabitDayState.COMPLETED
                                 }
 
+                                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                 remaining.forEach { habit ->
                                     val timeMin = habit.startTimeMinutes ?: habit.reminderTimeMinutes
                                     Row(
@@ -1914,14 +1923,6 @@ private fun NeonPlanTab(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        NeonMissionCheckbox(done = false, onToggle = {
-                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                onOpenNumericLog(habit)
-                                            } else {
-                                                haptics.habitCheck(true)
-                                                onToggleHabitOnDate(habit, selectedDateIso)
-                                            }
-                                        })
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = habit.name,
@@ -1958,6 +1959,15 @@ private fun NeonPlanTab(
                                                 Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = palette.danger, modifier = Modifier.size(15.dp))
                                             }
                                         }
+                                        NeonMissionCheckbox(done = false, enabled = canCompleteSel, onToggle = {
+                                            if (!canCompleteSel) return@NeonMissionCheckbox
+                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                onOpenNumericLog(habit, selectedDateIso)
+                                            } else {
+                                                haptics.habitCheck(true)
+                                                onToggleHabitOnDate(habit, selectedDateIso)
+                                            }
+                                        })
                                     }
                                 }
 
@@ -1967,12 +1977,11 @@ private fun NeonPlanTab(
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(palette.cardSoft)
-                                            .clickable { onToggleTask(task) }
+                                            .clickable(enabled = canCompleteSel) { onToggleTask(task) }
                                             .padding(horizontal = 10.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        NeonMissionCheckbox(done = task.isCompleted, onToggle = { onToggleTask(task) })
                                         Text(
                                             text = task.title,
                                             style = MaterialTheme.typography.bodySmall.copy(
@@ -1984,6 +1993,7 @@ private fun NeonPlanTab(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        NeonMissionCheckbox(done = task.isCompleted, enabled = canCompleteSel, onToggle = { onToggleTask(task) })
                                     }
                                 }
 
@@ -2017,13 +2027,6 @@ private fun NeonPlanTab(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    NeonMissionCheckbox(done = true, onToggle = {
-                                                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                            onOpenNumericLog(habit)
-                                                        } else {
-                                                            onToggleHabitOnDate(habit, selectedDateIso)
-                                                        }
-                                                    })
                                                     Text(
                                                         text = habit.name,
                                                         style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
@@ -2032,6 +2035,11 @@ private fun NeonPlanTab(
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
+                                                    NeonMissionCheckbox(done = true, enabled = canCompleteSel, onToggle = {
+                                                        if (!canCompleteSel) return@NeonMissionCheckbox
+                                                        haptics.habitCheck(false)
+                                                        onToggleHabitOnDate(habit, selectedDateIso)
+                                                    })
                                                 }
                                             }
                                         }
@@ -2286,11 +2294,6 @@ private fun NeonStatusTab(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
                         color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "Your Progress & Performance",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
                     )
                 }
                 Surface(
@@ -2960,6 +2963,36 @@ private fun NeonProfileTab(
                             onCheckedChange = { enabled ->
                                 haptics.buttonPress()
                                 onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
+                        )
+                    }
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
+                            Column {
+                                Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("Tactile response on checks & switches", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.hapticsEnabled,
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings {
+                                    it.copy(
+                                        hapticsEnabled = enabled,
+                                        hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                                    )
+                                }
+                                if (enabled) {
+                                    haptics.updateConfig(true, HapticIntensity.STANDARD)
+                                    haptics.buttonPress()
+                                }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
                         )

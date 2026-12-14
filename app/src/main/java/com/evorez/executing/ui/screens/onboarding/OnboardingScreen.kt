@@ -109,6 +109,7 @@ import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.platform.notifications.NotificationChannels
 import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -443,26 +444,35 @@ fun OnboardingScreen(
 
                     Spacer(Modifier.width(12.dp))
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = executingWordmark("EXECUTING"),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.8.sp
-                            ),
-                            color = colors.textSecondary
-                        )
-                        Text(
-                            text = "Step ${step + 1} of $totalSteps",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textTertiary
-                        )
-                    }
+                    Text(
+                        text = executingWordmark("EXECUTING"),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.8.sp
+                        ),
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
 
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = colors.surfaceElevated.copy(alpha = 0.65f),
-                        border = BorderStroke(0.6.dp, colors.borderSubtle.copy(alpha = 0.5f)),
+                        color = colors.accent.copy(alpha = 0.10f),
+                        border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.22f))
+                    ) {
+                        Text(
+                            text = "${step + 1} / $totalSteps",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.surfaceElevated.copy(alpha = 0.72f),
+                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.75f)),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .clickable {
@@ -641,27 +651,19 @@ fun OnboardingScreen(
                     else -> StepTrustAndReminders(
                         onEnableReminders = {
                             haptics.saveSuccess()
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                val alreadyGranted = runCatching {
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    ) == PackageManager.PERMISSION_GRANTED
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !NotificationChannels.hasPostNotificationsPermission(context)
+                            ) {
+                                AppLockManager.suppressNextRelockForSystemActivity()
+                                val launched = runCatching {
+                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    true
                                 }.getOrDefault(false)
-                                if (alreadyGranted) {
-                                    finishOnboarding(true)
-                                } else {
-                                    AppLockManager.suppressNextRelockForSystemActivity()
-                                    val launched = runCatching {
-                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        true
-                                    }.getOrDefault(false)
-                                    if (!launched) {
-                                        finishOnboarding(false)
-                                    }
+                                if (!launched) {
+                                    finishOnboarding(false)
                                 }
                             } else {
-                                finishOnboarding(true)
+                                finishOnboarding(NotificationChannels.hasNotificationPermission(context))
                             }
                         },
                         onNotNow = {
@@ -1083,12 +1085,12 @@ private fun LuminaPillOptionCard(
         label = "pill_scale"
     )
     val cardBg by animateColorAsState(
-        targetValue = if (selected) colors.accent.copy(alpha = 0.08f) else colors.surfaceElevated.copy(alpha = 0.75f),
+        targetValue = if (selected) colors.accent.copy(alpha = 0.11f) else colors.surfaceElevated.copy(alpha = 0.72f),
         animationSpec = tween(220),
         label = "pill_bg"
     )
     val borderCol by animateColorAsState(
-        targetValue = if (selected) colors.accent.copy(alpha = 0.48f) else colors.borderSubtle.copy(alpha = 0.45f),
+        targetValue = if (selected) colors.accent.copy(alpha = 0.34f) else Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.75f),
         animationSpec = tween(220),
         label = "pill_border"
     )
@@ -1101,7 +1103,7 @@ private fun LuminaPillOptionCard(
         shape = RoundedCornerShape(24.dp),
         color = cardBg,
         border = BorderStroke(
-            width = if (selected) 1.15.dp else 0.65.dp,
+            width = if (selected) 1.dp else 0.55.dp,
             color = borderCol
         )
     ) {
@@ -1745,15 +1747,24 @@ private fun OnboardingHabitFlowStrip(
     ) {
         pills.forEachIndexed { idx, (label, icon) ->
             val checked = idx <= activeIdx
-            val pillBg by animateColorAsState(
-                targetValue = if (checked) accent.copy(alpha = 0.10f) else colors.surfaceElevated.copy(alpha = 0.55f),
-                animationSpec = tween(360, easing = FastOutSlowInEasing),
-                label = "flow_pill_bg_$idx"
-            )
             val pillScale by animateFloatAsState(
                 targetValue = if (idx == activeIdx && !reduceMotion) 1.03f else 1f,
                 animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
                 label = "flow_pill_scale_$idx"
+            )
+            val pillBg by animateColorAsState(
+                targetValue = if (checked) {
+                    accent.copy(alpha = if (colors.isDark) 0.16f else 0.12f)
+                } else {
+                    colors.surfaceElevated.copy(alpha = if (colors.isDark) 0.58f else 0.78f)
+                },
+                animationSpec = tween(360, easing = FastOutSlowInEasing),
+                label = "flow_pill_bg_$idx"
+            )
+            val dotBg by animateColorAsState(
+                targetValue = if (checked) accent else softViolet.copy(alpha = 0.16f),
+                animationSpec = tween(320),
+                label = "flow_dot_bg_$idx"
             )
             Surface(
                 modifier = Modifier
@@ -1761,23 +1772,36 @@ private fun OnboardingHabitFlowStrip(
                     .graphicsLayer { scaleX = pillScale; scaleY = pillScale },
                 shape = RoundedCornerShape(999.dp),
                 color = pillBg,
+                shadowElevation = if (checked && !colors.isDark) 2.dp else 0.dp,
                 border = BorderStroke(
-                    0.6.dp,
-                    if (checked) softViolet.copy(alpha = 0.35f) else colors.borderSubtle.copy(alpha = 0.4f)
+                    width = 0.5.dp,
+                    color = if (checked) {
+                        Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.85f)
+                    } else {
+                        Color.White.copy(alpha = if (colors.isDark) 0.08f else 0.65f)
+                    }
                 )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        imageVector = if (checked) Icons.Rounded.Check else icon,
-                        contentDescription = null,
-                        tint = if (checked) accent else colors.textTertiary,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(dotBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (checked) Icons.Rounded.Check else icon,
+                            contentDescription = null,
+                            tint = if (checked) colors.onAccent else softViolet,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),

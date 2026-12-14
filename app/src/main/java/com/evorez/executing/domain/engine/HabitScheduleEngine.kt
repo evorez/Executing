@@ -89,7 +89,7 @@ object HabitScheduleEngine {
             HabitType.BOOLEAN -> if (newValue >= 1.0) HabitDayState.COMPLETED else HabitDayState.PENDING
             HabitType.AVOIDANCE -> if (newValue >= 1.0) HabitDayState.COMPLETED else HabitDayState.MISSED
             HabitType.NUMERICAL, HabitType.DURATION -> {
-                val target = habit.targetValue.coerceAtLeast(0.01)
+                val target = effectiveTargetValue(habit)
                 when {
                     newValue >= target -> HabitDayState.COMPLETED
                     newValue > 0.0 -> HabitDayState.PARTIALLY_COMPLETED
@@ -99,6 +99,23 @@ object HabitScheduleEngine {
         }
     }
 
+    fun effectiveTargetValue(habit: HabitEntity): Double {
+        return if (habit.type == HabitType.DURATION && habit.targetValue <= 1.0 && habit.durationMinutes > 1) {
+            habit.durationMinutes.toDouble()
+        } else {
+            habit.targetValue.coerceAtLeast(1.0)
+        }
+    }
+
+    fun isCompletionAllowedForDate(date: LocalDate, today: LocalDate = LocalDate.now()): Boolean {
+        return !date.isAfter(today) && !date.isBefore(today.minusDays(1))
+    }
+
+    fun isCompletionAllowedForDateIso(dateIso: String, today: LocalDate = LocalDate.now()): Boolean {
+        val parsed = runCatching { LocalDate.parse(dateIso) }.getOrNull() ?: return false
+        return isCompletionAllowedForDate(parsed, today)
+    }
+
     fun progressFraction(habit: HabitEntity, log: HabitLogEntity?): Float {
         if (log == null) return 0f
         if (log.state == HabitDayState.COMPLETED) return 1f
@@ -106,7 +123,7 @@ object HabitScheduleEngine {
         return when (habit.type) {
             HabitType.BOOLEAN, HabitType.AVOIDANCE -> 0f
             HabitType.NUMERICAL, HabitType.DURATION -> {
-                val target = habit.targetValue.coerceAtLeast(0.01)
+                val target = effectiveTargetValue(habit).coerceAtLeast(0.01)
                 (log.recordedValue / target).toFloat().coerceIn(0f, 1f)
             }
         }

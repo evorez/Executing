@@ -619,26 +619,6 @@ fun LuminaTopHeader(
                 ),
                 color = palette.inkPrimary
             )
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.violetSoft,
-                border = BorderStroke(
-                    1.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (palette.isDark) 0.28f else 0.85f),
-                            palette.violet.copy(alpha = 0.28f)
-                        )
-                    )
-                )
-            ) {
-                Text(
-                    text = "Lumina",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = palette.violet,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
         }
 
         Row(

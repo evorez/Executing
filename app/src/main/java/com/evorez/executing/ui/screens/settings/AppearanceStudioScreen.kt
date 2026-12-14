@@ -191,8 +191,8 @@ fun AppearanceStudioScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomClearance),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item(key = "live_preview") {
                 val previewGlassOn = !settings.liteMode && settings.glassEffectsEnabled
@@ -207,7 +207,7 @@ fun AppearanceStudioScreen(
                         listOf(previewAccent.copy(alpha = 0.14f), colors.surfaceRecessed, previewAccent.copy(alpha = 0.08f))
                     }
                 }
-                ExecutingCard(elevated = true) {
+                ExecutingCard(elevated = true, customPadding = PaddingValues(13.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -225,17 +225,17 @@ fun AppearanceStudioScreen(
                                 text = "${resolved.edition.label} · $modeTag$liteTag",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = previewAccent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(ExecutingRadii.md))
                             .background(Brush.linearGradient(previewBackdropColors))
-                            .padding(10.dp)
+                            .padding(8.dp)
                     ) {
                         val innerShape = RoundedCornerShape(ExecutingRadii.sm)
                         val innerBorder = if (previewGlassOn) {
@@ -254,15 +254,15 @@ fun AppearanceStudioScreen(
                                 .clip(innerShape)
                                 .background(colors.surface.copy(alpha = previewAlpha))
                                 .border(ExecutingBorders.hairline, innerBorder, innerShape)
-                                .padding(12.dp),
+                                .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             ExecutingProgressRing(
                                 progress = 0.78f,
                                 centerLabel = "78%",
                                 centerSubLabel = "Sample",
-                                size = 78.dp,
+                                size = 64.dp,
                                 progressColor = previewAccent
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -700,9 +700,9 @@ fun AppearanceStudioScreen(
             item(key = "glass_blur_surfaces") {
                 val controlsActive = !settings.liteMode
                 val glassSlidersActive = controlsActive && settings.glassEffectsEnabled
-                ExecutingCard {
+                ExecutingCard(customPadding = PaddingValues(13.dp)) {
                     Text("GLASS, BLUR & BACKDROPS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
                         modifier = Modifier
@@ -713,7 +713,7 @@ fun AppearanceStudioScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Glass & Blur Effects", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                            Text("Translucent floating pill and glass surfaces", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("Translucent floating pill and glass surfaces", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                         Switch(
                             checked = settings.glassEffectsEnabled,
@@ -725,7 +725,7 @@ fun AppearanceStudioScreen(
                         )
                     }
 
-                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
 
                     Column(modifier = Modifier.alpha(if (glassSlidersActive) 1f else 0.45f)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -755,8 +755,11 @@ fun AppearanceStudioScreen(
                                     )
                                 }
                             },
-                            valueRange = 0f..1f
+                            valueRange = 0f..1f,
+                            modifier = Modifier.height(34.dp)
                         )
+
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Surface Transparency", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -780,11 +783,12 @@ fun AppearanceStudioScreen(
                             onValueChangeFinished = {
                                 onUpdateSettings { it.copy(surfaceTransparency = transparencyDraft) }
                             },
-                            valueRange = 0f..1f
+                            valueRange = 0f..1f,
+                            modifier = Modifier.height(34.dp)
                         )
                     }
 
-                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
 
                     Row(
                         modifier = Modifier
@@ -795,7 +799,7 @@ fun AppearanceStudioScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Decorative Backdrops", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                            Text("Ambient glows, waves & horizon artwork", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("Ambient glows, waves & horizon artwork", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                         Switch(
                             checked = settings.backgroundIllustrationEnabled,
@@ -810,10 +814,10 @@ fun AppearanceStudioScreen(
             }
 
             item(key = "signature_accents") {
-                ExecutingCard {
+                ExecutingCard(customPadding = PaddingValues(13.dp)) {
                     Text("ACCENT COLOR & VIBRANCY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AccentPalette.entries.chunked(5).forEach { rowPalettes ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -832,14 +836,14 @@ fun AppearanceStudioScreen(
                                                 haptics.segmentSwitch()
                                                 onUpdateSettings { it.copy(accentPalette = palette) }
                                             }
-                                            .padding(horizontal = 2.dp, vertical = 4.dp)
+                                            .padding(horizontal = 2.dp, vertical = 2.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(42.dp)
+                                                .size(36.dp)
                                                 .clip(CircleShape)
                                                 .background(swatch.copy(alpha = if (selected) 0.22f else 0f))
-                                                .padding(3.dp),
+                                                .padding(2.5.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Box(
@@ -855,11 +859,11 @@ fun AppearanceStudioScreen(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (selected) {
-                                                    Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = checkTint, modifier = Modifier.size(16.dp))
+                                                    Icon(Icons.Rounded.Check, contentDescription = palette.label, tint = checkTint, modifier = Modifier.size(14.dp))
                                                 }
                                             }
                                         }
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = palette.label,
                                             style = MaterialTheme.typography.labelSmall,
@@ -873,7 +877,7 @@ fun AppearanceStudioScreen(
                             }
                         }
                     }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 14.dp))
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Accent Vibrancy", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         Text(
@@ -895,7 +899,8 @@ fun AppearanceStudioScreen(
                         onValueChangeFinished = {
                             onUpdateSettings { it.copy(accentIntensity = vibrancyDraft) }
                         },
-                        valueRange = 0.65f..1.1f
+                        valueRange = 0.65f..1.1f,
+                        modifier = Modifier.height(34.dp)
                     )
                 }
             }

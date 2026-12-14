@@ -94,13 +94,13 @@ fun SettingsScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 12.dp,
+                top = 8.dp,
                 bottom = bottomClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "profile_snapshot") {
-                ExecutingCard(elevated = true, customPadding = PaddingValues(16.dp)) {
+                ExecutingCard(elevated = true, customPadding = PaddingValues(13.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -217,17 +217,9 @@ fun SettingsScreen(
                                 onUpdateSettings { it.copy(defaultPomodoroWorkMin = pomoDraft.roundToInt()) }
                             },
                             valueRange = 15f..60f,
-                            steps = 8
+                            steps = 8,
+                            modifier = Modifier.height(34.dp)
                         )
-                        ExecutingHairlineDivider()
-                        SettingsSwitchRow(
-                            title = "Sound Effects",
-                            checked = settings.focusSoundEnabled
-                        ) { v ->
-                            if (v) haptics.updateConfig(settings.hapticsEnabled, if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF, true)
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(focusSoundEnabled = v) }
-                        }
                         ExecutingHairlineDivider()
                         SettingsNavRow(
                             icon = Icons.Outlined.ViewModule,
@@ -245,7 +237,16 @@ fun SettingsScreen(
             item(key = "feedback_group") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SettingsSectionHeader("FEEDBACK")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                        SettingsSwitchRow(
+                            title = "Sound Effects",
+                            checked = settings.focusSoundEnabled
+                        ) { v ->
+                            if (v) haptics.updateConfig(settings.hapticsEnabled, if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF, true)
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(focusSoundEnabled = v) }
+                        }
+                        ExecutingHairlineDivider()
                         SettingsSwitchRow(
                             title = "Haptics",
                             checked = settings.hapticsEnabled
@@ -366,7 +367,7 @@ private fun SettingsNavRow(
                 indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onClick
             )
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
@@ -406,7 +407,7 @@ internal fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = if (subtitle.isNullOrBlank()) 8.dp else 11.dp),
+            .padding(vertical = if (subtitle.isNullOrBlank()) 6.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
