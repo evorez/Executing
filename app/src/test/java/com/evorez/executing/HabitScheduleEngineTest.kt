@@ -7,6 +7,7 @@ import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
+import com.evorez.executing.ui.components.CompletionCelebrationPolicy
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -103,5 +104,22 @@ class HabitScheduleEngineTest {
         assertThat(HabitScheduleEngine.isScheduledOn(yearly, LocalDate.parse("2024-02-29"))).isTrue()
         assertThat(HabitScheduleEngine.isScheduledOn(yearly, LocalDate.parse("2025-02-28"))).isTrue()
         assertThat(HabitScheduleEngine.isScheduledOn(yearly, LocalDate.parse("2025-03-01"))).isFalse()
+    }
+
+    @Test
+    fun `completion celebration triggers only on transition to 100 percent`() {
+        // Cold start emission from 0/0 -> 4/4 must not falsely celebrate
+        assertThat(CompletionCelebrationPolicy.shouldTrigger(true, null, 4 to 4)).isFalse()
+        assertThat(CompletionCelebrationPolicy.shouldTrigger(true, 0 to 0, 4 to 4)).isFalse()
+
+        // Checking the final task triggers celebration
+        assertThat(CompletionCelebrationPolicy.shouldTrigger(true, 3 to 4, 4 to 4)).isTrue()
+        assertThat(CompletionCelebrationPolicy.shouldTrigger(true, 0 to 1, 1 to 1)).isTrue()
+
+        // Already at 100% (e.g. switching tabs) does not re-trigger
+        assertThat(CompletionCelebrationPolicy.shouldTrigger(true, 4 to 4, 4 to 4)).isFalse()
+
+        // During onboarding must not trigger
+        assertThat(CompletionCelebrationPolicy.shouldTrigger(false, 0 to 1, 1 to 1)).isFalse()
     }
 }

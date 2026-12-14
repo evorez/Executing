@@ -56,6 +56,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
@@ -89,15 +90,20 @@ import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.preferences.withResetAppearance
+import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.CardDensity
 import com.evorez.executing.domain.model.FontChoice
+import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.JournalFontStyle
 import com.evorez.executing.domain.model.ScheduleType
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.ExecutingViewModel
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.CompletionCelebrationOverlay
+import com.evorez.executing.ui.components.CompletionCelebrationPolicy
 import com.evorez.executing.ui.components.LocalAllowTaskSharedElements
 import com.evorez.executing.ui.widgets.LocalUniversalWidgetActions
 import com.evorez.executing.ui.widgets.LocalUniversalWidgetData
@@ -423,6 +429,47 @@ fun ExecutingAppShell(
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
 
+                    // Track 100% daily task/habit completion transitions across all 5 editions
+                    val shellHaptics = LocalExecutingHaptics.current
+                    val celebrationToday = remember { LocalDate.now() }
+                    val celebrationTodayIso = remember { celebrationToday.toString() }
+                    val scheduledTodayCount = remember(liveActiveHabits, liveAllLogs, celebrationToday, celebrationTodayIso) {
+                        val todaySched = liveActiveHabits.filter { HabitScheduleEngine.isScheduledOn(it, celebrationToday) }
+                        if (todaySched.isEmpty()) {
+                            0 to 0
+                        } else {
+                            val todayLogByHabit = liveAllLogs.asSequence()
+                                .filter { it.dateIso == celebrationTodayIso }
+                                .associateBy { it.habitId }
+                            val doneCount = todaySched.count { h ->
+                                HabitScheduleEngine.resolveDayState(h, celebrationToday, todayLogByHabit[h.id], celebrationToday) == HabitDayState.COMPLETED
+                            }
+                            doneCount to todaySched.size
+                        }
+                    }
+                    val allTodayComplete = liveSettings.onboardingCompleted &&
+                        scheduledTodayCount.second > 0 &&
+                        scheduledTodayCount.first == scheduledTodayCount.second
+                    var prevProgressPair by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                    var showCompletionCelebration by remember { mutableStateOf(false) }
+                    var celebrationBurstId by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(scheduledTodayCount, liveSettings.onboardingCompleted) {
+                        val prev = prevProgressPair
+                        if (CompletionCelebrationPolicy.shouldTrigger(
+                                onboardingCompleted = liveSettings.onboardingCompleted,
+                                previous = prev,
+                                current = scheduledTodayCount
+                            )
+                        ) {
+                            shellHaptics.habitComplete()
+                            celebrationBurstId++
+                            showCompletionCelebration = true
+                        } else if (!allTodayComplete && showCompletionCelebration) {
+                            showCompletionCelebration = false
+                        }
+                        prevProgressPair = scheduledTodayCount
+                    }
+
                     val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
                     val activeEntry by navController.currentBackStackEntryAsState()
                     val activeRoute = activeEntry?.destination?.route
@@ -654,8 +701,8 @@ fun ExecutingAppShell(
                                             onPreviewAppearance = { base, accent ->
                                                 viewModel.updateSettings { it.copy(baseAppearance = base, accentPalette = accent) }
                                             },
-                                            onComplete = { base, accent, tpl, firstHabit ->
-                                                viewModel.completeOnboarding(base, accent, tpl, firstHabit)
+                                            onComplete = { base, accent, name, chosenHabits, enableNotif ->
+                                                viewModel.completeOnboarding(base, accent, name, chosenHabits, enableNotif)
                                                 navController.navigate(PrimaryTab.HOME.route) {
                                                     popUpTo(Routes.ONBOARDING) { inclusive = true }
                                                 }
@@ -1247,6 +1294,14 @@ fun ExecutingAppShell(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .padding(bottom = overlayBottomPad)
+                            )
+
+                            CompletionCelebrationOverlay(
+                                visible = showCompletionCelebration,
+                                completedCount = scheduledTodayCount.first,
+                                burstId = celebrationBurstId,
+                                reducedMotion = liveReduceMotion,
+                                onDismiss = { showCompletionCelebration = false }
                             )
                         }
                     }

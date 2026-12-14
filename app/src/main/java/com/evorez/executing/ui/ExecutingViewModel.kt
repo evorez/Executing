@@ -37,6 +37,7 @@ import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.platform.focus.FocusForegroundService
 import com.evorez.executing.platform.notifications.ReminderScheduler
+import com.evorez.executing.ui.screens.onboarding.OnboardingHabitPreset
 import com.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -137,30 +138,37 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun completeOnboarding(
         appearance: BaseAppearance,
         accent: AccentPalette,
-        template: StarterTemplate?,
-        firstHabitName: String?
+        userName: String,
+        selectedHabits: List<OnboardingHabitPreset>,
+        enableNotifications: Boolean
     ) {
         viewModelScope.launch {
             prefs.update {
                 it.copy(
                     onboardingCompleted = true,
                     baseAppearance = appearance,
-                    accentPalette = accent
+                    accentPalette = accent,
+                    userName = userName.ifBlank { it.userName },
+                    notificationsEnabled = enableNotifications || it.notificationsEnabled,
+                    habitRemindersEnabled = if (enableNotifications) true else it.habitRemindersEnabled,
+                    plannerRemindersEnabled = if (enableNotifications) true else it.plannerRemindersEnabled
                 )
             }
-            if (template != null) {
-                repo.importTemplateSelection(
-                    template = template,
-                    selectedHabitNames = template.habits.map { it.name }.toSet(),
-                    selectedBlockTitles = template.timeBlocks.map { it.title }.toSet(),
-                    importRoutine = true
-                )
-            }
-            if (!firstHabitName.isNullOrBlank()) {
+            val todayIso = LocalDate.now().toString()
+            selectedHabits.forEachIndexed { idx, preset ->
                 repo.saveHabit(
                     HabitEntity(
-                        name = firstHabitName.trim(),
-                        startDateIso = LocalDate.now().toString()
+                        name = preset.name.trim(),
+                        description = if (preset.isQuitHabit) "Successful when not reached" else "",
+                        category = preset.category,
+                        iconKey = preset.iconKey,
+                        colorKey = preset.colorKey,
+                        type = preset.type,
+                        targetValue = preset.targetValue,
+                        unit = preset.unit,
+                        durationMinutes = preset.durationMinutes,
+                        startDateIso = todayIso,
+                        sortOrder = idx
                     )
                 )
             }
