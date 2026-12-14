@@ -160,7 +160,7 @@ object PetRewardsEngine {
 
         var current = 0
         if (anchor != null) {
-            var cursor = anchor
+            var cursor: LocalDate = anchor
             while (cursor in completedDates) {
                 current++
                 cursor = cursor.minusDays(1)
