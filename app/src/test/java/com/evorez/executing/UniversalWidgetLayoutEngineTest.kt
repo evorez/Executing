@@ -10,7 +10,6 @@ import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.domain.model.WidgetSize
 import com.evorez.executing.domain.model.WidgetType
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,16 +76,19 @@ class UniversalWidgetLayoutEngineTest {
     }
 
     @Test
-    fun duplicatePrevention_andMultiInstanceSupport() {
+    fun unlimitedMultiInstanceSupport_allowsMultipleOfAnyWidget() {
         var list = UniversalWidgetLayoutEngine.addWidget(emptyList(), WidgetType.DAILY_PROGRESS)
-        assertFalse(UniversalWidgetLayoutEngine.canAddWidget(list, WidgetType.DAILY_PROGRESS))
+        assertTrue(UniversalWidgetLayoutEngine.canAddWidget(list, WidgetType.DAILY_PROGRESS))
         list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.DAILY_PROGRESS)
-        assertEquals(1, list.size)
+        assertEquals(2, list.size)
 
         list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.CUSTOM_TEXT)
         assertTrue(UniversalWidgetLayoutEngine.canAddWidget(list, WidgetType.CUSTOM_TEXT))
         list = UniversalWidgetLayoutEngine.addWidget(list, WidgetType.CUSTOM_TEXT)
-        assertEquals(3, list.size)
+        assertEquals(4, list.size)
+
+        assertTrue(WidgetType.entries.all { it.allowMultiple && it.supportedSizes.size == WidgetSize.entries.size })
+        assertTrue(WidgetType.entries.size >= 43)
     }
 
     @Test

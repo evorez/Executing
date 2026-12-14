@@ -226,9 +226,10 @@ fun UniversalWidgetGallerySheet(
                         Text("Recently Used", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
                     }
                     items(recentlyUsedTypes.filter { it in filteredWidgets }, key = { "recent_${it.name}" }) { type ->
+                        val count = currentWidgets.count { it.type == type }
                         GalleryWidgetRow(
                             type = type,
-                            alreadyAdded = !UniversalWidgetLayoutEngine.canAddWidget(currentWidgets, type),
+                            addedCount = count,
                             tokens = tokens,
                             onPreview = {
                                 previewType = type
@@ -244,9 +245,10 @@ fun UniversalWidgetGallerySheet(
                         Text("Recommended for ${screenScope.label}", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
                     }
                     items(recommended, key = { "rec_${it.name}" }) { type ->
+                        val count = currentWidgets.count { it.type == type }
                         GalleryWidgetRow(
                             type = type,
-                            alreadyAdded = !UniversalWidgetLayoutEngine.canAddWidget(currentWidgets, type),
+                            addedCount = count,
                             tokens = tokens,
                             onPreview = {
                                 previewType = type
@@ -261,9 +263,10 @@ fun UniversalWidgetGallerySheet(
                     Text("All Widgets (${filteredWidgets.size})", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
                 }
                 items(filteredWidgets, key = { "all_${it.name}" }) { type ->
+                    val count = currentWidgets.count { it.type == type }
                     GalleryWidgetRow(
                         type = type,
-                        alreadyAdded = !UniversalWidgetLayoutEngine.canAddWidget(currentWidgets, type),
+                        addedCount = count,
                         tokens = tokens,
                         onPreview = {
                             previewType = type
@@ -302,7 +305,7 @@ private fun GalleryFilterChip(
 @Composable
 private fun GalleryWidgetRow(
     type: WidgetType,
-    alreadyAdded: Boolean,
+    addedCount: Int,
     tokens: UniversalWidgetThemeTokens,
     onPreview: () -> Unit,
     onQuickAdd: () -> Unit
@@ -322,6 +325,9 @@ private fun GalleryWidgetRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(type.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = tokens.inkPrimary)
                 Text(type.defaultSize.shortLabel, style = MaterialTheme.typography.labelSmall, color = tokens.accentColor)
+                if (addedCount > 0) {
+                    Text("· $addedCount×", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkTertiary)
+                }
             }
             Text(type.description, style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
         }
@@ -329,14 +335,14 @@ private fun GalleryWidgetRow(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (alreadyAdded) tokens.surfaceRecessedColor else tokens.accentColor.copy(alpha = 0.16f))
-                .then(if (!alreadyAdded) Modifier.clickable(onClick = onQuickAdd) else Modifier)
+                .background(tokens.accentColor.copy(alpha = 0.16f))
+                .clickable(onClick = onQuickAdd)
                 .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Text(
-                text = if (alreadyAdded) "Added" else "+ Add",
+                text = "+ Add",
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = if (alreadyAdded) tokens.inkTertiary else tokens.accentColor
+                color = tokens.accentColor
             )
         }
     }

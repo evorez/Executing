@@ -3,6 +3,8 @@ package com.evorez.executing.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.BaseAppearance
 
@@ -459,6 +461,60 @@ fun buildLuminaExecutingColors(darkMode: Boolean): ExecutingColors = if (!darkMo
         glassHighlight = Color(0x36FFFFFF),
         glassRimBottom = Color(0x22FFFFFF),
         scrim = Color(0xAA0A0716)
+    )
+}
+
+fun parseHexColorPure(hex: String?): Color? {
+    if (hex.isNullOrBlank()) return null
+    val cleaned = hex.trim().removePrefix("#")
+    if (cleaned.length != 6 && cleaned.length != 8) return null
+    val parsed = cleaned.toLongOrNull(16) ?: return null
+    val argb = if (cleaned.length == 6) (0xFF000000L or parsed) else parsed
+    return Color(argb.toInt())
+}
+
+fun buildCustomExecutingColors(
+    settings: AppSettings,
+    systemIsDark: Boolean,
+    darkModeOverride: Boolean? = null
+): ExecutingColors {
+    val isDark = darkModeOverride ?: when (settings.baseAppearance) {
+        BaseAppearance.AMOLED -> true
+        BaseAppearance.WHITE -> false
+        BaseAppearance.SYSTEM -> systemIsDark
+    }
+    val base = buildExecutingColors(
+        baseAppearance = if (isDark) BaseAppearance.AMOLED else BaseAppearance.WHITE,
+        accentPalette = settings.accentPalette,
+        systemIsDark = isDark,
+        accentIntensity = settings.accentIntensity
+    )
+    val customAccent = parseHexColorPure(settings.customAccentHex) ?: base.accent
+    val customBg = parseHexColorPure(settings.customBackgroundHex) ?: base.background
+    val customSurface = parseHexColorPure(settings.customSurfaceHex) ?: base.surface
+    val customElevated = if (parseHexColorPure(settings.customSurfaceHex) != null) {
+        lerp(customSurface, if (isDark) Color.White else Color.Black, if (isDark) 0.05f else 0.02f)
+    } else {
+        base.surfaceElevated
+    }
+    val customRecessed = if (parseHexColorPure(settings.customSurfaceHex) != null) {
+        lerp(customSurface, customBg, 0.45f)
+    } else {
+        base.surfaceRecessed
+    }
+    val onAccent = if (customAccent.luminance() > 0.42f) Color(0xFF0E1014) else Color.White
+    return base.copy(
+        isDark = isDark,
+        background = customBg,
+        surface = customSurface.copy(alpha = 1f),
+        surfaceElevated = customElevated.copy(alpha = 1f),
+        surfaceRecessed = customRecessed.copy(alpha = 1f),
+        accent = customAccent,
+        onAccent = onAccent,
+        accentSoft = customAccent.copy(alpha = if (isDark) 0.16f else 0.12f),
+        accentBorder = customAccent.copy(alpha = 0.42f),
+        glassLensFill = customAccent.copy(alpha = if (isDark) 0.18f else 0.14f),
+        glassRimBottom = customAccent.copy(alpha = 0.24f)
     )
 }
 

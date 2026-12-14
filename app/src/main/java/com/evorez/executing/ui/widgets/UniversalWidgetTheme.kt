@@ -48,7 +48,7 @@ fun rememberUniversalWidgetThemeTokens(
     val reducedMotion = resolved.reducedMotion || settings.reducedMotion
 
     val isDark = when (edition) {
-        AppEdition.CLASSIC -> basicColors.isDark
+        AppEdition.CLASSIC, AppEdition.CUSTOM -> basicColors.isDark
         AppEdition.VERTEX -> settings.vertexDarkMode
         AppEdition.OBSIDIAN -> settings.obsidianDarkMode
         AppEdition.NEON -> settings.neonDarkMode
@@ -79,6 +79,38 @@ fun rememberUniversalWidgetThemeTokens(
             gradientStart = basicColors.surfaceElevated,
             gradientEnd = basicColors.surface
         )
+        AppEdition.CUSTOM -> {
+            val customAccent = parseHexColorOrNull(settings.customAccentHex) ?: basicColors.accent
+            val customSecondary = parseHexColorOrNull(settings.customSecondaryAccentHex)
+                ?: if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+            val customSurface = parseHexColorOrNull(settings.customSurfaceHex) ?: basicColors.surfaceElevated
+            val customBg = parseHexColorOrNull(settings.customBackgroundHex) ?: basicColors.background
+            val customCorner = settings.customCardCornerRadiusDp.coerceIn(0, 36).dp
+            val customGlass = if (liteMode) 1f else settings.customGlassOpacity.coerceIn(0.10f, 1f)
+            UniversalWidgetThemeTokens(
+                edition = edition,
+                isDark = isDark,
+                liteMode = liteMode,
+                reducedMotion = reducedMotion,
+                surfaceColor = customSurface,
+                surfaceElevatedColor = basicColors.surface,
+                surfaceRecessedColor = customBg,
+                borderColor = customAccent.copy(alpha = if (isDark) 0.30f else 0.22f),
+                accentColor = customAccent,
+                secondaryAccentColor = customSecondary,
+                inkPrimary = basicColors.textPrimary,
+                inkSecondary = basicColors.textSecondary,
+                inkTertiary = basicColors.textTertiary,
+                positiveColor = if (isDark) Color(0xFF34D399) else Color(0xFF059669),
+                warningColor = Color(0xFFFF9F43),
+                cornerRadius = customCorner,
+                glassAlpha = customGlass,
+                glowEnabled = !liteMode,
+                useGradient = false,
+                gradientStart = customSurface,
+                gradientEnd = customBg
+            )
+        }
         AppEdition.VERTEX -> UniversalWidgetThemeTokens(
             edition = edition,
             isDark = isDark,
@@ -175,8 +207,8 @@ fun rememberUniversalWidgetThemeTokens(
 
     val customAccent = parseHexColorOrNull(overrides.customAccentHex) ?: defaultBase.accentColor
     val cornerDp = (overrides.cornerRadiusOverrideDp ?: globalCornerRadiusOverrideDp)
-        ?.coerceIn(8, 30)?.dp ?: defaultBase.cornerRadius
-    val glassAlpha = if (liteMode) 1f else (overrides.glassOpacityOverride ?: defaultBase.glassAlpha).coerceIn(0.45f, 1f)
+        ?.coerceIn(0, 36)?.dp ?: defaultBase.cornerRadius
+    val glassAlpha = if (liteMode) 1f else (overrides.glassOpacityOverride ?: defaultBase.glassAlpha).coerceIn(0.10f, 1f)
     val gradStart = parseHexColorOrNull(overrides.gradientStartHex) ?: defaultBase.gradientStart
     val gradEnd = parseHexColorOrNull(overrides.gradientEndHex) ?: defaultBase.gradientEnd
     val useGrad = if (liteMode) false else (overrides.useGradientBackground || defaultBase.useGradient)

@@ -269,7 +269,6 @@ fun HomeScreen(
 
     var showProfileSheet by rememberSaveable { mutableStateOf(false) }
     var photoErrorNote by rememberSaveable { mutableStateOf<String?>(null) }
-    var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var showCompletedExecution by rememberSaveable { mutableStateOf(false) }
     val profilePhotoController = rememberUniversalProfilePhotoController(
         currentPhotoPath = settings.profilePhotoPath,
@@ -736,13 +735,7 @@ fun HomeScreen(
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(colors.surfaceElevated.copy(alpha = 0.55f))
                                             .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                            .combinedClickable(
-                                                onClick = { onOpenHabitDetail(task.id) },
-                                                onLongClick = {
-                                                    haptics.buttonPress()
-                                                    editingHabit = task
-                                                }
-                                            )
+                                            .clickable { onOpenHabitDetail(task.id) }
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -910,13 +903,7 @@ fun HomeScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .combinedClickable(
-                                                        onClick = { onOpenHabitDetail(task.id) },
-                                                        onLongClick = {
-                                                            haptics.buttonPress()
-                                                            editingHabit = task
-                                                        }
-                                                    )
+                                                    .clickable { onOpenHabitDetail(task.id) }
                                                     .padding(horizontal = 14.dp, vertical = 11.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -1026,13 +1013,7 @@ fun HomeScreen(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .combinedClickable(
-                                                            onClick = { onOpenHabitDetail(task.id) },
-                                                            onLongClick = {
-                                                                haptics.buttonPress()
-                                                                editingHabit = task
-                                                            }
-                                                        )
+                                                        .clickable { onOpenHabitDetail(task.id) }
                                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
@@ -1317,24 +1298,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
-    }
-
-    editingHabit?.let { target ->
-        TaskEditorSheet(
-            initial = target,
-            goals = goals,
-            defaultDateIso = todayIso,
-            defaultScheduleType = ScheduleType.DAILY,
-            defaultStartMinutes = target.startTimeMinutes,
-            defaultTopThree = target.isTopThree,
-            onDismiss = { editingHabit = null },
-            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
-            onSave = { saved ->
-                haptics.saveSuccess()
-                onSaveHabit(saved)
-                editingHabit = null
-            }
-        )
     }
 }
 

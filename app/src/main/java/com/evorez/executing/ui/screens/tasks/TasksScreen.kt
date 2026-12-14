@@ -912,7 +912,7 @@ fun TasksScreen(
 
                 if (completedTasks.isNotEmpty()) {
                     item(key = "completed_tasks_unified_card") {
-                        var completedSectionExpanded by rememberSaveable { mutableStateOf(false) }
+                        var completedSectionExpanded by rememberSaveable { mutableStateOf(true) }
                         ExecutingCard(customPadding = PaddingValues(0.dp)) {
                             Row(
                                 modifier = Modifier
@@ -1780,13 +1780,7 @@ private fun TasksScreenHabitRowInner(
             .fillMaxWidth()
             .sharedTaskBounds("task_card_${habit.id}")
             .background(colors.surface)
-            .combinedClickable(
-                onClick = onOpenDetail,
-                onLongClick = {
-                    haptics.buttonPress()
-                    onEdit()
-                }
-            )
+            .clickable(onClick = onOpenDetail)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1888,6 +1882,34 @@ private fun TasksScreenHabitRowInner(
                     contentDescription = "Star priority",
                     tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
                     modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
+                    onEdit()
+                },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Edit task",
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
+                    onDelete()
+                },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteOutline,
+                    contentDescription = "Delete task",
+                    tint = colors.danger,
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }

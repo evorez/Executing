@@ -72,6 +72,7 @@ import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.PersonalTrackerEntity
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import com.evorez.executing.domain.model.HabitDayState
@@ -86,9 +87,12 @@ import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import kotlinx.coroutines.delay
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -1163,6 +1167,273 @@ private fun UniversalWidgetBody(
                     Spacer(Modifier.width(8.dp))
                     Text("Set a profile visual", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
                 }
+            }
+        }
+
+        WidgetType.WEEKLY_PULSE -> {
+            val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val weekDays = remember(today) { (0..6).map { monday.plusDays(it.toLong()) } }
+            val logsByDate = remember(data.allLogs) { data.allLogs.groupBy { it.dateIso } }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                weekDays.forEach { d ->
+                    val dLogs = logsByDate[d.toString()].orEmpty().associateBy { it.habitId }
+                    val sched = data.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val done = sched.count { HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED }
+                    val allDone = sched.isNotEmpty() && done == sched.size
+                    val partial = done > 0 && !allDone
+                    val isToday = d == today
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium),
+                            color = if (isToday) tokens.accentColor else tokens.inkSecondary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        allDone -> tokens.positiveColor
+                                        partial -> tokens.accentColor.copy(alpha = 0.24f)
+                                        else -> tokens.surfaceRecessedColor
+                                    }
+                                )
+                                .border(
+                                    width = if (isToday) 1.5.dp else 1.dp,
+                                    color = if (isToday) tokens.accentColor else tokens.borderColor,
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (allDone) {
+                                Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                            } else {
+                                Text(
+                                    text = d.dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
+                                    color = if (partial) tokens.accentColor else tokens.inkTertiary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        WidgetType.CONSISTENCY_MILESTONE -> {
+            val bestStreak = remember(data.activeHabits, data.allLogs, today) {
+                val byHabit = data.allLogs.groupBy { it.habitId }
+                data.activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).bestStreak } ?: 0
+            }
+            val milestoneTarget = 30
+            val unlocked = bestStreak >= milestoneTarget
+            val frac = (bestStreak.toFloat() / milestoneTarget.toFloat()).coerceIn(0f, 1f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (interactive) Modifier.clickable { actions.onOpenStats() } else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(tokens.accentColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "$milestoneTarget",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = tokens.accentColor.contrastOnAccent()
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = if (unlocked) "30-Day Champion Unlocked" else "$bestStreak / $milestoneTarget Days",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.inkPrimary
+                    )
+                    LinearProgressIndicator(
+                        progress = { frac },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                        color = if (unlocked) tokens.positiveColor else tokens.accentColor,
+                        trackColor = tokens.surfaceRecessedColor
+                    )
+                }
+            }
+        }
+
+        WidgetType.CATEGORY_BREAKDOWN -> {
+            val byCategory = remember(data.activeHabits, data.allLogs, today) {
+                val logsMap = data.allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
+                data.activeHabits.groupBy { it.category.ifBlank { "General" } }.map { (cat, list) ->
+                    val done = list.count { HabitScheduleEngine.resolveDayState(it, today, logsMap[it.id], today) == HabitDayState.COMPLETED }
+                    Triple(cat, done, list.size)
+                }.sortedByDescending { it.third }.take(if (isExpanded) 5 else 3)
+            }
+            if (byCategory.isEmpty()) {
+                WidgetEmptyHint("No habit categories yet", "Add Habit", tokens, interactive) {
+                    actions.onOpenHabitCreator()
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    byCategory.forEach { (cat, done, total) ->
+                        val frac = if (total > 0) done.toFloat() / total.toFloat() else 0f
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(cat, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = tokens.inkPrimary)
+                                Text("$done/$total", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                            }
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
+                                color = tokens.accentColor,
+                                trackColor = tokens.surfaceRecessedColor
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        WidgetType.TIME_BLOCKS_TIMELINE -> {
+            val todayBlocks = remember(data.allBlocks, todayIso) {
+                data.allBlocks.filter { it.dateIso == todayIso }.sortedBy { it.startMinutes }
+            }
+            if (todayBlocks.isEmpty()) {
+                WidgetEmptyHint("No blocks scheduled today", "Plan Day", tokens, interactive) {
+                    actions.onOpenCalendar()
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    todayBlocks.take(if (isExpanded) 5 else 3).forEach { block ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(tokens.surfaceRecessedColor)
+                                .then(if (interactive) Modifier.clickable { actions.onOpenCalendar() } else Modifier)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(block.title, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = tokens.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = formatTimeRange12Hour(block.startMinutes, block.endMinutes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tokens.accentColor
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        WidgetType.COMEBACK_COACH -> {
+            val pending = remember(data.activeHabits, data.allLogs, today) {
+                val logsMap = data.allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
+                data.activeHabits.filter {
+                    HabitScheduleEngine.isScheduledOn(it, today) &&
+                        HabitScheduleEngine.resolveDayState(it, today, logsMap[it.id], today) != HabitDayState.COMPLETED
+                }
+            }
+            val headline = if (pending.isEmpty()) {
+                "All scheduled targets cleared today."
+            } else {
+                "Focus next on: ${pending.first().name}"
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(headline, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = tokens.inkPrimary)
+                Text(
+                    text = if (pending.isEmpty()) "Protect your streak and log a brief reflection." else "${pending.size} remaining · One small win locks in today's momentum.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.inkSecondary
+                )
+            }
+        }
+
+        WidgetType.POMODORO_QUICK_PRESETS -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("15m Sprint", "25m Focus", "50m Deep").forEach { label ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tokens.surfaceRecessedColor)
+                            .border(1.dp, tokens.borderColor, RoundedCornerShape(12.dp))
+                            .then(if (interactive) Modifier.clickable { actions.onOpenFocus() } else Modifier)
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.accentColor
+                        )
+                    }
+                }
+            }
+        }
+
+        WidgetType.WEEKLY_STREAK_LEADERBOARD -> {
+            val topHabits = remember(data.activeHabits, data.allLogs, today) {
+                val byHabit = data.allLogs.groupBy { it.habitId }
+                data.activeHabits.map { h ->
+                    h to StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+                }.sortedByDescending { it.second }.take(if (isExpanded) 5 else 3)
+            }
+            if (topHabits.isEmpty()) {
+                WidgetEmptyHint("Create habits to rank streaks", "Add Habit", tokens, interactive) {
+                    actions.onOpenHabitCreator()
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    topHabits.forEachIndexed { idx, (h, streak) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(tokens.surfaceRecessedColor)
+                                .then(if (interactive) Modifier.clickable { actions.onOpenHabitDetail(h.id) } else Modifier)
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${idx + 1}. ${h.name}", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = tokens.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text("${streak}d 🔥", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.accentColor)
+                        }
+                    }
+                }
+            }
+        }
+
+        WidgetType.DAILY_ENERGY_CHECKIN -> {
+            val energyTracker = data.trackers.firstOrNull { it.key == "energy" }
+            val moodTracker = data.trackers.firstOrNull { it.key == "mood" }
+            val energyVal = energyTracker?.let { tr -> data.trackerLogs.firstOrNull { it.trackerId == tr.id && it.dateIso == todayIso }?.value }
+            val moodVal = moodTracker?.let { tr -> data.trackerLogs.firstOrNull { it.trackerId == tr.id && it.dateIso == todayIso }?.value }
+            val focusMins = data.focusSessions.filter { it.dateIso == todayIso }.sumOf { it.elapsedSeconds } / 60
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (interactive) Modifier.clickable { actions.onOpenTrackers() } else Modifier),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MiniChip("Mood ${moodVal?.toInt() ?: "—"}/5", tokens)
+                MiniChip("Energy ${energyVal?.toInt() ?: "—"}/5", tokens)
+                MiniChip("${focusMins}m Focus", tokens)
             }
         }
 

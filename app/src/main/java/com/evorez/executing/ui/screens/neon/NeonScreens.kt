@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -65,6 +66,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -114,7 +116,6 @@ import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
-import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.notifications.NotificationChannels
 import com.evorez.executing.platform.security.AppLockManager
@@ -129,13 +130,8 @@ import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.theme.LocalAppSettings
 import com.evorez.executing.ui.widgets.HomeNativeSection
-import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
-import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
-import com.evorez.executing.widget.DailyProgressWidgetReceiver
-import com.evorez.executing.widget.HabitChecklistWidgetReceiver
-import com.evorez.executing.widget.QuickFocusWidgetReceiver
-import com.evorez.executing.widget.TopPrioritiesWidgetReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -166,6 +162,7 @@ fun NeonEditionRoot(
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onSaveHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit = {},
     onEnsureRemindersEnabled: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenTemplates: () -> Unit,
@@ -187,7 +184,19 @@ fun NeonEditionRoot(
         selectedTab = NeonTab.HOME
     }
 
-    CompositionLocalProvider(LocalNeonColors provides palette) {
+    val currentSettings = ExecutingTheme.settings
+    val effectiveNeonSettings = remember(currentSettings, selectedTab) {
+        if (selectedTab == NeonTab.HOME) {
+            currentSettings.copy(autoHideNavOnScroll = false)
+        } else {
+            currentSettings
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalNeonColors provides palette,
+        LocalAppSettings provides effectiveNeonSettings
+    ) {
         EditionFloatingPillShell(
             showNavBar = true,
             litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
@@ -257,6 +266,7 @@ fun NeonEditionRoot(
                                     editingHabit = habit
                                     selectedTab = NeonTab.ADD
                                 },
+                                onDeleteHabit = onDeleteHabit,
                                 onOpenAddForDate = {
                                     editingHabit = null
                                     selectedTab = NeonTab.ADD
@@ -687,12 +697,15 @@ private fun NeonHomeTab(
         )
     }
 
-    UniversalHomeFeedLazyColumn(
-        nativeSections = neonHomeSections,
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
-        verticalSpacing = 14.dp,
-        sectionTitle = "Custom Ui/Widgets"
-    )
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        items(items = neonHomeSections, key = { it.id }) { section ->
+            section.content()
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -753,10 +766,7 @@ private fun NeonHabitProgressRowContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClick = onOpenDetail,
-                onLongClick = onEdit
-            )
+            .clickable(onClick = onOpenDetail)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -866,6 +876,7 @@ private fun NeonProgressTab(
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit = {},
+    onDeleteHabit: (Long) -> Unit = {},
     onOpenAddForDate: () -> Unit
 ) {
     val palette = LocalNeonColors.current
@@ -918,6 +929,7 @@ private fun NeonProgressTab(
                 onOpenNumericLog = onOpenNumericLog,
                 onOpenHabitDetail = onOpenHabitDetail,
                 onEditHabit = onEditHabit,
+                onDeleteHabit = onDeleteHabit,
                 onOpenAddForDate = onOpenAddForDate
             )
             NeonProgressSubTab.INSIGHTS -> NeonStatsAndInsightsView(
@@ -941,6 +953,7 @@ private fun NeonCalendarAndStreaksView(
     onOpenNumericLog: (HabitEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit = {},
+    onDeleteHabit: (Long) -> Unit = {},
     onOpenAddForDate: () -> Unit
 ) {
     val palette = LocalNeonColors.current
@@ -951,7 +964,7 @@ private fun NeonCalendarAndStreaksView(
     }
     val neonCalController = rememberUniversalCalendarController(initialSelectedDate = selectedDate, initialExpanded = false)
     var dayDetailsExpanded by remember(selectedDateIso) { mutableStateOf(true) }
-    var completedExpanded by rememberSaveable { mutableStateOf(false) }
+    var completedExpanded by rememberSaveable { mutableStateOf(true) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
     LaunchedEffect(selectedDate) {
         if (neonCalController.selectedDate != selectedDate) {
@@ -1141,13 +1154,7 @@ private fun NeonCalendarAndStreaksView(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .combinedClickable(
-                                                        onClick = { onOpenHabitDetail(habit.id) },
-                                                        onLongClick = {
-                                                            haptics.buttonPress()
-                                                            onEditHabit(habit)
-                                                        }
-                                                    )
+                                                    .clickable { onOpenHabitDetail(habit.id) }
                                                     .padding(horizontal = 10.dp, vertical = 9.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1175,6 +1182,24 @@ private fun NeonCalendarAndStreaksView(
                                                             Text("${hStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.inkPrimary)
                                                         }
                                                     }
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        haptics.buttonPress()
+                                                        onEditHabit(habit)
+                                                    },
+                                                    modifier = Modifier.size(26.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        haptics.buttonPress()
+                                                        onDeleteHabit(habit.id)
+                                                    },
+                                                    modifier = Modifier.size(26.dp)
+                                                ) {
+                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
                                                 }
                                                 Box(
                                                     modifier = Modifier
@@ -1241,13 +1266,7 @@ private fun NeonCalendarAndStreaksView(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .combinedClickable(
-                                                            onClick = { onOpenHabitDetail(habit.id) },
-                                                            onLongClick = {
-                                                                haptics.buttonPress()
-                                                                onEditHabit(habit)
-                                                            }
-                                                        )
+                                                        .clickable { onOpenHabitDetail(habit.id) }
                                                         .padding(horizontal = 10.dp, vertical = 9.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1278,6 +1297,24 @@ private fun NeonCalendarAndStreaksView(
                                                                 Text("${hStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.inkPrimary)
                                                             }
                                                         }
+                                                    }
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.buttonPress()
+                                                            onEditHabit(habit)
+                                                        },
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                    }
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.buttonPress()
+                                                            onDeleteHabit(habit.id)
+                                                        },
+                                                        modifier = Modifier.size(26.dp)
+                                                    ) {
+                                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
                                                     }
                                                     Box(
                                                         modifier = Modifier
@@ -1331,13 +1368,6 @@ private fun NeonCalendarAndStreaksView(
                     NeonBannerStat(Icons.Outlined.TrackChanges, palette.cyan, "Consistency", consistencyRate?.let { "$it%" } ?: "—", Modifier.weight(1f))
                 }
             }
-        }
-
-        item(key = "neon_widgets_plan") {
-            UniversalWidgetSectionSlot(
-                screenScope = WidgetScreenScope.PLAN,
-                sectionTitle = "Custom Ui/Widgets"
-            )
         }
 
         item { Spacer(Modifier.height(12.dp)) }
@@ -1709,13 +1739,6 @@ private fun NeonStatsAndInsightsView(
             }
         }
 
-        item(key = "neon_widgets_insights") {
-            UniversalWidgetSectionSlot(
-                screenScope = WidgetScreenScope.INSIGHTS,
-                sectionTitle = "Custom Ui/Widgets"
-            )
-        }
-
         item { Spacer(Modifier.height(12.dp)) }
     }
 }
@@ -1836,13 +1859,6 @@ private fun NeonGoalsTab(
                     }
                 }
             }
-        }
-
-        item(key = "neon_widgets_tasks") {
-            UniversalWidgetSectionSlot(
-                screenScope = WidgetScreenScope.TASKS,
-                sectionTitle = "Custom Ui/Widgets"
-            )
         }
     }
 }
@@ -1998,24 +2014,6 @@ private fun NeonProfileTab(
                         )
                     }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.violet)
-                            Column {
-                                Text("Custom Ui/Widgets", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Customizable in-app widgets on every tab", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = settings.universalWidgetsEnabled,
-                            onCheckedChange = { enabled ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(universalWidgetsEnabled = enabled) }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
-                        )
-                    }
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     Row(modifier = Modifier.fillMaxWidth().clickable { onOpenAppearanceStudio() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.Palette, contentDescription = null, tint = palette.cyan)
@@ -2038,82 +2036,6 @@ private fun NeonProfileTab(
                             Text("Full Settings", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted)
-                    }
-                }
-            }
-        }
-
-        item {
-            val launcherThemeChoices = remember {
-                listOf(
-                    "FOLLOW_APP" to "Follow App",
-                    "CLASSIC" to "Classic",
-                    "VERTEX" to "Vertex",
-                    "OBSIDIAN" to "Obsidian",
-                    "NEON" to "Neon",
-                    "LUMINA" to "Lumina"
-                )
-            }
-            val launcherWidgets = remember {
-                listOf(
-                    "Habit Checklist" to HabitChecklistWidgetReceiver::class.java,
-                    "Daily Progress" to DailyProgressWidgetReceiver::class.java,
-                    "Top Priorities" to TopPrioritiesWidgetReceiver::class.java,
-                    "Quick Focus" to QuickFocusWidgetReceiver::class.java
-                )
-            }
-            NeonGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Launcher Home Screen Widgets", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        launcherThemeChoices.forEach { (key, label) ->
-                            val selected = settings.launcherWidgetTheme.equals(key, ignoreCase = true)
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) palette.cyan else palette.cardSoft,
-                                border = BorderStroke(1.dp, if (selected) palette.cyan else palette.cardBorder),
-                                modifier = Modifier.clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings { it.copy(launcherWidgetTheme = key) }
-                                }
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                                    color = if (selected) Color(0xFF061020) else palette.inkSecondary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                    launcherWidgets.forEach { (title, receiverCls) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(title, style = MaterialTheme.typography.bodySmall, color = palette.inkPrimary)
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = palette.cyan.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.5f)),
-                                modifier = Modifier.clickable {
-                                    haptics.buttonPress()
-                                    val mgr = AppWidgetManager.getInstance(context)
-                                    val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported) {
-                                        mgr.requestPinAppWidget(ComponentName(context, receiverCls), null, null)
-                                    } else false
-                                    if (!pinned) {
-                                        Toast.makeText(context, "Long-press home screen -> Widgets -> Executing", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            ) {
-                                Text("Add", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.cyan, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                            }
-                        }
                     }
                 }
             }

@@ -151,7 +151,14 @@ data class AppSettings(
     val activeFocusLabel: String = "",
     val universalWidgetsEnabled: Boolean = false,
     val universalWidgetWorkspaceJson: String = "",
-    val launcherWidgetTheme: String = "FOLLOW_APP"
+    val launcherWidgetTheme: String = "FOLLOW_APP",
+    // Customisable Edition (AppEdition.CUSTOM) unlimited theme builder fields
+    val customBackgroundHex: String = "",
+    val customSurfaceHex: String = "",
+    val customAccentHex: String = "#FF2E3B",
+    val customSecondaryAccentHex: String = "#38BDF8",
+    val customCardCornerRadiusDp: Int = 18,
+    val customGlassOpacity: Float = 0.90f
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -249,6 +256,12 @@ class PreferencesRepository(private val context: Context) {
         val UNIVERSAL_WIDGETS_ENABLED = booleanPreferencesKey("universal_widgets_enabled")
         val UNIVERSAL_WIDGET_WORKSPACE_JSON = stringPreferencesKey("universal_widget_workspace_json")
         val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
+        val CUSTOM_BG_HEX = stringPreferencesKey("custom_bg_hex")
+        val CUSTOM_SURFACE_HEX = stringPreferencesKey("custom_surface_hex")
+        val CUSTOM_ACCENT_HEX = stringPreferencesKey("custom_accent_hex")
+        val CUSTOM_SECONDARY_ACCENT_HEX = stringPreferencesKey("custom_secondary_accent_hex")
+        val CUSTOM_CORNER_RADIUS_DP = intPreferencesKey("custom_corner_radius_dp")
+        val CUSTOM_GLASS_OPACITY = floatPreferencesKey("custom_glass_opacity")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -379,7 +392,13 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLabel = p[Keys.AF_LABEL] ?: "",
             universalWidgetsEnabled = p[Keys.UNIVERSAL_WIDGETS_ENABLED] ?: false,
             universalWidgetWorkspaceJson = p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] ?: "",
-            launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP"
+            launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
+            customBackgroundHex = p[Keys.CUSTOM_BG_HEX] ?: "",
+            customSurfaceHex = p[Keys.CUSTOM_SURFACE_HEX] ?: "",
+            customAccentHex = p[Keys.CUSTOM_ACCENT_HEX] ?: "#FF2E3B",
+            customSecondaryAccentHex = p[Keys.CUSTOM_SECONDARY_ACCENT_HEX] ?: "#38BDF8",
+            customCardCornerRadiusDp = p[Keys.CUSTOM_CORNER_RADIUS_DP] ?: 18,
+            customGlassOpacity = p[Keys.CUSTOM_GLASS_OPACITY] ?: 0.90f
         )
     }
 
@@ -526,6 +545,12 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.UNIVERSAL_WIDGETS_ENABLED] = s.universalWidgetsEnabled
         p[Keys.UNIVERSAL_WIDGET_WORKSPACE_JSON] = s.universalWidgetWorkspaceJson
         p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
+        p[Keys.CUSTOM_BG_HEX] = s.customBackgroundHex
+        p[Keys.CUSTOM_SURFACE_HEX] = s.customSurfaceHex
+        p[Keys.CUSTOM_ACCENT_HEX] = s.customAccentHex
+        p[Keys.CUSTOM_SECONDARY_ACCENT_HEX] = s.customSecondaryAccentHex
+        p[Keys.CUSTOM_CORNER_RADIUS_DP] = s.customCardCornerRadiusDp
+        p[Keys.CUSTOM_GLASS_OPACITY] = s.customGlassOpacity
     }
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {

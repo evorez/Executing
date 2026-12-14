@@ -140,7 +140,12 @@ object ReminderScheduler {
                 }
 
                 if (nextTrigger != null && nextDate != null) {
-                    val triggerMs = nextTrigger.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    val triggerMs = nextTrigger
+                        .withSecond(0)
+                        .withNano(0)
+                        .atZone(ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli()
                     val code = (100_000 + habit.id).toInt()
                     val timeLabel = formatTime12Hour(nextTrigger.hour * 60 + nextTrigger.minute)
                     if (mode == ReminderMode.ALARM) {
@@ -245,7 +250,7 @@ object ReminderScheduler {
         scheduleNotificationAt(
             context = context,
             requestCode = requestCode,
-            triggerAtMillis = target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            triggerAtMillis = target.withSecond(0).withNano(0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
             type = type,
             entityId = entityId,
             title = title,
@@ -269,7 +274,7 @@ object ReminderScheduler {
         scheduleNotificationAt(
             context = context,
             requestCode = requestCode,
-            triggerAtMillis = target.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            triggerAtMillis = target.withSecond(0).withNano(0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
             type = TYPE_WEEKLY,
             entityId = -1L,
             title = "Weekly Execution Review",
@@ -395,8 +400,10 @@ object ReminderScheduler {
         runCatching {
             if (NotificationChannels.canScheduleExactAlarms(context)) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
-            } else {
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
             }
         }
     }
@@ -536,7 +543,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     .setSound(soundUri)
                     .setContentIntent(openPi)
                     .setAutoCancel(true)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
 
                 if (settings.hideNotificationContent) {
                     val publicNotif = NotificationCompat.Builder(context, channelId)

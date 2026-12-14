@@ -85,6 +85,14 @@ object UniversalWidgetLayoutEngine {
                     WidgetType.EXECUTION_SCORE to WidgetSize.SIZE_1X1,
                     WidgetType.QUICK_ACTIONS to WidgetSize.SIZE_2X1
                 )
+                AppEdition.CUSTOM -> listOf(
+                    WidgetType.DAILY_PROGRESS to WidgetSize.SIZE_2X1,
+                    WidgetType.EXECUTION_SCORE to WidgetSize.SIZE_1X1,
+                    WidgetType.CURRENT_STREAK to WidgetSize.SIZE_1X1,
+                    WidgetType.WEEKLY_PULSE to WidgetSize.SIZE_2X1,
+                    WidgetType.TOP_THREE_PRIORITIES to WidgetSize.SIZE_2X2,
+                    WidgetType.POMODORO_QUICK_PRESETS to WidgetSize.SIZE_2X1
+                )
                 AppEdition.VERTEX -> listOf(
                     WidgetType.EXECUTION_SCORE to WidgetSize.SIZE_2X1,
                     WidgetType.CURRENT_STREAK to WidgetSize.SIZE_1X1,
@@ -285,7 +293,7 @@ object UniversalWidgetLayoutEngine {
     ): UniversalWidgetWorkspaceConfig {
         val key = layoutKey(edition, screen, config.sharedLayoutAcrossThemes)
         val updatedRecent = if (addedType != null) {
-            (listOf(addedType) + config.recentlyUsedTypes.filterNot { it == addedType }).take(8)
+            (listOf(addedType) + config.recentlyUsedTypes.filterNot { it == addedType }).take(24)
         } else {
             config.recentlyUsedTypes
         }

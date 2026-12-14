@@ -62,6 +62,7 @@ fun ExecutingTheme(
     )
     val effectiveReduceMotion = resolved.reducedMotion
     val rawColors = when (resolved.edition) {
+        AppEdition.CUSTOM -> buildCustomExecutingColors(settings, systemDark, resolved.isDark)
         AppEdition.VERTEX -> buildVertexExecutingColors(resolved.isDark, settings.vertexAccentHex)
         AppEdition.OBSIDIAN -> buildObsidianExecutingColors(resolved.isDark, settings.obsidianAmoledBlack, settings.obsidianAccentHex)
         AppEdition.NEON -> buildNeonExecutingColors(resolved.isDark)

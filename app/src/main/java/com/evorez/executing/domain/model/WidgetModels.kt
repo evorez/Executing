@@ -43,8 +43,8 @@ enum class WidgetType(
     val description: String,
     val category: WidgetCategory,
     val defaultSize: WidgetSize,
-    val supportedSizes: Set<WidgetSize>,
-    val allowMultiple: Boolean = false,
+    val supportedSizes: Set<WidgetSize> = WidgetSize.entries.toSet(),
+    val allowMultiple: Boolean = true,
     val supportsCompactExpandedToggle: Boolean = true,
     val recommendedOn: Set<WidgetScreenScope> = setOf(WidgetScreenScope.HOME)
 ) {
@@ -53,7 +53,6 @@ enum class WidgetType(
         description = "Live completion percentage, ring, and breakdown",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
     ),
     TODAYS_HABITS(
@@ -61,7 +60,6 @@ enum class WidgetType(
         description = "Interactive habit checklist for today",
         category = WidgetCategory.HABITS_TASKS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3, WidgetSize.SIZE_2X4),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.TASKS)
     ),
     TODAYS_TASKS(
@@ -69,7 +67,6 @@ enum class WidgetType(
         description = "Actionable tasks due today with checkoff",
         category = WidgetCategory.HABITS_TASKS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3, WidgetSize.SIZE_2X4),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.TASKS)
     ),
     EXECUTION_SCORE(
@@ -77,7 +74,6 @@ enum class WidgetType(
         description = "Weighted score across habits, priorities & reflection",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
     ),
     CURRENT_STREAK(
@@ -85,7 +81,6 @@ enum class WidgetType(
         description = "Your active unbroken daily momentum",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_1X2, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
     ),
     BEST_STREAK(
@@ -93,7 +88,6 @@ enum class WidgetType(
         description = "All-time longest habit streak record",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS)
     ),
     WEEKLY_PROGRESS(
@@ -101,7 +95,6 @@ enum class WidgetType(
         description = "7-day execution rate and daily bars",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS, WidgetScreenScope.HOME)
     ),
     MONTHLY_PROGRESS(
@@ -109,7 +102,6 @@ enum class WidgetType(
         description = "Month-to-date completion summary",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS)
     ),
     ANNUAL_PROGRESS(
@@ -117,7 +109,6 @@ enum class WidgetType(
         description = "Year-to-date active days and consistency",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS)
     ),
     MINI_CALENDAR(
@@ -125,7 +116,6 @@ enum class WidgetType(
         description = "Compact weekly strip with expandable monthly grid",
         category = WidgetCategory.CALENDAR_FOCUS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3, WidgetSize.SIZE_2X4),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.PLAN)
     ),
     DAILY_GRID(
@@ -133,7 +123,6 @@ enum class WidgetType(
         description = "7-day consistency matrix across habits",
         category = WidgetCategory.HABITS_TASKS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3, WidgetSize.SIZE_2X4),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS, WidgetScreenScope.TASKS)
     ),
     HEATMAP(
@@ -141,7 +130,6 @@ enum class WidgetType(
         description = "Multi-week activity intensity map",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS, WidgetScreenScope.PLAN)
     ),
     FOCUS_TIMER(
@@ -149,7 +137,6 @@ enum class WidgetType(
         description = "Live focus session status and quick start",
         category = WidgetCategory.CALENDAR_FOCUS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.PLAN)
     ),
     FOCUS_SUMMARY(
@@ -157,7 +144,6 @@ enum class WidgetType(
         description = "Deep-work minutes and completed blocks",
         category = WidgetCategory.CALENDAR_FOCUS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS, WidgetScreenScope.HOME)
     ),
     GOALS(
@@ -165,7 +151,6 @@ enum class WidgetType(
         description = "Active goals and milestone progress",
         category = WidgetCategory.PROGRESS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.PLAN)
     ),
     ROUTINES(
@@ -173,7 +158,6 @@ enum class WidgetType(
         description = "Morning & evening routine readiness",
         category = WidgetCategory.HABITS_TASKS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.TASKS, WidgetScreenScope.PLAN)
     ),
     UPCOMING_PLANS(
@@ -181,7 +165,6 @@ enum class WidgetType(
         description = "Today's scheduled time blocks & timed habits",
         category = WidgetCategory.CALENDAR_FOCUS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.PLAN, WidgetScreenScope.HOME)
     ),
     TOP_THREE_PRIORITIES(
@@ -189,7 +172,6 @@ enum class WidgetType(
         description = "Starred non-negotiable focus items",
         category = WidgetCategory.HABITS_TASKS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.TASKS)
     ),
     QUICK_ACTIONS(
@@ -197,8 +179,6 @@ enum class WidgetType(
         description = "Instant shortcuts for habits, focus & journal",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
-        supportsCompactExpandedToggle = true,
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.TASKS)
     ),
     DAILY_QUOTE(
@@ -206,7 +186,6 @@ enum class WidgetType(
         description = "Disciplined daily perspective & mantra",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.HOME)
     ),
     JOURNAL_SHORTCUT(
@@ -214,7 +193,6 @@ enum class WidgetType(
         description = "Latest entry preview and quick reflection",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.PLAN)
     ),
     DAILY_DEBRIEF(
@@ -222,7 +200,6 @@ enum class WidgetType(
         description = "End-of-day shutdown check-in status",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
     ),
     MOOD_TRACKER(
@@ -230,7 +207,6 @@ enum class WidgetType(
         description = "Quick 1–5 mood log & current state",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
     ),
     SLEEP_TRACKER(
@@ -238,7 +214,6 @@ enum class WidgetType(
         description = "Logged sleep hours vs target",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS)
     ),
     WATER_TRACKER(
@@ -246,7 +221,6 @@ enum class WidgetType(
         description = "Daily hydration progress & +1 tap",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.HOME)
     ),
     ENERGY_TRACKER(
@@ -254,7 +228,6 @@ enum class WidgetType(
         description = "Daily energy level & quick check-in",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS)
     ),
     SCREEN_TIME_TRACKER(
@@ -262,7 +235,6 @@ enum class WidgetType(
         description = "Tracked digital screen time & trend",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS)
     ),
     CUSTOM_TRACKER(
@@ -270,8 +242,6 @@ enum class WidgetType(
         description = "Pin any personal tracker with live chart",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3),
-        allowMultiple = true,
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
     ),
     HABIT_CONSISTENCY(
@@ -279,7 +249,6 @@ enum class WidgetType(
         description = "Top habits ranked by 14-day reliability",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_2X2,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2, WidgetSize.SIZE_2X3, WidgetSize.SIZE_2X4),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS)
     ),
     WEEKLY_REVIEW(
@@ -287,7 +256,6 @@ enum class WidgetType(
         description = "Latest reflection summary & review launcher",
         category = WidgetCategory.TRACKERS_INSIGHTS,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.INSIGHTS, WidgetScreenScope.PLAN)
     ),
     DATE_AND_TIME(
@@ -295,8 +263,6 @@ enum class WidgetType(
         description = "Clean live clock, weekday & day counter",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1),
-        supportsCompactExpandedToggle = false,
         recommendedOn = setOf(WidgetScreenScope.HOME)
     ),
     PERSONALIZED_GREETING(
@@ -304,7 +270,6 @@ enum class WidgetType(
         description = "Adaptive greeting, name & focus intention",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_2X1, WidgetSize.SIZE_2X2),
         recommendedOn = setOf(WidgetScreenScope.HOME)
     ),
     CUSTOM_TEXT(
@@ -312,8 +277,6 @@ enum class WidgetType(
         description = "Your own pinned motto, rule or reminder",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_1X2, WidgetSize.SIZE_2X2),
-        allowMultiple = true,
         recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.PLAN)
     ),
     DECORATIVE_SPACER(
@@ -321,9 +284,6 @@ enum class WidgetType(
         description = "Clean breathing room between widget groups",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_2X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_1X2),
-        allowMultiple = true,
-        supportsCompactExpandedToggle = false,
         recommendedOn = setOf(WidgetScreenScope.HOME)
     ),
     CUSTOM_IMAGE(
@@ -331,9 +291,63 @@ enum class WidgetType(
         description = "Display your profile or chosen inspiration card",
         category = WidgetCategory.PERSONAL,
         defaultSize = WidgetSize.SIZE_1X1,
-        supportedSizes = setOf(WidgetSize.SIZE_1X1, WidgetSize.SIZE_2X1, WidgetSize.SIZE_1X2, WidgetSize.SIZE_2X2),
-        allowMultiple = true,
         recommendedOn = setOf(WidgetScreenScope.HOME)
+    ),
+    WEEKLY_PULSE(
+        title = "Weekly Pulse",
+        description = "7-day dot matrix showing daily completion status across the week",
+        category = WidgetCategory.PROGRESS,
+        defaultSize = WidgetSize.SIZE_2X1,
+        recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
+    ),
+    CONSISTENCY_MILESTONE(
+        title = "Consistency Milestone",
+        description = "30-day streak milestone badge & champion progress tracker",
+        category = WidgetCategory.PROGRESS,
+        defaultSize = WidgetSize.SIZE_2X1,
+        recommendedOn = setOf(WidgetScreenScope.INSIGHTS, WidgetScreenScope.PLAN)
+    ),
+    CATEGORY_BREAKDOWN(
+        title = "Category Breakdown",
+        description = "Completion rates & momentum grouped by habit category",
+        category = WidgetCategory.TRACKERS_INSIGHTS,
+        defaultSize = WidgetSize.SIZE_2X2,
+        recommendedOn = setOf(WidgetScreenScope.INSIGHTS, WidgetScreenScope.TASKS)
+    ),
+    TIME_BLOCKS_TIMELINE(
+        title = "Time Blocks Timeline",
+        description = "Chronological daily blocks & scheduled task slots",
+        category = WidgetCategory.CALENDAR_FOCUS,
+        defaultSize = WidgetSize.SIZE_2X2,
+        recommendedOn = setOf(WidgetScreenScope.PLAN, WidgetScreenScope.HOME)
+    ),
+    COMEBACK_COACH(
+        title = "Comeback Coach",
+        description = "Adaptive daily momentum recommendation & restart focus",
+        category = WidgetCategory.PERSONAL,
+        defaultSize = WidgetSize.SIZE_2X1,
+        recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
+    ),
+    POMODORO_QUICK_PRESETS(
+        title = "Pomodoro Presets",
+        description = "Launch 15m, 25m or 50m deep focus blocks in one tap",
+        category = WidgetCategory.CALENDAR_FOCUS,
+        defaultSize = WidgetSize.SIZE_2X1,
+        recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.PLAN)
+    ),
+    WEEKLY_STREAK_LEADERBOARD(
+        title = "Streak Leaderboard",
+        description = "Top active habits ranked by live streak & consistency",
+        category = WidgetCategory.HABITS_TASKS,
+        defaultSize = WidgetSize.SIZE_2X2,
+        recommendedOn = setOf(WidgetScreenScope.TASKS, WidgetScreenScope.INSIGHTS)
+    ),
+    DAILY_ENERGY_CHECKIN(
+        title = "Energy & Focus Pulse",
+        description = "Combined mood, energy & deep-work readiness card",
+        category = WidgetCategory.TRACKERS_INSIGHTS,
+        defaultSize = WidgetSize.SIZE_2X1,
+        recommendedOn = setOf(WidgetScreenScope.HOME, WidgetScreenScope.INSIGHTS)
     )
 }
 

@@ -259,13 +259,14 @@ fun ExecutingAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
+    val usesUnifiedShell = settings.appEdition == AppEdition.CLASSIC || settings.appEdition == AppEdition.CUSTOM
     val showBottomBar = settings.onboardingCompleted &&
         currentRoute in primaryTabRoutes &&
-        settings.appEdition == AppEdition.CLASSIC
+        usesUnifiedShell
     val selectedTab = PrimaryTab.entries.firstOrNull { it.route == currentRoute } ?: PrimaryTab.HOME
 
     LaunchedEffect(settings.appEdition, currentRoute) {
-        if (settings.appEdition != AppEdition.CLASSIC &&
+        if (!usesUnifiedShell &&
             (currentRoute == PrimaryTab.TASKS.route || currentRoute == PrimaryTab.STATS.route)
         ) {
             navController.navigate(PrimaryTab.HOME.route) {
@@ -308,7 +309,7 @@ fun ExecutingAppShell(
 
     BackHandler(
         enabled = settings.onboardingCompleted &&
-            settings.appEdition == AppEdition.CLASSIC &&
+            usesUnifiedShell &&
             currentRoute in primaryTabRoutes &&
             currentRoute != PrimaryTab.HOME.route
     ) {
@@ -485,6 +486,10 @@ fun ExecutingAppShell(
                     val navScrollConnection = remember(hideThresholdPx, showThresholdPx) {
                         object : NestedScrollConnection {
                             private fun handleVerticalDelta(dy: Float, dx: Float) {
+                                if (selectedTabState.value == PrimaryTab.HOME) {
+                                    if (!isNavVisible) isNavVisible = true
+                                    return
+                                }
                                 if (!settingsState.value.autoHideNavOnScroll || !showBottomBarState.value) return
                                 if (isNavInteractingState.value) return
                                 // Ignore horizontal gestures (Daily Grid, LazyRow, Sliders)
@@ -768,6 +773,7 @@ fun ExecutingAppShell(
                                                 onOpenNumericLog = { quickNumericHabit = it },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                                 onSaveHabit = { viewModel.saveHabit(it) },
+                                                onDeleteHabit = { viewModel.deleteHabit(it) },
                                                 onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                                 onOpenJournal = { navController.navigate(Routes.JOURNAL) },
                                                 onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
@@ -809,7 +815,7 @@ fun ExecutingAppShell(
                                                 onUpdateSettings = { viewModel.updateSettings(it) }
                                             )
 
-                                            AppEdition.CLASSIC -> HomeScreen(
+                                            AppEdition.CLASSIC, AppEdition.CUSTOM -> HomeScreen(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
                                                 allLogs = liveAllLogs,
@@ -1238,6 +1244,7 @@ fun ExecutingAppShell(
 
                             // Overlay positioning cleanly above raised nav/gesture bar in ALL 5 themes
                             val editionHasFloatingNav = liveSettings.appEdition != AppEdition.CLASSIC &&
+                                liveSettings.appEdition != AppEdition.CUSTOM &&
                                 activeEntry?.destination?.route == PrimaryTab.HOME.route
                             val navClearsOverlay = (liveShowBottomBar && liveNavVisible) || editionHasFloatingNav
                             val overlayBottomPad = liveSafeInsets.bottom +
@@ -1419,7 +1426,7 @@ fun ExecutingAppShell(
             val useGlass = !resolved.liteMode && resolved.glassEnabled
             val liteBgArgb = colors.surfaceElevated.copy(alpha = 1f).toArgb()
             val liteBorderArgb = colors.border.toArgb()
-            val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll)
+            val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll || selectedTab == PrimaryTab.HOME)
 
             if (viewRefs.lastIsDark != colors.isDark ||
                 viewRefs.lastAccentArgb != accentArgb ||

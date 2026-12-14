@@ -76,6 +76,7 @@ fun UniversalWidgetCustomizationSheet(
 
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val onUpdateSettings = LocalUniversalWidgetSettingsUpdater.current
     val tokens = rememberUniversalWidgetThemeTokens(settings, workspaceConfig.globalCardCornerRadiusDp)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -84,12 +85,25 @@ fun UniversalWidgetCustomizationSheet(
     val accentSwatches = remember {
         listOf(
             "Default" to null,
+            "Crimson" to "#FF2E3B",
             "Emerald" to "#10B981",
             "Cyan" to "#00F0FF",
             "Violet" to "#A855F7",
             "Lime" to "#7CFF1B",
             "Amber" to "#F59E0B",
-            "Coral" to "#FF6B6B"
+            "Coral" to "#FF6B6B",
+            "Sapphire" to "#38BDF8"
+        )
+    }
+    val surfaceSwatches = remember {
+        listOf(
+            "Auto" to "",
+            "Pure Black" to "#000000",
+            "Obsidian" to "#0A0A0F",
+            "Deep Navy" to "#071024",
+            "Forest" to "#0A140A",
+            "Clean White" to "#FFFFFF",
+            "Warm Cream" to "#FFFBF5"
         )
     }
 
@@ -175,24 +189,43 @@ fun UniversalWidgetCustomizationSheet(
                     )
                 }
 
-                val currentRadius = (ov.cornerRadiusOverrideDp ?: workspaceConfig.globalCardCornerRadiusDp ?: 18).toFloat()
+                val currentRadius = (ov.cornerRadiusOverrideDp ?: workspaceConfig.globalCardCornerRadiusDp ?: settings.customCardCornerRadiusDp).toFloat()
                 Text("Corner Radius: ${currentRadius.roundToInt()} dp", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
                 Slider(
-                    value = currentRadius,
+                    value = currentRadius.coerceIn(0f, 36f),
                     onValueChange = { r ->
                         onUpdateFocusedWidget(focusedWidget.copy(overrides = ov.copy(cornerRadiusOverrideDp = r.roundToInt())))
                     },
-                    valueRange = 8f..30f
+                    valueRange = 0f..36f
                 )
 
-                val currentOpacity = ov.glassOpacityOverride ?: 0.92f
+                val currentOpacity = ov.glassOpacityOverride ?: settings.customGlassOpacity
                 Text("Glass Opacity: ${(currentOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
                 Slider(
-                    value = currentOpacity,
+                    value = currentOpacity.coerceIn(0.10f, 1.0f),
                     onValueChange = { a ->
                         onUpdateFocusedWidget(focusedWidget.copy(overrides = ov.copy(glassOpacityOverride = a)))
                     },
-                    valueRange = 0.50f..1.0f
+                    valueRange = 0.10f..1.0f
+                )
+
+                var customAccentInput by remember(focusedWidget.id) { mutableStateOf(ov.customAccentHex ?: "") }
+                OutlinedTextField(
+                    value = customAccentInput,
+                    onValueChange = { hex ->
+                        customAccentInput = hex
+                        val parsed = parseHexColorOrNull(hex)
+                        onUpdateFocusedWidget(
+                            focusedWidget.copy(
+                                overrides = ov.copy(
+                                    customAccentHex = if (hex.isBlank()) null else if (parsed != null) hex.trim() else ov.customAccentHex
+                                )
+                            )
+                        )
+                    },
+                    label = { Text("Custom Accent Hex (e.g. #00F0FF)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
@@ -239,6 +272,87 @@ fun UniversalWidgetCustomizationSheet(
                         }
                     }
                 }
+            }
+
+            if (settings.appEdition == AppEdition.CUSTOM) {
+                SectionLabel("Customisable Theme Builder", tokens)
+                var bgHexInput by remember(settings.customBackgroundHex) { mutableStateOf(settings.customBackgroundHex) }
+                var surfaceHexInput by remember(settings.customSurfaceHex) { mutableStateOf(settings.customSurfaceHex) }
+                var themeAccentInput by remember(settings.customAccentHex) { mutableStateOf(settings.customAccentHex) }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    surfaceSwatches.forEach { (label, hex) ->
+                        val selected = settings.customBackgroundHex.equals(hex, ignoreCase = true)
+                        OutlinedButton(
+                            onClick = {
+                                bgHexInput = hex
+                                onUpdateSettings { it.copy(customBackgroundHex = hex) }
+                            }
+                        ) {
+                            Text(if (selected) "✓ $label" else label)
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = bgHexInput,
+                    onValueChange = { hex ->
+                        bgHexInput = hex
+                        if (hex.isBlank() || parseHexColorOrNull(hex) != null) {
+                            onUpdateSettings { it.copy(customBackgroundHex = hex.trim()) }
+                        }
+                    },
+                    label = { Text("Background Hex (blank = theme auto)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = surfaceHexInput,
+                    onValueChange = { hex ->
+                        surfaceHexInput = hex
+                        if (hex.isBlank() || parseHexColorOrNull(hex) != null) {
+                            onUpdateSettings { it.copy(customSurfaceHex = hex.trim()) }
+                        }
+                    },
+                    label = { Text("Card Surface Hex (blank = theme auto)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = themeAccentInput,
+                    onValueChange = { hex ->
+                        themeAccentInput = hex
+                        if (parseHexColorOrNull(hex) != null) {
+                            onUpdateSettings { it.copy(customAccentHex = hex.trim()) }
+                        }
+                    },
+                    label = { Text("Theme Accent Hex (e.g. #FF2E3B)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Global Corner Radius: ${settings.customCardCornerRadiusDp} dp", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
+                Slider(
+                    value = settings.customCardCornerRadiusDp.toFloat().coerceIn(0f, 36f),
+                    onValueChange = { r ->
+                        val rounded = r.roundToInt()
+                        onUpdateSettings { it.copy(customCardCornerRadiusDp = rounded) }
+                        onUpdateWorkspaceConfig(workspaceConfig.copy(globalCardCornerRadiusDp = rounded))
+                    },
+                    valueRange = 0f..36f
+                )
+
+                Text("Global Glass Opacity: ${(settings.customGlassOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = tokens.inkSecondary)
+                Slider(
+                    value = settings.customGlassOpacity.coerceIn(0.10f, 1.0f),
+                    onValueChange = { a -> onUpdateSettings { it.copy(customGlassOpacity = a) } },
+                    valueRange = 0.10f..1.0f
+                )
             }
 
             SectionLabel("Layout Scope & Theme Sync", tokens)

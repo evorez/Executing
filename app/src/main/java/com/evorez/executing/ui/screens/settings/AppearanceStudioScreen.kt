@@ -1,9 +1,5 @@
 package com.evorez.executing.ui.screens.settings
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -39,6 +35,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -78,10 +75,7 @@ import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.widget.DailyProgressWidgetReceiver
-import com.evorez.executing.widget.HabitChecklistWidgetReceiver
-import com.evorez.executing.widget.QuickFocusWidgetReceiver
-import com.evorez.executing.widget.TopPrioritiesWidgetReceiver
+import com.evorez.executing.ui.theme.parseHexColorPure
 import kotlin.math.roundToInt
 
 private data class EditionOptionMeta(
@@ -143,6 +137,16 @@ fun AppearanceStudioScreen(
                 badgeBg = colors.accent,
                 badgeText = colors.onAccent,
                 lightInk = !colors.isDark
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.CUSTOM,
+                title = "Customisable",
+                subtitle = "Unlimited custom theme studio & 43+ drag-and-drop cards across all tabs",
+                gradientColors = listOf(Color(0xFF1A1038), Color(0xFF0A2E36)),
+                borderColor = Color(0xFF38BDF8),
+                badgeBg = Color(0xFF38BDF8),
+                badgeText = Color(0xFF06131A),
+                lightInk = false
             ),
             EditionOptionMeta(
                 edition = AppEdition.VERTEX,
@@ -450,186 +454,176 @@ fun AppearanceStudioScreen(
                 }
             }
 
-            item(key = "universal_widgets_toggle") {
-                ExecutingCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(colors.accent.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Widgets,
-                                    contentDescription = null,
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Custom Ui/Widgets",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = "Show customizable UI widgets at the bottom of tabs and unlock drag & drop customization",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Switch(
-                            checked = settings.universalWidgetsEnabled,
-                            onCheckedChange = { enabled ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(universalWidgetsEnabled = enabled) }
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = colors.onAccent,
-                                checkedTrackColor = colors.accent
-                            )
-                        )
-                    }
-                    if (settings.universalWidgetsEnabled) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.sm),
-                            color = colors.surfaceMuted
-                        ) {
-                            Text(
-                                text = "Active: custom UI widgets appear at the bottom of each tab. Tap Customize or long-press any widget to edit, resize, or drag & drop.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
+            if (settings.appEdition == AppEdition.CUSTOM) {
+                item(key = "customisable_theme_studio") {
+                    var bgHexDraft by remember(settings.customBackgroundHex) { mutableStateOf(settings.customBackgroundHex) }
+                    var surfaceHexDraft by remember(settings.customSurfaceHex) { mutableStateOf(settings.customSurfaceHex) }
+                    var accentHexDraft by remember(settings.customAccentHex) { mutableStateOf(settings.customAccentHex) }
 
-                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
-                    val studioContext = LocalContext.current
-                    val launcherThemeOptions = remember {
-                        listOf(
-                            "FOLLOW_APP" to "Follow App",
-                            "CLASSIC" to "Classic",
-                            "VERTEX" to "Vertex",
-                            "OBSIDIAN" to "Obsidian",
-                            "NEON" to "Neon",
-                            "LUMINA" to "Lumina"
+                    ExecutingCard(elevated = true) {
+                        Text("CUSTOMISABLE THEME & WIDGET STUDIO", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Build your own unlimited theme, surfaces, corner radii & drag-and-drop cards across Home, Tasks, Plan, and Insights.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
                         )
-                    }
-                    Text(
-                        text = "LAUNCHER HOME SCREEN WIDGETS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textTertiary
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Theme Style",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        launcherThemeOptions.forEach { (key, label) ->
-                            val selected = settings.launcherWidgetTheme.equals(key, ignoreCase = true)
-                            Surface(
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = if (selected) colors.accent else colors.surfaceRecessed,
-                                border = BorderStroke(ExecutingBorders.hairline, if (selected) colors.accent else colors.borderSubtle),
-                                modifier = Modifier.clickable {
-                                    haptics.segmentSwitch()
-                                    onUpdateSettings { it.copy(launcherWidgetTheme = key) }
-                                }
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    color = if (selected) colors.onAccent else colors.textPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    val launcherWidgets = remember {
-                        listOf(
-                            Triple("Habit Checklist", "Check off today's tasks directly", HabitChecklistWidgetReceiver::class.java),
-                            Triple("Daily Progress", "Live % & streak ring summary", DailyProgressWidgetReceiver::class.java),
-                            Triple("Top 3 Priorities", "Starred tasks & next timed block", TopPrioritiesWidgetReceiver::class.java),
-                            Triple("Quick Focus", "Launch Focus timer in one tap", QuickFocusWidgetReceiver::class.java)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        launcherWidgets.forEach { (wTitle, wSub, receiverCls) ->
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
-                                    .background(colors.surfaceRecessed)
-                                    .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.sm))
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(wTitle, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
-                                    Text(wSub, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1)
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.accent.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Widgets,
+                                        contentDescription = null,
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Custom Cards & Widgets",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "All 43+ cards unlocked across every tab with zero limits",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Switch(
+                                checked = settings.universalWidgetsEnabled,
+                                onCheckedChange = { enabled ->
+                                    haptics.buttonPress()
+                                    onUpdateSettings { it.copy(universalWidgetsEnabled = enabled) }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = colors.onAccent,
+                                    checkedTrackColor = colors.accent
+                                )
+                            )
+                        }
+
+                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+                        Text("BACKGROUND & SURFACE COLORS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "Auto" to "",
+                                "AMOLED" to "#000000",
+                                "Obsidian" to "#090612",
+                                "Navy" to "#071024",
+                                "Forest" to "#070C07",
+                                "Pure White" to "#FFFFFF",
+                                "Sunrise" to "#FFF9F5"
+                            ).forEach { (label, hex) ->
+                                val selected = settings.customBackgroundHex.equals(hex, ignoreCase = true)
                                 Surface(
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = colors.accentSoft,
-                                    border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder),
+                                    color = if (selected) colors.accentSoft else colors.surfaceRecessed,
+                                    border = BorderStroke(ExecutingBorders.hairline, if (selected) colors.accent else colors.borderSubtle),
                                     modifier = Modifier.clickable {
-                                        haptics.buttonPress()
-                                        val mgr = AppWidgetManager.getInstance(studioContext)
-                                        val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported) {
-                                            mgr.requestPinAppWidget(ComponentName(studioContext, receiverCls), null, null)
-                                        } else false
-                                        if (!pinned) {
-                                            Toast.makeText(
-                                                studioContext,
-                                                "Long-press your home screen -> Widgets -> Executing",
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
+                                        haptics.segmentSwitch()
+                                        bgHexDraft = hex
+                                        onUpdateSettings { it.copy(customBackgroundHex = hex) }
                                     }
                                 ) {
                                     Text(
-                                        text = "Add",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = colors.accent,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                        color = if (selected) colors.accent else colors.textPrimary,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = bgHexDraft,
+                            onValueChange = { hex ->
+                                bgHexDraft = hex
+                                if (hex.isBlank() || parseHexColorPure(hex) != null) {
+                                    onUpdateSettings { it.copy(customBackgroundHex = hex.trim()) }
+                                }
+                            },
+                            label = { Text("Custom Background Hex (blank = auto)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = surfaceHexDraft,
+                            onValueChange = { hex ->
+                                surfaceHexDraft = hex
+                                if (hex.isBlank() || parseHexColorPure(hex) != null) {
+                                    onUpdateSettings { it.copy(customSurfaceHex = hex.trim()) }
+                                }
+                            },
+                            label = { Text("Custom Card Surface Hex (blank = auto)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = accentHexDraft,
+                            onValueChange = { hex ->
+                                accentHexDraft = hex
+                                if (parseHexColorPure(hex) != null) {
+                                    onUpdateSettings { it.copy(customAccentHex = hex.trim()) }
+                                }
+                            },
+                            label = { Text("Custom Primary Accent Hex (e.g. #00F0FF)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Card Corner Radius", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("${settings.customCardCornerRadiusDp} dp", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
+                        }
+                        Slider(
+                            value = settings.customCardCornerRadiusDp.toFloat().coerceIn(0f, 36f),
+                            onValueChange = { v -> onUpdateSettings { it.copy(customCardCornerRadiusDp = v.roundToInt()) } },
+                            valueRange = 0f..36f
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Widget Glass Opacity", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text("${(settings.customGlassOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
+                        }
+                        Slider(
+                            value = settings.customGlassOpacity.coerceIn(0.10f, 1.0f),
+                            onValueChange = { v -> onUpdateSettings { it.copy(customGlassOpacity = v) } },
+                            valueRange = 0.10f..1.0f
+                        )
                     }
                 }
             }
 
             item(key = "appearance_styles") {
                 val basicOption = editionOptions.first { it.edition == AppEdition.CLASSIC }
-                val specialOptions = editionOptions.filter { it.edition != AppEdition.CLASSIC }
+                val customOption = editionOptions.first { it.edition == AppEdition.CUSTOM }
+                val specialOptions = editionOptions.filter { it.edition != AppEdition.CLASSIC && it.edition != AppEdition.CUSTOM }
                 var showExpandedPreview by remember { mutableStateOf(false) }
                 val previewTarget = specialOptions.firstOrNull { it.edition == settings.appEdition } ?: specialOptions.first()
 
@@ -707,6 +701,82 @@ fun AppearanceStudioScreen(
                         }
                     }
 
+                    // 1b. CUSTOMISABLE THEME — standalone card with unlimited custom theme & all-cards widgets
+                    ExecutingCard(elevated = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("CUSTOMISABLE THEME", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Surface(
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = if (settings.appEdition == AppEdition.CUSTOM) customOption.badgeBg.copy(alpha = 0.16f) else colors.surfaceMuted
+                            ) {
+                                Text(
+                                    text = if (settings.appEdition == AppEdition.CUSTOM) "ACTIVE" else "UNLIMITED",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (settings.appEdition == AppEdition.CUSTOM) customOption.borderColor else colors.textTertiary,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val isCustomSelected = settings.appEdition == AppEdition.CUSTOM
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.md))
+                                .background(Brush.linearGradient(customOption.gradientColors))
+                                .border(
+                                    width = if (isCustomSelected) ExecutingBorders.focused else ExecutingBorders.hairline,
+                                    color = if (isCustomSelected) customOption.borderColor else colors.borderSubtle,
+                                    shape = RoundedCornerShape(ExecutingRadii.md)
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            appEdition = AppEdition.CUSTOM,
+                                            universalWidgetsEnabled = true
+                                        )
+                                    }
+                                }
+                                .padding(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = customOption.title,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = customOption.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.82f)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (isCustomSelected) customOption.badgeBg else colors.surfaceMuted
+                                ) {
+                                    Text(
+                                        text = if (isCustomSelected) "Active" else "Build",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isCustomSelected) customOption.badgeText else colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // 2. SPECIAL EDITIONS — ONE cohesive parent card containing ONLY Vertex, Obsidian, Neon, Lumina
                     ExecutingCard(elevated = true) {
                         Row(
@@ -769,7 +839,7 @@ fun AppearanceStudioScreen(
                                             AppEdition.OBSIDIAN -> "AMOLED royal violet"
                                             AppEdition.NEON -> "Electric cyan-violet"
                                             AppEdition.LUMINA -> "Pastel sunrise glass"
-                                            AppEdition.CLASSIC -> ""
+                                            AppEdition.CLASSIC, AppEdition.CUSTOM -> ""
                                         }
                                         val tileShape = RoundedCornerShape(ExecutingRadii.md)
                                         Column(

@@ -2,8 +2,6 @@ package com.evorez.executing.ui.screens.obsidian
 
 import android.Manifest
 import android.app.TimePickerDialog
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -161,19 +159,12 @@ import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
-import com.evorez.executing.domain.model.WidgetScreenScope
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.widgets.HomeNativeSection
-import com.evorez.executing.ui.widgets.UniversalHomeFeedLazyColumn
-import com.evorez.executing.ui.widgets.UniversalWidgetSectionSlot
-import com.evorez.executing.widget.DailyProgressWidgetReceiver
-import com.evorez.executing.widget.HabitChecklistWidgetReceiver
-import com.evorez.executing.widget.QuickFocusWidgetReceiver
-import com.evorez.executing.widget.TopPrioritiesWidgetReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -193,7 +184,6 @@ private enum class ObsidianSettingsPage {
     DESIGN_EDITION,
     NOTIFICATIONS,
     REMINDERS,
-    WIDGETS,
     DATA_BACKUP,
     PRIVACY_SECURITY,
     APP_PREFERENCES
@@ -295,7 +285,7 @@ fun ObsidianEditionRoot(
 
     val currentSettings = ExecutingTheme.settings
     val effectiveObsidianSettings = remember(currentSettings, selectedTab) {
-        if (selectedTab == ObsidianTab.SETTINGS) {
+        if (selectedTab == ObsidianTab.HOME || selectedTab == ObsidianTab.SETTINGS) {
             currentSettings.copy(autoHideNavOnScroll = false)
         } else {
             currentSettings
@@ -978,12 +968,15 @@ private fun ObsidianHomeTab(
             )
         }
 
-        UniversalHomeFeedLazyColumn(
-            nativeSections = obsidianHomeSections,
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
-            verticalSpacing = 16.dp,
-            sectionTitle = "Custom Ui/Widgets"
-        )
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            items(items = obsidianHomeSections, key = { it.id }) { section ->
+                section.content()
+            }
+        }
     }
 
     longPressedDate?.let { targetDate ->
@@ -1092,7 +1085,6 @@ private fun ObsidianMetricCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ObsidianHabitCheckRow(
     habit: HabitEntity,
@@ -1101,7 +1093,9 @@ private fun ObsidianHabitCheckRow(
     showCard: Boolean = true,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
-    onEdit: () -> Unit = {}
+    onEdit: () -> Unit = {},
+    onDelete: (() -> Unit)? = null,
+    showEditActions: Boolean = false
 ) {
     if (showCard) {
         ObsidianGlassCard(cornerRadius = 16.dp, highlighted = done) {
@@ -1111,7 +1105,9 @@ private fun ObsidianHabitCheckRow(
                 streakDays = streakDays,
                 onToggle = onToggle,
                 onOpenDetail = onOpenDetail,
-                onEdit = onEdit
+                onEdit = onEdit,
+                onDelete = onDelete,
+                showEditActions = showEditActions
             )
         }
     } else {
@@ -1121,12 +1117,13 @@ private fun ObsidianHabitCheckRow(
             streakDays = streakDays,
             onToggle = onToggle,
             onOpenDetail = onOpenDetail,
-            onEdit = onEdit
+            onEdit = onEdit,
+            onDelete = onDelete,
+            showEditActions = showEditActions
         )
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ObsidianHabitCheckRowContent(
     habit: HabitEntity,
@@ -1134,20 +1131,16 @@ private fun ObsidianHabitCheckRowContent(
     streakDays: Int = 0,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
-    onEdit: () -> Unit = {}
+    onEdit: () -> Unit = {},
+    onDelete: (() -> Unit)? = null,
+    showEditActions: Boolean = false
 ) {
     val palette = LocalObsidianColors.current
     val haptics = LocalExecutingHaptics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClick = onOpenDetail,
-                onLongClick = {
-                    haptics.buttonPress()
-                    onEdit()
-                }
-            )
+            .clickable(onClick = onOpenDetail)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1220,6 +1213,39 @@ private fun ObsidianHabitCheckRowContent(
                 }
             }
 
+            if (showEditActions) {
+                IconButton(
+                    onClick = {
+                        haptics.buttonPress()
+                        onEdit()
+                    },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Edit task",
+                        tint = palette.inkMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                if (onDelete != null) {
+                    IconButton(
+                        onClick = {
+                            haptics.buttonPress()
+                            onDelete()
+                        },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Delete task",
+                            tint = palette.inkMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .size(26.dp)
@@ -1273,7 +1299,7 @@ private fun ObsidianHabitsTab(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showLastWeek by rememberSaveable { mutableStateOf(false) }
-    var completedExpanded by rememberSaveable { mutableStateOf(false) }
+    var completedExpanded by rememberSaveable { mutableStateOf(true) }
 
     val logByHabitAndDate = remember(allLogs) {
         allLogs.associateBy { it.habitId to it.dateIso }
@@ -1468,7 +1494,9 @@ private fun ObsidianHabitsTab(
                                             haptics.buttonPress()
                                             onOpenHabitDetail(habit.id)
                                         },
-                                        onEdit = { onEditHabit(habit) }
+                                        onEdit = { onEditHabit(habit) },
+                                        onDelete = { onDeleteHabit(habit.id) },
+                                        showEditActions = true
                                     )
                                     if (idx < remainingFiltered.lastIndex) {
                                         HorizontalDivider(
@@ -1533,7 +1561,9 @@ private fun ObsidianHabitsTab(
                                                     haptics.buttonPress()
                                                     onOpenHabitDetail(habit.id)
                                                 },
-                                                onEdit = { onEditHabit(habit) }
+                                                onEdit = { onEditHabit(habit) },
+                                                onDelete = { onDeleteHabit(habit.id) },
+                                                showEditActions = true
                                             )
                                             if (idx < completedFiltered.lastIndex) {
                                                 HorizontalDivider(
@@ -1640,13 +1670,6 @@ private fun ObsidianHabitsTab(
                         }
                     }
                 }
-            }
-
-            item(key = "obsidian_widgets_tasks") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.TASKS,
-                    sectionTitle = "Tasks Widgets"
-                )
             }
 
             item { Spacer(Modifier.height(12.dp)) }
@@ -2072,13 +2095,6 @@ private fun ObsidianInsightsTab(
                 }
             }
 
-            item(key = "obsidian_widgets_insights") {
-                UniversalWidgetSectionSlot(
-                    screenScope = WidgetScreenScope.INSIGHTS,
-                    sectionTitle = "Insights Widgets"
-                )
-            }
-
             item { Spacer(Modifier.height(12.dp)) }
         }
     }
@@ -2330,11 +2346,6 @@ private fun ObsidianFocusTab(
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-        UniversalWidgetSectionSlot(
-            screenScope = WidgetScreenScope.PLAN,
-            sectionTitle = "Custom Ui/Widgets"
-        )
         Spacer(Modifier.height(bottomClearance))
     }
 }
@@ -2364,7 +2375,6 @@ private fun ObsidianSettingsSuite(
         ObsidianSettingsPage.DESIGN_EDITION -> "Design Edition"
         ObsidianSettingsPage.NOTIFICATIONS -> "Notifications"
         ObsidianSettingsPage.REMINDERS -> "Reminders"
-        ObsidianSettingsPage.WIDGETS -> "Widgets"
         ObsidianSettingsPage.DATA_BACKUP -> "Data & Backup"
         ObsidianSettingsPage.PRIVACY_SECURITY -> "Privacy & Security"
         ObsidianSettingsPage.APP_PREFERENCES -> "App Preferences"
@@ -2393,12 +2403,6 @@ private fun ObsidianSettingsSuite(
             ObsidianSettingsPage.DESIGN_EDITION -> ObsidianDesignEditionScreen(settings, onUpdateSettings)
             ObsidianSettingsPage.NOTIFICATIONS -> ObsidianNotificationsScreen(settings, onEnsureRemindersEnabled, onUpdateSettings)
             ObsidianSettingsPage.REMINDERS -> ObsidianRemindersScreen(settings, onUpdateSettings)
-            ObsidianSettingsPage.WIDGETS -> ObsidianWidgetsScreen(
-                settings = settings,
-                activeHabits = activeHabits,
-                allLogs = allLogs,
-                onUpdateSettings = onUpdateSettings
-            )
             ObsidianSettingsPage.DATA_BACKUP -> ObsidianDataBackupScreen(onOpenBackup)
             ObsidianSettingsPage.PRIVACY_SECURITY -> ObsidianPrivacySecurityScreen(settings, onUpdateSettings)
             ObsidianSettingsPage.APP_PREFERENCES -> ObsidianAppPreferencesScreen(settings, onUpdateSettings)
@@ -2466,7 +2470,6 @@ private fun ObsidianMainSettingsScreen(
             Triple(ObsidianSettingsPage.DESIGN_EDITION, Icons.Outlined.Style, "Design Edition" to "UI style & edition"),
             Triple(ObsidianSettingsPage.NOTIFICATIONS, Icons.Outlined.NotificationsActive, "Notifications" to "Alerts, reminders & updates"),
             Triple(ObsidianSettingsPage.REMINDERS, Icons.Outlined.Alarm, "Reminders" to "Habit & task reminders"),
-            Triple(ObsidianSettingsPage.WIDGETS, Icons.Outlined.Widgets, "Custom Ui/Widgets & Launcher" to "UI widgets & home screen launcher style"),
             Triple(ObsidianSettingsPage.DATA_BACKUP, Icons.Outlined.Backup, "Data & Backup" to "Keep your data safe and in sync"),
             Triple(ObsidianSettingsPage.PRIVACY_SECURITY, Icons.Outlined.Security, "Privacy & Security" to "Control your data and app access"),
             Triple(ObsidianSettingsPage.APP_PREFERENCES, Icons.Outlined.Tune, "App Preferences" to "General app behavior and experience")
@@ -2740,13 +2743,6 @@ private fun ObsidianAppearanceScreen(
                         onCheckedChange = { onUpdateSettings { s -> s.copy(glassEffectsEnabled = it) } }
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    ObsidianToggleRow(
-                        title = "Custom Ui/Widgets",
-                        subtitle = "Show UI widgets at the bottom of tabs & unlock customization",
-                        checked = settings.universalWidgetsEnabled,
-                        onCheckedChange = { onUpdateSettings { s -> s.copy(universalWidgetsEnabled = it) } }
-                    )
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     Column {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Blur Intensity", style = MaterialTheme.typography.bodyMedium, color = palette.inkPrimary)
@@ -2976,6 +2972,7 @@ private fun ObsidianDesignEditionScreen(
 
     val editionOptions = listOf(
         Triple(AppEdition.CLASSIC, "Basic", "Original EXECUTING style"),
+        Triple(AppEdition.CUSTOM, "Customisable", "Unlimited theme & 43+ drag-and-drop cards"),
         Triple(AppEdition.VERTEX, "Vertex", "Performance and discipline"),
         Triple(AppEdition.OBSIDIAN, "Obsidian", "Dark, cinematic and focused"),
         Triple(AppEdition.NEON, "Neon", "Futuristic and electric"),
@@ -2996,6 +2993,7 @@ private fun ObsidianDesignEditionScreen(
                             AppEdition.VERTEX -> Color(0xFF7CFF1B)
                             AppEdition.NEON -> Color(0xFF00F0FF)
                             AppEdition.LUMINA -> Color(0xFF7C3AED)
+                            AppEdition.CUSTOM -> Color(0xFF38BDF8)
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> palette.accent
                         },
@@ -3013,6 +3011,7 @@ private fun ObsidianDesignEditionScreen(
                                 AppEdition.NEON -> "Futuristic · Electric · Momentum"
                                 AppEdition.LUMINA -> "Pastel Sunrise · Calm · Insights"
                                 AppEdition.VERTEX -> "Performance & Discipline"
+                                AppEdition.CUSTOM -> "Unlimited Theme & Widget Studio"
                                 AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -3025,7 +3024,9 @@ private fun ObsidianDesignEditionScreen(
 
         item {
             val basicOpt = editionOptions.first { it.first == AppEdition.CLASSIC }
+            val customOpt = editionOptions.first { it.first == AppEdition.CUSTOM }
             val isBasicSelected = previewEdition == AppEdition.CLASSIC
+            val isCustomSelected = previewEdition == AppEdition.CUSTOM
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Basic Appearance", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                 ObsidianGlassCard(
@@ -3056,9 +3057,38 @@ private fun ObsidianDesignEditionScreen(
                     }
                 }
 
+                Text("Customisable Theme", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                ObsidianGlassCard(
+                    cornerRadius = 16.dp,
+                    highlighted = isCustomSelected,
+                    onClick = {
+                        haptics.segmentSwitch()
+                        previewEdition = customOpt.first
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(customOpt.second, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(customOpt.third, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                        if (isCustomSelected) {
+                            Box(
+                                modifier = Modifier.size(22.dp).clip(CircleShape).background(palette.accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
+
                 Text("Special Editions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                 ObsidianGlassCard(cornerRadius = 18.dp) {
-                    val specials = editionOptions.filter { it.first != AppEdition.CLASSIC }
+                    val specials = editionOptions.filter { it.first != AppEdition.CLASSIC && it.first != AppEdition.CUSTOM }
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3075,6 +3105,7 @@ private fun ObsidianDesignEditionScreen(
                                         AppEdition.OBSIDIAN -> palette.accentBright
                                         AppEdition.NEON -> Color(0xFF00F0FF)
                                         AppEdition.LUMINA -> Color(0xFF7C3AED)
+                                        AppEdition.CUSTOM -> Color(0xFF38BDF8)
                                         AppEdition.CLASSIC -> palette.inkMuted
                                     }
                                     Column(
@@ -3150,6 +3181,12 @@ private fun ObsidianDesignEditionScreen(
                     "Basic AMOLED, White & System themes",
                     "Full multi-hub workspace"
                 )
+                AppEdition.CUSTOM -> listOf(
+                    "Full custom hex background, surface & accents",
+                    "43+ drag-and-drop cards across every tab",
+                    "Unlimited multi-instance widgets & sizing",
+                    "Custom corner radius & glass opacity"
+                )
             }
             ObsidianGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3167,7 +3204,13 @@ private fun ObsidianDesignEditionScreen(
             Button(
                 onClick = {
                     haptics.saveSuccess()
-                    onUpdateSettings { it.copy(appEdition = previewEdition) }
+                    onUpdateSettings {
+                        if (previewEdition == AppEdition.CUSTOM) {
+                            it.copy(appEdition = previewEdition, universalWidgetsEnabled = true)
+                        } else {
+                            it.copy(appEdition = previewEdition)
+                        }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -3400,165 +3443,6 @@ private fun ObsidianRemindersScreen(
                             modifier = Modifier.padding(vertical = 10.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ObsidianWidgetsScreen(
-    settings: AppSettings,
-    activeHabits: List<HabitEntity>,
-    allLogs: List<HabitLogEntity>,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
-) {
-    val palette = LocalObsidianColors.current
-    val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
-    val today = remember { LocalDate.now() }
-    val todayIso = remember { today.toString() }
-    val logMap = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
-    val scheduled = remember(activeHabits) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
-    }
-    val completed = remember(scheduled, logMap, todayIso) {
-        scheduled.count {
-            HabitScheduleEngine.resolveDayState(it, today, logMap[it.id to todayIso], today) == HabitDayState.COMPLETED
-        }
-    }
-
-    fun pinWidget(receiver: Class<*>, title: String) {
-        val manager = AppWidgetManager.getInstance(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.isRequestPinAppWidgetSupported) {
-            val ok = manager.requestPinAppWidget(ComponentName(context, receiver), null, null)
-            if (!ok) {
-                Toast.makeText(context, "Long-press your home screen to add $title.", Toast.LENGTH_SHORT).show()
-            }
-        } else {
-            Toast.makeText(context, "Long-press your home screen to add $title.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    val widgetCards = listOf(
-        Triple("Today's Habits", "Quick habit tracking from home screen", HabitChecklistWidgetReceiver::class.java),
-        Triple("Progress Ring", "Daily completion at a glance", DailyProgressWidgetReceiver::class.java),
-        Triple("Top Priorities", "Keep your top priorities in view", TopPrioritiesWidgetReceiver::class.java),
-        Triple("Focus Timer", "Start a focus session instantly", QuickFocusWidgetReceiver::class.java)
-    )
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = LocalExecutingBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Text("Add EXECUTING to your home screen.", style = MaterialTheme.typography.bodyMedium, color = palette.inkSecondary)
-        }
-
-        item {
-            val themeChoices = listOf(
-                "FOLLOW_APP" to "Follow App",
-                "CLASSIC" to "Classic",
-                "VERTEX" to "Vertex",
-                "OBSIDIAN" to "Obsidian",
-                "NEON" to "Neon",
-                "LUMINA" to "Lumina"
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Launcher Widget Theme", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    themeChoices.forEach { (key, label) ->
-                        val selected = settings.launcherWidgetTheme.equals(key, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (selected) palette.accent else palette.cardSoft,
-                            border = BorderStroke(1.dp, if (selected) palette.accentBright else palette.cardBorder),
-                            modifier = Modifier.clickable {
-                                haptics.segmentSwitch()
-                                onUpdateSettings { it.copy(launcherWidgetTheme = key) }
-                            }
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                                color = if (selected) Color.White else palette.inkSecondary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            ObsidianGlassCard(cornerRadius = 20.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    ObsidianProgressRing(completed = completed, total = scheduled.size, size = 104.dp)
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val preview = scheduled.take(3)
-                        if (preview.isEmpty()) {
-                            Text("No habits yet", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
-                        } else {
-                            preview.forEach { h ->
-                                val done = HabitScheduleEngine.resolveDayState(h, today, logMap[h.id to todayIso], today) == HabitDayState.COMPLETED
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(h.name, style = MaterialTheme.typography.bodySmall, color = palette.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = if (done) palette.accentBright else palette.inkMuted,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            ObsidianGlassCard(cornerRadius = 20.dp) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    widgetCards.forEachIndexed { idx, (title, sub, receiver) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    haptics.buttonPress()
-                                    pinWidget(receiver, title)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
-                            Box(
-                                modifier = Modifier.size(30.dp).clip(CircleShape).background(palette.accentSoft),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Outlined.Add, contentDescription = "Pin Widget", tint = palette.accentBright, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                        if (idx < widgetCards.lastIndex) {
-                            HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
-                        }
                     }
                 }
             }

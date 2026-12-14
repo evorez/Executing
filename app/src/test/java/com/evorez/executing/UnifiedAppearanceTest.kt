@@ -11,6 +11,7 @@ import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.GraphicsQuality
 import com.evorez.executing.ui.navigation.EditionNavbarLayout
 import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
+import com.evorez.executing.ui.theme.buildCustomExecutingColors
 import com.evorez.executing.ui.theme.buildExecutingColors
 import com.evorez.executing.ui.theme.buildLuminaExecutingColors
 import com.evorez.executing.ui.theme.buildNeonExecutingColors
@@ -26,8 +27,8 @@ import org.junit.Test
 class UnifiedAppearanceTest {
 
     @Test
-    fun themeMode_resolvesIndependentlyAcrossAllFiveAppearances() {
-        assertEquals(5, AppEdition.entries.size)
+    fun themeMode_resolvesIndependentlyAcrossAllSixAppearances() {
+        assertEquals(6, AppEdition.entries.size)
         AppEdition.entries.forEach { edition ->
             val forcedDark = resolveAppearance(
                 settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.AMOLED),
@@ -170,6 +171,7 @@ class UnifiedAppearanceTest {
                 val resolved = resolveAppearance(settings = settings, systemIsDark = dark, sdkInt = 34)
                 val raw = when (edition) {
                     AppEdition.CLASSIC -> buildExecutingColors(settings.baseAppearance, settings.accentPalette, dark)
+                    AppEdition.CUSTOM -> buildCustomExecutingColors(settings, systemIsDark = dark, isDark = dark)
                     AppEdition.VERTEX -> buildVertexExecutingColors(dark, settings.vertexAccentHex)
                     AppEdition.OBSIDIAN -> buildObsidianExecutingColors(dark, settings.obsidianAmoledBlack, settings.obsidianAccentHex)
                     AppEdition.NEON -> buildNeonExecutingColors(dark)

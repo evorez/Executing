@@ -5,6 +5,12 @@
     <!-- Requested only when user explicitly enables reminders or focus notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Exact alarm delivery with zero batching delay for scheduled task & habit reminders -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.USE_EXACT_ALARM"
+        tools:ignore="ExactAlarm" />
+
     <!-- Reschedule user-configured reminders after device reboot or time/timezone updates -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -92,6 +98,15 @@
         </receiver>
 
         <!-- Home Screen Widgets (Jetpack Glance) -->
+        <activity
+            android:name=".widget.ExecutingWidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Executing">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.HabitChecklistWidgetReceiver"
             android:exported="true"

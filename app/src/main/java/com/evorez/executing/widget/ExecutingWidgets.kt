@@ -71,6 +71,7 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
     }
     val edition = when (prefs.launcherWidgetTheme.uppercase()) {
         "CLASSIC" -> AppEdition.CLASSIC
+        "CUSTOM", "CUSTOMISABLE" -> AppEdition.CUSTOM
         "VERTEX" -> AppEdition.VERTEX
         "OBSIDIAN" -> AppEdition.OBSIDIAN
         "NEON" -> AppEdition.NEON
@@ -78,7 +79,7 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
         else -> prefs.appEdition
     }
     return when (edition) {
-        AppEdition.CLASSIC -> if (isDark) {
+        AppEdition.CLASSIC, AppEdition.CUSTOM -> if (isDark) {
             GlanceWidgetPalette(
                 bg = ColorProvider(Color(0xFF0E1014)),
                 surface = ColorProvider(Color(0xFF171A21)),
