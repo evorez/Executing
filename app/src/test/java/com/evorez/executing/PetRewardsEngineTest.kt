@@ -169,6 +169,16 @@ class PetRewardsEngineTest {
         assertThat(snap.unlockedAccessories).containsAtLeast(PetAccessoryId.TOY_BALL, PetAccessoryId.BELL)
         assertThat(snap.unlockedAccessories).doesNotContain(PetAccessoryId.STARLIGHT_CROWN)
 
+        val activeSnap = PetRewardsEngine.evaluate(
+            expiredState.copy(premiumExpiresAtEpochDay = today.plusDays(7).toEpochDay()),
+            logs90,
+            emptyList(),
+            today
+        )
+        assertThat(activeSnap.premiumEntitlement.isActive).isTrue()
+        assertThat(activeSnap.effectiveSpecies).isEqualTo(PetSpeciesId.KITSUNE)
+        assertThat(com.evorez.executing.domain.rewards.PetCatalog.allSpecies.all { it.isImplemented }).isTrue()
+
         // Active premium unlocks v1 config perks cleanly
         val activeEntitlement = DefaultPremiumEntitlementProvider.resolveEntitlement(
             premiumExpiresAtEpochDay = today.plusDays(14).toEpochDay(),

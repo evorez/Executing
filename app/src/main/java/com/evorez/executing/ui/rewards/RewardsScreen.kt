@@ -53,11 +53,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +64,6 @@ import com.evorez.executing.domain.rewards.PetAccessoryId
 import com.evorez.executing.domain.rewards.PetCatalog
 import com.evorez.executing.domain.rewards.PetRewardsSnapshot
 import com.evorez.executing.domain.rewards.PetSpeciesId
-import com.evorez.executing.domain.rewards.PetSpeciesSpec
 import com.evorez.executing.domain.rewards.PetStage
 import com.evorez.executing.domain.rewards.PremiumConfig
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -305,16 +302,19 @@ fun RewardsScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // Swipeable Pet Picker with live preview
+                    // Swipeable Pet Picker with live animated preview & iconic scenic backdrop
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(265.dp)
+                            .clip(RoundedCornerShape(20.dp))
                     ) { page ->
                         val spec = speciesList[page]
-                        if (spec.id == PetSpeciesId.CAT && spec.isImplemented) {
-                            PetCatCanvas(
+                        val isLockedPremium = !spec.isFree && !snapshot.premiumEntitlement.isActive
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            PetCompanionCanvas(
+                                species = spec.id,
                                 stage = snapshot.stage,
                                 colors = colors,
                                 auraLevel = snapshot.auraLevel,
@@ -322,28 +322,52 @@ fun RewardsScreen(
                                 premiumActive = snapshot.premiumEntitlement.isActive,
                                 premiumUnlocks = snapshot.premiumEntitlement.activeUnlockIds,
                                 controller = petController,
-                                interactive = true,
+                                interactive = (page == pagerState.currentPage),
                                 showPlatform = true,
+                                showScenicBackdrop = true,
                                 onTapPet = { haptics.buttonPress() },
                                 modifier = Modifier.fillMaxSize()
                             )
-                        } else {
-                            UpcomingPetPreviewCard(
-                                spec = spec,
-                                stage = snapshot.stage,
-                                isPremiumUnlocked = snapshot.premiumEntitlement.isActive,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (isLockedPremium) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(10.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.surfaceElevated.copy(alpha = 0.88f))
+                                        .border(1.dp, Color(0xFFFFD859).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Lock,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFFCA28),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = "Premium · 30d+",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
                     // Pager dots & species label
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        speciesList.forEachIndexed { idx, spec ->
+                        speciesList.forEachIndexed { idx, _ ->
                             val selected = idx == pagerState.currentPage
                             Box(
                                 modifier = Modifier
@@ -369,11 +393,7 @@ fun RewardsScreen(
                                 color = colors.textPrimary
                             )
                             Text(
-                                text = if (displayedSpec.isImplemented) {
-                                    "Mood: ${petController.moodLabel(displayedStageSpec.moodLabel)}"
-                                } else {
-                                    "${displayedSpec.themeTag} · Coming soon"
-                                },
+                                text = "Mood: ${petController.moodLabel(displayedStageSpec.moodLabel)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -390,11 +410,25 @@ fun RewardsScreen(
                             ) {
                                 Text("Select")
                             }
+                        } else if (snapshot.effectiveSpecies == displayedSpec.id) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.successSoft)
+                                    .border(1.dp, colors.success.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "Active",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.success
+                                )
+                            }
                         }
                     }
 
                     // Unlocked Accessories Chips
-                    if (snapshot.unlockedAccessories.isNotEmpty() && displayedSpec.id == PetSpeciesId.CAT) {
+                    if (snapshot.unlockedAccessories.isNotEmpty() && displayedSpec.isImplemented) {
                         Spacer(modifier = Modifier.height(12.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(snapshot.unlockedAccessories.toList()) { acc ->
@@ -523,7 +557,8 @@ fun RewardsScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(modifier = Modifier.size(62.dp)) {
-                                    PetCatCanvas(
+                                    PetCompanionCanvas(
+                                        species = displayedSpec.id,
                                         stage = st,
                                         colors = colors,
                                         auraLevel = if (unlocked) 0.4f else 0f,
@@ -532,6 +567,7 @@ fun RewardsScreen(
                                         premiumUnlocks = emptySet(),
                                         silhouetteMode = !unlocked,
                                         showPlatform = false,
+                                        showScenicBackdrop = false,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -834,76 +870,3 @@ private fun MilestoneBadgeTile(
     }
 }
 
-@Composable
-private fun UpcomingPetPreviewCard(
-    spec: PetSpeciesSpec,
-    stage: PetStage,
-    isPremiumUnlocked: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val colors = ExecutingTheme.colors
-    val stageSpec = spec.stages.firstOrNull { it.stage == stage } ?: spec.stages.first()
-    val coatTint = Color(spec.coat.midtoneHex)
-
-    Box(
-        modifier = modifier
-            .padding(8.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        coatTint.copy(alpha = if (colors.isDark) 0.20f else 0.14f),
-                        colors.surfaceRecessed.copy(alpha = 0.85f)
-                    )
-                )
-            )
-            .border(1.dp, coatTint.copy(alpha = 0.35f), RoundedCornerShape(20.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(coatTint.copy(alpha = 0.18f))
-                    .border(1.5.dp, coatTint.copy(alpha = 0.55f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isPremiumUnlocked) Icons.Outlined.AutoAwesome else Icons.Outlined.Lock,
-                    contentDescription = null,
-                    tint = coatTint,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-            Text(
-                text = spec.displayName,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary
-            )
-            Text(
-                text = "${spec.themeTag} · ${stageSpec.title}",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center
-            )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.accentSoft)
-                    .border(1.dp, colors.accentBorder, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = if (spec.isFree) "Coming soon" else "Premium · Coming soon",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.accent
-                )
-            }
-        }
-    }
-}

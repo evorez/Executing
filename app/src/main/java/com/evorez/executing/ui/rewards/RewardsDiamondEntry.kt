@@ -307,7 +307,8 @@ fun HomeMiniPetChip(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.size(64.dp)) {
-                PetCatCanvas(
+                PetCompanionCanvas(
+                    species = snapshot.effectiveSpecies,
                     stage = snapshot.stage,
                     colors = colors,
                     auraLevel = snapshot.auraLevel,
@@ -316,6 +317,7 @@ fun HomeMiniPetChip(
                     premiumUnlocks = snapshot.premiumEntitlement.activeUnlockIds,
                     controller = controller,
                     showPlatform = false,
+                    showScenicBackdrop = false,
                     modifier = Modifier.fillMaxSize()
                 )
             }
