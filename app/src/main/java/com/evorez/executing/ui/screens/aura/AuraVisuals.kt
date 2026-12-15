@@ -54,6 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.domain.engine.DisciplineRankingState
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
+import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
@@ -278,16 +281,21 @@ fun AuraTopBrandBar(
     onOpenGoals: () -> Unit,
     onOpenRoutines: () -> Unit,
     onOpenBackup: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showRankBadge: Boolean = false,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalAuraColors.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+        ) {
         // Left: /// EXECUTING by EVOREZ LABS
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -425,11 +433,28 @@ fun AuraTopBrandBar(
                         onClick = { menuExpanded = false; onOpenBackup() }
                     )
                     DropdownMenuItem(
+                        text = { Text("Ranks & Rewards", color = palette.inkPrimary) },
+                        onClick = { menuExpanded = false; onOpenRanksAndRewards() }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Settings", color = palette.inkPrimary) },
                         onClick = { menuExpanded = false; onOpenSettings() }
                     )
                 }
             }
+        }
+        }
+
+        if (showRankBadge) {
+            HomeRankHeaderBadge(
+                rankingState = rankingState,
+                rewardsSnapshot = rewardsSnapshot,
+                isDark = palette.isDark,
+                onClick = onOpenRanksAndRewards,
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 6.dp)
+            )
         }
     }
 }

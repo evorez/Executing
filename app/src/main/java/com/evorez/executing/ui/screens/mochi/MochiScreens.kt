@@ -118,9 +118,11 @@ import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.FocusTimerEngine
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -199,7 +201,10 @@ fun MochiEditionRoot(
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val mochiAccentOverride = remember(resolved.editionAccentId, resolved.accentIntensity) {
@@ -342,7 +347,11 @@ fun MochiEditionRoot(
                                 onAvatarClick = {
                                     showCreateHabit = false
                                     currentTab = MochiTab.PROFILE
-                                }
+                                },
+                                showRankBadge = currentTab == MochiTab.HABITS,
+                                rankingState = rankingState,
+                                rewardsSnapshot = rewardsSnapshot,
+                                onOpenRanksAndRewards = onOpenRanksAndRewards
                             )
                         }
 
@@ -502,7 +511,8 @@ fun MochiEditionRoot(
                                     onOpenAppearanceStudio = onOpenAppearanceStudio,
                                     onOpenBackup = onOpenBackup,
                                     onOpenSettings = onOpenSettings,
-                                    onUpdateSettings = onUpdateSettings
+                                    onUpdateSettings = onUpdateSettings,
+                                    onOpenRanksAndRewards = onOpenRanksAndRewards
                                 )
                             }
                         }
@@ -1827,7 +1837,8 @@ private fun MochiProfileTab(
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
@@ -1953,6 +1964,8 @@ private fun MochiProfileTab(
         // 3. Primary Navigation List
         item(key = "mochi_profile_menu_main") {
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
+                MochiNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.EmojiEvents, "Achievements", "View unlocked milestones", onOpenAchievements)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.Widgets, "Widget Gallery", "Add or customize dashboard widgets", onOpenWidgetGallery)

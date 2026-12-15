@@ -31,6 +31,7 @@ import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.templates.StarterTemplate
 import com.evorez.executing.domain.engine.DisabledStreakRescuePolicy
+import com.evorez.executing.domain.engine.DisciplineRank
 import com.evorez.executing.domain.engine.DisciplineRankingEngine
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.EntitlementFeatureConfig
@@ -181,6 +182,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         .map { records -> RewardsEngine.buildSnapshot(records, clock.nowMillis()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
 
+    private val _pendingRankCelebration = MutableStateFlow<DisciplineRank?>(null)
+    val pendingRankCelebration: StateFlow<DisciplineRank?> = _pendingRankCelebration.asStateFlow()
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -209,16 +213,30 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     today = today,
                     nowMillis = clock.nowMillis()
                 )
-                Triple(evaluation, currentSettings.rankUnlockRecords, currentSettings.consumedRewardClaims)
-            }.collect { (evaluation, persistedRecords, consumedClaims) ->
+                Pair(evaluation, currentSettings)
+            }.collect { (evaluation, currentSettings) ->
                 _rankingState.value = evaluation.state
-                if (evaluation.reconciledRecords != persistedRecords) {
+                if (evaluation.reconciledRecords != currentSettings.rankUnlockRecords) {
                     prefs.saveRankUnlockRecordsIfChanged(evaluation.reconciledRecords)
+                }
+                if (currentSettings.celebratedRankIds.any { it !in evaluation.reconciledRecords.keys }) {
+                    prefs.pruneCelebratedRanksTo(evaluation.reconciledRecords.keys)
+                }
+                if (currentSettings.onboardingCompleted) {
+                    val uncelebrated = evaluation.state.newlyUnlockedRanks
+                        .filter { it.id !in currentSettings.celebratedRankIds }
+                    if (uncelebrated.isNotEmpty()) {
+                        val highestNew = uncelebrated.maxByOrNull { it.tier }
+                        if (highestNew != null) {
+                            _pendingRankCelebration.value = highestNew
+                        }
+                        prefs.markRanksCelebrated(uncelebrated.map { it.id }.toSet())
+                    }
                 }
                 withContext(Dispatchers.IO) {
                     repo.syncRewardsWithRanking(
                         rankingState = evaluation.state,
-                        consumedRewardClaims = consumedClaims,
+                        consumedRewardClaims = currentSettings.consumedRewardClaims,
                         billingSnapshot = PlayBillingEntitlementSnapshot(),
                         featureConfig = EntitlementFeatureConfig(
                             enforceTaskLimits = false,
@@ -229,6 +247,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         }
+    }
+
+    fun dismissRankCelebration() {
+        _pendingRankCelebration.value = null
     }
 
     fun claimReward(rewardId: String) {

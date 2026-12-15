@@ -89,6 +89,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.domain.engine.DisciplineRankingState
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
+import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.theme.resolveAccentOnColor
@@ -315,17 +318,25 @@ fun VertexTopBrandBar(
     onToggleDarkMode: () -> Unit,
     onLongPressThemeToggle: () -> Unit = {},
     onNotificationsClick: () -> Unit,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
+    showRankBadge: Boolean = false,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalVertexColors.current
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+        ) {
         Row(
             modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
@@ -419,6 +430,19 @@ fun VertexTopBrandBar(
                     modifier = Modifier.size(19.dp)
                 )
             }
+        }
+        }
+
+        if (showRankBadge) {
+            HomeRankHeaderBadge(
+                rankingState = rankingState,
+                rewardsSnapshot = rewardsSnapshot,
+                isDark = palette.isDark,
+                onClick = onOpenRanksAndRewards,
+                modifier = Modifier
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 6.dp)
+            )
         }
     }
 }

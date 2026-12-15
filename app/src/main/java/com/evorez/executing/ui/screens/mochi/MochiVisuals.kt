@@ -102,8 +102,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.R
+import com.evorez.executing.domain.engine.DisciplineRankingState
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.components.outwardGlassShadow
@@ -1630,18 +1633,26 @@ fun MochiTopHeader(
     onToggleTheme: () -> Unit,
     onLongPressThemeToggle: () -> Unit,
     onWidgetsClick: () -> Unit,
-    onAvatarClick: () -> Unit
+    onAvatarClick: () -> Unit,
+    showRankBadge: Boolean = false,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Executing",
@@ -1750,6 +1761,19 @@ fun MochiTopHeader(
                     )
                 }
             }
+        }
+        }
+
+        if (showRankBadge) {
+            HomeRankHeaderBadge(
+                rankingState = rankingState,
+                rewardsSnapshot = rewardsSnapshot,
+                isDark = palette.isDark,
+                onClick = onOpenRanksAndRewards,
+                modifier = Modifier
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 6.dp)
+            )
         }
     }
 }

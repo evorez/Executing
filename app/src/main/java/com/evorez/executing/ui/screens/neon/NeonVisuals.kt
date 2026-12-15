@@ -77,7 +77,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.domain.engine.DisciplineRankingState
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
@@ -232,16 +235,24 @@ fun NeonTopBrandBar(
     onLongPressThemeToggle: () -> Unit = {},
     onOpenNotifications: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showRankBadge: Boolean = false,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 8.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+        ) {
         Row(
             modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
@@ -290,6 +301,19 @@ fun NeonTopBrandBar(
                 icon = Icons.Outlined.Settings,
                 contentDescription = "Settings",
                 onClick = onOpenSettings
+            )
+        }
+        }
+
+        if (showRankBadge) {
+            HomeRankHeaderBadge(
+                rankingState = rankingState,
+                rewardsSnapshot = rewardsSnapshot,
+                isDark = palette.isDark,
+                onClick = onOpenRanksAndRewards,
+                modifier = Modifier
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 6.dp)
             )
         }
     }

@@ -94,9 +94,11 @@ import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
 import com.evorez.executing.domain.model.AppEdition
@@ -163,7 +165,10 @@ fun AuraEditionRoot(
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
@@ -260,7 +265,11 @@ fun AuraEditionRoot(
                         onOpenFocus = onOpenFocus,
                         onOpenGoals = onOpenGoals,
                         onOpenRoutines = onOpenRoutines,
-                        onOpenBackup = onOpenBackup
+                        onOpenBackup = onOpenBackup,
+                        showRankBadge = currentTab == AuraTab.TODAY && !searchOpen,
+                        rankingState = rankingState,
+                        rewardsSnapshot = rewardsSnapshot,
+                        onOpenRanksAndRewards = onOpenRanksAndRewards
                     )
 
                     if (searchOpen) {

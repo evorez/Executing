@@ -158,7 +158,9 @@ data class AppSettings(
     // Project Legacy Phase 02: Discipline Ranking Engine persisted milestone records (rankId -> "dateIso|epochMs")
     val rankUnlockRecords: Map<String, String> = emptyMap(),
     // Project Legacy Phase 03: Anti-replay consumed temporary reward claims (never grants Premium authorization)
-    val consumedRewardClaims: Set<String> = emptySet()
+    val consumedRewardClaims: Set<String> = emptySet(),
+    // Project Legacy Phase 04: Rank unlock celebration deduplication across restarts
+    val celebratedRankIds: Set<String> = emptySet()
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -259,6 +261,7 @@ class PreferencesRepository(private val context: Context) {
         val STREAK_RESCUE_ENABLED = booleanPreferencesKey("streak_rescue_enabled")
         val RANK_UNLOCK_RECORDS = stringPreferencesKey("rank_unlock_records")
         val CONSUMED_REWARD_CLAIMS = stringPreferencesKey("consumed_reward_claims")
+        val CELEBRATED_RANK_IDS = stringPreferencesKey("celebrated_rank_ids")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -392,7 +395,8 @@ class PreferencesRepository(private val context: Context) {
             streakHighestObservedDateIso = p[Keys.STREAK_HIGHEST_DATE] ?: "",
             streakRescueEnabled = false, // Disabled in Phase 01 (future rewarded-ad extension point)
             rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS]),
-            consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS])
+            consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
+            celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS])
         )
     }
 
@@ -553,6 +557,26 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.STREAK_RESCUE_ENABLED] = false
         p[Keys.RANK_UNLOCK_RECORDS] = encodeRankUnlockRecords(s.rankUnlockRecords)
         p[Keys.CONSUMED_REWARD_CLAIMS] = s.consumedRewardClaims.sorted().joinToString(",")
+        p[Keys.CELEBRATED_RANK_IDS] = s.celebratedRankIds.sorted().joinToString(",")
+    }
+
+    suspend fun markRanksCelebrated(rankIds: Set<String>) {
+        if (rankIds.isEmpty()) return
+        context.executingDataStore.edit { p ->
+            val current = parseStringSet(p[Keys.CELEBRATED_RANK_IDS])
+            val merged = (current + rankIds.map { it.trim() }.filter { it.isNotEmpty() }).toSortedSet()
+            p[Keys.CELEBRATED_RANK_IDS] = merged.joinToString(",")
+        }
+    }
+
+    suspend fun pruneCelebratedRanksTo(validRankIds: Set<String>) {
+        context.executingDataStore.edit { p ->
+            val current = parseStringSet(p[Keys.CELEBRATED_RANK_IDS])
+            val pruned = current.filter { it in validRankIds }.toSortedSet()
+            if (pruned != current) {
+                p[Keys.CELEBRATED_RANK_IDS] = pruned.joinToString(",")
+            }
+        }
     }
 
     suspend fun recordConsumedRewardClaim(rewardId: String) {

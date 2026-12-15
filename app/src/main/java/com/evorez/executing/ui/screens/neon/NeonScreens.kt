@@ -114,9 +114,11 @@ import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -199,7 +201,10 @@ fun NeonEditionRoot(
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val palette = remember(resolved.isDark, resolved.editionAccentId, resolved.accentIntensity) {
@@ -279,7 +284,11 @@ fun NeonEditionRoot(
                             onToggleTheme = { onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) } },
                             onLongPressThemeToggle = onOpenAppearanceStudio,
                             onOpenNotifications = onOpenNotifications,
-                            onOpenSettings = onOpenSettings
+                            onOpenSettings = onOpenSettings,
+                            showRankBadge = selectedTab == NeonTab.HOME,
+                            rankingState = rankingState,
+                            rewardsSnapshot = rewardsSnapshot,
+                            onOpenRanksAndRewards = onOpenRanksAndRewards
                         )
                     }
 
@@ -410,7 +419,8 @@ fun NeonEditionRoot(
                                     onOpenAppearanceStudio = onOpenAppearanceStudio,
                                     onOpenBackup = onOpenBackup,
                                     onOpenSettings = onOpenSettings,
-                                    onUpdateSettings = onUpdateSettings
+                                    onUpdateSettings = onUpdateSettings,
+                                    onOpenRanksAndRewards = onOpenRanksAndRewards
                                 )
                             }
                         }
@@ -2678,7 +2688,8 @@ private fun NeonProfileTab(
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
@@ -2831,6 +2842,14 @@ private fun NeonProfileTab(
         item(key = "neon_profile_controls") {
             NeonGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonProfileNavRow(
+                        icon = Icons.Outlined.EmojiEvents,
+                        accent = palette.cyan,
+                        title = "Ranks & Rewards",
+                        trailingText = "",
+                        onClick = onOpenRanksAndRewards
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     NeonProfileNavRow(
                         icon = Icons.Outlined.TrackChanges,
                         accent = palette.magenta,

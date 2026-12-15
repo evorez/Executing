@@ -103,6 +103,7 @@ import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.ui.components.CompletionCelebrationOverlay
 import com.evorez.executing.ui.components.CompletionCelebrationPolicy
+import com.evorez.executing.ui.components.RankUnlockCelebrationOverlay
 import com.evorez.executing.ui.components.StreakMilestonePolicy
 import com.evorez.executing.ui.components.LocalAllowTaskSharedElements
 import com.evorez.executing.ui.components.LocalAnimatedVisibilityScope
@@ -123,6 +124,7 @@ import com.evorez.executing.ui.screens.onboarding.OnboardingScreen
 import com.evorez.executing.ui.screens.planner.CalendarScreen
 import com.evorez.executing.ui.screens.planner.GoalDetailScreen
 import com.evorez.executing.ui.screens.planner.GoalsScreen
+import com.evorez.executing.ui.screens.rewards.RanksAndRewardsScreen
 import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import com.evorez.executing.ui.screens.tasks.TasksScreen
 import com.evorez.executing.ui.screens.templates.TemplatesScreen
@@ -239,6 +241,11 @@ fun ExecutingAppShell(
     val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
     val customTemplates by viewModel.customTemplates.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
+    val executionStreak by viewModel.executionStreak.collectAsStateWithLifecycle()
+    val rankingState by viewModel.rankingState.collectAsStateWithLifecycle()
+    val rewardsSnapshot by viewModel.rewardsSnapshot.collectAsStateWithLifecycle()
+    val entitlementState by viewModel.entitlementState.collectAsStateWithLifecycle()
+    val pendingRankCelebration by viewModel.pendingRankCelebration.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -394,6 +401,11 @@ fun ExecutingAppShell(
     val focusSessionsState = rememberUpdatedState(focusSessions)
     val customTemplatesState = rememberUpdatedState(customTemplates)
     val reviewsState = rememberUpdatedState(reviews)
+    val executionStreakState = rememberUpdatedState(executionStreak)
+    val rankingStateHolder = rememberUpdatedState(rankingState)
+    val rewardsSnapshotState = rememberUpdatedState(rewardsSnapshot)
+    val entitlementStateHolder = rememberUpdatedState(entitlementState)
+    val pendingRankCelebrationState = rememberUpdatedState(pendingRankCelebration)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
@@ -473,6 +485,11 @@ fun ExecutingAppShell(
                     val liveFocusSessions = focusSessionsState.value
                     val liveCustomTemplates = customTemplatesState.value
                     val liveReviews = reviewsState.value
+                    val liveExecutionStreak = executionStreakState.value
+                    val liveRankingState = rankingStateHolder.value
+                    val liveRewardsSnapshot = rewardsSnapshotState.value
+                    val liveEntitlementState = entitlementStateHolder.value
+                    val livePendingRankCelebration = pendingRankCelebrationState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
@@ -769,7 +786,10 @@ fun ExecutingAppShell(
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenLicenses = { navController.navigate(Routes.LICENSES) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) }
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
                                             )
 
                                             AppEdition.NEON -> NeonEditionRoot(
@@ -805,7 +825,10 @@ fun ExecutingAppShell(
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
                                             )
 
                                             AppEdition.LUMINA -> LuminaEditionRoot(
@@ -835,7 +858,10 @@ fun ExecutingAppShell(
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
                                             )
 
                                             AppEdition.MOCHI -> MochiEditionRoot(
@@ -873,7 +899,10 @@ fun ExecutingAppShell(
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
                                             )
 
                                             AppEdition.AURA -> AuraEditionRoot(
@@ -901,7 +930,10 @@ fun ExecutingAppShell(
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
                                             )
 
                                             AppEdition.CLASSIC -> HomeScreen(
@@ -940,7 +972,10 @@ fun ExecutingAppShell(
                                                 onSaveHabit = { viewModel.saveHabit(it) },
                                                 onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) }
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
                                             )
                                         }
                                     }
@@ -1238,7 +1273,21 @@ fun ExecutingAppShell(
                                             onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
                                             onOpenAbout = { navController.navigate(Routes.ABOUT) },
                                             onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                            onUpdateSettings = { viewModel.updateSettings(it) },
+                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.RANKS_REWARDS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        RanksAndRewardsScreen(
+                                            executionStreak = liveExecutionStreak,
+                                            rankingState = liveRankingState,
+                                            rewardsSnapshot = liveRewardsSnapshot,
+                                            entitlementState = liveEntitlementState,
+                                            onBack = { navController.popBackStack() },
+                                            onClaimReward = { rewardId -> viewModel.claimReward(rewardId) }
                                         )
                                     }
                                 }
@@ -1363,6 +1412,19 @@ fun ExecutingAppShell(
                                 reducedMotion = liveReduceMotion,
                                 edition = liveSettings.appEdition,
                                 onDismiss = { showCompletionCelebration = false }
+                            )
+
+                            RankUnlockCelebrationOverlay(
+                                unlockedRank = livePendingRankCelebration,
+                                liteMode = liveSettings.liteMode,
+                                reducedMotion = liveReduceMotion,
+                                onContinue = { viewModel.dismissRankCelebration() },
+                                onViewReward = {
+                                    viewModel.dismissRankCelebration()
+                                    navController.navigate(Routes.RANKS_REWARDS) {
+                                        launchSingleTop = true
+                                    }
+                                }
                             )
 
                             // MOCHI cold-launch clay squish & settle splash (once per session, respects reducedMotion)

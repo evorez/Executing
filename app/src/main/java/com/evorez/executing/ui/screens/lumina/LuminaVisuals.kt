@@ -47,7 +47,10 @@ import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.evorez.executing.domain.engine.DisciplineRankingState
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -558,7 +561,10 @@ fun LuminaTopHeader(
     onToggleTheme: () -> Unit = {},
     onLongPressThemeToggle: () -> Unit = {},
     onBellClick: () -> Unit,
-    onAvatarClick: () -> Unit
+    onAvatarClick: () -> Unit,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalLuminaColors.current
     val resolved = ExecutingTheme.resolved
@@ -574,12 +580,16 @@ fun LuminaTopHeader(
         }
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 10.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 10.dp)
+        ) {
         Row(
             modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
@@ -788,6 +798,17 @@ fun LuminaTopHeader(
                 }
             }
         }
+        }
+
+        HomeRankHeaderBadge(
+            rankingState = rankingState,
+            rewardsSnapshot = rewardsSnapshot,
+            isDark = palette.isDark,
+            onClick = onOpenRanksAndRewards,
+            modifier = Modifier
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 6.dp)
+        )
     }
 }
 

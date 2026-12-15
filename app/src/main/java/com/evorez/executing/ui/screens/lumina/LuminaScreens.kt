@@ -133,10 +133,12 @@ import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.FocusTimerEngine
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -200,7 +202,10 @@ fun LuminaEditionRoot(
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val palette = remember(resolved.isDark, resolved.editionAccentId, resolved.accentIntensity) {
@@ -284,7 +289,10 @@ fun LuminaEditionRoot(
                                 onAvatarClick = {
                                     showCreateHabit = false
                                     currentTab = LuminaTab.PROFILE
-                                }
+                                },
+                                rankingState = rankingState,
+                                rewardsSnapshot = rewardsSnapshot,
+                                onOpenRanksAndRewards = onOpenRanksAndRewards
                             )
                         }
 
@@ -378,7 +386,8 @@ fun LuminaEditionRoot(
                                     onOpenAppearanceStudio = onOpenAppearanceStudio,
                                     onOpenBackup = onOpenBackup,
                                     onOpenSettings = onOpenSettings,
-                                    onUpdateSettings = onUpdateSettings
+                                    onUpdateSettings = onUpdateSettings,
+                                    onOpenRanksAndRewards = onOpenRanksAndRewards
                                 )
                             }
                         }
@@ -2510,7 +2519,8 @@ private fun LuminaProfileTab(
     onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
@@ -2706,6 +2716,8 @@ private fun LuminaProfileTab(
                     LuminaNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
+                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
+                    LuminaNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse starter templates", onOpenTemplates)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))

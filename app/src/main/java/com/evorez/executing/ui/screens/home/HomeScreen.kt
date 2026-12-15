@@ -97,8 +97,11 @@ import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.AnalyticsCalculator
+import com.evorez.executing.domain.engine.DisciplineRank
+import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -109,10 +112,12 @@ import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.DisciplineRankBadge
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
+import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.TaskIconTile
@@ -165,7 +170,10 @@ fun HomeScreen(
     onSaveHabit: (HabitEntity) -> Unit = {},
     onEnsureRemindersEnabled: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onOpenAppearanceStudio: () -> Unit = {}
+    onOpenAppearanceStudio: () -> Unit = {},
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -407,6 +415,16 @@ fun HomeScreen(
                 }
             }
         }
+
+        HomeRankHeaderBadge(
+            rankingState = rankingState,
+            rewardsSnapshot = rewardsSnapshot,
+            isDark = colors.isDark,
+            onClick = onOpenRanksAndRewards,
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 6.dp)
+        )
 
         AnimatedVisibility(
             visible = streakBannerTarget != null,
@@ -1145,6 +1163,45 @@ fun HomeScreen(
                     colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                ExecutingCard(
+                    onClick = {
+                        haptics.buttonPress()
+                        showProfileSheet = false
+                        onOpenRanksAndRewards()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val earnedRank = rankingState.highestEarnedRank
+                        DisciplineRankBadge(
+                            rank = earnedRank,
+                            size = 32.dp,
+                            unlocked = earnedRank != DisciplineRank.UNRANKED,
+                            liteMode = settings.liteMode,
+                            reduceMotion = reducedMotion
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Ranks & Rewards",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = if (earnedRank == DisciplineRank.UNRANKED) {
+                                    "Unranked · Tap to view 8 discipline ranks"
+                                } else {
+                                    "RANK ${earnedRank.romanNumeral} · ${earnedRank.title}"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
 
                 Button(
                     onClick = {

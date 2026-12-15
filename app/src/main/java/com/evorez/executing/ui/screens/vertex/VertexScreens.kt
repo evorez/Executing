@@ -140,9 +140,11 @@ import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withBaseAppearanceMode
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.HabitStatsSummary
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -220,7 +222,10 @@ fun VertexEditionRoot(
     onOpenBackup: () -> Unit,
     onOpenLicenses: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onOpenAppearanceStudio: () -> Unit = {}
+    onOpenAppearanceStudio: () -> Unit = {},
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = LocalExecutingHaptics.current
@@ -428,7 +433,11 @@ fun VertexEditionRoot(
                                     haptics.buttonPress()
                                     selectedTab = VertexTab.SETTINGS
                                     activeSubScreen = VertexSettingsSubScreen.DESIGN_EDITION
-                                }
+                                },
+                                showRankBadge = selectedTab == VertexTab.HOME,
+                                rankingState = rankingState,
+                                rewardsSnapshot = rewardsSnapshot,
+                                onOpenRanksAndRewards = onOpenRanksAndRewards
                             )
                         }
 
@@ -515,7 +524,8 @@ fun VertexEditionRoot(
                                 onOpenSubScreen = { activeSubScreen = it },
                                 onOpenJournal = onOpenJournal,
                                 onOpenGoals = onOpenGoals,
-                                onOpenTemplates = onOpenTemplates
+                                onOpenTemplates = onOpenTemplates,
+                                onOpenRanksAndRewards = onOpenRanksAndRewards
                             )
                         }
                     }
@@ -1835,7 +1845,8 @@ private fun VertexMainSettingsTab(
     onOpenSubScreen: (VertexSettingsSubScreen) -> Unit,
     onOpenJournal: () -> Unit,
     onOpenGoals: () -> Unit,
-    onOpenTemplates: () -> Unit
+    onOpenTemplates: () -> Unit,
+    onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalVertexColors.current
     val context = LocalContext.current
@@ -1871,6 +1882,7 @@ private fun VertexMainSettingsTab(
 
     val settingsItems = remember(settings.appEdition, goalsCount, palette.accent) {
         listOf(
+            VertexSettingsNavItem("Ranks & Rewards", "View earned ranks and milestone rewards", Icons.Outlined.EmojiEvents, Color(0xFFF59E0B), null, onOpenRanksAndRewards),
             VertexSettingsNavItem("Appearance", "Customize app look and theme", Icons.Outlined.Palette, palette.accent, null) {
                 onOpenSubScreen(VertexSettingsSubScreen.APPEARANCE)
             },

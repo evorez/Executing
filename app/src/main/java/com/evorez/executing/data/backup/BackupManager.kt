@@ -335,7 +335,12 @@ object BackupManager {
 
                 ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
             }
-            prefs.replaceAll(body.settings.copy(consumedRewardClaims = mergedConsumedClaims))
+            prefs.replaceAll(
+                body.settings.copy(
+                    consumedRewardClaims = mergedConsumedClaims,
+                    celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds
+                )
+            )
             valid.preview
         }
     }
