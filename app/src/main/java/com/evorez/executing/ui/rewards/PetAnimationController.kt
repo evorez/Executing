@@ -245,7 +245,7 @@ class PetAnimationController {
         val dt = dtSec.coerceIn(0f, 0.05f)
         timeSec += dt
         if (reducedMotion) {
-            // Keep clean calm pose when reducedMotion is enabled
+            // Keep clean calm pose and disable motion/particle bursts when reducedMotion is enabled
             breathPhase = 0f
             tailSwayDeg = 0f
             leftEarTwitchDeg = 0f
@@ -261,17 +261,13 @@ class PetAnimationController {
             danceSwayX = 0f
             purrJitter = 0f
             headLeanDeg = 0f
+            burstKind = PetBurstKind.NONE
+            burstProgress = 0f
             if (animState == PetAnimState.EVOLVE) {
-                stateTimerSec += dt
-                evolveProgress = (stateTimerSec / 3.0f).coerceIn(0f, 1f)
-                if (stateTimerSec >= 3.0f) skipEvolution()
+                skipEvolution()
             } else if (animState != restingState() && animState != PetAnimState.STROKE && animState != PetAnimState.DRAG) {
                 stateTimerSec += dt
                 if (stateTimerSec >= stateDurationSec) animState = restingState()
-            }
-            if (burstKind != PetBurstKind.NONE) {
-                burstProgress = (burstProgress + dt / 1.4f).coerceIn(0f, 1f)
-                if (burstProgress >= 1f) burstKind = PetBurstKind.NONE
             }
             return
         }

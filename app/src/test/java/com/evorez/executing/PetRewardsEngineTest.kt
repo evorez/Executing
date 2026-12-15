@@ -5,12 +5,14 @@ import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.rewards.DefaultPremiumEntitlementProvider
 import com.evorez.executing.domain.rewards.PetAccessoryId
+import com.evorez.executing.domain.rewards.PetCatalog
 import com.evorez.executing.domain.rewards.PetRewardsEngine
 import com.evorez.executing.domain.rewards.PetRewardsPersistedState
 import com.evorez.executing.domain.rewards.PetRewardsStorageCodec
 import com.evorez.executing.domain.rewards.PetSpeciesId
 import com.evorez.executing.domain.rewards.PetStage
 import com.evorez.executing.domain.rewards.PremiumConfig
+import com.evorez.executing.ui.rewards.PetAssetLoader
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.time.LocalDate
@@ -212,5 +214,40 @@ class PetRewardsEngineTest {
         val encoded = PetRewardsStorageCodec.encode(caughtUp)
         val decoded = PetRewardsStorageCodec.decode(encoded)
         assertThat(decoded).isEqualTo(caughtUp)
+    }
+
+    @Test
+    fun petStageAssets_mapFourStagesToWebpAndPreferStageOverBabyFallback() {
+        PetCatalog.allSpecies.forEach { spec ->
+            assertThat(spec.stageAssets.map { it.stage }).containsExactly(
+                PetStage.BABY,
+                PetStage.YOUNG,
+                PetStage.ELITE,
+                PetStage.LEGENDARY
+            ).inOrder()
+            assertThat(spec.stageAssets.map { it.assetPath }).containsExactly(
+                "pets/${spec.id.assetFolder}/baby.webp",
+                "pets/${spec.id.assetFolder}/young.webp",
+                "pets/${spec.id.assetFolder}/elite.webp",
+                "pets/${spec.id.assetFolder}/legendary.webp"
+            ).inOrder()
+        }
+
+        // Dropping young.webp later resolves before baby.webp with no code change
+        assertThat(
+            PetAssetLoader.candidateAssetPaths(PetSpeciesId.CAT, PetStage.ELITE, preferCutout = false)
+        ).containsExactly(
+            "pets/cat/elite.webp",
+            "pets/cat/baby.webp"
+        ).inOrder()
+
+        assertThat(
+            PetAssetLoader.candidateAssetPaths(PetSpeciesId.PHOENIX, PetStage.LEGENDARY, preferCutout = true)
+        ).containsExactly(
+            "pets/phoenix/legendary_cutout.webp",
+            "pets/phoenix/legendary.webp",
+            "pets/phoenix/baby_cutout.webp",
+            "pets/phoenix/baby.webp"
+        ).inOrder()
     }
 }
