@@ -149,6 +149,7 @@ import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
+import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -204,6 +205,10 @@ fun LuminaEditionRoot(
     var currentTab by rememberSaveable { mutableStateOf(LuminaTab.TODAY) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
+    val dismissSnackbar = LocalDismissSnackbar.current
+    LaunchedEffect(currentTab, showCreateHabit) {
+        dismissSnackbar()
+    }
     var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val editingHabit = remember(editingHabitId, activeHabits) {

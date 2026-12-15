@@ -156,6 +156,7 @@ import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
+import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
@@ -240,6 +241,10 @@ fun ObsidianEditionRoot(
 
     var selectedTab by rememberSaveable { mutableStateOf(ObsidianTab.HOME) }
     var settingsPage by rememberSaveable { mutableStateOf(ObsidianSettingsPage.MAIN) }
+    val dismissSnackbar = LocalDismissSnackbar.current
+    LaunchedEffect(selectedTab, settingsPage) {
+        dismissSnackbar()
+    }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreatorSheet by remember { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }

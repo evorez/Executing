@@ -157,6 +157,7 @@ import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
+import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -220,6 +221,10 @@ fun VertexEditionRoot(
 
     var selectedTab by rememberSaveable { mutableStateOf(VertexTab.HOME) }
     var activeSubScreen by rememberSaveable { mutableStateOf(VertexSettingsSubScreen.NONE) }
+    val dismissSnackbar = LocalDismissSnackbar.current
+    LaunchedEffect(selectedTab, activeSubScreen) {
+        dismissSnackbar()
+    }
     var showCreatorSheet by remember { mutableStateOf(false) }
     var creatorDefaultDateIso by remember { mutableStateOf(LocalDate.now().toString()) }
     var creatorDefaultSchedule by remember { mutableStateOf(ScheduleType.DAILY) }

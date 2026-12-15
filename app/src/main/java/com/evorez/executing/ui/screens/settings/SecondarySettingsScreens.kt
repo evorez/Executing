@@ -1,6 +1,7 @@
 package com.evorez.executing.ui.screens.settings
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -8,15 +9,28 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,9 +61,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,19 +85,23 @@ import com.evorez.executing.R
 import com.evorez.executing.data.backup.BackupPreview
 import com.evorez.executing.data.backup.BackupValidationResult
 import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.platform.notifications.NotificationChannels
 import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingConfirmDialog
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.executingWordmark
+import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.theme.ExecutingBorders
-import com.evorez.executing.ui.theme.ExecutingFonts
+import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingSpacing
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -569,66 +598,182 @@ fun PrivacySecurityScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private data class AboutLinkItem(
+    @DrawableRes val iconRes: Int,
+    val contentDescription: String,
+    val url: String
+)
+
+private val aboutLinks = listOf(
+    AboutLinkItem(
+        iconRes = R.drawable.ic_brand_github,
+        contentDescription = "GitHub",
+        url = "https://github.com/evorez"
+    ),
+    AboutLinkItem(
+        iconRes = R.drawable.ic_brand_telegram,
+        contentDescription = "Telegram",
+        url = "https://t.me/evorezlabs"
+    ),
+    AboutLinkItem(
+        iconRes = R.drawable.ic_brand_website,
+        contentDescription = "Website",
+        url = "https://evorez.in"
+    )
+)
+
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
     onOpenLicenses: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val haptics = LocalExecutingHaptics.current
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val bottomClearance = LocalExecutingBottomClearance.current
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+    val heroProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val linkProgress = remember { List(aboutLinks.size) { Animatable(if (reducedMotion) 1f else 0f) } }
+    val ideasProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            heroProgress.snapTo(1f)
+            linkProgress.forEach { it.snapTo(1f) }
+            ideasProgress.snapTo(1f)
+        } else {
+            launch {
+                heroProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 360,
+                        easing = ExecutingMotion.StandardEasing
+                    )
+                )
+            }
+            linkProgress.forEachIndexed { index, anim ->
+                launch {
+                    delay(120L + index * 80L)
+                    anim.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.62f,
+                            stiffness = 420f
+                        )
+                    )
+                }
+            }
+            launch {
+                delay(260L)
+                ideasProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 280,
+                        easing = ExecutingMotion.StandardEasing
+                    )
+                )
+            }
+        }
+    }
+
+    val glowPulse = if (reducedMotion) {
+        0.4f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "aboutAvatarGlow")
+        val pulse by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "aboutGlowPulse"
+        )
+        pulse
+    }
+
+    val slideOffsetPx = with(density) { 18.dp.toPx() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+    ) {
         ExecutingTopBar(title = "About", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(
+                start = ExecutingSpacing.md,
+                end = ExecutingSpacing.md,
+                top = ExecutingSpacing.md,
+                bottom = bottomClearance
+            ),
+            verticalArrangement = Arrangement.spacedBy(ExecutingSpacing.lg)
         ) {
-            item {
-                ExecutingCard(elevated = true, customPadding = PaddingValues(24.dp)) {
+            item(key = "about_hero") {
+                val heroVal = heroProgress.value
+                ExecutingCard(
+                    elevated = true,
+                    cornerRadius = ExecutingRadii.lg,
+                    customPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
+                    modifier = Modifier.graphicsLayer {
+                        alpha = heroVal.coerceIn(0f, 1f)
+                        translationY = (1f - heroVal) * slideOffsetPx
+                    }
+                ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.evorez_profile),
-                            contentDescription = "EVOREZ profile",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(92.dp)
-                                .clip(CircleShape)
-                                .border(ExecutingBorders.focused, colors.accentBorder, CircleShape)
-                        )
+                        Box(
+                            modifier = Modifier.size(116.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val maxRadius = size.minDimension / 2f
+                                val glowAlpha = 0.14f + 0.12f * glowPulse
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            colors.accent.copy(alpha = glowAlpha),
+                                            colors.accent.copy(alpha = glowAlpha * 0.35f),
+                                            Color.Transparent
+                                        ),
+                                        radius = maxRadius
+                                    ),
+                                    radius = maxRadius
+                                )
+                                val ringRadius = 47.dp.toPx() + 2.5.dp.toPx() * glowPulse
+                                drawCircle(
+                                    color = colors.accent.copy(alpha = 0.22f + 0.18f * glowPulse),
+                                    radius = ringRadius,
+                                    style = Stroke(width = 1.5.dp.toPx())
+                                )
+                            }
+                            Image(
+                                painter = painterResource(R.drawable.evorez_profile),
+                                contentDescription = "EVOREZ avatar",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(88.dp)
+                                    .clip(CircleShape)
+                                    .border(ExecutingBorders.focused, colors.accentBorder, CircleShape)
+                            )
+                        }
 
                         Text(
                             text = "EVOREZ",
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = ExecutingFonts.SourceSerif4Family,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.6.sp
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.8.sp
                             ),
                             color = colors.textPrimary
                         )
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AboutLinkPill("GitHub · @evorez") {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/evorez")))
-                            }
-                            AboutLinkPill("Telegram · @evorez") {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/evorez")))
-                            }
-                            AboutLinkPill("Website · evorez.in") {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://evorez.in")))
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             color = colors.surfaceRecessed,
@@ -638,7 +783,69 @@ fun AboutScreen(
                                 text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "about_links") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    aboutLinks.forEachIndexed { index, item ->
+                        AboutClayIconButton(
+                            iconRes = item.iconRes,
+                            contentDescription = item.contentDescription,
+                            entranceProgress = linkProgress[index].value,
+                            onClick = {
+                                haptics.buttonPress()
+                                openExternalUrl(context, item.url)
+                            }
+                        )
+                    }
+                }
+            }
+
+            item(key = "about_ideas") {
+                val ideasVal = ideasProgress.value
+                ExecutingCard(
+                    elevated = true,
+                    cornerRadius = ExecutingRadii.lg,
+                    customPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                    modifier = Modifier.graphicsLayer {
+                        alpha = ideasVal.coerceIn(0f, 1f)
+                        translationY = (1f - ideasVal) * (slideOffsetPx * 0.7f)
+                    },
+                    onClick = {
+                        haptics.buttonPress()
+                        openExternalUrl(context, "https://t.me/evorezlabs")
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Any new ideas? \uD83D\uDCA1",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textPrimary
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = colors.accentSoft,
+                            border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
+                        ) {
+                            Text(
+                                text = "DM me",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.accent,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -649,23 +856,141 @@ fun AboutScreen(
 }
 
 @Composable
-private fun AboutLinkPill(label: String, onClick: () -> Unit) {
+private fun AboutClayIconButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    entranceProgress: Float,
+    onClick: () -> Unit
+) {
     val colors = ExecutingTheme.colors
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(ExecutingRadii.pill))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(ExecutingRadii.pill),
-        color = colors.accentSoft,
-        border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.accent,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+    val resolved = ExecutingTheme.resolved
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val lite = resolved.liteMode
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.90f else 1f,
+        animationSpec = if (reducedMotion) snap() else spring(
+            dampingRatio = 0.58f,
+            stiffness = 520f
+        ),
+        label = "aboutClayBtnScale"
+    )
+    val pressSinkDp by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 2.5f else 0f,
+        animationSpec = if (reducedMotion) snap() else spring(
+            dampingRatio = 0.58f,
+            stiffness = 520f
+        ),
+        label = "aboutClayBtnSink"
+    )
+
+    val popScale = 0.70f + 0.30f * entranceProgress
+    val totalScale = popScale * pressScale
+
+    val shadowElev = if (!lite && resolved.shadowsEnabled) 10.dp else 0.dp
+    val shadowColor = if (colors.isDark) {
+        Color.Black.copy(alpha = 0.48f)
+    } else {
+        colors.accent.copy(alpha = 0.20f)
+    }
+
+    val fillBrush = if (lite) {
+        Brush.verticalGradient(listOf(colors.surfaceElevated, colors.surfaceElevated))
+    } else {
+        Brush.verticalGradient(listOf(colors.surfaceElevated, colors.surface))
+    }
+    val rimBrush = if (lite) {
+        Brush.verticalGradient(listOf(colors.border, colors.border))
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.96f),
+                colors.border.copy(alpha = 0.65f)
+            )
         )
     }
+
+    Box(
+        modifier = Modifier
+            .size(58.dp)
+            .graphicsLayer {
+                alpha = entranceProgress.coerceIn(0f, 1f)
+                scaleX = totalScale
+                scaleY = totalScale
+                translationY = pressSinkDp.dp.toPx()
+            }
+            .outwardGlassShadow(
+                cornerRadius = 999.dp,
+                elevation = shadowElev,
+                shadowColor = shadowColor
+            )
+            .clip(CircleShape)
+            .background(fillBrush)
+            .then(
+                if (!lite) {
+                    Modifier.drawBehind {
+                        drawCircle(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.90f),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.48f
+                            )
+                        )
+                        drawCircle(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    colors.border.copy(alpha = if (colors.isDark) 0.30f else 0.42f)
+                                ),
+                                startY = size.height * 0.62f,
+                                endY = size.height
+                            )
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .border(width = 1.2.dp, brush = rimBrush, shape = CircleShape)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = colors.textPrimary,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            if (context.findActivity() == null) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        context.startActivity(intent)
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

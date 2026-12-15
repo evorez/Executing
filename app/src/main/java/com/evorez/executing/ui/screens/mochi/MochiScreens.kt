@@ -135,6 +135,7 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -215,6 +216,11 @@ fun MochiEditionRoot(
     var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
     var showAchievements by rememberSaveable { mutableStateOf(false) }
     var showReminderPreview by rememberSaveable { mutableStateOf(false) }
+
+    val dismissSnackbar = LocalDismissSnackbar.current
+    LaunchedEffect(currentTab, showCreateHabit, showFocusScreen, showWidgetGallery, showAchievements) {
+        dismissSnackbar()
+    }
 
     val editingHabit = remember(editingHabitId, activeHabits) {
         editingHabitId?.let { id -> activeHabits.firstOrNull { it.id == id } }

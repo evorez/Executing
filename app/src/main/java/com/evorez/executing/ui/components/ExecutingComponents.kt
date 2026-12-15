@@ -124,6 +124,7 @@ data class SafeAreaInsets(
 
 val LocalExecutingSafeInsets = staticCompositionLocalOf { SafeAreaInsets() }
 val LocalExecutingBottomClearance = staticCompositionLocalOf { 124.dp }
+val LocalDismissSnackbar = staticCompositionLocalOf<() -> Unit> { {} }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }

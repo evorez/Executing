@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -104,6 +106,7 @@ import com.evorez.executing.ui.components.CompletionCelebrationPolicy
 import com.evorez.executing.ui.components.StreakMilestonePolicy
 import com.evorez.executing.ui.components.LocalAllowTaskSharedElements
 import com.evorez.executing.ui.components.LocalAnimatedVisibilityScope
+import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.LocalExecutingSafeInsets
 import com.evorez.executing.ui.components.LocalSharedTransitionScope
@@ -150,6 +153,7 @@ import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.screens.vertex.VertexEditionRoot
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -258,13 +262,10 @@ fun ExecutingAppShell(
 
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
-    val parentComposition = rememberCompositionContext()
-
-    LaunchedEffect(Unit) {
-        viewModel.messages.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
-        }
+    val dismissSnackbar: () -> Unit = remember(snackbarHostState) {
+        { snackbarHostState.currentSnackbarData?.dismiss() }
     }
+    val parentComposition = rememberCompositionContext()
 
     LaunchedEffect(initialDeepLinkRoute, settings.onboardingCompleted) {
         if (settings.onboardingCompleted && initialDeepLinkRoute == "focus") {
@@ -277,6 +278,40 @@ fun ExecutingAppShell(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val snackbarSuppressedRoutes = remember {
+        setOf(
+            Routes.ABOUT,
+            Routes.LICENSES,
+            Routes.ONBOARDING,
+            Routes.SETTINGS,
+            Routes.APPEARANCE_STUDIO,
+            Routes.FONT_STUDIO,
+            Routes.NOTIFICATIONS_SETTINGS,
+            Routes.PRIVACY_SECURITY
+        )
+    }
+
+    LaunchedEffect(currentRoute, settings.appEdition) {
+        snackbarHostState.currentSnackbarData?.dismiss()
+    }
+
+    DisposableEffect(navController, snackbarHostState) {
+        val listener = NavController.OnDestinationChangedListener { _, _, _ ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose {
+            navController.removeOnDestinationChangedListener(listener)
+        }
+    }
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == null || currentRoute in snackbarSuppressedRoutes) return@LaunchedEffect
+        viewModel.messages.collectLatest { msg ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
     val usesUnifiedShell = settings.appEdition == AppEdition.CLASSIC
     val showBottomBar = settings.onboardingCompleted &&
@@ -602,6 +637,7 @@ fun ExecutingAppShell(
                         CompositionLocalProvider(
                             LocalExecutingSafeInsets provides liveSafeInsets,
                             LocalExecutingBottomClearance provides dynamicBottomClearance,
+                            LocalDismissSnackbar provides dismissSnackbar,
                             LocalSharedTransitionScope provides this,
                             LocalAllowTaskSharedElements provides allowTaskSharedElements,
                             LocalRewardsEntryState provides RewardsEntryState(
@@ -1394,12 +1430,14 @@ fun ExecutingAppShell(
                                 )
                             }
 
-                            SnackbarHost(
-                                hostState = snackbarHostState,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = overlayBottomPad)
-                            )
+                            if (activeRoute !in snackbarSuppressedRoutes) {
+                                SnackbarHost(
+                                    hostState = snackbarHostState,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = overlayBottomPad)
+                                )
+                            }
 
                             CompletionCelebrationOverlay(
                                 visible = showCompletionCelebration,

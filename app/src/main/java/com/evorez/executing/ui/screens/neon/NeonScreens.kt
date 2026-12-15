@@ -127,6 +127,7 @@ import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
+import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
@@ -202,6 +203,10 @@ fun NeonEditionRoot(
     var selectedTab by rememberSaveable { mutableStateOf(NeonTab.HOME) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
+    val dismissSnackbar = LocalDismissSnackbar.current
+    LaunchedEffect(selectedTab, showCreateHabit) {
+        dismissSnackbar()
+    }
     var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val editingHabit = remember(editingHabitId, allHabits) {
