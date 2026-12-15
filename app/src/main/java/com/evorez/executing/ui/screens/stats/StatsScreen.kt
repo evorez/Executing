@@ -81,9 +81,9 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
-import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.TaskIconTile
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.pressableClick
 import com.evorez.executing.ui.components.sharedTaskBounds
 import com.evorez.executing.ui.theme.ExecutingBorders
@@ -376,20 +376,15 @@ fun StatsScreen(
         }.sumOf { it.elapsedSeconds } / 60
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(
-            title = "Insights",
-            subtitle = "Execution ledger & analytics",
-            actions = {
-                IconButton(onClick = onOpenWeeklyReview, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.Assessment, contentDescription = "Reports", tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                }
-            }
-        )
-
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .executingTopSafePadding()
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Segmented Weekly | Monthly Pill

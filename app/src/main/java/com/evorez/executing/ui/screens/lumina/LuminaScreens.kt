@@ -149,6 +149,7 @@ import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
@@ -254,19 +255,21 @@ fun LuminaEditionRoot(
             CompositionLocalProvider(LocalLuminaBottomClearance provides bottomClearance) {
                 LuminaSunriseBackdrop {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        LuminaTopHeader(
-                            profilePhotoPath = settings.profilePhotoPath,
-                            hasPendingReminders = hasPendingReminders,
-                            onToggleTheme = {
-                                onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
-                            },
-                            onLongPressThemeToggle = onOpenAppearanceStudio,
-                            onBellClick = onOpenNotifications,
-                            onAvatarClick = {
-                                showCreateHabit = false
-                                currentTab = LuminaTab.PROFILE
-                            }
-                        )
+                        if (showCreateHabit || currentTab != LuminaTab.PROFILE) {
+                            LuminaTopHeader(
+                                profilePhotoPath = settings.profilePhotoPath,
+                                hasPendingReminders = hasPendingReminders,
+                                onToggleTheme = {
+                                    onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
+                                },
+                                onLongPressThemeToggle = onOpenAppearanceStudio,
+                                onBellClick = onOpenNotifications,
+                                onAvatarClick = {
+                                    showCreateHabit = false
+                                    currentTab = LuminaTab.PROFILE
+                                }
+                            )
+                        }
 
                         if (showCreateHabit) {
                             LuminaCreateHabitScreen(
@@ -734,21 +737,26 @@ private fun LuminaTodayTab(
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (remainingHabits.isNotEmpty()) {
                                     LuminaGlassCard(cornerRadius = 18.dp) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(8.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(palette.cardSoft.copy(alpha = 0.7f))
+                                        ) {
                                             remainingHabits.forEachIndexed { idx, habit ->
                                                 val hStreak = remember(habit, allLogs, today) {
                                                     StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                                 }
                                                 val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
-                                                LuminaTodayHabitRow(
+                                                LuminaCompactHabitRow(
                                                     habit = habit,
-                                                    log = selectedLogsMap[habit.id],
                                                     isDone = false,
                                                     streakDays = hStreak,
                                                     canComplete = canCompleteSel,
                                                     onClick = { onOpenHabitDetail(habit.id) },
                                                     onCheck = {
-                                                        if (!canCompleteSel) return@LuminaTodayHabitRow
+                                                        if (!canCompleteSel) return@LuminaCompactHabitRow
                                                         if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                                             haptics.buttonPress()
                                                             onOpenNumericLog(habit, selectedDateIso)
@@ -761,7 +769,7 @@ private fun LuminaTodayTab(
                                                 if (idx < remainingHabits.lastIndex) {
                                                     HorizontalDivider(
                                                         color = palette.divider,
-                                                        modifier = Modifier.padding(horizontal = 12.dp)
+                                                        modifier = Modifier.padding(horizontal = 10.dp)
                                                     )
                                                 }
                                             }
@@ -797,21 +805,26 @@ private fun LuminaTodayTab(
 
                                     AnimatedVisibility(visible = completedExpanded) {
                                         LuminaGlassCard(cornerRadius = 18.dp) {
-                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(8.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(palette.cardSoft.copy(alpha = 0.7f))
+                                            ) {
                                                 completedHabits.forEachIndexed { idx, habit ->
                                                     val hStreak = remember(habit, allLogs, today) {
                                                         StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                                     }
                                                     val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
-                                                    LuminaTodayHabitRow(
+                                                    LuminaCompactHabitRow(
                                                         habit = habit,
-                                                        log = selectedLogsMap[habit.id],
                                                         isDone = true,
                                                         streakDays = hStreak,
                                                         canComplete = canCompleteSel,
                                                         onClick = { onOpenHabitDetail(habit.id) },
                                                         onCheck = {
-                                                            if (!canCompleteSel) return@LuminaTodayHabitRow
+                                                            if (!canCompleteSel) return@LuminaCompactHabitRow
                                                             haptics.habitCheck(false)
                                                             onToggleHabit(habit, selectedDateIso)
                                                         }
@@ -819,7 +832,7 @@ private fun LuminaTodayTab(
                                                     if (idx < completedHabits.lastIndex) {
                                                         HorizontalDivider(
                                                             color = palette.divider,
-                                                            modifier = Modifier.padding(horizontal = 12.dp)
+                                                            modifier = Modifier.padding(horizontal = 10.dp)
                                                         )
                                                     }
                                                 }
@@ -911,6 +924,74 @@ private fun LuminaTodayTab(
 }
 
 @Composable
+private fun LuminaCompactHabitRow(
+    habit: HabitEntity,
+    isDone: Boolean,
+    streakDays: Int = 0,
+    canComplete: Boolean = true,
+    onClick: () -> Unit,
+    onCheck: () -> Unit
+) {
+    val palette = LocalLuminaColors.current
+    val vis = luminaHabitVisual(habit.iconKey, habit.colorKey)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(vis.icon, contentDescription = null, tint = vis.tint, modifier = Modifier.size(17.dp))
+        Text(
+            text = habit.name,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+            ),
+            color = if (isDone) palette.inkSecondary else palette.inkPrimary,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (streakDays > 0) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = palette.peachSoft
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(11.dp))
+                    Text("${streakDays}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.orange)
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (isDone) palette.emerald else Color.Transparent)
+                .border(
+                    width = if (isDone) 0.dp else 1.5.dp,
+                    color = if (isDone) Color.Transparent else palette.inkMuted,
+                    shape = CircleShape
+                )
+                .alpha(if (canComplete) 1f else 0.38f)
+                .clickable(enabled = canComplete, onClick = onCheck),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isDone) {
+                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
+
+@Composable
 private fun LuminaTodayHabitRow(
     habit: HabitEntity,
     log: HabitLogEntity?,
@@ -918,7 +999,8 @@ private fun LuminaTodayHabitRow(
     streakDays: Int = 0,
     canComplete: Boolean = true,
     onClick: () -> Unit,
-    onCheck: () -> Unit
+    onCheck: () -> Unit,
+    trailingExtra: (@Composable () -> Unit)? = null
 ) {
     val palette = LocalLuminaColors.current
     val progress = HabitScheduleEngine.progressFraction(habit, log)
@@ -1025,6 +1107,8 @@ private fun LuminaTodayHabitRow(
             }
         }
 
+        trailingExtra?.invoke()
+
         Box(
             modifier = Modifier
                 .size(28.dp)
@@ -1122,7 +1206,7 @@ private fun LuminaCalendarTab(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = "Calendar",
+                    text = "Tasks",
                     style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
                     color = palette.inkPrimary
                 )
@@ -1294,88 +1378,58 @@ private fun LuminaCalendarTab(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(palette.cardSoft.copy(alpha = 0.7f))
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(palette.cardSoft.copy(alpha = 0.55f))
                                     ) {
                                         remainingDayHabits.forEachIndexed { idx, habit ->
-                                            val vis = luminaHabitVisual(habit.iconKey, habit.colorKey)
                                             val hStreak = remember(habit, logsByHabit, today) {
                                                 StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today).currentStreak
                                             }
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable { onOpenHabitDetail(habit.id) }
-                                                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(vis.icon, contentDescription = null, tint = vis.tint, modifier = Modifier.size(17.dp))
-                                                Text(
-                                                    text = habit.name,
-                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    color = palette.inkPrimary,
-                                                    modifier = Modifier.weight(1f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                if (hStreak > 0) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(999.dp),
-                                                        color = palette.peachSoft
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                                        ) {
-                                                            Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(11.dp))
-                                                            Text("${hStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.orange)
-                                                        }
+                                            val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+                                            LuminaTodayHabitRow(
+                                                habit = habit,
+                                                log = selectedDayLogs[habit.id],
+                                                isDone = false,
+                                                streakDays = hStreak,
+                                                canComplete = canCompleteSel,
+                                                onClick = { onOpenHabitDetail(habit.id) },
+                                                onCheck = {
+                                                    if (!canCompleteSel) return@LuminaTodayHabitRow
+                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                        haptics.buttonPress()
+                                                        onOpenNumericLog(habit, selectedDateIso)
+                                                    } else {
+                                                        haptics.habitCheck(true)
+                                                        onToggleHabit(habit, selectedDateIso)
                                                     }
-                                                }
-                                                if (manageTaskActions) {
-                                                    IconButton(
-                                                        onClick = {
-                                                            haptics.buttonPress()
-                                                            onEditHabit(habit)
-                                                        },
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
-                                                        Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
-                                                    }
-                                                    IconButton(
-                                                        onClick = {
-                                                            haptics.buttonPress()
-                                                            onDeleteHabit(habit.id)
-                                                        },
-                                                        modifier = Modifier.size(26.dp)
-                                                    ) {
-                                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
-                                                    }
-                                                }
-                                                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(CircleShape)
-                                                        .border(1.5.dp, palette.inkMuted, CircleShape)
-                                                        .alpha(if (canCompleteSel) 1f else 0.38f)
-                                                        .clickable(enabled = canCompleteSel) {
-                                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                },
+                                                trailingExtra = if (manageTaskActions) {
+                                                    {
+                                                        IconButton(
+                                                            onClick = {
                                                                 haptics.buttonPress()
-                                                                onOpenNumericLog(habit, selectedDateIso)
-                                                            } else {
-                                                                haptics.habitCheck(true)
-                                                                onToggleHabit(habit, selectedDateIso)
-                                                            }
+                                                                onEditHabit(habit)
+                                                            },
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
                                                         }
-                                                )
-                                            }
+                                                        IconButton(
+                                                            onClick = {
+                                                                haptics.buttonPress()
+                                                                onDeleteHabit(habit.id)
+                                                            },
+                                                            modifier = Modifier.size(26.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                        }
+                                                    }
+                                                } else null
+                                            )
                                             if (idx < remainingDayHabits.lastIndex) {
                                                 HorizontalDivider(
                                                     color = palette.divider,
-                                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                                    modifier = Modifier.padding(horizontal = 12.dp)
                                                 )
                                             }
                                         }
@@ -1411,89 +1465,53 @@ private fun LuminaCalendarTab(
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(palette.cardSoft.copy(alpha = 0.7f))
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(palette.cardSoft.copy(alpha = 0.55f))
                                         ) {
                                             completedDayHabits.forEachIndexed { idx, habit ->
-                                                val vis = luminaHabitVisual(habit.iconKey, habit.colorKey)
                                                 val hStreak = remember(habit, logsByHabit, today) {
                                                     StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today).currentStreak
                                                 }
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable { onOpenHabitDetail(habit.id) }
-                                                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Icon(vis.icon, contentDescription = null, tint = vis.tint, modifier = Modifier.size(17.dp))
-                                                    Text(
-                                                        text = habit.name,
-                                                        style = MaterialTheme.typography.bodySmall.copy(
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            textDecoration = TextDecoration.LineThrough
-                                                        ),
-                                                        color = palette.inkSecondary,
-                                                        modifier = Modifier.weight(1f),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    if (hStreak > 0) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(999.dp),
-                                                            color = palette.peachSoft
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+                                                LuminaTodayHabitRow(
+                                                    habit = habit,
+                                                    log = selectedDayLogs[habit.id],
+                                                    isDone = true,
+                                                    streakDays = hStreak,
+                                                    canComplete = canCompleteSel,
+                                                    onClick = { onOpenHabitDetail(habit.id) },
+                                                    onCheck = {
+                                                        if (!canCompleteSel) return@LuminaTodayHabitRow
+                                                        haptics.habitCheck(false)
+                                                        onToggleHabit(habit, selectedDateIso)
+                                                    },
+                                                    trailingExtra = if (manageTaskActions) {
+                                                        {
+                                                            IconButton(
+                                                                onClick = {
+                                                                    haptics.buttonPress()
+                                                                    onEditHabit(habit)
+                                                                },
+                                                                modifier = Modifier.size(26.dp)
                                                             ) {
-                                                                Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(11.dp))
-                                                                Text("${hStreak}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.orange)
+                                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                            }
+                                                            IconButton(
+                                                                onClick = {
+                                                                    haptics.buttonPress()
+                                                                    onDeleteHabit(habit.id)
+                                                                },
+                                                                modifier = Modifier.size(26.dp)
+                                                            ) {
+                                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
                                                             }
                                                         }
-                                                    }
-                                                    if (manageTaskActions) {
-                                                        IconButton(
-                                                            onClick = {
-                                                                haptics.buttonPress()
-                                                                onEditHabit(habit)
-                                                            },
-                                                            modifier = Modifier.size(26.dp)
-                                                        ) {
-                                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
-                                                        }
-                                                        IconButton(
-                                                            onClick = {
-                                                                haptics.buttonPress()
-                                                                onDeleteHabit(habit.id)
-                                                            },
-                                                            modifier = Modifier.size(26.dp)
-                                                        ) {
-                                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
-                                                        }
-                                                    }
-                                                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(24.dp)
-                                                            .clip(CircleShape)
-                                                            .background(palette.emerald)
-                                                            .alpha(if (canCompleteSel) 1f else 0.38f)
-                                                            .clickable(enabled = canCompleteSel) {
-                                                                haptics.habitCheck(false)
-                                                                onToggleHabit(habit, selectedDateIso)
-                                                            },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                                    }
-                                                }
+                                                    } else null
+                                                )
                                                 if (idx < completedDayHabits.lastIndex) {
                                                     HorizontalDivider(
                                                         color = palette.divider,
-                                                        modifier = Modifier.padding(horizontal = 10.dp)
+                                                        modifier = Modifier.padding(horizontal = 12.dp)
                                                     )
                                                 }
                                             }
@@ -2442,8 +2460,10 @@ private fun LuminaProfileTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

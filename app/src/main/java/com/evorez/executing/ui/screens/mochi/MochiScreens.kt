@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Bolt
@@ -128,6 +129,7 @@ import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
@@ -275,30 +277,32 @@ fun MochiEditionRoot(
                             d.format(DateTimeFormatter.ofPattern("EEEE, d MMM"))
                         }
 
-                        MochiTopHeader(
-                            dateSubtitle = headerDateLabel,
-                            streakCount = bestStreak,
-                            profilePhotoPath = settings.profilePhotoPath,
-                            userName = settings.userName,
-                            hasPendingReminders = hasPendingReminders,
-                            onStreakClick = {
-                                showCreateHabit = false
-                                currentTab = MochiTab.STATUS
-                            },
-                            onCalendarClick = {
-                                showCreateHabit = false
-                                currentTab = MochiTab.PLAN
-                            },
-                            onToggleTheme = {
-                                onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
-                            },
-                            onLongPressThemeToggle = onOpenAppearanceStudio,
-                            onWidgetsClick = { showWidgetGallery = true },
-                            onAvatarClick = {
-                                showCreateHabit = false
-                                currentTab = MochiTab.PROFILE
-                            }
-                        )
+                        if (showCreateHabit || currentTab != MochiTab.PROFILE) {
+                            MochiTopHeader(
+                                dateSubtitle = headerDateLabel,
+                                streakCount = bestStreak,
+                                profilePhotoPath = settings.profilePhotoPath,
+                                userName = settings.userName,
+                                hasPendingReminders = hasPendingReminders,
+                                onStreakClick = {
+                                    showCreateHabit = false
+                                    currentTab = MochiTab.STATUS
+                                },
+                                onCalendarClick = {
+                                    showCreateHabit = false
+                                    currentTab = MochiTab.PLAN
+                                },
+                                onToggleTheme = {
+                                    onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
+                                },
+                                onLongPressThemeToggle = onOpenAppearanceStudio,
+                                onWidgetsClick = { showWidgetGallery = true },
+                                onAvatarClick = {
+                                    showCreateHabit = false
+                                    currentTab = MochiTab.PROFILE
+                                }
+                            )
+                        }
 
                         if (showCreateHabit) {
                             MochiCreateHabitScreen(
@@ -504,16 +508,6 @@ private fun MochiHabitsTab(
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
 
-    val calController = rememberUniversalCalendarController(
-        initialSelectedDate = selectedDate,
-        initialExpanded = false
-    )
-    LaunchedEffect(selectedDate) {
-        if (calController.selectedDate != selectedDate) {
-            calController.selectDate(selectedDate)
-        }
-    }
-
     val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
     val selectedLogsMap = remember(logsByDate, selectedDateIso) {
         (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
@@ -578,66 +572,32 @@ private fun MochiHabitsTab(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Expandable Compact Weekly -> Monthly Calendar matching reference strip
+        // 1. Clean Borderless 7-Day Clay Pill Strip matching 1576.png
         item(key = "mochi_calendar_strip") {
-            UniversalExpandableCalendar(
-                controller = calController,
-                style = UniversalCalendarStyle(
-                    containerBg = palette.clayElevated,
-                    containerBorder = palette.cardBorder,
-                    containerCornerRadius = 24.dp,
-                    titleColor = palette.inkPrimary,
-                    weekdayColor = palette.inkMuted,
-                    navButtonBg = palette.clayWell,
-                    navButtonIcon = palette.inkPrimary,
-                    accent = palette.purpleBottom,
-                    onAccent = Color.White,
-                    selectedBg = palette.purpleBottom,
-                    selectedBorder = Color.White.copy(alpha = 0.45f),
-                    selectedText = Color.White,
-                    todayBorder = palette.purpleTop,
-                    todayText = palette.purpleBottom,
-                    defaultCellBg = palette.clayWell,
-                    defaultCellBorder = Color.Transparent,
-                    defaultCellText = palette.inkPrimary,
-                    futureMutedText = palette.inkMuted,
-                    allDoneBg = palette.mint.copy(alpha = 0.20f),
-                    allDoneText = palette.inkPrimary,
-                    partialBg = palette.purpleSoft,
-                    missedBg = palette.rose.copy(alpha = 0.14f),
-                    plannedBg = palette.gold.copy(alpha = 0.16f),
-                    primaryDotColor = palette.mint,
-                    secondaryDotColor = palette.flameOrange,
-                    tertiaryDotColor = palette.purpleBottom,
-                    cellCornerRadius = 12.dp
-                ),
-                dayVisualFor = { day: LocalDate ->
+            MochiClayWeekStrip(
+                selectedDate = selectedDate,
+                today = today,
+                dayCompletionRatio = { day ->
                     val iso = day.toString()
                     val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
                     val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
-                    val done = dSched.count { h ->
+                    if (dSched.isEmpty()) null
+                    else dSched.count { h ->
                         HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
-                    }
-                    val status = when {
-                        dSched.isEmpty() -> CalendarCompletionStatus.NONE
-                        done == dSched.size -> CalendarCompletionStatus.ALL_DONE
-                        done > 0 -> CalendarCompletionStatus.PARTIAL
-                        day.isBefore(today) -> CalendarCompletionStatus.MISSED
-                        else -> CalendarCompletionStatus.SCHEDULED
-                    }
-                    CalendarDayCellVisual(status = status)
+                    }.toFloat() / dSched.size.toFloat()
                 },
-                onDateSelected = { day ->
+                onSelectDate = { day ->
                     onSelectDate(day.toString())
                 }
             )
         }
 
-        // 2. Today's Progress Clay Card
+        // 2. Today's Progress Airy Clay Section matching 1576.png
         item(key = "mochi_today_progress") {
-            MochiClayCard(
-                cornerRadius = 24.dp,
-                padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -676,45 +636,42 @@ private fun MochiHabitsTab(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                MochiClayProgressBar(progress = completionFraction, height = 12.dp)
+                MochiClayProgressBar(progress = completionFraction, height = 14.dp)
             }
         }
 
-        // 3. Habit Rows OR Floating Clay Empty State
+        // 3. Habit Rows OR Floating Clay Empty State (matches 1576.png bottom-right)
         if (scheduledHabits.isEmpty()) {
             item(key = "mochi_empty_state") {
-                MochiClayCard(
-                    cornerRadius = 28.dp,
-                    padding = PaddingValues(horizontal = 24.dp, vertical = 28.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        MochiClayClipboard3D(size = 112.dp)
-                        Text(
-                            text = if (activeHabits.isEmpty()) "No habits yet" else "No habits scheduled",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = if (activeHabits.isEmpty()) {
-                                "Create your first habit and start building consistency."
-                            } else {
-                                "Nothing scheduled for this day. Add a habit or explore another date."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        MochiClayButton(
-                            text = "+ Add Habit",
-                            onClick = onOpenCreateHabit,
-                            modifier = Modifier.fillMaxWidth(0.72f)
-                        )
-                    }
+                    MochiClayClipboard3D(size = 124.dp)
+                    Text(
+                        text = if (activeHabits.isEmpty()) "No habits yet" else "No habits scheduled",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = if (activeHabits.isEmpty()) {
+                            "Create your first habit and start building consistency."
+                        } else {
+                            "Nothing scheduled for this day. Add a habit or explore another date."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    MochiClayButton(
+                        text = "+ Add Habit",
+                        onClick = onOpenCreateHabit,
+                        modifier = Modifier.fillMaxWidth(0.70f)
+                    )
                 }
             }
         } else {
@@ -1228,22 +1185,45 @@ private fun MochiStatusTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "mochi_status_header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Status",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = "Your progress overview",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Status",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Your progress overview",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.clayElevated,
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                onOpenWeeklyReview()
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Assessment,
+                                contentDescription = "Weekly Review",
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MochiStatusPeriod.entries.forEach { p ->
@@ -1274,7 +1254,7 @@ private fun MochiStatusTab(
         item(key = "mochi_consistency_hero") {
             MochiClayCard(
                 cornerRadius = 26.dp,
-                tinted = if (palette.isDark) Color(0xFF2B224D) else Color(0xFFEAE2FC),
+                tinted = if (palette.isDark) Color(0xFF2B224D) else Color(0xFFE3D8FC),
                 padding = PaddingValues(18.dp)
             ) {
                 Row(
@@ -1299,12 +1279,12 @@ private fun MochiStatusTab(
                             color = if (delta >= 0) palette.mint else palette.flameOrange
                         )
                     }
-                    MochiClayTarget3D(size = 86.dp)
+                    MochiClayTarget3D(size = 90.dp)
                 }
             }
         }
 
-        // 3 Clay Stat Tiles: Streak / Done / Total
+        // 3 Clay Stat Tiles: Streak / Done / Total (matches 1576.png Status tiles)
         item(key = "mochi_stat_trio") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1315,8 +1295,8 @@ private fun MochiStatusTab(
                     padding = PaddingValues(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    MochiClayFlame3D(size = 24.dp, animate = bestStreak > 0)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    MochiClayFlame3D(size = 26.dp, animate = bestStreak > 0)
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text("$bestStreak", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
                     Text("Day Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
@@ -1326,8 +1306,8 @@ private fun MochiStatusTab(
                     padding = PaddingValues(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    MochiClayIcon3D(iconKey = "check", size = 24.dp)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    MochiClayIcon3D(iconKey = "done_green", size = 26.dp)
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text("${summary.completedCount}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
                     Text("Done", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
@@ -1337,8 +1317,8 @@ private fun MochiStatusTab(
                     padding = PaddingValues(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    MochiClayIcon3D(iconKey = "book", size = 24.dp)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    MochiClayIcon3D(iconKey = "calendar", size = 26.dp)
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text("${summary.scheduledCount}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
                     Text("Total", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
@@ -1727,68 +1707,90 @@ private fun MochiProfileTab(
     )
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = LocalMochiBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Centered 3D Clay Profile Avatar + Name (NO fake Pro badge!)
+        // 1. Centered 3D Clay Profile Avatar + Name (airier clay layout matching 1576.png + no top header 2!)
         item(key = "mochi_profile_hero") {
-            MochiClayCard(cornerRadius = 26.dp, padding = PaddingValues(20.dp)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     MochiClayAvatarFrame(
                         profilePhotoPath = settings.profilePhotoPath,
                         userName = settings.userName,
-                        size = 86.dp,
-                        onClick = { photoController.openActionMenu() }
+                        size = 92.dp,
+                        onClick = { photoController.openActionMenu() },
+                        modifier = Modifier.align(Alignment.Center)
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.clickable {
-                            nameDraft = settings.userName
-                            showNameDialog = true
-                        }
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.clayElevated,
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(38.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                onOpenSettings()
+                            }
                     ) {
-                        Text(
-                            text = settings.userName.ifBlank { "Builder" },
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = palette.inkPrimary
-                        )
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.inkMuted, modifier = Modifier.size(16.dp))
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = palette.inkPrimary, modifier = Modifier.size(19.dp))
+                        }
                     }
-                    Text(
-                        text = "Habit Builder · ${activeHabits.size} active habits",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
-                    )
                 }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.clickable {
+                        nameDraft = settings.userName
+                        showNameDialog = true
+                    }
+                ) {
+                    Text(
+                        text = settings.userName.ifBlank { "Builder" },
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.inkMuted, modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    text = "Habit Builder · ${activeHabits.size} active habits",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkSecondary
+                )
             }
         }
 
-        // 2. 3-tile Clay Lifetime Row (Streak / Done / Success)
+        // 2. 3-tile Clay Lifetime Row (Streak / Done / Success matching 1576.png)
         item(key = "mochi_profile_stats") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
-                    MochiClayFlame3D(size = 22.dp, animate = bestStreak > 0)
+                    MochiClayFlame3D(size = 24.dp, animate = bestStreak > 0)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("$bestStreak", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
                     Text("Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
                 MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
-                    MochiClayIcon3D(iconKey = "check", size = 22.dp)
+                    MochiClayIcon3D(iconKey = "done_green", size = 24.dp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("$totalDone", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
                     Text("Done", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
                 MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
-                    MochiClayIcon3D(iconKey = "focus", size = 22.dp)
+                    MochiClayIcon3D(iconKey = "target", size = 24.dp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("$overallSuccess%", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
                     Text("Success", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)

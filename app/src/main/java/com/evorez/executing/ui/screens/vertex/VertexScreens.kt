@@ -371,29 +371,31 @@ fun VertexEditionRoot(
                     )
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        VertexTopBrandBar(
-                            isDark = palette.isDark,
-                            hasNotificationAlert = !notificationsGranted,
-                            onToggleDarkMode = {
-                                haptics.segmentSwitch()
-                                onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
-                            },
-                            onLongPressThemeToggle = onOpenAppearanceStudio,
-                            onNotificationsClick = {
-                                haptics.buttonPress()
-                                if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    requestNotificationPermission()
-                                } else {
+                        if (selectedTab != VertexTab.SETTINGS) {
+                            VertexTopBrandBar(
+                                isDark = palette.isDark,
+                                hasNotificationAlert = !notificationsGranted,
+                                onToggleDarkMode = {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
+                                },
+                                onLongPressThemeToggle = onOpenAppearanceStudio,
+                                onNotificationsClick = {
+                                    haptics.buttonPress()
+                                    if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        requestNotificationPermission()
+                                    } else {
+                                        selectedTab = VertexTab.SETTINGS
+                                        activeSubScreen = VertexSettingsSubScreen.NOTIFICATIONS
+                                    }
+                                },
+                                onSettingsClick = {
+                                    haptics.buttonPress()
                                     selectedTab = VertexTab.SETTINGS
-                                    activeSubScreen = VertexSettingsSubScreen.NOTIFICATIONS
+                                    activeSubScreen = VertexSettingsSubScreen.DESIGN_EDITION
                                 }
-                            },
-                            onSettingsClick = {
-                                haptics.buttonPress()
-                                selectedTab = VertexTab.SETTINGS
-                                activeSubScreen = VertexSettingsSubScreen.DESIGN_EDITION
-                            }
-                        )
+                            )
+                        }
 
                         when (selectedTab) {
                             VertexTab.HOME -> VertexHomeTab(
@@ -1835,8 +1837,10 @@ private fun VertexMainSettingsTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

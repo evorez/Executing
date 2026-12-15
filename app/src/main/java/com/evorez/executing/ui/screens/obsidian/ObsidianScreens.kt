@@ -2408,31 +2408,12 @@ private fun ObsidianMainSettingsScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .executingTopSafePadding()
-                    .padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    color = palette.inkPrimary
-                )
-                Text(
-                    text = "Customize your EXECUTING experience.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkSecondary
-                )
-            }
-        }
-
         // Profile Card
         item {
             ObsidianGlassCard(cornerRadius = 20.dp, onClick = { showEditNameDialog = true }) {

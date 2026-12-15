@@ -142,11 +142,11 @@ import com.evorez.executing.ui.components.ExecutingConfirmDialog
 import com.evorez.executing.ui.components.ExecutingEmptyState
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
-import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.executingTextFieldColors
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.formatFriendlyDate
 import com.evorez.executing.ui.components.formatFriendlyDateIso
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
@@ -397,57 +397,9 @@ fun TasksScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .executingTopSafePadding()
+            .padding(top = 6.dp)
     ) {
-        ExecutingTopBar(
-            title = "Tasks",
-            actions = {
-                Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    color = colors.surfaceElevated,
-                    border = BorderStroke(ExecutingBorders.hairline, colors.border),
-                    modifier = Modifier.clickable {
-                        haptics.buttonPress()
-                        onOpenRoutines()
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.Loop,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "Routines",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textPrimary
-                        )
-                    }
-                }
-                IconButton(onClick = { searchExpanded = !searchExpanded }, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Outlined.Search,
-                        contentDescription = "Search tasks",
-                        tint = if (searchExpanded) colors.accent else colors.textPrimary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptics.buttonPress()
-                        openNewTaskSheet(schedule = ScheduleType.DAILY, startMinutes = null)
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Create task", tint = colors.accent, modifier = Modifier.size(21.dp))
-                }
-            }
-        )
-
         AnimatedVisibility(visible = searchExpanded) {
             OutlinedTextField(
                 value = searchQuery,
@@ -504,23 +456,49 @@ fun TasksScreen(
             )
         }
 
-        // Quick navigation pills: Today (if off today) | Journal | Templates | Calendar | Goals
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Quick navigation pills + compact Search & Create controls (no top header bar)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (selectedDate != today) {
-                item {
-                    ExecutingPillChip("Today", false, {
-                        haptics.calendarSelect()
-                        selectedDate = today
-                    })
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (selectedDate != today) {
+                    item {
+                        ExecutingPillChip("Today", false, {
+                            haptics.calendarSelect()
+                            selectedDate = today
+                        })
+                    }
                 }
+                item { ExecutingPillChip("Routines", false, onOpenRoutines) }
+                item { ExecutingPillChip("Journal", false, onOpenJournal) }
+                item { ExecutingPillChip("Templates", false, { showTemplatesSheet = true }) }
+                item { ExecutingPillChip("Calendar", false, onOpenCalendar) }
+                item { ExecutingPillChip("Goals", false, onOpenGoals) }
             }
-            item { ExecutingPillChip("Journal", false, onOpenJournal) }
-            item { ExecutingPillChip("Templates", false, { showTemplatesSheet = true }) }
-            item { ExecutingPillChip("Calendar", false, onOpenCalendar) }
-            item { ExecutingPillChip("Goals", false, onOpenGoals) }
+            IconButton(onClick = { searchExpanded = !searchExpanded }, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    Icons.Outlined.Search,
+                    contentDescription = "Search tasks",
+                    tint = if (searchExpanded) colors.accent else colors.textPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
+                    openNewTaskSheet(schedule = ScheduleType.DAILY, startMinutes = null)
+                },
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = "Create task", tint = colors.accent, modifier = Modifier.size(20.dp))
+            }
         }
 
         AnimatedVisibility(

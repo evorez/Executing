@@ -128,6 +128,7 @@ import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
@@ -254,13 +255,15 @@ fun NeonEditionRoot(
                 NeonBackdropCanvas()
 
                 Column(modifier = Modifier.fillMaxSize()) {
-                    NeonTopBrandBar(
-                        isDark = palette.isDark,
-                        onToggleTheme = { onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) } },
-                        onLongPressThemeToggle = onOpenAppearanceStudio,
-                        onOpenNotifications = onOpenNotifications,
-                        onOpenSettings = onOpenSettings
-                    )
+                    if (showCreateHabit || selectedTab != NeonTab.PROFILE) {
+                        NeonTopBrandBar(
+                            isDark = palette.isDark,
+                            onToggleTheme = { onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) } },
+                            onLongPressThemeToggle = onOpenAppearanceStudio,
+                            onOpenNotifications = onOpenNotifications,
+                            onOpenSettings = onOpenSettings
+                        )
+                    }
 
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (showCreateHabit) {
@@ -2671,7 +2674,9 @@ private fun NeonProfileTab(
     var draftName by rememberSaveable(settings.userName) { mutableStateOf(settings.userName) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

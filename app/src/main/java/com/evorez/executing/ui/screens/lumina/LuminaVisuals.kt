@@ -173,7 +173,7 @@ val LocalLuminaBottomClearance = compositionLocalOf { 104.dp }
 
 enum class LuminaTab(val label: String, val icon: ImageVector) {
     TODAY("Today", Icons.Outlined.Home),
-    CALENDAR("Calendar", Icons.Outlined.CalendarToday),
+    CALENDAR("Tasks", Icons.Outlined.CalendarToday),
     INSIGHTS("Insights", Icons.Outlined.BarChart),
     FOCUS("Focus", Icons.Outlined.Adjust),
     PROFILE("Profile", Icons.Outlined.AccountCircle)

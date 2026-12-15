@@ -109,6 +109,11 @@ import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -153,17 +158,17 @@ fun buildMochiPalette(
     return if (!darkMode) {
         MochiPalette(
             isDark = false,
-            bgTop = Color(0xFFF3EEFC),
-            bgMid = Color(0xFFF6F2FE),
-            bgBottom = Color(0xFFEDE4FA),
+            bgTop = Color(0xFFF4F0FB),
+            bgMid = Color(0xFFF6F2FD),
+            bgBottom = Color(0xFFECE4F9),
             claySurface = Color(0xFFFAF8FF),
             clayElevated = Color(0xFFFFFFFF),
-            clayWell = Color(0xFFEAE2F9),
-            claySoftLavender = Color(0xFFE7DDFB),
+            clayWell = Color(0xFFE9E1F7),
+            claySoftLavender = Color(0xFFE4DAFA),
             clayHighlight = Color(0xFFFFFFFF),
-            clayInnerShadow = Color(0xFFD3C5EF),
-            clayDropShadow = Color(0xFF7A63B5).copy(alpha = 0.16f),
-            cardBorder = Color(0xFFFFFFFF).copy(alpha = 0.92f),
+            clayInnerShadow = Color(0xFFD0C0EC),
+            clayDropShadow = Color(0xFF7B63B8).copy(alpha = 0.20f),
+            cardBorder = Color(0xFFFFFFFF).copy(alpha = 0.94f),
             navBg = Color(0xEBFAF7FF),
             inkPrimary = Color(0xFF231B3E),
             inkSecondary = Color(0xFF625884),
@@ -353,7 +358,7 @@ fun MochiClayCard(
                 if (!lite && resolved.shadowsEnabled) {
                     Modifier.outwardGlassShadow(
                         cornerRadius = cornerRadius,
-                        elevation = if (elevated) 11.dp else 7.dp,
+                        elevation = if (elevated) 14.dp else 9.dp,
                         shadowColor = palette.clayDropShadow
                     )
                 } else Modifier
@@ -364,26 +369,26 @@ fun MochiClayCard(
                 if (!lite) {
                     Modifier.drawBehind {
                         val rPx = cornerRadius.toPx()
-                        // Soft top pearl glass sheen for clay pillow volume
+                        // Soft top-left pearl clay pillow dome highlight
                         drawRoundRect(
-                            brush = Brush.verticalGradient(
+                            brush = Brush.linearGradient(
                                 colors = listOf(
-                                    palette.clayHighlight.copy(alpha = (if (palette.isDark) 0.14f else 0.68f) * sheenStrength),
+                                    palette.clayHighlight.copy(alpha = (if (palette.isDark) 0.16f else 0.78f) * sheenStrength),
                                     Color.Transparent
                                 ),
-                                startY = 0f,
-                                endY = size.height * 0.48f
+                                start = Offset(0f, 0f),
+                                end = Offset(size.width * 0.55f, size.height * 0.65f)
                             ),
                             cornerRadius = CornerRadius(rPx, rPx)
                         )
-                        // Subtle bottom bevel inside clay edge
+                        // Subtle bottom-right bevel shading inside clay rim
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.20f else 0.18f)
+                                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.24f else 0.24f)
                                 ),
-                                startY = size.height * 0.72f,
+                                startY = size.height * 0.68f,
                                 endY = size.height
                             ),
                             cornerRadius = CornerRadius(rPx, rPx)
@@ -608,22 +613,30 @@ fun MochiClayCheckmark(
                 if (checked && !lite && resolved.shadowsEnabled) {
                     Modifier.outwardGlassShadow(
                         cornerRadius = 999.dp,
-                        elevation = 5.dp,
-                        shadowColor = palette.mint.copy(alpha = 0.35f)
+                        elevation = 7.dp,
+                        shadowColor = palette.mint.copy(alpha = 0.40f)
                     )
                 } else Modifier
             )
             .clip(CircleShape)
             .background(
                 if (checked) {
-                    Brush.verticalGradient(listOf(palette.mint.copy(alpha = 0.88f), palette.mint))
+                    Brush.radialGradient(
+                        colors = listOf(Color(0xFF66E493), palette.mint, Color(0xFF21A85B)),
+                        center = Offset(30f, 24f),
+                        radius = 120f
+                    )
                 } else {
-                    Brush.verticalGradient(listOf(palette.clayElevated, palette.clayWell))
+                    Brush.linearGradient(
+                        colors = listOf(palette.clayWell, palette.clayElevated),
+                        start = Offset(0f, 0f),
+                        end = Offset(90f, 90f)
+                    )
                 }
             )
             .border(
                 width = 1.4.dp,
-                color = if (checked) Color.White.copy(alpha = 0.35f) else palette.divider,
+                color = if (checked) Color.White.copy(alpha = 0.45f) else palette.clayInnerShadow.copy(alpha = 0.7f),
                 shape = CircleShape
             )
             .clickable(enabled = enabled) {
@@ -728,6 +741,9 @@ fun MochiClayIcon3D(
     val palette = LocalMochiColors.current
     val k = "${iconKey.lowercase()} ${category.lowercase()}"
     val kind = when {
+        "calendar" in k || "total" in k -> "calendar"
+        "target" in k || "goal" in k -> "target"
+        "done_green" in k -> "done_green"
         "read" in k || "book" in k || "study" in k -> "book"
         "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k -> "workout"
         "water" in k || "hydrat" in k -> "water"
@@ -740,6 +756,9 @@ fun MochiClayIcon3D(
     }
 
     val tileTint = when (kind) {
+        "calendar" -> if (palette.isDark) Color(0xFF2E254D) else Color(0xFFEEE8FF)
+        "target" -> if (palette.isDark) Color(0xFF2E254D) else Color(0xFFEEE8FF)
+        "done_green" -> if (palette.isDark) Color(0xFF1F382B) else Color(0xFFE7F7ED)
         "book" -> if (palette.isDark) Color(0xFF1F382B) else Color(0xFFE7F7ED)
         "workout" -> if (palette.isDark) Color(0xFF1E3247) else Color(0xFFE8F2FF)
         "water" -> if (palette.isDark) Color(0xFF1B354D) else Color(0xFFE5F4FF)
@@ -934,6 +953,60 @@ fun MochiClayIcon3D(
                         end = Offset(w * 0.56f, h * 0.56f),
                         strokeWidth = w * 0.08f,
                         cap = StrokeCap.Round
+                    )
+                }
+                "calendar" -> {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom)),
+                        topLeft = Offset(w * 0.14f, h * 0.20f),
+                        size = Size(w * 0.72f, h * 0.66f),
+                        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f)
+                    )
+                    drawRoundRect(
+                        color = Color.White,
+                        topLeft = Offset(w * 0.22f, h * 0.40f),
+                        size = Size(w * 0.56f, h * 0.38f),
+                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF5D3FD3),
+                        topLeft = Offset(w * 0.28f, h * 0.10f),
+                        size = Size(w * 0.12f, h * 0.18f),
+                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF5D3FD3),
+                        topLeft = Offset(w * 0.60f, h * 0.10f),
+                        size = Size(w * 0.12f, h * 0.18f),
+                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
+                    )
+                }
+                "target" -> {
+                    val c = Offset(w * 0.50f, h * 0.52f)
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(palette.purpleTop, palette.purpleBottom)),
+                        radius = w * 0.38f,
+                        center = c
+                    )
+                    drawCircle(color = Color.White, radius = w * 0.24f, center = c)
+                    drawCircle(color = palette.purpleBottom, radius = w * 0.12f, center = c)
+                }
+                "done_green" -> {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF5CE08A), Color(0xFF28B45B))),
+                        topLeft = Offset(w * 0.14f, h * 0.14f),
+                        size = Size(w * 0.72f, h * 0.72f),
+                        cornerRadius = CornerRadius(w * 0.24f, w * 0.24f)
+                    )
+                    val checkPath = Path().apply {
+                        moveTo(w * 0.32f, h * 0.52f)
+                        lineTo(w * 0.45f, h * 0.66f)
+                        lineTo(w * 0.69f, h * 0.38f)
+                    }
+                    drawPath(
+                        path = checkPath,
+                        color = Color.White,
+                        style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
                 }
                 "focus" -> {
@@ -1575,7 +1648,7 @@ fun MochiClayWeeklyChart(
                             .width(18.dp)
                             .weight(1f)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(palette.clayWell.copy(alpha = 0.7f)),
+                            .background(palette.clayWell.copy(alpha = 0.72f)),
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         val barFrac = if (animFraction <= 0.01f) 0.08f else animFraction.coerceIn(0.14f, 1f)
@@ -1588,8 +1661,26 @@ fun MochiClayWeeklyChart(
                                     if (value <= 0.01f) {
                                         Brush.verticalGradient(listOf(palette.clayWell, palette.clayWell))
                                     } else {
-                                        Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom))
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                palette.purpleTop.copy(alpha = 0.96f),
+                                                palette.purpleBottom,
+                                                Color(0xFF6B48E8)
+                                            )
+                                        )
                                     }
+                                )
+                                .then(
+                                    if (value > 0.01f && !resolved.liteMode) {
+                                        Modifier.drawBehind {
+                                            drawRoundRect(
+                                                color = Color.White.copy(alpha = 0.28f),
+                                                topLeft = Offset(size.width * 0.16f, size.height * 0.04f),
+                                                size = Size(size.width * 0.22f, size.height * 0.90f),
+                                                cornerRadius = CornerRadius(size.width / 2f, size.width / 2f)
+                                            )
+                                        }
+                                    } else Modifier
                                 )
                         )
                     }
@@ -1723,6 +1814,106 @@ fun MochiClayAvatarFrame(
     }
 }
 
+/**
+ * Clean borderless 7-day clay pill strip matching the reference Habits screen (1576.png).
+ */
+@Composable
+fun MochiClayWeekStrip(
+    selectedDate: LocalDate,
+    today: LocalDate,
+    dayCompletionRatio: (LocalDate) -> Float?,
+    onSelectDate: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalMochiColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
+    val weekStart = remember(selectedDate) {
+        selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+    val days = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        days.forEach { day ->
+            val selected = day == selectedDate
+            val isToday = day == today
+            val ratio = dayCompletionRatio(day)
+            val shape = RoundedCornerShape(16.dp)
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (selected && !resolved.liteMode && resolved.shadowsEnabled) {
+                            Modifier.outwardGlassShadow(
+                                cornerRadius = 16.dp,
+                                elevation = 9.dp,
+                                shadowColor = palette.purpleBottom.copy(alpha = 0.36f)
+                            )
+                        } else Modifier
+                    )
+                    .clip(shape)
+                    .background(
+                        when {
+                            selected -> Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom))
+                            isToday -> Brush.verticalGradient(listOf(palette.clayElevated, palette.claySurface))
+                            else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                        }
+                    )
+                    .then(
+                        if (isToday && !selected) {
+                            Modifier.border(1.dp, palette.purpleTop.copy(alpha = 0.45f), shape)
+                        } else if (selected && !resolved.liteMode) {
+                            Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                        } else Modifier
+                    )
+                    .clickable {
+                        haptics.calendarSelect()
+                        onSelectDate(day)
+                    }
+                    .padding(vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 11.sp
+                    ),
+                    color = if (selected) Color.White.copy(alpha = 0.88f) else palette.inkMuted
+                )
+                Text(
+                    text = day.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    ),
+                    color = if (selected) Color.White else palette.inkPrimary
+                )
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                selected -> Color.White.copy(alpha = if (ratio != null) 0.9f else 0f)
+                                ratio != null && ratio >= 1f -> palette.mint
+                                ratio != null && ratio > 0f -> palette.purpleBottom
+                                ratio != null -> palette.inkMuted.copy(alpha = 0.45f)
+                                else -> Color.Transparent
+                            }
+                        )
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MochiTopHeader(
@@ -1740,25 +1931,14 @@ fun MochiTopHeader(
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .executingTopSafePadding()
-            .padding(horizontal = 18.dp, vertical = 6.dp)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            TopCenterRewardsDiamondSlot()
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Executing",
@@ -1766,17 +1946,21 @@ fun MochiTopHeader(
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.5).sp
                 ),
-                color = palette.inkPrimary
+                color = palette.inkPrimary,
+                maxLines = 1
             )
             Text(
                 text = dateSubtitle,
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = palette.inkSecondary
+                color = palette.inkSecondary,
+                maxLines = 1
             )
         }
 
+        TopCenterRewardsDiamondSlot()
+
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Streak Flame Clay Pill
@@ -1804,7 +1988,7 @@ fun MochiTopHeader(
                 }
             }
 
-            // Widgets / Calendar quick clay circle
+            // Calendar clay circle (long-press opens Widgets)
             Surface(
                 shape = CircleShape,
                 color = palette.clayElevated,
@@ -1861,18 +2045,6 @@ fun MochiTopHeader(
                     )
                 }
             }
-
-            MochiClayAvatarFrame(
-                profilePhotoPath = profilePhotoPath,
-                userName = userName,
-                size = 34.dp,
-                showEditBadge = false,
-                onClick = {
-                    haptics.buttonPress()
-                    onAvatarClick()
-                }
-            )
-        }
         }
     }
 }

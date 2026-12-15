@@ -250,7 +250,6 @@ class PreferencesRepository(private val context: Context) {
         val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
         val SHOW_HOME_MINI_PET = booleanPreferencesKey("show_home_mini_pet")
         val PET_REWARDS_STATE_JSON = stringPreferencesKey("pet_rewards_state_json")
-        val DEMO_100_SEEDED = booleanPreferencesKey("demo_100_seeded_v1")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -395,23 +394,6 @@ class PreferencesRepository(private val context: Context) {
     )
 
     suspend fun getSnapshot(): AppSettings = settingsFlow.first()
-
-    suspend fun isDemo100Seeded(): Boolean {
-        val prefs = context.executingDataStore.data.first()
-        return prefs[Keys.DEMO_100_SEEDED] == true
-    }
-
-    suspend fun markDemo100Seeded() {
-        context.executingDataStore.edit { p ->
-            p[Keys.DEMO_100_SEEDED] = true
-        }
-    }
-
-    internal suspend fun clearDemo100SeededForTest() {
-        context.executingDataStore.edit { p ->
-            p.remove(Keys.DEMO_100_SEEDED)
-        }
-    }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         context.executingDataStore.edit { p ->
