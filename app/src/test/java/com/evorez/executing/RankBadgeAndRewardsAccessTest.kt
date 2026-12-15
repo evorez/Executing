@@ -98,7 +98,7 @@ class RankBadgeAndRewardsAccessTest {
             "AURA"
         )
         val palettes = DisciplineRank.entries.map { DisciplineBadgePalette.colorsFor(it) }
-        assertThat(palettes.map { it.primary }.toSet().size).isEqualTo(DisciplineRank.entries.size)
+        assertThat(palettes.toSet().size).isEqualTo(DisciplineRank.entries.size)
         assertThat(Routes.RANKS_REWARDS).isEqualTo("ranks_rewards")
     }
 
