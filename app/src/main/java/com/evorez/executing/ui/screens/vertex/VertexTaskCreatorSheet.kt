@@ -252,7 +252,8 @@ fun VertexTaskCreatorSheet(
                         VertexCategoryTile(
                             iconKey = selectedCategory.iconKey,
                             category = selectedCategory.name,
-                            size = 42.dp
+                            size = 42.dp,
+                            habitName = title
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -714,10 +715,15 @@ fun VertexTaskCreatorSheet(
                             VertexGoalKind.DURATION -> HabitType.DURATION
                             VertexGoalKind.NONE -> HabitType.BOOLEAN
                         }
+                        val resolvedIconKey = com.evorez.executing.ui.components.inferHabitIconKey(
+                            name = trimmed,
+                            category = selectedCategory.name,
+                            currentKey = selectedCategory.iconKey
+                        )
                         val base = initial ?: HabitEntity(
                             name = trimmed,
                             category = selectedCategory.name,
-                            iconKey = selectedCategory.iconKey,
+                            iconKey = resolvedIconKey,
                             colorKey = selectedColorKey,
                             type = mappedType,
                             targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
@@ -733,7 +739,7 @@ fun VertexTaskCreatorSheet(
                             base.copy(
                                 name = trimmed,
                                 category = selectedCategory.name,
-                                iconKey = selectedCategory.iconKey,
+                                iconKey = resolvedIconKey,
                                 colorKey = selectedColorKey,
                                 type = mappedType,
                                 targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),

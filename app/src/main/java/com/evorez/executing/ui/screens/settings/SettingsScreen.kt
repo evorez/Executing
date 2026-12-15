@@ -1,10 +1,8 @@
 package com.evorez.executing.ui.screens.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Backup
@@ -39,14 +36,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.preferences.AppSettings
-import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HapticIntensity
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
@@ -54,7 +49,6 @@ import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.pressScale
-import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
 
@@ -72,21 +66,12 @@ fun SettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
     val bottomClearance = LocalExecutingBottomClearance.current
-    val modeLabel = if (resolved.isDark) "Dark" else "Light"
-    val appearanceSummary = buildString {
-        append(resolved.edition.label)
-        append(" · ")
-        append(modeLabel)
-        if (resolved.liteMode) append(" · Lite")
-    }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Settings",
-            subtitle = "EVOREZ OS",
             onBack = onBack
         )
 
@@ -100,104 +85,64 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "profile_snapshot") {
-                ExecutingCard(elevated = true, customPadding = PaddingValues(13.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (settings.appEdition == AppEdition.CLASSIC) {
-                                    "$appearanceSummary · ${settings.accentPalette.label}"
-                                } else {
-                                    "$appearanceSummary · Signature Palette"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${settings.fontChoice.label} · ${(settings.fontScaleMultiplier * 100).roundToInt()}%",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent)
-                                .border(ExecutingBorders.standard, colors.textPrimary.copy(alpha = 0.25f), CircleShape)
-                        )
-                    }
-                }
-            }
-
             item(key = "appearance_and_interface") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsSectionHeader("APPEARANCE & INTERFACE")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                        SettingsNavRow(
-                            icon = Icons.Outlined.Palette,
-                            title = "Appearance",
-                            value = appearanceSummary,
-                            onClick = {
-                                haptics.buttonPress()
-                                onOpenAppearance()
-                            }
-                        )
-                        ExecutingHairlineDivider(indentStart = 34.dp)
-                        SettingsNavRow(
-                            icon = Icons.Outlined.FontDownload,
-                            title = "Fonts",
-                            value = settings.fontChoice.label,
-                            onClick = {
-                                haptics.buttonPress()
-                                onOpenFontStudio()
-                            }
-                        )
-                        ExecutingHairlineDivider()
-                        SettingsSwitchRow(
-                            title = "Lite Mode",
-                            checked = settings.liteMode
-                        ) { v ->
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Palette,
+                        title = "Appearance",
+                        onClick = {
                             haptics.buttonPress()
-                            onUpdateSettings { it.copy(liteMode = v) }
+                            onOpenAppearance()
                         }
-                        ExecutingHairlineDivider()
-                        SettingsSwitchRow(
-                            title = "Tab Labels",
-                            checked = settings.showNavLabels
-                        ) { v ->
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.FontDownload,
+                        title = "Fonts",
+                        onClick = {
                             haptics.buttonPress()
-                            onUpdateSettings { it.copy(showNavLabels = v) }
+                            onOpenFontStudio()
                         }
-                        ExecutingHairlineDivider()
-                        SettingsSwitchRow(
-                            title = "Auto-hide Bar on Scroll",
-                            checked = settings.autoHideNavOnScroll
-                        ) { v ->
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(autoHideNavOnScroll = v) }
-                        }
-                        ExecutingHairlineDivider()
-                        SettingsSwitchRow(
-                            title = "Home Mini Pet",
-                            checked = settings.showHomeMiniPet
-                        ) { v ->
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(showHomeMiniPet = v) }
-                        }
-                        ExecutingHairlineDivider()
-                        SettingsSwitchRow(
-                            title = "Home Greetings",
-                            checked = settings.showGreetings
-                        ) { v ->
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(showGreetings = v) }
-                        }
+                    )
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Lite Mode",
+                        checked = settings.liteMode
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(liteMode = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Tab Labels",
+                        checked = settings.showNavLabels
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showNavLabels = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Auto-hide Bar on Scroll",
+                        checked = settings.autoHideNavOnScroll
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(autoHideNavOnScroll = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Home Mini Pet",
+                        checked = settings.showHomeMiniPet
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showHomeMiniPet = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Home Greetings",
+                        checked = settings.showGreetings
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showGreetings = v) }
                     }
                 }
             }
@@ -206,141 +151,113 @@ fun SettingsScreen(
                 var pomoDraft by remember(settings.defaultPomodoroWorkMin) {
                     mutableFloatStateOf(settings.defaultPomodoroWorkMin.toFloat())
                 }
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsSectionHeader("EXECUTION & FOCUS")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
-                        SettingsSwitchRow(
-                            title = "Discipline Mode",
-                            checked = settings.disciplineModeEnabled
-                        ) { v ->
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(disciplineModeEnabled = v) }
-                        }
-                        ExecutingHairlineDivider()
-                        SliderRowHeader("Focus Block", "${pomoDraft.roundToInt()} min")
-                        Slider(
-                            value = pomoDraft,
-                            onValueChange = { v ->
-                                if (v.roundToInt() != pomoDraft.roundToInt()) {
-                                    haptics.sliderDetent()
-                                }
-                                pomoDraft = v
-                            },
-                            onValueChangeFinished = {
-                                onUpdateSettings { it.copy(defaultPomodoroWorkMin = pomoDraft.roundToInt()) }
-                            },
-                            valueRange = 15f..60f,
-                            steps = 8,
-                            modifier = Modifier.height(34.dp)
-                        )
-                        ExecutingHairlineDivider()
-                        SettingsNavRow(
-                            icon = Icons.Outlined.ViewModule,
-                            title = "Templates",
-                            value = "Manage",
-                            onClick = {
-                                haptics.buttonPress()
-                                onOpenTemplates()
-                            }
-                        )
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                    SettingsSwitchRow(
+                        title = "Discipline Mode",
+                        checked = settings.disciplineModeEnabled
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(disciplineModeEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
+                    SliderRowHeader("Focus Block", "${pomoDraft.roundToInt()} min")
+                    Slider(
+                        value = pomoDraft,
+                        onValueChange = { v ->
+                            if (v.roundToInt() != pomoDraft.roundToInt()) {
+                                haptics.sliderDetent()
+                            }
+                            pomoDraft = v
+                        },
+                        onValueChangeFinished = {
+                            onUpdateSettings { it.copy(defaultPomodoroWorkMin = pomoDraft.roundToInt()) }
+                        },
+                        valueRange = 15f..60f,
+                        steps = 8,
+                        modifier = Modifier.height(34.dp)
+                    )
+                    ExecutingHairlineDivider()
+                    SettingsNavRow(
+                        icon = Icons.Outlined.ViewModule,
+                        title = "Templates",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenTemplates()
+                        }
+                    )
                 }
             }
 
             item(key = "feedback_group") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsSectionHeader("FEEDBACK")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
-                        SettingsSwitchRow(
-                            title = "Sound Effects",
-                            checked = settings.focusSoundEnabled
-                        ) { v ->
-                            if (v) haptics.updateConfig(settings.hapticsEnabled, if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF, true)
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(focusSoundEnabled = v) }
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                    SettingsSwitchRow(
+                        title = "Sound Effects",
+                        checked = settings.focusSoundEnabled
+                    ) { v ->
+                        if (v) haptics.updateConfig(settings.hapticsEnabled, if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF, true)
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(focusSoundEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Haptics",
+                        checked = settings.hapticsEnabled
+                    ) { enabled ->
+                        onUpdateSettings {
+                            it.copy(
+                                hapticsEnabled = enabled,
+                                hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                            )
                         }
-                        ExecutingHairlineDivider()
-                        SettingsSwitchRow(
-                            title = "Haptics",
-                            checked = settings.hapticsEnabled
-                        ) { enabled ->
-                            onUpdateSettings {
-                                it.copy(
-                                    hapticsEnabled = enabled,
-                                    hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
-                                )
-                            }
-                            if (enabled) {
-                                haptics.updateConfig(true, HapticIntensity.STANDARD)
-                                haptics.buttonPress()
-                            }
+                        if (enabled) {
+                            haptics.updateConfig(true, HapticIntensity.STANDARD)
+                            haptics.buttonPress()
                         }
                     }
                 }
             }
 
             item(key = "system_and_data") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsSectionHeader("SYSTEM & DATA")
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                        SettingsNavRow(
-                            icon = Icons.Outlined.Notifications,
-                            title = "Notifications",
-                            value = if (settings.notificationsEnabled) "On" else "Off",
-                            onClick = {
-                                haptics.buttonPress()
-                                onOpenNotifications()
-                            }
-                        )
-                        ExecutingHairlineDivider(indentStart = 34.dp)
-                        SettingsNavRow(
-                            icon = Icons.Outlined.Lock,
-                            title = "Privacy & Security",
-                            value = if (settings.appLockEnabled) "Locked" else "Local",
-                            onClick = {
-                                haptics.buttonPress()
-                                onOpenPrivacySecurity()
-                            }
-                        )
-                        ExecutingHairlineDivider(indentStart = 34.dp)
-                        SettingsNavRow(
-                            icon = Icons.Outlined.Backup,
-                            title = "Backup & Export",
-                            value = "JSON · CSV",
-                            onClick = {
-                                haptics.buttonPress()
-                                onOpenBackupRestore()
-                            }
-                        )
-                        ExecutingHairlineDivider(indentStart = 34.dp)
-                        SettingsNavRow(
-                            icon = Icons.Outlined.Info,
-                            title = "About",
-                            value = "EVOREZ",
-                            onClick = {
-                                haptics.buttonPress()
-                                onOpenAbout()
-                            }
-                        )
-                    }
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = "Notifications",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenNotifications()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Lock,
+                        title = "Privacy & Security",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenPrivacySecurity()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Backup,
+                        title = "Backup & Export",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenBackupRestore()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Info,
+                        title = "About",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenAbout()
+                        }
+                    )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun SettingsSectionHeader(title: String) {
-    val colors = ExecutingTheme.colors
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.85.sp
-        ),
-        color = colors.textSecondary,
-        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-    )
 }
 
 @Composable

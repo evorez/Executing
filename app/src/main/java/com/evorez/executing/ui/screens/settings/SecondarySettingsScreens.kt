@@ -88,7 +88,7 @@ fun NotificationsSettingsScreen(
     val hasSystemPermission = notifController.hasSystemPermission
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "Notifications", subtitle = "Calm, non-intrusive reminders", onBack = onBack)
+        ExecutingTopBar(title = "Notifications", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -319,7 +319,7 @@ fun BackupRestoreScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "Backup & Restore", subtitle = "Local data ownership", onBack = onBack)
+        ExecutingTopBar(title = "Backup & Restore", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -495,7 +495,7 @@ fun PrivacySecurityScreen(
     var lockStatusMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "Privacy & Security", subtitle = "Offline-first architecture", onBack = onBack)
+        ExecutingTopBar(title = "Privacy & Security", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -675,7 +675,7 @@ fun LicensesScreen(onBack: () -> Unit) {
         ExecutingTopBar(title = "Licenses", onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ExecutingSpacing.navClearance)
         ) {
             item {
                 ExecutingCard {

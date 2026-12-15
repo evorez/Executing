@@ -118,6 +118,7 @@ fun MochiCreateHabitScreen(
 
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
     var iconKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.iconKey ?: "book") }
+    var iconManuallyPicked by rememberSaveable(initial?.id) { mutableStateOf(initial != null) }
     var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: "Reading") }
     var habitType by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
     var targetText by rememberSaveable(initial?.id) {
@@ -284,6 +285,7 @@ fun MochiCreateHabitScreen(
                         modifier = Modifier.clickable {
                             haptics.segmentSwitch()
                             iconKey = key
+                            iconManuallyPicked = true
                             category = catLabel
                         }
                     )
@@ -682,7 +684,11 @@ fun MochiCreateHabitScreen(
                         reminderMode = resolvedMode,
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         isTopThree = isTopThree,
-                        iconKey = iconKey
+                        iconKey = if (iconManuallyPicked) {
+                            iconKey
+                        } else {
+                            com.evorez.executing.ui.components.inferHabitIconKey(name.trim(), category, "")
+                        }
                     )
                     onSave(entity)
                 }

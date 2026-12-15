@@ -603,11 +603,20 @@ private fun MochiWidgetContent(
                         color = palette.inkPrimary
                     )
                     if (!compact) {
-                        val deltaTxt = if (data.weekDelta >= 0) "↑ +${data.weekDelta}% this week" else "↓ ${data.weekDelta}% this week"
+                        val deltaTxt = when {
+                            data.weekDelta > 0 -> "↑ +${data.weekDelta}% this week"
+                            data.weekDelta < 0 -> "↓ ${data.weekDelta}% this week"
+                            else -> "0% this week"
+                        }
+                        val deltaColor = when {
+                            data.weekDelta > 0 -> palette.mint
+                            data.weekDelta < 0 -> palette.flameOrange
+                            else -> palette.inkSecondary
+                        }
                         Text(
                             text = deltaTxt,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (data.weekDelta >= 0) palette.mint else palette.flameOrange
+                            color = deltaColor
                         )
                     }
                 }

@@ -136,7 +136,7 @@ fun obsidianColorsFor(
             inkSecondary = Color(0xFFA99EC2),
             inkMuted = Color(0xFF6F6586),
             flameOrange = Color(0xFFFF8A2A),
-            navBg = Color(0xFF0B0812).copy(alpha = 0.96f)
+            navBg = Color(0xFF0B0812)
         )
     } else {
         val borderTint = lerp(Color(0xFFDCD3EE), rawAccent, 0.28f)
@@ -156,7 +156,7 @@ fun obsidianColorsFor(
             inkSecondary = Color(0xFF554A70),
             inkMuted = Color(0xFF83789E),
             flameOrange = Color(0xFFEA580C),
-            navBg = Color.White.copy(alpha = 0.96f)
+            navBg = Color.White
         )
     }
 }
@@ -712,16 +712,19 @@ fun ObsidianBottomNavBar(
     )
 }
 
-fun obsidianCategoryIcon(category: String): ImageVector = when (category.lowercase()) {
-    "fitness", "health", "workout" -> Icons.Outlined.FitnessCenter
-    "learning", "reading", "study" -> Icons.Outlined.AutoStories
-    "coding", "tech", "deep work" -> Icons.Outlined.Code
-    "mindfulness", "meditation", "spirit" -> Icons.Outlined.SelfImprovement
-    "nutrition", "diet", "food" -> Icons.Outlined.Restaurant
-    "hydration", "water" -> Icons.Outlined.WaterDrop
-    "journal", "reflection" -> Icons.Outlined.EditNote
-    "work", "career", "focus" -> Icons.Outlined.WorkOutline
-    else -> Icons.Outlined.Bolt
+fun obsidianCategoryIcon(category: String, iconKey: String = "", habitName: String = ""): ImageVector {
+    val k = "${iconKey.lowercase()} ${habitName.lowercase()} ${category.lowercase()}"
+    return when {
+        "water" in k || "hydrat" in k || "drink" in k -> Icons.Outlined.WaterDrop
+        "fitness" in k || "workout" in k || "train" in k || "gym" in k -> Icons.Outlined.FitnessCenter
+        "learn" in k || "read" in k || "book" in k || "study" in k -> Icons.Outlined.AutoStories
+        "cod" in k || "tech" in k || "deep work" in k -> Icons.Outlined.Code
+        "mind" in k || "medit" in k || "spirit" in k || "health" in k -> Icons.Outlined.SelfImprovement
+        "nutrit" in k || "diet" in k || "food" in k -> Icons.Outlined.Restaurant
+        "journal" in k || "reflect" in k || "edit" in k -> Icons.Outlined.EditNote
+        "work" in k || "career" in k || "focus" in k -> Icons.Outlined.WorkOutline
+        else -> Icons.Outlined.Bolt
+    }
 }
 
 fun obsidianGoalTitle(title: String, maxChars: Int = 14): String =

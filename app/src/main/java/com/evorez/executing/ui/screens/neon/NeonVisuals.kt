@@ -130,7 +130,7 @@ fun neonColorsFor(
             inkSecondary = Color(0xFFA2B4D8),
             inkMuted = Color(0xFF66779E),
             flameOrange = Color(0xFFFF8A2A),
-            navBg = Color(0xFF070A16).copy(alpha = 0.95f)
+            navBg = Color(0xFF070A16)
         )
     } else {
         NeonColors(
@@ -151,7 +151,7 @@ fun neonColorsFor(
             inkSecondary = Color(0xFF435375),
             inkMuted = Color(0xFF7182A6),
             flameOrange = Color(0xFFEA580C),
-            navBg = Color.White.copy(alpha = 0.96f)
+            navBg = Color.White
         )
     }
 }
@@ -668,15 +668,18 @@ fun NeonBottomNavBar(
     )
 }
 
-fun neonIconForKey(key: String, category: String = ""): ImageVector = when {
-    key == "water" || category.equals("Hydration", true) -> Icons.Outlined.WaterDrop
-    key == "fitness" || category.equals("Fitness", true) -> Icons.Outlined.FitnessCenter
-    key == "reading" || category.equals("Learning", true) -> Icons.Outlined.AutoStories
-    key == "mindfulness" || category.equals("Mindfulness", true) -> Icons.Outlined.SelfImprovement
-    key == "sleep" || category.equals("Sleep", true) -> Icons.Outlined.Bedtime
-    key == "laptop" || category.equals("Productivity", true) -> Icons.Outlined.LaptopMac
-    key == "coding" -> Icons.Outlined.Code
-    key == "journal" -> Icons.Outlined.EditNote
-    key == "work" || category.equals("Work", true) -> Icons.Outlined.WorkOutline
-    else -> Icons.Outlined.Bolt
+fun neonIconForKey(key: String, category: String = "", habitName: String = ""): ImageVector {
+    val k = "${key.lowercase()} ${habitName.lowercase()} ${category.lowercase()}"
+    return when {
+        "water" in k || "hydrat" in k || "drink" in k -> Icons.Outlined.WaterDrop
+        "fitness" in k || "workout" in k || "train" in k || "gym" in k -> Icons.Outlined.FitnessCenter
+        "read" in k || "book" in k || "study" in k -> Icons.Outlined.AutoStories
+        "mind" in k || "medit" in k || "health" in k -> Icons.Outlined.SelfImprovement
+        "sleep" in k || "moon" in k -> Icons.Outlined.Bedtime
+        "laptop" in k -> Icons.Outlined.LaptopMac
+        "code" in k || "coding" in k -> Icons.Outlined.Code
+        "journal" in k || "edit" in k || "write" in k -> Icons.Outlined.EditNote
+        "work" in k -> Icons.Outlined.WorkOutline
+        else -> Icons.Outlined.Bolt
+    }
 }

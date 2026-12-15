@@ -123,6 +123,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.evorez.executing.ui.components.fluentHabitIconRes
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -717,11 +720,13 @@ private fun ObsidianHomeTab(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = obsidianCategoryIcon(nextUpHabit.category),
+                                    Image(
+                                        painter = painterResource(
+                                            id = fluentHabitIconRes(nextUpHabit.iconKey, nextUpHabit.category, nextUpHabit.name)
+                                        ),
                                         contentDescription = null,
-                                        tint = palette.accentBright,
-                                        modifier = Modifier.size(18.dp)
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                     Text(
                                         text = nextUpHabit.name,
@@ -1094,11 +1099,13 @@ private fun ObsidianHabitCheckRowContent(
                 .background(palette.cardSoft),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = obsidianCategoryIcon(habit.category),
+            Image(
+                painter = painterResource(
+                    id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)
+                ),
                 contentDescription = null,
-                tint = if (done) palette.accentBright else palette.inkSecondary,
-                modifier = Modifier.size(18.dp)
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(24.dp)
             )
         }
 
@@ -2396,11 +2403,11 @@ private fun ObsidianMainSettingsScreen(
 
     val itemsList = remember {
         listOf(
-            Triple(ObsidianSettingsPage.APPEARANCE, Icons.Outlined.Palette, "Appearance" to "Theme, accent & visuals"),
-            Triple(ObsidianSettingsPage.TYPOGRAPHY, Icons.Outlined.FormatSize, "Typography" to "Fonts, size & text style"),
-            Triple(ObsidianSettingsPage.DESIGN_EDITION, Icons.Outlined.Style, "Design Edition" to "UI style & edition"),
-            Triple(ObsidianSettingsPage.NOTIFICATIONS, Icons.Outlined.NotificationsActive, "Notifications" to "Alerts, reminders & updates"),
-            Triple(ObsidianSettingsPage.REMINDERS, Icons.Outlined.Alarm, "Reminders" to "Habit & task reminders"),
+            Triple(ObsidianSettingsPage.APPEARANCE, Icons.Outlined.Palette, "Appearance" to "Customize app look and theme"),
+            Triple(ObsidianSettingsPage.TYPOGRAPHY, Icons.Outlined.FormatSize, "Typography" to "Adjust text and readability"),
+            Triple(ObsidianSettingsPage.DESIGN_EDITION, Icons.Outlined.Style, "Design Edition" to "Choose your app design style"),
+            Triple(ObsidianSettingsPage.NOTIFICATIONS, Icons.Outlined.NotificationsActive, "Notifications" to "Manage alerts and updates"),
+            Triple(ObsidianSettingsPage.REMINDERS, Icons.Outlined.Alarm, "Reminders" to "Configure task reminders"),
             Triple(ObsidianSettingsPage.DATA_BACKUP, Icons.Outlined.Backup, "Data & Backup" to "Keep your data safe and in sync"),
             Triple(ObsidianSettingsPage.PRIVACY_SECURITY, Icons.Outlined.Security, "Privacy & Security" to "Control your data and app access"),
             Triple(ObsidianSettingsPage.APP_PREFERENCES, Icons.Outlined.Tune, "App Preferences" to "General app behavior and experience")

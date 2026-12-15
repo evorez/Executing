@@ -277,7 +277,11 @@ fun VertexEditionRoot(
         val todayDone = todaySched.count { todayLogs[it.id]?.state == HabitDayState.COMPLETED }
         val todayPct = if (todaySched.isEmpty()) 0 else ((todayDone.toFloat() / todaySched.size.toFloat()) * 100).toInt()
         val delta = todayPct - pct
-        val deltaStr = if (delta >= 0) "▲ +${delta}%" else "▼ ${delta}%"
+        val deltaStr = when {
+            delta > 0 -> "▲ +${delta}%"
+            delta < 0 -> "▼ ${delta}%"
+            else -> "0%"
+        }
         Triple(pct, deltaStr, dailyBars)
     }
 
@@ -355,6 +359,7 @@ fun VertexEditionRoot(
                         activeHabits = activeHabits,
                         allLogs = allLogs,
                         notificationsGranted = notificationsGranted,
+                        bottomClearance = bottomClearance,
                         onBack = {
                             activeSubScreen = if (activeSubScreen == VertexSettingsSubScreen.DESIGN_EDITION) {
                                 VertexSettingsSubScreen.APPEARANCE
@@ -920,7 +925,8 @@ private fun VertexHabitRow(
         VertexCategoryTile(
             iconKey = habit.iconKey,
             category = habit.category,
-            size = 40.dp
+            size = 40.dp,
+            habitName = habit.name
         )
 
         Column(
@@ -1705,7 +1711,7 @@ private fun VertexStatsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        VertexCategoryTile(iconKey = habit.iconKey, category = habit.category, size = 40.dp)
+                        VertexCategoryTile(iconKey = habit.iconKey, category = habit.category, size = 40.dp, habitName = habit.name)
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1805,27 +1811,27 @@ private fun VertexMainSettingsTab(
 
     val settingsItems = remember(settings.appEdition, goalsCount) {
         listOf(
-            VertexSettingsNavItem("Appearance", "Dark/Light, Accent, Transparency & Blur", Icons.Outlined.Palette, Color(0xFF7CFF1B), null) {
+            VertexSettingsNavItem("Appearance", "Customize app look and theme", Icons.Outlined.Palette, Color(0xFF7CFF1B), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.APPEARANCE)
             },
-            VertexSettingsNavItem("Design Edition", "Vertex", Icons.Outlined.Style, Color(0xFF10B981), "New") {
+            VertexSettingsNavItem("Design Edition", "Choose your app design style", Icons.Outlined.Style, Color(0xFF10B981), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.DESIGN_EDITION)
             },
-            VertexSettingsNavItem("Notifications", "Reminders & quiet hours", Icons.Outlined.NotificationsActive, Color(0xFFF59E0B), null) {
+            VertexSettingsNavItem("Notifications", "Manage alerts and reminders", Icons.Outlined.NotificationsActive, Color(0xFFF59E0B), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.NOTIFICATIONS)
             },
-            VertexSettingsNavItem("Privacy & Security", "App lock, widget & notification privacy", Icons.Outlined.Security, Color(0xFF84CC16), null) {
+            VertexSettingsNavItem("Privacy & Security", "Protect your data and access", Icons.Outlined.Security, Color(0xFF84CC16), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.PRIVACY_SECURITY)
             },
-            VertexSettingsNavItem("Data & Backup", "Export or restore local data", Icons.Outlined.Backup, Color(0xFF06B6D4), null) {
+            VertexSettingsNavItem("Data & Backup", "Back up and restore your data", Icons.Outlined.Backup, Color(0xFF06B6D4), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.DATA_BACKUP)
             },
-            VertexSettingsNavItem("About Executing", "Version 1.6.0 · EVOREZ LABS", Icons.Outlined.Info, Color(0xFF3B82F6), null) {
+            VertexSettingsNavItem("About Executing", "App details and version info", Icons.Outlined.Info, Color(0xFF3B82F6), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.ABOUT)
             },
-            VertexSettingsNavItem("Journal", "Daily notes & reflections", Icons.Outlined.Book, Color(0xFFEC4899), null, onOpenJournal),
-            VertexSettingsNavItem("Goals & Milestones", "$goalsCount active goals", Icons.Outlined.Flag, Color(0xFFF97316), null, onOpenGoals),
-            VertexSettingsNavItem("Templates Library", "Quick-start habits & routines", Icons.Outlined.GridView, Color(0xFF22C55E), null, onOpenTemplates)
+            VertexSettingsNavItem("Journal", "Write daily notes and reflections", Icons.Outlined.Book, Color(0xFFEC4899), null, onOpenJournal),
+            VertexSettingsNavItem("Goals & Milestones", "Track long-term goals", Icons.Outlined.Flag, Color(0xFFF97316), null, onOpenGoals),
+            VertexSettingsNavItem("Templates Library", "Browse starter habit packs", Icons.Outlined.GridView, Color(0xFF22C55E), null, onOpenTemplates)
         )
     }
 
@@ -1920,11 +1926,6 @@ private fun VertexMainSettingsTab(
                             text = displayName,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
-                        )
-                        Text(
-                            text = "Vertex Edition",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkSecondary
                         )
                     }
 
@@ -2137,6 +2138,7 @@ private fun VertexSettingsSubScreenHost(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     notificationsGranted: Boolean,
+    bottomClearance: Dp,
     onBack: () -> Unit,
     onNavigateSubScreen: (VertexSettingsSubScreen) -> Unit,
     onRequestNotifPermission: () -> Unit,
@@ -2216,6 +2218,7 @@ private fun VertexSettingsSubScreenHost(
         when (subScreen) {
             VertexSettingsSubScreen.APPEARANCE -> VertexAppearanceScreen(
                 settings = settings,
+                bottomClearance = bottomClearance,
                 onOpenDesignEdition = { onNavigateSubScreen(VertexSettingsSubScreen.DESIGN_EDITION) },
                 onOpenFontStudio = onOpenFontStudio,
                 onUpdateSettings = onUpdateSettings
@@ -2223,28 +2226,33 @@ private fun VertexSettingsSubScreenHost(
 
             VertexSettingsSubScreen.DESIGN_EDITION -> VertexDesignEditionScreen(
                 settings = settings,
+                bottomClearance = bottomClearance,
                 onUpdateSettings = onUpdateSettings
             )
 
             VertexSettingsSubScreen.NOTIFICATIONS -> VertexNotificationsScreen(
                 settings = settings,
                 notificationsGranted = notificationsGranted,
+                bottomClearance = bottomClearance,
                 onRequestNotifPermission = onRequestNotifPermission,
                 onUpdateSettings = onUpdateSettings
             )
 
             VertexSettingsSubScreen.PRIVACY_SECURITY -> VertexPrivacySecurityScreen(
                 settings = settings,
+                bottomClearance = bottomClearance,
                 onUpdateSettings = onUpdateSettings
             )
 
             VertexSettingsSubScreen.DATA_BACKUP -> VertexDataBackupScreen(
                 habitsCount = activeHabits.size,
                 logsCount = allLogs.size,
+                bottomClearance = bottomClearance,
                 onOpenBackup = onOpenBackup
             )
 
             VertexSettingsSubScreen.ABOUT -> VertexAboutScreen(
+                bottomClearance = bottomClearance,
                 onOpenLicenses = onOpenLicenses
             )
 
@@ -2257,6 +2265,7 @@ private fun VertexSettingsSubScreenHost(
 @Composable
 private fun VertexAppearanceScreen(
     settings: AppSettings,
+    bottomClearance: Dp,
     onOpenDesignEdition: () -> Unit,
     onOpenFontStudio: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
@@ -2268,7 +2277,7 @@ private fun VertexAppearanceScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Theme Mode (Light / Dark / System)
@@ -2463,6 +2472,7 @@ private fun VertexAppearanceScreen(
 @Composable
 private fun VertexDesignEditionScreen(
     settings: AppSettings,
+    bottomClearance: Dp,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val palette = LocalVertexColors.current
@@ -2471,7 +2481,7 @@ private fun VertexDesignEditionScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Hero Mountain Card
@@ -2702,6 +2712,7 @@ private fun VertexDesignEditionScreen(
 private fun VertexNotificationsScreen(
     settings: AppSettings,
     notificationsGranted: Boolean,
+    bottomClearance: Dp,
     onRequestNotifPermission: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
@@ -2710,7 +2721,7 @@ private fun VertexNotificationsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2831,6 +2842,7 @@ private fun VertexNotificationsScreen(
 @Composable
 private fun VertexPrivacySecurityScreen(
     settings: AppSettings,
+    bottomClearance: Dp,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val palette = LocalVertexColors.current
@@ -2838,7 +2850,7 @@ private fun VertexPrivacySecurityScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2905,12 +2917,13 @@ private fun VertexPrivacySecurityScreen(
 private fun VertexDataBackupScreen(
     habitsCount: Int,
     logsCount: Int,
+    bottomClearance: Dp,
     onOpenBackup: () -> Unit
 ) {
     val palette = LocalVertexColors.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2988,6 +3001,7 @@ private fun VertexDataBackupScreen(
 /* --- 6g. Vertex About Executing (1172.png Screen 8) --- */
 @Composable
 private fun VertexAboutScreen(
+    bottomClearance: Dp,
     onOpenLicenses: () -> Unit
 ) {
     val palette = LocalVertexColors.current
@@ -2995,7 +3009,7 @@ private fun VertexAboutScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {

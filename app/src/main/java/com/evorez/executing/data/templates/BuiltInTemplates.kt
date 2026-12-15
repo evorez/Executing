@@ -44,7 +44,7 @@ object BuiltInTemplates {
             category = "Core",
             description = "High-leverage daily anchors to build consistency and momentum without clutter.",
             habits = listOf(
-                TemplateHabitItem("Morning Sunlight & Hydration", "10 min outdoors + 500ml water", "Health", "sun", HabitType.BOOLEAN),
+                TemplateHabitItem("Morning Sunlight & Hydration", "10 min outdoors + 500ml water", "Health", "water", HabitType.BOOLEAN),
                 TemplateHabitItem("Deep Focus Block", "Uninterrupted primary work", "Focus", "bolt", HabitType.DURATION, 60.0, "min"),
                 TemplateHabitItem("Evening Reset", "Review day and prep top 3 for tomorrow", "Planning", "moon", HabitType.BOOLEAN)
             ),

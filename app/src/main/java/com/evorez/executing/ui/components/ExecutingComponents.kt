@@ -13,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,6 +88,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.evorez.executing.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -206,12 +210,13 @@ fun TaskIconTile(
     category: String,
     isCompleted: Boolean = false,
     size: Dp = 36.dp,
+    habitName: String = "",
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
-    val icon = remember(iconKey, category) { resolveTaskIcon(iconKey, category) }
-    val semanticTint = remember(iconKey, category, colors.isDark, colors.accent) {
-        resolveSemanticCategoryColor(iconKey, category, colors.isDark, colors.accent)
+    val iconRes = remember(iconKey, category, habitName) { fluentHabitIconRes(iconKey, category, habitName) }
+    val semanticTint = remember(iconKey, category, habitName, colors.isDark, colors.accent) {
+        resolveSemanticCategoryColor(iconKey, category, colors.isDark, colors.accent, habitName)
     }
     val shape = RoundedCornerShape(11.dp)
     Box(
@@ -225,12 +230,58 @@ fun TaskIconTile(
             .padding(1.dp),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
+        Image(
+            painter = painterResource(id = iconRes),
             contentDescription = null,
-            tint = semanticTint,
-            modifier = Modifier.size((size.value * 0.52f).dp)
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size((size.value * 0.66f).dp)
         )
+    }
+}
+
+fun inferHabitIconKey(name: String, category: String = "", currentKey: String = ""): String {
+    val normalizedCurrent = currentKey.trim().lowercase()
+    if (normalizedCurrent.isNotEmpty() && normalizedCurrent != "check" && normalizedCurrent != "sun") {
+        return normalizedCurrent
+    }
+    val k = "${name.lowercase()} ${category.lowercase()}"
+    return when {
+        "water" in k || "hydrat" in k || "drink" in k -> "water"
+        "read" in k || "book" in k || "study" in k || "recall" in k || "learn" in k -> "book"
+        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k || "exercise" in k || "movement" in k || "walk" in k -> "workout"
+        "medit" in k || "mind" in k || "breath" in k || "calm" in k || "yoga" in k -> "medit"
+        "code" in k || "dev" in k || "build" in k || "program" in k || "laptop" in k -> "code"
+        "sleep" in k || "night" in k || "rest" in k || "bed" in k || "moon" in k -> "sleep"
+        "journal" in k || "write" in k || "note" in k || "reflect" in k || "review" in k || "edit" in k -> "journal"
+        "focus" in k || "deep" in k || "bolt" in k || "energy" in k || "sprint" in k -> "focus"
+        "nutrit" in k || "diet" in k || "eat" in k || "meal" in k || "food" in k || "salad" in k -> "nutrition"
+        "avoid" in k || "quit" in k || "block" in k || "scroll" in k || "sugar" in k || "no " in k -> "block"
+        "work" in k || "career" in k -> "work"
+        "goal" in k || "target" in k || "skill" in k -> "target"
+        "plan" in k || "calendar" in k || "schedule" in k -> "calendar"
+        "health" in k || "sun" in k -> "health"
+        else -> normalizedCurrent.ifEmpty { "check" }
+    }
+}
+
+fun fluentHabitIconRes(iconKey: String, category: String = "", habitName: String = ""): Int {
+    val k = "${iconKey.lowercase()} ${habitName.lowercase()} ${category.lowercase()}"
+    return when {
+        "water" in k || "hydrat" in k || "drink" in k -> R.drawable.mochi_fluent_droplet_3d
+        "fire" in k || "streak" in k -> R.drawable.mochi_fluent_fire_3d
+        "calendar" in k || "plan" in k || "schedule" in k -> R.drawable.mochi_fluent_calendar_3d
+        "target" in k || "goal" in k || "bullseye" in k || "skill" in k -> R.drawable.mochi_fluent_bullseye_3d
+        "read" in k || "book" in k || "study" in k || "recall" in k -> R.drawable.mochi_fluent_books_3d
+        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k || "movement" in k || "exercise" in k -> R.drawable.mochi_fluent_workout_3d
+        "medit" in k || "mind" in k || "breath" in k || "yoga" in k || "calm" in k || "health" in k || "sun" in k -> R.drawable.mochi_fluent_lotus_3d
+        "code" in k || "dev" in k || "build" in k || "laptop" in k -> R.drawable.mochi_fluent_laptop_3d
+        "work" in k || "career" in k -> R.drawable.mochi_fluent_work_3d
+        "sleep" in k || "night" in k || "rest" in k || "moon" in k -> R.drawable.mochi_fluent_moon_3d
+        "journal" in k || "write" in k || "note" in k || "edit" in k || "reflect" in k -> R.drawable.mochi_fluent_memo_3d
+        "focus" in k || "deep" in k || "bolt" in k || "energy" in k || "discipline" in k -> R.drawable.mochi_fluent_bolt_3d
+        "nutrit" in k || "diet" in k || "food" in k || "meal" in k -> R.drawable.mochi_fluent_nutrition_3d
+        "block" in k || "avoid" in k || "quit" in k || "scroll" in k || "sugar" in k -> R.drawable.mochi_fluent_prohibited_3d
+        else -> R.drawable.mochi_fluent_check_3d
     }
 }
 
@@ -238,23 +289,26 @@ fun resolveSemanticCategoryColor(
     iconKey: String,
     category: String,
     isDark: Boolean,
-    fallbackAccent: Color
+    fallbackAccent: Color,
+    habitName: String = ""
 ): Color {
-    val k = "${iconKey.lowercase()} ${category.lowercase()}"
+    val k = "${iconKey.lowercase()} ${habitName.lowercase()} ${category.lowercase()}"
     return when {
-        "water" in k || "hydrat" in k -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k ->
+        "water" in k || "hydrat" in k || "drink" in k -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k || "movement" in k ->
             if (isDark) Color(0xFFFB7185) else Color(0xFFE11D48)
         "read" in k || "book" in k || "study" in k ->
             if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-        "medit" in k || "mind" in k || "breath" in k || "journal" in k || "write" in k || "note" in k ->
+        "medit" in k || "mind" in k || "breath" in k || "journal" in k || "write" in k || "note" in k || "edit" in k ->
             if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
-        "code" in k || "dev" in k || "build" in k || "work" in k || "deep" in k || "focus" in k ->
+        "code" in k || "dev" in k || "build" in k || "work" in k || "deep" in k || "focus" in k || "bolt" in k ->
             if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-        "sleep" in k || "night" in k || "rest" in k ->
+        "sleep" in k || "night" in k || "rest" in k || "moon" in k ->
             if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-        "plan" in k ->
+        "plan" in k || "calendar" in k ->
             if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+        "block" in k || "avoid" in k || "quit" in k ->
+            if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
         else -> fallbackAccent
     }
 }
@@ -266,11 +320,11 @@ private fun resolveTaskIcon(iconKey: String, category: String): ImageVector {
         "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k -> Icons.Outlined.FitnessCenter
         "read" in k || "book" in k || "study" in k -> Icons.Outlined.AutoStories
         "medit" in k || "mind" in k || "breath" in k -> Icons.Outlined.SelfImprovement
-        "journal" in k || "write" in k || "note" in k -> Icons.Outlined.EditNote
-        "sleep" in k || "night" in k || "rest" in k -> Icons.Outlined.Nightlight
+        "journal" in k || "write" in k || "note" in k || "edit" in k -> Icons.Outlined.EditNote
+        "sleep" in k || "night" in k || "rest" in k || "moon" in k -> Icons.Outlined.Nightlight
         "code" in k || "dev" in k || "build" in k -> Icons.Outlined.Code
         "work" in k || "deep" in k || "focus" in k -> Icons.Outlined.WorkOutline
-        "energy" in k || "habit" in k || "discipline" in k -> Icons.Outlined.Bolt
+        "energy" in k || "habit" in k || "discipline" in k || "bolt" in k -> Icons.Outlined.Bolt
         else -> Icons.Outlined.CheckCircle
     }
 }

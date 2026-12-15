@@ -1,6 +1,7 @@
 package com.evorez.executing.ui.screens.obsidian
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,8 @@ import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.fluentHabitIconRes
+import com.evorez.executing.ui.components.inferHabitIconKey
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -231,11 +236,14 @@ fun ObsidianTaskCreatorSheet(
                             .border(1.dp, selectedSwatch.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = obsidianCategoryIcon(selectedCategory.name),
+                        val previewKey = inferHabitIconKey(title, selectedCategory.name, selectedCategory.iconKey)
+                        Image(
+                            painter = painterResource(
+                                id = fluentHabitIconRes(previewKey, selectedCategory.name, title)
+                            ),
                             contentDescription = null,
-                            tint = selectedSwatch,
-                            modifier = Modifier.size(20.dp)
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -591,11 +599,13 @@ fun ObsidianTaskCreatorSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = obsidianCategoryIcon(cat.name),
+                                Image(
+                                    painter = painterResource(
+                                        id = fluentHabitIconRes(cat.iconKey, cat.name)
+                                    ),
                                     contentDescription = null,
-                                    tint = if (active) palette.accentBright else palette.inkSecondary,
-                                    modifier = Modifier.size(15.dp)
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = cat.name,
@@ -649,10 +659,11 @@ fun ObsidianTaskCreatorSheet(
                             ObsidianGoalKind.DURATION -> HabitType.DURATION
                             ObsidianGoalKind.NONE -> HabitType.BOOLEAN
                         }
+                        val resolvedIconKey = inferHabitIconKey(trimmed, selectedCategory.name, selectedCategory.iconKey)
                         val base = initial ?: HabitEntity(
                             name = trimmed,
                             category = selectedCategory.name,
-                            iconKey = selectedCategory.iconKey,
+                            iconKey = resolvedIconKey,
                             colorKey = selectedColorKey,
                             type = mappedType,
                             targetValue = if (goalKind == ObsidianGoalKind.NONE) 1.0 else targetValue.toDouble(),
@@ -668,7 +679,7 @@ fun ObsidianTaskCreatorSheet(
                             base.copy(
                                 name = trimmed,
                                 category = selectedCategory.name,
-                                iconKey = selectedCategory.iconKey,
+                                iconKey = resolvedIconKey,
                                 colorKey = selectedColorKey,
                                 type = mappedType,
                                 targetValue = if (goalKind == ObsidianGoalKind.NONE) 1.0 else targetValue.toDouble(),

@@ -1842,7 +1842,8 @@ private fun TasksScreenHabitRowInner(
             iconKey = habit.iconKey,
             category = habit.category,
             isCompleted = done,
-            size = 34.dp
+            size = 34.dp,
+            habitName = habit.name
         )
         Spacer(modifier = Modifier.width(10.dp))
 

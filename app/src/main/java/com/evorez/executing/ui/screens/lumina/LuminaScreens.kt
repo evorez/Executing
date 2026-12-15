@@ -118,7 +118,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
+import com.evorez.executing.ui.components.fluentHabitIconRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -657,9 +659,17 @@ private fun LuminaTodayTab(
                                         color = palette.inkPrimary
                                     )
                                     Text(
-                                        text = if (weekDelta >= 0) "↑ +$weekDelta%" else "↓ $weekDelta%",
+                                        text = when {
+                                            weekDelta > 0 -> "↑ +$weekDelta%"
+                                            weekDelta < 0 -> "↓ $weekDelta%"
+                                            else -> "0%"
+                                        },
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (weekDelta >= 0) palette.emerald else palette.orange
+                                        color = when {
+                                            weekDelta > 0 -> palette.emerald
+                                            weekDelta < 0 -> palette.orange
+                                            else -> palette.inkSecondary
+                                        }
                                     )
                                 }
                                 LuminaMiniSparkline(
@@ -933,7 +943,9 @@ private fun LuminaCompactHabitRow(
     onCheck: () -> Unit
 ) {
     val palette = LocalLuminaColors.current
-    val vis = luminaHabitVisual(habit.iconKey, habit.colorKey)
+    val iconRes = remember(habit.iconKey, habit.category, habit.name) {
+        fluentHabitIconRes(habit.iconKey, habit.category, habit.name)
+    }
 
     Row(
         modifier = Modifier
@@ -943,7 +955,12 @@ private fun LuminaCompactHabitRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(vis.icon, contentDescription = null, tint = vis.tint, modifier = Modifier.size(17.dp))
+        Image(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(20.dp)
+        )
         Text(
             text = habit.name,
             style = MaterialTheme.typography.bodySmall.copy(
@@ -1004,7 +1021,10 @@ private fun LuminaTodayHabitRow(
 ) {
     val palette = LocalLuminaColors.current
     val progress = HabitScheduleEngine.progressFraction(habit, log)
-    val visual = luminaHabitVisual(habit.iconKey, habit.colorKey)
+    val visual = luminaHabitVisual(habit.iconKey, habit.colorKey, habit.name)
+    val iconRes = remember(habit.iconKey, habit.category, habit.name) {
+        fluentHabitIconRes(habit.iconKey, habit.category, habit.name)
+    }
 
     val subtitle = when (habit.type) {
         HabitType.NUMERICAL -> {
@@ -1046,7 +1066,12 @@ private fun LuminaTodayHabitRow(
                 .background(visual.badgeBg),
             contentAlignment = Alignment.Center
         ) {
-            Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(21.dp))
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(26.dp)
+            )
         }
 
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1852,7 +1877,11 @@ private fun LuminaInsightsTab(
                             percentText = if (hasPeriodData) "$currentRate%" else "No Data",
                             subtitleText = if (hasPeriodData) "Completion" else "No tasks",
                             deltaText = if (hasPeriodData) {
-                                if (rateDelta >= 0) "↑ +$rateDelta%" else "↓ $rateDelta%"
+                                when {
+                                    rateDelta > 0 -> "↑ +$rateDelta%"
+                                    rateDelta < 0 -> "↓ $rateDelta%"
+                                    else -> "0%"
+                                }
                             } else null,
                             ringSize = 124.dp,
                             strokeWidth = 11.dp
@@ -1925,14 +1954,29 @@ private fun LuminaInsightsTab(
                                 color = palette.inkSecondary
                             )
                         }
+                        val trendPillBg = when {
+                            rateDelta > 0 -> palette.emeraldSoft
+                            rateDelta < 0 -> palette.peachSoft
+                            else -> palette.cardSoft
+                        }
+                        val trendPillText = when {
+                            rateDelta > 0 -> "↑ +$rateDelta% vs. prev"
+                            rateDelta < 0 -> "↓ $rateDelta% vs. prev"
+                            else -> "0% vs. prev"
+                        }
+                        val trendPillColor = when {
+                            rateDelta > 0 -> palette.emerald
+                            rateDelta < 0 -> palette.orange
+                            else -> palette.inkSecondary
+                        }
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = palette.emeraldSoft
+                            color = trendPillBg
                         ) {
                             Text(
-                                text = if (rateDelta >= 0) "↑ +$rateDelta% vs. prev" else "↓ $rateDelta% vs. prev",
+                                text = trendPillText,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (rateDelta >= 0) palette.emerald else palette.orange,
+                                color = trendPillColor,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
@@ -1975,13 +2019,18 @@ private fun LuminaInsightsTab(
                             Text("Add habits to see category rates.", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                         } else {
                             categoryRates.forEach { (cat, sampleHabit, rate) ->
-                                val vis = luminaHabitVisual(sampleHabit.iconKey, sampleHabit.colorKey)
+                                val catIconRes = fluentHabitIconRes(sampleHabit.iconKey, sampleHabit.category, sampleHabit.name)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(vis.icon, contentDescription = null, tint = vis.tint, modifier = Modifier.size(14.dp))
+                                    Image(
+                                        painter = painterResource(id = catIconRes),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Text(
                                         text = cat.take(10),
                                         style = MaterialTheme.typography.labelSmall,
@@ -2500,11 +2549,6 @@ private fun LuminaProfileTab(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
-                        Text(
-                            text = "${activeHabits.size} habits · ${goals.size} goals · ${focusSessions.size} focus sessions",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.inkSecondary
-                        )
                     }
 
                     LuminaCircleIconBtn(Icons.Outlined.Edit) { showNameDialog = true }
@@ -2637,19 +2681,19 @@ private fun LuminaProfileTab(
         item {
             LuminaGlassCard(cornerRadius = 20.dp) {
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    LuminaNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "${goals.size} active", onOpenGoals)
+                    LuminaNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Daily entries", onOpenJournal)
+                    LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Starter routines", onOpenTemplates)
+                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse starter templates", onOpenTemplates)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.NotificationsActive, "Notification Preferences", "Quiet hours & timing", onOpenNotifications)
+                    LuminaNavListRow(Icons.Outlined.NotificationsActive, "Notifications", "Manage reminder alerts", onOpenNotifications)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Palette, "Appearance & Special Editions", "Switch editions", onOpenAppearanceStudio)
+                    LuminaNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Customize theme & visual style", onOpenAppearanceStudio)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Backup, "Backup & Restore", "Export or import data", onOpenBackup)
+                    LuminaNavListRow(Icons.Outlined.Backup, "Backup & Restore", "Back up and restore your data", onOpenBackup)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Settings, "All Settings", "System & typography", onOpenSettings)
+                    LuminaNavListRow(Icons.Outlined.Settings, "All Settings", "Manage app preferences", onOpenSettings)
                 }
             }
         }

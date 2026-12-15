@@ -564,11 +564,17 @@ fun TaskEditorSheet(
                             onEnsureRemindersEnabled?.invoke()
                         }
                         val base = initial ?: HabitEntity(name = name.trim(), startDateIso = startDateIso)
+                        val resolvedIconKey = com.evorez.executing.ui.components.inferHabitIconKey(
+                            name = name.trim(),
+                            category = category,
+                            currentKey = initial?.iconKey ?: ""
+                        )
                         onSave(
                             base.copy(
                                 name = name.trim(),
                                 description = description.trim(),
                                 category = category,
+                                iconKey = resolvedIconKey,
                                 type = resolvedType,
                                 targetValue = target,
                                 unit = if (resolvedType == HabitType.BOOLEAN) "" else unit.trim(),

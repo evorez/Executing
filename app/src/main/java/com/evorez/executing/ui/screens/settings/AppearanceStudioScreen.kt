@@ -187,7 +187,6 @@ fun AppearanceStudioScreen(
     ) {
         ExecutingTopBar(
             title = "Appearance Studio",
-            subtitle = "Visuals, glass & palette",
             onBack = onBack,
             actions = {
                 TextButton(onClick = {

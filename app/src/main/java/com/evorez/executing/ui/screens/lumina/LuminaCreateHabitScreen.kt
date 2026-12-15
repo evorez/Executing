@@ -2,6 +2,7 @@ package com.evorez.executing.ui.screens.lumina
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +64,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +78,8 @@ import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.fluentHabitIconRes
+import com.evorez.executing.ui.components.inferHabitIconKey
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -128,6 +133,7 @@ fun LuminaCreateHabitScreen(
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it in LuminaIconChoices } ?: "laptop")
     }
+    var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
     var showAllIcons by remember { mutableStateOf(false) }
 
     var scheduleChoice by remember(initial) {
@@ -231,7 +237,7 @@ fun LuminaCreateHabitScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         // Back + Title Header
@@ -293,11 +299,12 @@ fun LuminaCreateHabitScreen(
                             .background(visual.badgeBg),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = visual.icon,
+                        val previewIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title, category, "")
+                        Image(
+                            painter = painterResource(id = fluentHabitIconRes(previewIconKey, category, title)),
                             contentDescription = null,
-                            tint = selectedColor,
-                            modifier = Modifier.size(30.dp)
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(38.dp)
                         )
                     }
 
@@ -565,7 +572,6 @@ fun LuminaCreateHabitScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             LuminaIconChoices.forEach { key ->
-                                val itemVis = luminaHabitVisual(key, colorKey)
                                 val selected = key == iconKey
                                 Box(
                                     modifier = Modifier
@@ -580,10 +586,16 @@ fun LuminaCreateHabitScreen(
                                         .clickable {
                                             haptics.segmentSwitch()
                                             iconKey = key
+                                            iconManuallyPicked = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(itemVis.icon, contentDescription = key, tint = selectedColor, modifier = Modifier.size(20.dp))
+                                    Image(
+                                        painter = painterResource(id = fluentHabitIconRes(key)),
+                                        contentDescription = key,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(26.dp)
+                                    )
                                 }
                             }
                         }
@@ -1110,7 +1122,7 @@ fun LuminaCreateHabitScreen(
                             name = title.trim().ifEmpty { "Deep Work" },
                             description = notes.trim(),
                             category = category,
-                            iconKey = iconKey,
+                            iconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title.trim(), category, ""),
                             colorKey = colorKey,
                             type = resolvedType,
                             targetValue = when (resolvedType) {

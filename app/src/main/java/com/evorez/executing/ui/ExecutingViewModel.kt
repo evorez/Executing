@@ -227,7 +227,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun saveHabit(habit: HabitEntity) {
         viewModelScope.launch {
-            repo.saveHabit(habit)
+            val resolvedIconKey = com.evorez.executing.ui.components.inferHabitIconKey(
+                name = habit.name,
+                category = habit.category,
+                currentKey = habit.iconKey
+            )
+            repo.saveHabit(habit.copy(iconKey = resolvedIconKey))
             refreshPlatform()
             _messages.tryEmit("Task saved")
         }

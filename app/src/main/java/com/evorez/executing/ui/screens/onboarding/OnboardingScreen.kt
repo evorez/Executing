@@ -25,6 +25,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,6 +99,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.evorez.executing.R
+import com.evorez.executing.ui.components.fluentHabitIconRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1303,7 +1308,6 @@ private fun LuminaHabitPillRow(
     onClick: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val icon = onboardingPresetIcon(preset.iconKey)
     val rowBg = if (selected) {
         colors.surfaceElevated.copy(alpha = 0.96f)
     } else {
@@ -1334,11 +1338,13 @@ private fun LuminaHabitPillRow(
                     .background(preset.badgeColor.copy(alpha = if (colors.isDark) 0.18f else 0.20f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
+                Image(
+                    painter = painterResource(
+                        id = fluentHabitIconRes(preset.iconKey, preset.category, preset.name)
+                    ),
                     contentDescription = null,
-                    tint = if (colors.isDark) preset.badgeColor else preset.badgeInk,
-                    modifier = Modifier.size(18.dp)
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
@@ -1381,18 +1387,6 @@ private fun LuminaHabitPillRow(
             }
         }
     }
-}
-
-private fun onboardingPresetIcon(key: String): ImageVector = when (key.lowercase()) {
-    "water" -> Icons.Outlined.WaterDrop
-    "book" -> Icons.Outlined.AutoStories
-    "fitness" -> Icons.Outlined.FitnessCenter
-    "focus" -> Icons.Outlined.Timer
-    "sleep" -> Icons.Outlined.Nightlight
-    "block" -> Icons.Outlined.Block
-    "bolt" -> Icons.Outlined.Bolt
-    "health" -> Icons.Outlined.SelfImprovement
-    else -> Icons.Outlined.CheckCircle
 }
 
 @Composable

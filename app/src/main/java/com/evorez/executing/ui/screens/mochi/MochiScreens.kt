@@ -109,6 +109,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.BuildConfig
 import com.evorez.executing.R
 import com.evorez.executing.data.db.FocusSessionEntity
 import com.evorez.executing.data.db.GoalWithMilestones
@@ -497,7 +498,10 @@ fun MochiEditionRoot(
                 onAddWidget = { kind ->
                     val next = MochiWidgetLayoutStore.addWidget(widgetLayout, kind)
                     onUpdateSettings { s ->
-                        s.copy(mochiWidgetLayoutJson = MochiWidgetLayoutStore.encode(next))
+                        s.copy(
+                            showClayWidgets = true,
+                            mochiWidgetLayoutJson = MochiWidgetLayoutStore.encode(next)
+                        )
                     }
                     showWidgetGallery = false
                 },
@@ -518,7 +522,7 @@ fun MochiEditionRoot(
         }
     }
 
-    if (showReminderPreview) {
+    if (BuildConfig.DEBUG && showReminderPreview) {
         val sampleHabit = activeHabits.firstOrNull()
         CompositionLocalProvider(LocalMochiColors provides palette) {
             MochiReminderDialog(
@@ -833,35 +837,37 @@ private fun MochiHabitsTab(
             }
         }
 
-        // 4. Modular MOCHI Clay Widget Board (Long-press Edit Mode, Drag & Drop, Resize, Compact/Expanded)
-        item(key = "mochi_widget_board") {
-            Spacer(modifier = Modifier.height(2.dp))
-            MochiWidgetBoardSection(
-                layout = widgetLayout,
-                data = MochiWidgetBoardData(
-                    activeHabits = activeHabits,
-                    allLogs = allLogs,
-                    focusSessions = focusSessions,
-                    trackers = trackers,
-                    trackerLogs = trackerLogs,
-                    todayCompleted = todayDone,
-                    todayTotal = todaySched.size,
-                    bestStreak = bestStreak,
-                    weeklyRatePercent = thisWeekSummary.ratePercent ?: 0,
-                    weekDelta = weekDelta,
-                    weekDayFractions = weekFractions,
-                    activeFocusRunning = settings.activeFocusRunning
-                ),
-                editMode = widgetEditMode,
-                onEnterEditMode = onEnterWidgetEdit,
-                onExitEditMode = onExitWidgetEdit,
-                onOpenGallery = onOpenWidgetGallery,
-                onUpdateLayout = onUpdateWidgetLayout,
-                onOpenTab = onOpenTab,
-                onOpenFocus = onOpenFocus,
-                onToggleHabitToday = { h -> onToggleHabit(h, todayIso) },
-                onLogHydration = onLogHydration
-            )
+        // 4. Modular MOCHI Clay Widget Board (Opt-in on Home; hidden by default)
+        if (settings.showClayWidgets) {
+            item(key = "mochi_widget_board") {
+                Spacer(modifier = Modifier.height(2.dp))
+                MochiWidgetBoardSection(
+                    layout = widgetLayout,
+                    data = MochiWidgetBoardData(
+                        activeHabits = activeHabits,
+                        allLogs = allLogs,
+                        focusSessions = focusSessions,
+                        trackers = trackers,
+                        trackerLogs = trackerLogs,
+                        todayCompleted = todayDone,
+                        todayTotal = todaySched.size,
+                        bestStreak = bestStreak,
+                        weeklyRatePercent = thisWeekSummary.ratePercent ?: 0,
+                        weekDelta = weekDelta,
+                        weekDayFractions = weekFractions,
+                        activeFocusRunning = settings.activeFocusRunning
+                    ),
+                    editMode = widgetEditMode,
+                    onEnterEditMode = onEnterWidgetEdit,
+                    onExitEditMode = onExitWidgetEdit,
+                    onOpenGallery = onOpenWidgetGallery,
+                    onUpdateLayout = onUpdateWidgetLayout,
+                    onOpenTab = onOpenTab,
+                    onOpenFocus = onOpenFocus,
+                    onToggleHabitToday = { h -> onToggleHabit(h, todayIso) },
+                    onLogHydration = onLogHydration
+                )
+            }
         }
     }
 }
@@ -927,7 +933,8 @@ private fun MochiHabitRowCard(
             MochiClayIcon3D(
                 iconKey = habit.iconKey,
                 category = habit.category,
-                size = 44.dp
+                size = 44.dp,
+                habitName = habit.name
             )
 
             Column(
@@ -1908,11 +1915,6 @@ private fun MochiProfileTab(
                     )
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.inkMuted, modifier = Modifier.size(16.dp))
                 }
-                Text(
-                    text = "Habit Builder · ${activeHabits.size} active habits",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkSecondary
-                )
             }
         }
 
@@ -1943,45 +1945,58 @@ private fun MochiProfileTab(
             }
         }
 
-        // 3. Primary Navigation List matching reference (Achievements, Widget Gallery, Data & Backup, Settings)
+        // 3. Primary Navigation List
         item(key = "mochi_profile_menu_main") {
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
-                MochiNavListRow(Icons.Outlined.EmojiEvents, "Achievements", "Milestones & 3D trophy", onOpenAchievements)
+                MochiNavListRow(Icons.Outlined.EmojiEvents, "Achievements", "View unlocked milestones", onOpenAchievements)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Widgets, "Widget Gallery", "Customize clay dashboard modules", onOpenWidgetGallery)
+                MochiNavListRow(Icons.Outlined.Widgets, "Widget Gallery", "Add or customize dashboard widgets", onOpenWidgetGallery)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Backup, "Data & Backup", "Export JSON / CSV & restore", onOpenBackup)
+                MochiNavListRow(Icons.Outlined.Backup, "Data & Backup", "Back up and restore your data", onOpenBackup)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Settings, "Settings", "All app preferences", onOpenSettings)
+                MochiNavListRow(Icons.Outlined.Settings, "Settings", "Manage app preferences", onOpenSettings)
             }
         }
 
         // 4. Full Productivity Suite Access
         item(key = "mochi_profile_suite") {
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
-                MochiNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "${goals.size} active", onOpenGoals)
+                MochiNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Repeat, "Routines", "Morning & evening stacks", onOpenRoutines)
+                MochiNavListRow(Icons.Outlined.Repeat, "Routines", "Manage daily routines", onOpenRoutines)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Daily entries", onOpenJournal)
+                MochiNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.TrendingUp, "Personal Trackers", "Water, mood & custom logs", onOpenTrackers)
+                MochiNavListRow(Icons.Outlined.TrendingUp, "Personal Trackers", "Track health & personal metrics", onOpenTrackers)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Built-in & saved templates", onOpenTemplates)
+                MochiNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse habit starter packs", onOpenTemplates)
+                if (BuildConfig.DEBUG) {
+                    HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                    MochiNavListRow(Icons.Outlined.NotificationsActive, "Reminder Card Preview", "Preview reminder prompt", onPreviewReminder)
+                }
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.NotificationsActive, "Reminder Card Preview", "See MOCHI reminder prompt", onPreviewReminder)
-                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Switch editions, colors & glass", onOpenAppearanceStudio)
+                MochiNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Customize theme & visual style", onOpenAppearanceStudio)
             }
         }
 
-        // 5. Inline Toggles: Dark Mode, Sound Effects & Paired Haptic Feedback, Lite Mode
+        // 5. Inline Toggles: Clay Widgets, Dark Mode, Sound Effects, Haptics, Lite Mode
         item(key = "mochi_profile_toggles") {
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
                 MochiToggleRow(
+                    icon = Icons.Outlined.Widgets,
+                    title = "Clay Widgets",
+                    subtitle = "Show modular widgets on Home",
+                    checked = settings.showClayWidgets,
+                    onCheckedChange = { enabled ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showClayWidgets = enabled) }
+                    }
+                )
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 10.dp))
+                MochiToggleRow(
                     icon = if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
                     title = "Dark Mode",
-                    subtitle = if (palette.isDark) "Deep plum clay surfaces" else "Pastel lavender & pearl",
+                    subtitle = "Switch app light or dark theme",
                     checked = palette.isDark,
                     onCheckedChange = { dark ->
                         haptics.segmentSwitch()
@@ -1992,7 +2007,7 @@ private fun MochiProfileTab(
                 MochiToggleRow(
                     icon = Icons.Outlined.VolumeUp,
                     title = "Sound Effects",
-                    subtitle = "Soft completion chimes",
+                    subtitle = "Play sound on completion",
                     checked = settings.focusSoundEnabled,
                     onCheckedChange = { enabled ->
                         haptics.buttonPress()
@@ -2003,7 +2018,7 @@ private fun MochiProfileTab(
                 MochiToggleRow(
                     icon = Icons.Outlined.Vibration,
                     title = "Haptic Feedback",
-                    subtitle = "Tactile clay tap & check vibration",
+                    subtitle = "Vibration feedback on taps",
                     checked = settings.hapticsEnabled,
                     onCheckedChange = { enabled ->
                         onUpdateSettings {
@@ -2018,7 +2033,7 @@ private fun MochiProfileTab(
                 MochiToggleRow(
                     icon = Icons.Outlined.Bolt,
                     title = "Lite Mode",
-                    subtitle = "Flat opaque clay surfaces for peak speed",
+                    subtitle = "Simplify surfaces for speed",
                     checked = settings.liteMode,
                     onCheckedChange = { enabled ->
                         haptics.buttonPress()

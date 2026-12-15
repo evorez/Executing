@@ -126,7 +126,7 @@ fun buildLuminaPalette(
             cardBg = Color(0x9EFFFFFF),
             cardSoft = Color(0x88EEE8FF),
             cardBorder = Color(0xD8FFFFFF),
-            navBg = Color(0x68FFFFFF),
+            navBg = Color(0xFFFFFFFF),
             inkPrimary = Color(0xFF1A152E),
             inkSecondary = Color(0xFF564F73),
             inkMuted = Color(0xFF8C84AA),
@@ -150,7 +150,7 @@ fun buildLuminaPalette(
             cardBg = Color(0x8E231D46),
             cardSoft = Color(0x842C2558),
             cardBorder = Color(0x4CFFFFFF),
-            navBg = Color(0x6C161130),
+            navBg = Color(0xFF161130),
             inkPrimary = Color(0xFFF8F6FF),
             inkSecondary = Color(0xFFC5BCE3),
             inkMuted = Color(0xFF8980AC),
@@ -850,13 +850,18 @@ fun LuminaProgressRing(
                 maxLines = 1
             )
             if (deltaText != null) {
+                val resolvedDeltaColor = when {
+                    deltaText.startsWith("↓") -> palette.orange
+                    deltaText.startsWith("↑") -> palette.emerald
+                    else -> palette.inkSecondary
+                }
                 Text(
                     text = deltaText,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp
                     ),
-                    color = palette.emerald
+                    color = resolvedDeltaColor
                 )
             }
         }
@@ -930,34 +935,35 @@ data class LuminaHabitVisual(
 )
 
 @Composable
-fun luminaHabitVisual(iconKey: String, colorKey: String): LuminaHabitVisual {
+fun luminaHabitVisual(iconKey: String, colorKey: String, habitName: String = ""): LuminaHabitVisual {
     val palette = LocalLuminaColors.current
+    val k = "${iconKey.lowercase()} ${habitName.lowercase()}"
     val tint = when (colorKey.lowercase()) {
         "sky", "blue", "cyan" -> Color(0xFF2563EB)
         "rose", "pink", "coral" -> Color(0xFFEC4899)
         "amber", "orange", "gold" -> Color(0xFFF97316)
         "emerald", "mint", "green" -> Color(0xFF10B981)
         "indigo", "violet", "purple" -> Color(0xFF7C3AED)
-        else -> when (iconKey.lowercase()) {
-            "water" -> Color(0xFF0EA5E9)
-            "fitness" -> Color(0xFFEC4899)
-            "reading" -> Color(0xFFF97316)
-            "laptop", "coding" -> Color(0xFF3B82F6)
-            "sleep" -> Color(0xFF6366F1)
+        else -> when {
+            "water" in k || "hydrat" in k || "drink" in k -> Color(0xFF0EA5E9)
+            "fitness" in k || "workout" in k || "train" in k || "gym" in k -> Color(0xFFEC4899)
+            "read" in k || "book" in k || "study" in k -> Color(0xFFF97316)
+            "laptop" in k || "code" in k || "coding" in k -> Color(0xFF3B82F6)
+            "sleep" in k || "moon" in k -> Color(0xFF6366F1)
             else -> palette.violet
         }
     }
     val badgeBg = if (palette.isDark) tint.copy(alpha = 0.22f) else tint.copy(alpha = 0.13f)
-    val icon = when (iconKey.lowercase()) {
-        "water" -> Icons.Outlined.WaterDrop
-        "fitness" -> Icons.Outlined.FitnessCenter
-        "reading" -> Icons.Outlined.MenuBook
-        "laptop" -> Icons.Outlined.LaptopMac
-        "coding" -> Icons.Outlined.Code
-        "sleep" -> Icons.Outlined.Bedtime
-        "mindfulness" -> Icons.Outlined.SelfImprovement
-        "journal" -> Icons.Outlined.Edit
-        "fire" -> Icons.Outlined.LocalFireDepartment
+    val icon = when {
+        "water" in k || "hydrat" in k || "drink" in k -> Icons.Outlined.WaterDrop
+        "fitness" in k || "workout" in k || "train" in k || "gym" in k -> Icons.Outlined.FitnessCenter
+        "read" in k || "book" in k || "study" in k -> Icons.Outlined.MenuBook
+        "laptop" in k -> Icons.Outlined.LaptopMac
+        "code" in k || "coding" in k -> Icons.Outlined.Code
+        "sleep" in k || "moon" in k -> Icons.Outlined.Bedtime
+        "mind" in k || "medit" in k || "health" in k -> Icons.Outlined.SelfImprovement
+        "journal" in k || "edit" in k || "write" in k -> Icons.Outlined.Edit
+        "fire" in k || "focus" in k || "bolt" in k -> Icons.Outlined.LocalFireDepartment
         else -> Icons.Outlined.AutoAwesome
     }
     return LuminaHabitVisual(icon = icon, tint = tint, badgeBg = badgeBg)

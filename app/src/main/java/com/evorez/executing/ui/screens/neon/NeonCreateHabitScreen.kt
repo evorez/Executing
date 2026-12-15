@@ -2,6 +2,7 @@ package com.evorez.executing.ui.screens.neon
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +58,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -69,6 +72,8 @@ import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.fluentHabitIconRes
+import com.evorez.executing.ui.components.inferHabitIconKey
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.LocalDate
 
@@ -125,6 +130,7 @@ fun NeonCreateHabitScreen(
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it in NeonIconChoices } ?: "laptop")
     }
+    var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
     var showAllIcons by remember { mutableStateOf(false) }
     var scheduleChoice by remember(initial) {
         mutableStateOf(
@@ -224,11 +230,12 @@ fun NeonCreateHabitScreen(
                                 .border(1.4.dp, activeSwatch, badgeShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = neonIconForKey(iconKey, selectedCategory),
+                            val previewIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title, selectedCategory, "")
+                            Image(
+                                painter = painterResource(id = fluentHabitIconRes(previewIconKey, selectedCategory, title)),
                                 contentDescription = null,
-                                tint = activeSwatch,
-                                modifier = Modifier.size(26.dp)
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(32.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -335,10 +342,16 @@ fun NeonCreateHabitScreen(
                                         .clickable {
                                             haptics.buttonPress()
                                             iconKey = key
+                                            iconManuallyPicked = true
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(neonIconForKey(key), contentDescription = key, tint = if (selected) palette.cyan else palette.inkSecondary, modifier = Modifier.size(16.dp))
+                                    Image(
+                                        painter = painterResource(id = fluentHabitIconRes(key)),
+                                        contentDescription = key,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                             Box(
@@ -365,10 +378,16 @@ fun NeonCreateHabitScreen(
                                     modifier = Modifier.clickable {
                                         haptics.buttonPress()
                                         iconKey = key
+                                        iconManuallyPicked = true
                                     }
                                 ) {
                                     Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(neonIconForKey(key), contentDescription = null, tint = if (selected) palette.cyan else palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                        Image(
+                                            painter = painterResource(id = fluentHabitIconRes(key)),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                         Text(key.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, color = palette.inkPrimary)
                                     }
                                 }
@@ -675,10 +694,11 @@ fun NeonCreateHabitScreen(
                             NeonGoalType.DURATION -> HabitType.DURATION
                             NeonGoalType.NONE -> HabitType.BOOLEAN
                         }
+                        val resolvedIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(trimmed, selectedCategory, "")
                         val base = initial ?: HabitEntity(
                             name = trimmed,
                             category = selectedCategory,
-                            iconKey = iconKey,
+                            iconKey = resolvedIconKey,
                             colorKey = selectedColorKey,
                             type = mappedType,
                             targetValue = if (goalType == NeonGoalType.NONE) 1.0 else targetValue.toDouble(),
@@ -694,7 +714,7 @@ fun NeonCreateHabitScreen(
                             base.copy(
                                 name = trimmed,
                                 category = selectedCategory,
-                                iconKey = iconKey,
+                                iconKey = resolvedIconKey,
                                 colorKey = selectedColorKey,
                                 type = mappedType,
                                 targetValue = if (goalType == NeonGoalType.NONE) 1.0 else targetValue.toDouble(),

@@ -34,7 +34,7 @@ object ExecutingSpacing {
     val xl: Dp = 24.dp
     val xxl: Dp = 32.dp
     val xxxl: Dp = 44.dp
-    val navClearance: Dp = 112.dp
+    val navClearance: Dp = 136.dp
 }
 
 object ExecutingRadii {

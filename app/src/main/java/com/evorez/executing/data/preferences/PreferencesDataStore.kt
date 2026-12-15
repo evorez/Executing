@@ -150,7 +150,8 @@ data class AppSettings(
     val activeFocusLinkedGoalId: Long = -1L,
     val activeFocusLabel: String = "",
     val launcherWidgetTheme: String = "FOLLOW_APP",
-    // Rewards & Companion Pet
+    // Mochi Clay Widgets & Companion Pet (opt-in on Home)
+    val showClayWidgets: Boolean = false,
     val showHomeMiniPet: Boolean = false,
     val petRewardsStateJson: String = ""
 )
@@ -248,6 +249,7 @@ class PreferencesRepository(private val context: Context) {
         val AF_GOAL_ID = longPreferencesKey("af_goal_id")
         val AF_LABEL = stringPreferencesKey("af_label")
         val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
+        val SHOW_CLAY_WIDGETS = booleanPreferencesKey("show_clay_widgets")
         val SHOW_HOME_MINI_PET = booleanPreferencesKey("show_home_mini_pet")
         val PET_REWARDS_STATE_JSON = stringPreferencesKey("pet_rewards_state_json")
     }
@@ -379,6 +381,7 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLinkedGoalId = p[Keys.AF_GOAL_ID] ?: -1L,
             activeFocusLabel = p[Keys.AF_LABEL] ?: "",
             launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
+            showClayWidgets = p[Keys.SHOW_CLAY_WIDGETS] ?: false,
             showHomeMiniPet = p[Keys.SHOW_HOME_MINI_PET] ?: false,
             petRewardsStateJson = p[Keys.PET_REWARDS_STATE_JSON] ?: ""
         )
@@ -525,6 +528,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_GOAL_ID] = s.activeFocusLinkedGoalId
         p[Keys.AF_LABEL] = s.activeFocusLabel
         p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
+        p[Keys.SHOW_CLAY_WIDGETS] = s.showClayWidgets
         p[Keys.SHOW_HOME_MINI_PET] = s.showHomeMiniPet
         p[Keys.PET_REWARDS_STATE_JSON] = s.petRewardsStateJson
     }

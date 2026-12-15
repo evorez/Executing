@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,8 +14,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import com.evorez.executing.ui.theme.ExecutingTheme
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -559,9 +563,14 @@ fun VertexExecutionScoreCard(
                         ),
                         color = palette.inkPrimary
                     )
+                    val deltaColor = when {
+                        deltaLabel.startsWith("▲") -> palette.accent
+                        deltaLabel.startsWith("▼") -> Color(0xFFEF4444)
+                        else -> palette.inkSecondary
+                    }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = palette.accent.copy(alpha = 0.16f)
+                        color = deltaColor.copy(alpha = 0.14f)
                     ) {
                         Text(
                             text = deltaLabel,
@@ -569,7 +578,7 @@ fun VertexExecutionScoreCard(
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = palette.accent,
+                            color = deltaColor,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -675,10 +684,10 @@ data class VertexCategoryStyle(
     val iconTint: Color
 )
 
-fun vertexCategoryStyle(iconKey: String, category: String, isDark: Boolean): VertexCategoryStyle {
-    val k = "${iconKey.lowercase()} ${category.lowercase()}"
+fun vertexCategoryStyle(iconKey: String, category: String, isDark: Boolean, habitName: String = ""): VertexCategoryStyle {
+    val k = "${iconKey.lowercase()} ${habitName.lowercase()} ${category.lowercase()}"
     return when {
-        "water" in k || "hydrat" in k -> VertexCategoryStyle(
+        "water" in k || "hydrat" in k || "drink" in k -> VertexCategoryStyle(
             Icons.Outlined.WaterDrop,
             if (isDark) Color(0xFF0A2433) else Color(0xFFE0F2FE),
             if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
@@ -693,17 +702,17 @@ fun vertexCategoryStyle(iconKey: String, category: String, isDark: Boolean): Ver
             if (isDark) Color(0xFF102A17) else Color(0xFFDCFCE7),
             if (isDark) Color(0xFF7CFF1B) else Color(0xFF16A34A)
         )
-        "medit" in k || "mind" in k || "breath" in k -> VertexCategoryStyle(
+        "medit" in k || "mind" in k || "breath" in k || "health" in k -> VertexCategoryStyle(
             Icons.Outlined.SelfImprovement,
             if (isDark) Color(0xFF21163A) else Color(0xFFF3E8FF),
             if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
         )
-        "journal" in k || "write" in k || "note" in k -> VertexCategoryStyle(
+        "journal" in k || "write" in k || "note" in k || "edit" in k -> VertexCategoryStyle(
             Icons.Outlined.EditNote,
             if (isDark) Color(0xFF21163A) else Color(0xFFF3E8FF),
             if (isDark) Color(0xFFC084FC) else Color(0xFF7C3AED)
         )
-        "sleep" in k || "night" in k || "rest" in k -> VertexCategoryStyle(
+        "sleep" in k || "night" in k || "rest" in k || "moon" in k -> VertexCategoryStyle(
             Icons.Outlined.Nightlight,
             if (isDark) Color(0xFF2D200C) else Color(0xFFFEF3C7),
             if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
@@ -718,7 +727,7 @@ fun vertexCategoryStyle(iconKey: String, category: String, isDark: Boolean): Ver
             if (isDark) Color(0xFF141D3D) else Color(0xFFE0E7FF),
             if (isDark) Color(0xFF818CF8) else Color(0xFF4F46E5)
         )
-        "energy" in k || "habit" in k || "discipline" in k -> VertexCategoryStyle(
+        "energy" in k || "habit" in k || "discipline" in k || "bolt" in k -> VertexCategoryStyle(
             Icons.Outlined.Bolt,
             if (isDark) Color(0xFF122810) else Color(0xFFDCFCE7),
             if (isDark) Color(0xFF7CFF1B) else Color(0xFF15803D)
@@ -735,11 +744,15 @@ fun vertexCategoryStyle(iconKey: String, category: String, isDark: Boolean): Ver
 fun VertexCategoryTile(
     iconKey: String,
     category: String,
-    size: Dp = 40.dp
+    size: Dp = 40.dp,
+    habitName: String = ""
 ) {
     val palette = LocalVertexColors.current
-    val style = remember(iconKey, category, palette.isDark) {
-        vertexCategoryStyle(iconKey, category, palette.isDark)
+    val style = remember(iconKey, category, habitName, palette.isDark) {
+        vertexCategoryStyle(iconKey, category, palette.isDark, habitName)
+    }
+    val iconRes = remember(iconKey, category, habitName) {
+        fluentHabitIconRes(iconKey, category, habitName)
     }
     Box(
         modifier = Modifier
@@ -748,11 +761,11 @@ fun VertexCategoryTile(
             .background(style.bgColor),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = style.icon,
+        Image(
+            painter = painterResource(id = iconRes),
             contentDescription = null,
-            tint = style.iconTint,
-            modifier = Modifier.size((size.value * 0.50f).dp)
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size((size.value * 0.66f).dp)
         )
     }
 }

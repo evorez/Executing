@@ -52,7 +52,7 @@ object EditionNavbarLayout {
     val PillBottomMarginDp: Dp = BaseBottomMarginDp + UpwardShiftDp // 32.dp (~60px above 10.dp baseline)
     val HorizontalMarginDp: Dp = 18.dp
     val MaxWidthDp: Dp = 500.dp
-    val ContentClearanceAbovePillDp: Dp = 14.dp
+    val ContentClearanceAbovePillDp: Dp = 30.dp
     val FabClearanceAbovePillDp: Dp = 12.dp
 
     fun pillHeightDp(showNavLabels: Boolean): Float = if (showNavLabels) 64f else 54f
@@ -279,8 +279,8 @@ fun EditionFloatingPillShell(
             )
             val initVisible = effectiveVisibleState.value
             val initResolved = resolvedState.value
-            val useGlassInit = !initResolved.liteMode && initResolved.glassEnabled
-            val initGlassTintArgb = if (useGlassInit) glassTintColor.toArgb() else android.graphics.Color.TRANSPARENT
+            val useGlassInit = false
+            val initGlassTintArgb = android.graphics.Color.TRANSPARENT
 
             val glowView = NavOuterGlowView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -337,7 +337,7 @@ fun EditionFloatingPillShell(
                 )
             } else {
                 liquidGlass.attachOpaquePill(
-                    fillColor = liteBgState.value.toArgb(),
+                    fillColor = liteBgState.value.copy(alpha = 1f).toArgb(),
                     borderColor = liteBorderState.value.toArgb(),
                     cornerRadiusDp = 999f
                 )
@@ -432,10 +432,10 @@ fun EditionFloatingPillShell(
             val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * viewDensity).roundToInt()
             val glowPadPx = (12f * viewDensity).roundToInt()
 
-            val useGlass = !resolved.liteMode && resolved.glassEnabled
+            val useGlass = false
             val accentArgb = themeColors.accent.toArgb()
-            val glassTintArgb = if (useGlass) glassTintColor.toArgb() else android.graphics.Color.TRANSPARENT
-            val liteBgArgb = litePillBackgroundColor.toArgb()
+            val glassTintArgb = android.graphics.Color.TRANSPARENT
+            val liteBgArgb = litePillBackgroundColor.copy(alpha = 1f).toArgb()
             val liteBorderArgb = litePillBorderColor.toArgb()
 
             if (viewRefs.lastUseGlass != useGlass ||

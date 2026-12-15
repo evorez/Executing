@@ -712,7 +712,8 @@ fun HomeScreen(
                                             iconKey = task.iconKey,
                                             category = task.category,
                                             isCompleted = isDone,
-                                            size = 30.dp
+                                            size = 30.dp,
+                                            habitName = task.name
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
@@ -869,7 +870,8 @@ fun HomeScreen(
                                                     iconKey = task.iconKey,
                                                     category = task.category,
                                                     isCompleted = false,
-                                                    size = 30.dp
+                                                    size = 30.dp,
+                                                    habitName = task.name
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
@@ -979,7 +981,8 @@ fun HomeScreen(
                                                         iconKey = task.iconKey,
                                                         category = task.category,
                                                         isCompleted = true,
-                                                        size = 28.dp
+                                                        size = 28.dp,
+                                                        habitName = task.name
                                                     )
                                                     Spacer(modifier = Modifier.width(10.dp))
                                                     Text(

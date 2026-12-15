@@ -94,6 +94,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,6 +128,7 @@ import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
@@ -1032,11 +1034,11 @@ private fun NeonMissionRow(
                 .border(1.dp, leadColor.copy(alpha = 0.45f), CyberChamferShape(cutDp = 6.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = neonIconForKey(habit.iconKey, habit.category),
+            Image(
+                painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
                 contentDescription = null,
-                tint = leadColor,
-                modifier = Modifier.size(18.dp)
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(22.dp)
             )
         }
 
@@ -1360,11 +1362,11 @@ private fun NeonHabitsTab(
                                 .border(1.dp, leadColor.copy(alpha = 0.5f), CyberChamferShape(cutDp = 7.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = neonIconForKey(habit.iconKey, habit.category),
+                            Image(
+                                painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
                                 contentDescription = null,
-                                tint = leadColor,
-                                modifier = Modifier.size(20.dp)
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
 
@@ -2271,11 +2273,19 @@ private fun NeonStatusTab(
                             )
                             if (deltaPct != null) {
                                 Text(
-                                    text = if (deltaPct >= 0) "▲ +$deltaPct%" else "▼ $deltaPct%",
+                                    text = when {
+                                        deltaPct > 0 -> "▲ +$deltaPct%"
+                                        deltaPct < 0 -> "▼ $deltaPct%"
+                                        else -> "0%"
+                                    },
                                     fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp,
-                                    color = if (deltaPct >= 0) palette.lime else palette.danger,
+                                    color = when {
+                                        deltaPct > 0 -> palette.lime
+                                        deltaPct < 0 -> palette.danger
+                                        else -> palette.inkSecondary
+                                    },
                                     modifier = Modifier.padding(bottom = 5.dp)
                                 )
                             }
@@ -2885,7 +2895,7 @@ private fun NeonProfileTab(
                         icon = Icons.Outlined.Palette,
                         accent = palette.magenta,
                         title = "Theme",
-                        trailingText = "Neon: Overdrive",
+                        trailingText = "",
                         onClick = onOpenAppearanceStudio
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
@@ -2901,7 +2911,7 @@ private fun NeonProfileTab(
                         icon = Icons.Outlined.Settings,
                         accent = palette.inkSecondary,
                         title = "App Preferences",
-                        trailingText = "All Settings",
+                        trailingText = "",
                         onClick = onOpenSettings
                     )
                 }

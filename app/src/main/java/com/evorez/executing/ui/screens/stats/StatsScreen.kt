@@ -502,19 +502,22 @@ fun StatsScreen(
                                     modifier = Modifier.size(16.dp).clickable { showWeightDialog = true }
                                 )
                             }
-                            val deltaTxt = if (displayScore != null && previousPeriodScore.totalScore != null) {
-                                val delta = displayScore - previousPeriodScore.totalScore
-                                val sign = if (delta > 0) "+" else ""
-                                val periodWord = if (periodTab == 0) "last week" else "last month"
-                                "$sign$delta pts vs $periodWord"
+                            val scoreDelta = if (displayScore != null && previousPeriodScore.totalScore != null) {
+                                displayScore - previousPeriodScore.totalScore
                             } else {
                                 null
                             }
-                            if (deltaTxt != null) {
+                            if (scoreDelta != null) {
+                                val sign = if (scoreDelta > 0) "+" else ""
+                                val periodWord = if (periodTab == 0) "last week" else "last month"
                                 Text(
-                                    text = deltaTxt,
+                                    text = "$sign$scoreDelta pts vs $periodWord",
                                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = if (displayScore!! >= (previousPeriodScore.totalScore ?: 0)) colors.success else colors.textSecondary
+                                    color = when {
+                                        scoreDelta > 0 -> colors.success
+                                        scoreDelta < 0 -> colors.warning
+                                        else -> colors.textSecondary
+                                    }
                                 )
                             }
                             Text(
@@ -1024,7 +1027,8 @@ fun StatsScreen(
                                         TaskIconTile(
                                             iconKey = task.iconKey,
                                             category = task.category,
-                                            size = 26.dp
+                                            size = 26.dp,
+                                            habitName = task.name
                                         )
                                         Text(
                                             text = task.name,

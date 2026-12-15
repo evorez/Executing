@@ -4,10 +4,13 @@ import androidx.compose.ui.graphics.toArgb
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withResetAppearance
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.data.templates.BuiltInTemplates
 import com.evorez.executing.domain.model.AccentPalette
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.migrateAppEdition
+import com.evorez.executing.ui.components.inferHabitIconKey
+import com.evorez.executing.ui.screens.lumina.luminaColorsFor
 import com.evorez.executing.ui.screens.mochi.MochiTab
 import com.evorez.executing.ui.screens.mochi.MochiWidgetInstance
 import com.evorez.executing.ui.screens.mochi.MochiWidgetKind
@@ -15,6 +18,8 @@ import com.evorez.executing.ui.screens.mochi.MochiWidgetLayoutStore
 import com.evorez.executing.ui.screens.mochi.MochiWidgetMode
 import com.evorez.executing.ui.screens.mochi.MochiWidgetSize
 import com.evorez.executing.ui.screens.mochi.buildMochiPalette
+import com.evorez.executing.ui.screens.neon.neonColorsFor
+import com.evorez.executing.ui.screens.obsidian.obsidianColorsFor
 import com.evorez.executing.ui.theme.buildMochiExecutingColors
 import com.evorez.executing.ui.theme.resolveAppearance
 import org.junit.Assert.assertEquals
@@ -138,5 +143,27 @@ class MochiEditionTest {
         assertEquals(defaults.size + 1, added.size)
         val removed = MochiWidgetLayoutStore.removeWidget(added, added.last().id)
         assertEquals(defaults.size, removed.size)
+    }
+
+    @Test
+    fun clayWidgetsDefaultOff_andNavPillsAreOpaque_andIconInferenceMatchesHabits() {
+        assertFalse(AppSettings().showClayWidgets)
+
+        assertEquals(1f, buildMochiPalette(darkMode = false).navBg.alpha, 0.001f)
+        assertEquals(1f, buildMochiPalette(darkMode = true).navBg.alpha, 0.001f)
+        assertEquals(1f, luminaColorsFor(dark = false).navBg.alpha, 0.001f)
+        assertEquals(1f, luminaColorsFor(dark = true).navBg.alpha, 0.001f)
+        assertEquals(1f, neonColorsFor(isDark = false).navBg.alpha, 0.001f)
+        assertEquals(1f, neonColorsFor(isDark = true).navBg.alpha, 0.001f)
+        assertEquals(1f, obsidianColorsFor(dark = false).navBg.alpha, 0.001f)
+        assertEquals(1f, obsidianColorsFor(dark = true).navBg.alpha, 0.001f)
+
+        val hydrationTemplate = BuiltInTemplates.ALL.first { it.name == "Morning Sunlight & Hydration" }
+        assertEquals("water", hydrationTemplate.iconKey)
+        assertEquals("water", inferHabitIconKey("Morning Sunlight & Hydration"))
+        assertEquals("reading", inferHabitIconKey("Read 20 pages"))
+        assertEquals("fitness", inferHabitIconKey("Gym Workout"))
+        assertEquals("meditation", inferHabitIconKey("Morning Meditation"))
+        assertEquals("sleep", inferHabitIconKey("Sleep 8 Hours"))
     }
 }

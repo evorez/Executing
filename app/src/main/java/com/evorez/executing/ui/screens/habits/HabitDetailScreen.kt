@@ -121,7 +121,8 @@ fun HabitDetailScreen(
                     iconKey = habit.iconKey,
                     category = habit.category,
                     isCompleted = todayState == HabitDayState.COMPLETED,
-                    size = 34.dp
+                    size = 34.dp,
+                    habitName = habit.name
                 )
                 IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = colors.textPrimary, modifier = Modifier.size(20.dp))

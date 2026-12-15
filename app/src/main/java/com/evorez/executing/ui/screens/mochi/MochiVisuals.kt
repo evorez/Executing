@@ -94,15 +94,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.R
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
@@ -166,10 +169,10 @@ fun buildMochiPalette(
             clayWell = Color(0xFFE5DEF0),
             claySoftLavender = Color(0xFFDCCBF7),
             clayHighlight = Color(0xFFFFFFFF),
-            clayInnerShadow = Color(0xFFD7CCE9),
-            clayDropShadow = Color(0xFF8372A8).copy(alpha = 0.22f),
-            cardBorder = Color(0xFFFFFFFF).copy(alpha = 0.92f),
-            navBg = Color(0xF0F6F3FA),
+            clayInnerShadow = Color(0xFFD0C3E6),
+            clayDropShadow = Color(0xFF7B64AD).copy(alpha = 0.34f),
+            cardBorder = Color(0xFFFFFFFF).copy(alpha = 0.96f),
+            navBg = Color(0xFFF6F3FA),
             inkPrimary = Color(0xFF1D1B26),
             inkSecondary = Color(0xFF6B6580),
             inkMuted = Color(0xFF8C85A1),
@@ -199,7 +202,7 @@ fun buildMochiPalette(
             clayInnerShadow = Color(0xFF0A0716).copy(alpha = 0.55f),
             clayDropShadow = Color(0xFF06040D).copy(alpha = 0.55f),
             cardBorder = Color(0xFF473B75),
-            navBg = Color(0xDC201A38),
+            navBg = Color(0xFF201A38),
             inkPrimary = Color(0xFFF7F4FF),
             inkSecondary = Color(0xFFC7BCE6),
             inkMuted = Color(0xFF9084B5),
@@ -317,13 +320,13 @@ fun MochiClayCard(
 
     val borderStroke = when {
         selectedBorder -> BorderStroke(1.6.dp, palette.purpleBottom)
-        lite -> BorderStroke(1.dp, palette.clayHighlight.copy(alpha = 0.7f))
+        lite -> BorderStroke(1.dp, palette.clayHighlight.copy(alpha = 0.85f))
         else -> BorderStroke(
-            width = 1.25.dp,
+            width = 1.5.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    palette.clayHighlight.copy(alpha = if (palette.isDark) 0.24f else 0.98f),
-                    Color.Transparent
+                    palette.clayHighlight.copy(alpha = if (palette.isDark) 0.28f else 1f),
+                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.16f else 0.28f)
                 )
             )
         )
@@ -343,7 +346,7 @@ fun MochiClayCard(
                 if (!lite && resolved.shadowsEnabled) {
                     Modifier.outwardGlassShadow(
                         cornerRadius = cornerRadius,
-                        elevation = if (elevated) 14.dp else 9.dp,
+                        elevation = if (elevated) 18.dp else 12.dp,
                         shadowColor = palette.clayDropShadow
                     )
                 } else Modifier
@@ -354,26 +357,26 @@ fun MochiClayCard(
                 if (!lite) {
                     Modifier.drawBehind {
                         val rPx = cornerRadius.toPx()
-                        // Soft top-left pearl clay pillow dome highlight
+                        // Crisp white top-edge highlight + soft pearl clay pillow dome sheen
                         drawRoundRect(
-                            brush = Brush.linearGradient(
+                            brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    palette.clayHighlight.copy(alpha = (if (palette.isDark) 0.16f else 0.78f) * sheenStrength),
+                                    palette.clayHighlight.copy(alpha = (if (palette.isDark) 0.22f else 0.94f) * sheenStrength),
                                     Color.Transparent
                                 ),
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width * 0.55f, size.height * 0.65f)
+                                startY = 0f,
+                                endY = size.height * 0.42f
                             ),
                             cornerRadius = CornerRadius(rPx, rPx)
                         )
-                        // Subtle bottom-right bevel shading inside clay rim
+                        // Bottom inner bevel shading inside clay rim
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.24f else 0.24f)
+                                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.28f else 0.30f)
                                 ),
-                                startY = size.height * 0.68f,
+                                startY = size.height * 0.66f,
                                 endY = size.height
                             ),
                             cornerRadius = CornerRadius(rPx, rPx)
@@ -595,11 +598,11 @@ fun MochiClayCheckmark(
                 alpha = if (enabled) 1f else 0.42f
             }
             .then(
-                if (checked && !lite && resolved.shadowsEnabled) {
+                if (!lite && resolved.shadowsEnabled) {
                     Modifier.outwardGlassShadow(
                         cornerRadius = 999.dp,
-                        elevation = 7.dp,
-                        shadowColor = palette.mint.copy(alpha = 0.40f)
+                        elevation = if (checked) 8.dp else 6.dp,
+                        shadowColor = if (checked) palette.mint.copy(alpha = 0.42f) else palette.clayDropShadow
                     )
                 } else Modifier
             )
@@ -612,16 +615,37 @@ fun MochiClayCheckmark(
                         radius = 120f
                     )
                 } else {
-                    Brush.linearGradient(
-                        colors = listOf(palette.clayWell, palette.clayElevated),
-                        start = Offset(0f, 0f),
-                        end = Offset(90f, 90f)
+                    Brush.verticalGradient(
+                        colors = listOf(palette.clayElevated, palette.clayWell)
                     )
                 }
             )
+            .then(
+                if (!lite) {
+                    Modifier.drawBehind {
+                        // Top white clay specular highlight arc on check circles
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (checked) 0.38f else 0.85f),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.52f
+                            ),
+                            cornerRadius = CornerRadius(size.width / 2f, size.height / 2f)
+                        )
+                    }
+                } else Modifier
+            )
             .border(
-                width = 1.4.dp,
-                color = if (checked) Color.White.copy(alpha = 0.45f) else palette.clayInnerShadow.copy(alpha = 0.7f),
+                width = 1.5.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (checked) 0.65f else 0.95f),
+                        if (checked) palette.mint.copy(alpha = 0.6f) else palette.clayInnerShadow.copy(alpha = 0.72f)
+                    )
+                ),
                 shape = CircleShape
             )
             .clickable(enabled = enabled) {
@@ -721,22 +745,26 @@ fun MochiClayIcon3D(
     category: String = "",
     size: Dp = 44.dp,
     selected: Boolean = false,
+    habitName: String = "",
     modifier: Modifier = Modifier
 ) {
     val palette = LocalMochiColors.current
-    val k = "${iconKey.lowercase()} ${category.lowercase()}"
+    val resolved = ExecutingTheme.resolved
+    val lite = resolved.liteMode
+    val k = "${iconKey.lowercase()} ${habitName.lowercase()} ${category.lowercase()}"
     val kind = when {
         "calendar" in k || "total" in k -> "calendar"
         "target" in k || "goal" in k -> "target"
         "done_green" in k -> "done_green"
-        "read" in k || "book" in k || "study" in k -> "book"
-        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k -> "workout"
-        "water" in k || "hydrat" in k -> "water"
-        "medit" in k || "mind" in k || "breath" in k -> "medit"
+        "water" in k || "hydrat" in k || "drink" in k -> "water"
+        "read" in k || "book" in k || "study" in k || "recall" in k -> "book"
+        "train" in k || "gym" in k || "fitness" in k || "workout" in k || "run" in k || "movement" in k -> "workout"
+        "medit" in k || "mind" in k || "breath" in k || "health" in k || "sun" in k -> "medit"
         "code" in k || "dev" in k || "build" in k || "deep" in k || "work" in k -> "code"
-        "sleep" in k || "night" in k || "rest" in k -> "sleep"
-        "journal" in k || "write" in k || "note" in k -> "journal"
+        "sleep" in k || "night" in k || "rest" in k || "moon" in k -> "sleep"
+        "journal" in k || "write" in k || "note" in k || "edit" in k -> "journal"
         "focus" in k || "bolt" in k || "energy" in k -> "focus"
+        "block" in k || "avoid" in k || "quit" in k -> "block"
         else -> "check"
     }
 
@@ -752,372 +780,74 @@ fun MochiClayIcon3D(
         "sleep" -> if (palette.isDark) Color(0xFF28224A) else Color(0xFFECE9FF)
         "journal" -> if (palette.isDark) Color(0xFF3E2233) else Color(0xFFFFEBF1)
         "focus" -> if (palette.isDark) Color(0xFF38294A) else Color(0xFFF3EBFF)
+        "block" -> if (palette.isDark) Color(0xFF3D2129) else Color(0xFFFFE8EE)
         else -> if (palette.isDark) Color(0xFF2B234A) else Color(0xFFF1ECFE)
     }
 
-    val shape = RoundedCornerShape((size.value * 0.32f).dp)
+    val cornerDp = (size.value * 0.32f).dp
+    val shape = RoundedCornerShape(cornerDp)
+    val iconRes = fluentHabitIconRes(iconKey, category, habitName)
     Box(
         modifier = modifier
             .size(size)
+            .then(
+                if (!lite && resolved.shadowsEnabled) {
+                    Modifier.outwardGlassShadow(
+                        cornerRadius = cornerDp,
+                        elevation = 8.dp,
+                        shadowColor = palette.clayDropShadow
+                    )
+                } else Modifier
+            )
             .clip(shape)
-            .background(tileTint)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        tileTint,
+                        tileTint.copy(alpha = 0.92f)
+                    )
+                )
+            )
+            .then(
+                if (!lite) {
+                    Modifier.drawBehind {
+                        val rPx = cornerDp.toPx()
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.72f),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = this.size.height * 0.45f
+                            ),
+                            cornerRadius = CornerRadius(rPx, rPx)
+                        )
+                    }
+                } else Modifier
+            )
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) palette.purpleBottom else palette.clayHighlight.copy(alpha = if (palette.isDark) 0.14f else 0.85f),
+                width = if (selected) 2.dp else 1.35.dp,
+                brush = if (selected) {
+                    Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom))
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (palette.isDark) 0.20f else 0.98f),
+                            palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.18f else 0.32f)
+                        )
+                    )
+                },
                 shape = shape
             ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(size * 0.68f)) {
-            val w = this.size.width
-            val h = this.size.height
-            when (kind) {
-                "book" -> {
-                    // 3D plump green clay book with bookmark
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF56D67D), Color(0xFF26A852))),
-                        topLeft = Offset(w * 0.12f, h * 0.14f),
-                        size = Size(w * 0.76f, h * 0.74f),
-                        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f)
-                    )
-                    // Spine shading
-                    drawRoundRect(
-                        color = Color(0xFF1C853E),
-                        topLeft = Offset(w * 0.12f, h * 0.14f),
-                        size = Size(w * 0.16f, h * 0.74f),
-                        cornerRadius = CornerRadius(w * 0.14f, w * 0.14f)
-                    )
-                    // Cream page edge
-                    drawRoundRect(
-                        color = Color(0xFFFAF7EE),
-                        topLeft = Offset(w * 0.28f, h * 0.70f),
-                        size = Size(w * 0.54f, h * 0.12f),
-                        cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-                    )
-                    // Gloss highlight
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.35f),
-                        topLeft = Offset(w * 0.34f, h * 0.22f),
-                        size = Size(w * 0.42f, h * 0.14f),
-                        cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-                    )
-                }
-                "workout" -> {
-                    // 3D sky-blue clay dumbbell
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF79B8FF), Color(0xFF3E83EC))),
-                        topLeft = Offset(w * 0.24f, h * 0.42f),
-                        size = Size(w * 0.52f, h * 0.16f),
-                        cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-                    )
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF8ECAFF), Color(0xFF3B7CE6))),
-                        topLeft = Offset(w * 0.10f, h * 0.24f),
-                        size = Size(w * 0.20f, h * 0.52f),
-                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f)
-                    )
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF8ECAFF), Color(0xFF3B7CE6))),
-                        topLeft = Offset(w * 0.70f, h * 0.24f),
-                        size = Size(w * 0.20f, h * 0.52f),
-                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f)
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.45f),
-                        radius = w * 0.05f,
-                        center = Offset(w * 0.18f, h * 0.34f)
-                    )
-                }
-                "water" -> {
-                    // 3D glossy aqua clay droplet
-                    val dropPath = Path().apply {
-                        moveTo(w * 0.50f, h * 0.08f)
-                        cubicTo(w * 0.86f, h * 0.46f, w * 0.88f, h * 0.90f, w * 0.50f, h * 0.92f)
-                        cubicTo(w * 0.12f, h * 0.90f, w * 0.14f, h * 0.46f, w * 0.50f, h * 0.08f)
-                        close()
-                    }
-                    drawPath(
-                        path = dropPath,
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF9AD9FF), Color(0xFF3594F5), Color(0xFF1F6FD6)),
-                            center = Offset(w * 0.38f, h * 0.42f),
-                            radius = w * 0.58f
-                        )
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.58f),
-                        radius = w * 0.09f,
-                        center = Offset(w * 0.38f, h * 0.56f)
-                    )
-                }
-                "medit" -> {
-                    // 3D warm golden clay meditation figure
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFFDF78), Color(0xFFF39F27)),
-                            center = Offset(w * 0.45f, h * 0.24f),
-                            radius = w * 0.22f
-                        ),
-                        radius = w * 0.14f,
-                        center = Offset(w * 0.50f, h * 0.26f)
-                    )
-                    val bodyPath = Path().apply {
-                        moveTo(w * 0.50f, h * 0.42f)
-                        cubicTo(w * 0.72f, h * 0.44f, w * 0.86f, h * 0.68f, w * 0.80f, h * 0.82f)
-                        lineTo(w * 0.20f, h * 0.82f)
-                        cubicTo(w * 0.14f, h * 0.68f, w * 0.28f, h * 0.44f, w * 0.50f, h * 0.42f)
-                        close()
-                    }
-                    drawPath(
-                        path = bodyPath,
-                        brush = Brush.verticalGradient(listOf(Color(0xFFFFD35A), Color(0xFFE9931E)))
-                    )
-                }
-                "code" -> {
-                    // 3D lavender code pill < />
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFFB59DFF), Color(0xFF7B5BF2))),
-                        topLeft = Offset(w * 0.08f, h * 0.22f),
-                        size = Size(w * 0.84f, h * 0.56f),
-                        cornerRadius = CornerRadius(w * 0.22f, w * 0.22f)
-                    )
-                    val stroke = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    val leftBracket = Path().apply {
-                        moveTo(w * 0.38f, h * 0.39f)
-                        lineTo(w * 0.25f, h * 0.50f)
-                        lineTo(w * 0.38f, h * 0.61f)
-                    }
-                    val rightBracket = Path().apply {
-                        moveTo(w * 0.62f, h * 0.39f)
-                        lineTo(w * 0.75f, h * 0.50f)
-                        lineTo(w * 0.62f, h * 0.61f)
-                    }
-                    drawPath(leftBracket, color = Color.White, style = stroke)
-                    drawPath(rightBracket, color = Color.White, style = stroke)
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.90f),
-                        start = Offset(w * 0.54f, h * 0.37f),
-                        end = Offset(w * 0.46f, h * 0.63f),
-                        strokeWidth = w * 0.075f,
-                        cap = StrokeCap.Round
-                    )
-                }
-                "sleep" -> {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFFE58A), Color(0xFF8C73FF)),
-                            center = Offset(w * 0.38f, h * 0.38f),
-                            radius = w * 0.45f
-                        ),
-                        radius = w * 0.34f,
-                        center = Offset(w * 0.46f, h * 0.52f)
-                    )
-                    drawCircle(
-                        color = tileTint,
-                        radius = w * 0.26f,
-                        center = Offset(w * 0.62f, h * 0.40f)
-                    )
-                }
-                "journal" -> {
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFFFF90B6), Color(0xFFE14D80))),
-                        topLeft = Offset(w * 0.18f, h * 0.14f),
-                        size = Size(w * 0.64f, h * 0.74f),
-                        cornerRadius = CornerRadius(w * 0.16f, w * 0.16f)
-                    )
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.85f),
-                        start = Offset(w * 0.34f, h * 0.38f),
-                        end = Offset(w * 0.66f, h * 0.38f),
-                        strokeWidth = w * 0.08f,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.70f),
-                        start = Offset(w * 0.34f, h * 0.56f),
-                        end = Offset(w * 0.56f, h * 0.56f),
-                        strokeWidth = w * 0.08f,
-                        cap = StrokeCap.Round
-                    )
-                }
-                "calendar" -> {
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom)),
-                        topLeft = Offset(w * 0.14f, h * 0.20f),
-                        size = Size(w * 0.72f, h * 0.66f),
-                        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f)
-                    )
-                    drawRoundRect(
-                        color = Color.White,
-                        topLeft = Offset(w * 0.22f, h * 0.40f),
-                        size = Size(w * 0.56f, h * 0.38f),
-                        cornerRadius = CornerRadius(w * 0.10f, w * 0.10f)
-                    )
-                    drawRoundRect(
-                        color = Color(0xFF5D3FD3),
-                        topLeft = Offset(w * 0.28f, h * 0.10f),
-                        size = Size(w * 0.12f, h * 0.18f),
-                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
-                    )
-                    drawRoundRect(
-                        color = Color(0xFF5D3FD3),
-                        topLeft = Offset(w * 0.60f, h * 0.10f),
-                        size = Size(w * 0.12f, h * 0.18f),
-                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
-                    )
-                }
-                "target" -> {
-                    val c = Offset(w * 0.50f, h * 0.52f)
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(palette.purpleTop, palette.purpleBottom)),
-                        radius = w * 0.38f,
-                        center = c
-                    )
-                    drawCircle(color = Color.White, radius = w * 0.24f, center = c)
-                    drawCircle(color = palette.purpleBottom, radius = w * 0.12f, center = c)
-                }
-                "done_green" -> {
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF5CE08A), Color(0xFF28B45B))),
-                        topLeft = Offset(w * 0.14f, h * 0.14f),
-                        size = Size(w * 0.72f, h * 0.72f),
-                        cornerRadius = CornerRadius(w * 0.24f, w * 0.24f)
-                    )
-                    val checkPath = Path().apply {
-                        moveTo(w * 0.32f, h * 0.52f)
-                        lineTo(w * 0.45f, h * 0.66f)
-                        lineTo(w * 0.69f, h * 0.38f)
-                    }
-                    drawPath(
-                        path = checkPath,
-                        color = Color.White,
-                        style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    )
-                }
-                "focus" -> {
-                    val bolt = Path().apply {
-                        moveTo(w * 0.56f, h * 0.10f)
-                        lineTo(w * 0.24f, h * 0.54f)
-                        lineTo(w * 0.48f, h * 0.54f)
-                        lineTo(w * 0.42f, h * 0.90f)
-                        lineTo(w * 0.76f, h * 0.44f)
-                        lineTo(w * 0.52f, h * 0.44f)
-                        close()
-                    }
-                    drawPath(
-                        path = bolt,
-                        brush = Brush.verticalGradient(listOf(Color(0xFFA78BFF), Color(0xFF6B46EE)))
-                    )
-                }
-                else -> {
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom)),
-                        topLeft = Offset(w * 0.14f, h * 0.14f),
-                        size = Size(w * 0.72f, h * 0.72f),
-                        cornerRadius = CornerRadius(w * 0.24f, w * 0.24f)
-                    )
-                    val checkPath = Path().apply {
-                        moveTo(w * 0.32f, h * 0.52f)
-                        lineTo(w * 0.45f, h * 0.66f)
-                        lineTo(w * 0.69f, h * 0.38f)
-                    }
-                    drawPath(
-                        path = checkPath,
-                        color = Color.White,
-                        style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 3D Clay Checkmark Logo from the Launch screen in the reference.
- */
-@Composable
-fun MochiClayLogo3D(
-    size: Dp = 104.dp,
-    animateOnMount: Boolean = true,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalMochiColors.current
-    val reduced = ExecutingTheme.reduceMotion
-    val scaleX = remember { Animatable(if (animateOnMount && !reduced) 0.78f else 1f) }
-    val scaleY = remember { Animatable(if (animateOnMount && !reduced) 1.18f else 1f) }
-
-    LaunchedEffect(animateOnMount, reduced) {
-        if (animateOnMount && !reduced) {
-            scaleX.animateTo(1.10f, spring(dampingRatio = 0.52f, stiffness = 420f))
-            scaleX.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 360f))
-        }
-    }
-    LaunchedEffect(animateOnMount, reduced) {
-        if (animateOnMount && !reduced) {
-            scaleY.animateTo(0.88f, spring(dampingRatio = 0.52f, stiffness = 420f))
-            scaleY.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 360f))
-        }
-    }
-
-    Canvas(
-        modifier = modifier
-            .size(size)
-            .graphicsLayer {
-                this.scaleX = scaleX.value
-                this.scaleY = scaleY.value
-            }
-    ) {
-        val w = this.size.width
-        val h = this.size.height
-        // Soft ambient purple floor shadow
-        drawOval(
-            color = palette.purpleBottom.copy(alpha = 0.22f),
-            topLeft = Offset(w * 0.16f, h * 0.84f),
-            size = Size(w * 0.68f, h * 0.12f)
+        Image(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(size * 0.68f)
         )
-        // Plump clay squircle badge
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFB59DFF), palette.purpleBottom, Color(0xFF5D3FD3)),
-                start = Offset(0f, 0f),
-                end = Offset(w, h)
-            ),
-            topLeft = Offset(w * 0.14f, h * 0.16f),
-            size = Size(w * 0.72f, h * 0.70f),
-            cornerRadius = CornerRadius(w * 0.22f, w * 0.22f)
-        )
-        // Top glossy highlight
-        drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.Transparent)),
-            topLeft = Offset(w * 0.20f, h * 0.20f),
-            size = Size(w * 0.60f, h * 0.22f),
-            cornerRadius = CornerRadius(w * 0.16f, w * 0.16f)
-        )
-        // Embossed white checkmark
-        val check = Path().apply {
-            moveTo(w * 0.34f, h * 0.51f)
-            lineTo(w * 0.46f, h * 0.64f)
-            lineTo(w * 0.68f, h * 0.38f)
-        }
-        drawPath(
-            path = check,
-            color = Color.White,
-            style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        // 3 playful clay splash ticks (top-right)
-        listOf(
-            Offset(w * 0.77f, h * 0.12f) to Offset(w * 0.83f, h * 0.04f),
-            Offset(w * 0.86f, h * 0.19f) to Offset(w * 0.95f, h * 0.14f),
-            Offset(w * 0.89f, h * 0.29f) to Offset(w * 0.96f, h * 0.29f)
-        ).forEach { (p0, p1) ->
-            drawLine(
-                color = palette.purpleBottom.copy(alpha = 0.85f),
-                start = p0,
-                end = p1,
-                strokeWidth = w * 0.045f,
-                cap = StrokeCap.Round
-            )
-        }
     }
 }
 
@@ -1129,60 +859,12 @@ fun MochiClayTarget3D(
     size: Dp = 84.dp,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalMochiColors.current
-    Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val c = Offset(w * 0.48f, h * 0.54f)
-        // Outer soft shadow
-        drawCircle(
-            color = palette.purpleBottom.copy(alpha = 0.22f),
-            radius = w * 0.40f,
-            center = Offset(c.x, c.y + h * 0.05f)
-        )
-        // Outer lavender ring
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFC2AEFF), Color(0xFF7D5CF0)),
-                center = Offset(c.x - w * 0.10f, c.y - h * 0.10f),
-                radius = w * 0.50f
-            ),
-            radius = w * 0.38f,
-            center = c
-        )
-        // Pearl inner ring
-        drawCircle(
-            color = Color(0xFFF6F2FF),
-            radius = w * 0.26f,
-            center = c
-        )
-        // Core bullseye
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFA78BFF), palette.purpleBottom),
-                center = Offset(c.x - w * 0.04f, c.y - h * 0.04f),
-                radius = w * 0.18f
-            ),
-            radius = w * 0.14f,
-            center = c
-        )
-        // 3D dart arrow sticking into top-right
-        drawLine(
-            color = Color(0xFF4A2CB8),
-            start = c,
-            end = Offset(w * 0.86f, h * 0.16f),
-            strokeWidth = w * 0.06f,
-            cap = StrokeCap.Round
-        )
-        val fletching = Path().apply {
-            moveTo(w * 0.72f, h * 0.28f)
-            lineTo(w * 0.75f, h * 0.12f)
-            lineTo(w * 0.88f, h * 0.15f)
-            lineTo(w * 0.90f, h * 0.28f)
-            close()
-        }
-        drawPath(fletching, brush = Brush.linearGradient(listOf(palette.purpleTop, palette.purpleBottom)))
-    }
+    Image(
+        painter = painterResource(id = R.drawable.mochi_fluent_bullseye_3d),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(size)
+    )
 }
 
 /**
@@ -1194,7 +876,6 @@ fun MochiClayFlame3D(
     animate: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalMochiColors.current
     val reduced = ExecutingTheme.reduceMotion
     val lite = ExecutingTheme.resolved.liteMode
     val pulse = if (animate && !reduced && !lite) {
@@ -1210,35 +891,17 @@ fun MochiClayFlame3D(
         ).value
     } else 1f
 
-    Canvas(
+    Image(
+        painter = painterResource(id = R.drawable.mochi_fluent_fire_3d),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
         modifier = modifier
             .size(size)
             .graphicsLayer {
                 scaleX = pulse
                 scaleY = pulse
             }
-    ) {
-        val w = this.size.width
-        val h = this.size.height
-        val outer = Path().apply {
-            moveTo(w * 0.52f, h * 0.08f)
-            cubicTo(w * 0.86f, h * 0.36f, w * 0.90f, h * 0.86f, w * 0.50f, h * 0.92f)
-            cubicTo(w * 0.12f, h * 0.88f, w * 0.14f, h * 0.44f, w * 0.36f, h * 0.28f)
-            cubicTo(w * 0.36f, h * 0.44f, w * 0.46f, h * 0.28f, w * 0.52f, h * 0.08f)
-            close()
-        }
-        drawPath(
-            outer,
-            brush = Brush.verticalGradient(listOf(palette.flameGold, palette.flameOrange))
-        )
-        val inner = Path().apply {
-            moveTo(w * 0.50f, h * 0.44f)
-            cubicTo(w * 0.68f, h * 0.58f, w * 0.68f, h * 0.84f, w * 0.50f, h * 0.86f)
-            cubicTo(w * 0.32f, h * 0.84f, w * 0.34f, h * 0.58f, w * 0.50f, h * 0.44f)
-            close()
-        }
-        drawPath(inner, color = Color(0xFFFFEA8A))
-    }
+    )
 }
 
 /**
@@ -1444,7 +1107,6 @@ fun MochiClayClipboard3D(
     size: Dp = 116.dp,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalMochiColors.current
     val reduced = ExecutingTheme.reduceMotion
     val lite = ExecutingTheme.resolved.liteMode
     val floatY = if (!reduced && !lite) {
@@ -1460,68 +1122,14 @@ fun MochiClayClipboard3D(
         ).value
     } else 0f
 
-    Canvas(
+    Image(
+        painter = painterResource(id = R.drawable.mochi_fluent_clipboard_3d),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
         modifier = modifier
             .size(size)
             .graphicsLayer { translationY = floatY.dp.toPx() }
-    ) {
-        val w = this.size.width
-        val h = this.size.height
-        // Soft floor shadow
-        drawOval(
-            color = palette.purpleBottom.copy(alpha = 0.16f),
-            topLeft = Offset(w * 0.22f, h * 0.86f),
-            size = Size(w * 0.56f, h * 0.10f)
-        )
-        rotate(degrees = -7f, pivot = Offset(w * 0.5f, h * 0.5f)) {
-            // Board back
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFFCBB9FF), Color(0xFF9F82F8))),
-                topLeft = Offset(w * 0.22f, h * 0.16f),
-                size = Size(w * 0.54f, h * 0.68f),
-                cornerRadius = CornerRadius(w * 0.12f, w * 0.12f)
-            )
-            // Pearl paper sheet
-            drawRoundRect(
-                color = Color(0xFFFDFCFF),
-                topLeft = Offset(w * 0.28f, h * 0.23f),
-                size = Size(w * 0.42f, h * 0.54f),
-                cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
-            )
-            // Purple clay clip
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom)),
-                topLeft = Offset(w * 0.37f, h * 0.10f),
-                size = Size(w * 0.24f, h * 0.12f),
-                cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
-            )
-            // 3 checklist lines
-            listOf(0.36f, 0.50f, 0.64f).forEach { yFrac ->
-                drawRoundRect(
-                    color = palette.purpleTop.copy(alpha = 0.48f),
-                    topLeft = Offset(w * 0.34f, h * yFrac),
-                    size = Size(w * 0.07f, h * 0.07f),
-                    cornerRadius = CornerRadius(w * 0.02f, w * 0.02f)
-                )
-                drawLine(
-                    color = Color(0xFFDAD0F5),
-                    start = Offset(w * 0.45f, h * (yFrac + 0.035f)),
-                    end = Offset(w * 0.64f, h * (yFrac + 0.035f)),
-                    strokeWidth = w * 0.045f,
-                    cap = StrokeCap.Round
-                )
-            }
-        }
-        // Floating pencil accent
-        rotate(degrees = 26f, pivot = Offset(w * 0.78f, h * 0.66f)) {
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(palette.purpleTop, palette.purpleBottom)),
-                topLeft = Offset(w * 0.73f, h * 0.42f),
-                size = Size(w * 0.10f, h * 0.34f),
-                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
-            )
-        }
-    }
+    )
 }
 
 /**
@@ -1964,12 +1572,14 @@ fun MochiTopHeader(
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = palette.clayElevated,
-                border = BorderStroke(1.dp, palette.cardBorder),
+                border = BorderStroke(1.25.dp, palette.cardBorder),
                 shadowElevation = 0.dp,
-                modifier = Modifier.clickable {
-                    haptics.buttonPress()
-                    onStreakClick()
-                }
+                modifier = Modifier
+                    .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
+                    .clickable {
+                        haptics.buttonPress()
+                        onStreakClick()
+                    }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1989,10 +1599,11 @@ fun MochiTopHeader(
             Surface(
                 shape = CircleShape,
                 color = palette.clayElevated,
-                border = BorderStroke(1.dp, palette.cardBorder),
+                border = BorderStroke(1.25.dp, palette.cardBorder),
                 shadowElevation = 0.dp,
                 modifier = Modifier
                     .size(36.dp)
+                    .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
                     .combinedClickable(
                         onClick = {
                             haptics.buttonPress()
@@ -2018,10 +1629,11 @@ fun MochiTopHeader(
             Surface(
                 shape = CircleShape,
                 color = palette.clayElevated,
-                border = BorderStroke(1.dp, palette.cardBorder),
+                border = BorderStroke(1.25.dp, palette.cardBorder),
                 shadowElevation = 0.dp,
                 modifier = Modifier
                     .size(36.dp)
+                    .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
                     .combinedClickable(
                         onClick = {
                             haptics.segmentSwitch()
