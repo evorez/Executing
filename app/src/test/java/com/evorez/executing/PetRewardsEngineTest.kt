@@ -236,7 +236,7 @@ class PetRewardsEngineTest {
             ).inOrder()
             spec.stages.forEach { stageSpec ->
                 assertThat(stageSpec.title).isNotEmpty()
-                assertThat(stageSpec.description).isNotEmpty()
+                assertThat(stageSpec.moodLabel).isNotEmpty()
             }
         }
     }
