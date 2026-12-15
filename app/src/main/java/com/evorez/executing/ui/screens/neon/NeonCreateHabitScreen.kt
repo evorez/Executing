@@ -72,6 +72,7 @@ import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.components.inferHabitIconKey
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
@@ -171,7 +172,9 @@ fun NeonCreateHabitScreen(
     val activeSwatch = NeonSwatches.firstOrNull { it.first == selectedColorKey }?.second ?: palette.cyan
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

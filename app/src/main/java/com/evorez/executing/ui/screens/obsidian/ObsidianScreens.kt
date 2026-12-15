@@ -2472,10 +2472,10 @@ private fun ObsidianMainSettingsScreen(
         // Sound Effects & Haptic Feedback quick card
         item {
             ObsidianGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ObsidianToggleRow(
                         title = "Sound Effects",
-                        subtitle = "Crisp UI clicks, check-offs & completion cues",
+                        subtitle = "",
                         checked = settings.focusSoundEnabled,
                         onCheckedChange = { v ->
                             haptics.buttonPress()
@@ -2485,7 +2485,7 @@ private fun ObsidianMainSettingsScreen(
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     ObsidianToggleRow(
                         title = "Haptic Feedback",
-                        subtitle = "Tactile response on checks, switches & sliders",
+                        subtitle = "",
                         checked = settings.hapticsEnabled,
                         onCheckedChange = { enabled ->
                             onUpdateSettings {
@@ -2516,23 +2516,27 @@ private fun ObsidianMainSettingsScreen(
                                     haptics.buttonPress()
                                     onNavigatePage(target)
                                 }
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(palette.accentSoft),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(icon, contentDescription = null, tint = palette.accentBright, modifier = Modifier.size(18.dp))
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(labels.first, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text(labels.second, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text(
+                                text = labels.first,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
                             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted, modifier = Modifier.size(18.dp))
                         }
                         if (idx < itemsList.lastIndex) {
@@ -3467,7 +3471,7 @@ private fun ObsidianAppPreferencesScreen(
 @Composable
 private fun ObsidianToggleRow(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -3480,7 +3484,9 @@ private fun ObsidianToggleRow(
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+            }
         }
         Switch(
             checked = checked,

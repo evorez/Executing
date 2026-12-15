@@ -257,7 +257,7 @@ fun NeonEditionRoot(
                 NeonBackdropCanvas()
 
                 Column(modifier = Modifier.fillMaxSize()) {
-                    if (showCreateHabit || selectedTab != NeonTab.PROFILE) {
+                    if (!showCreateHabit && (selectedTab == NeonTab.HOME || selectedTab == NeonTab.HABITS)) {
                         NeonTopBrandBar(
                             isDark = palette.isDark,
                             onToggleTheme = { onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) } },
@@ -1546,8 +1546,10 @@ private fun NeonPlanTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "neon_plan_header") {
@@ -2169,8 +2171,10 @@ private fun NeonStatusTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Header + Period Switcher
@@ -2777,12 +2781,12 @@ private fun NeonProfileTab(
         // Profile Navigation & Toggles
         item(key = "neon_profile_controls") {
             NeonGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NeonProfileNavRow(
                         icon = Icons.Outlined.TrackChanges,
                         accent = palette.magenta,
                         title = "Goals",
-                        trailingText = "${goals.count { !it.goal.isCompleted }} Active",
+                        trailingText = "",
                         onClick = onOpenGoals
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
@@ -2790,7 +2794,7 @@ private fun NeonProfileTab(
                         icon = Icons.Outlined.FlashOn,
                         accent = palette.lime,
                         title = "Focus Studio",
-                        trailingText = "Launch",
+                        trailingText = "",
                         onClick = onOpenFocus
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
@@ -2801,10 +2805,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = palette.cyan)
-                            Column {
-                                Text("Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Habit & schedule alerts", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = notifController.isChecked(settings),
@@ -2824,10 +2825,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, contentDescription = null, tint = palette.cyan)
-                            Column {
-                                Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Cyberpunk AMOLED / Daylight", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = palette.isDark,
@@ -2846,10 +2844,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.violet)
-                            Column {
-                                Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("UI clicks & completion cues", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.focusSoundEnabled,
@@ -2868,10 +2863,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
-                            Column {
-                                Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Tactile response on checks & switches", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.hapticsEnabled,

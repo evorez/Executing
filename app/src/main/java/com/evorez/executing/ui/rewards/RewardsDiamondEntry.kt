@@ -251,8 +251,8 @@ fun RewardsDiamondEntry(
 }
 
 /**
- * Optional compact mini pet widget on Home (off by default).
- * Reacts happily whenever a task or all tasks are completed.
+ * Optional compact mini pet on Home (off by default).
+ * Renders ONLY the transparent animated pet with tap interaction and no card, border, shadow box, or label.
  */
 @Composable
 fun HomeMiniPetChip(
@@ -266,6 +266,7 @@ fun HomeMiniPetChip(
     val reducedMotion = ExecutingTheme.reduceMotion
     val hour = remember { LocalTime.now().hour }
     val isNight = hour >= 22 || hour < 6
+    val interactionSource = remember { MutableInteractionSource() }
 
     val controller = rememberPetAnimationController(
         isVisibleOnScreen = true,
@@ -283,49 +284,31 @@ fun HomeMiniPetChip(
 
     Box(
         modifier = modifier
-            .outwardGlassShadow(
-                cornerRadius = 22.dp,
-                elevation = if (colors.isDark) 8.dp else 10.dp,
-                shadowColor = colors.accent.copy(alpha = 0.18f)
-            )
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.verticalGradient(
-                    if (colors.isDark) {
-                        listOf(colors.surfaceElevated.copy(alpha = 0.90f), colors.surfaceRecessed.copy(alpha = 0.94f))
-                    } else {
-                        listOf(Color.White.copy(alpha = 0.95f), colors.surfaceRecessed.copy(alpha = 0.90f))
-                    }
-                )
-            )
-            .border(1.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-            .clickable {
+            .size(72.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) {
                 controller.triggerTap()
                 onOpenRewards()
             }
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .semantics {
+                contentDescription = "Open Companion"
+            },
+        contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(modifier = Modifier.size(64.dp)) {
-                PetCompanionCanvas(
-                    species = snapshot.effectiveSpecies,
-                    stage = snapshot.stage,
-                    colors = colors,
-                    auraLevel = snapshot.auraLevel,
-                    activeAccessories = snapshot.activeAccessories,
-                    premiumActive = snapshot.premiumEntitlement.isActive,
-                    premiumUnlocks = snapshot.premiumEntitlement.activeUnlockIds,
-                    controller = controller,
-                    showPlatform = false,
-                    showScenicBackdrop = false,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Text(
-                text = if (snapshot.currentStreak > 0) "${snapshot.currentStreak}d" else snapshot.petName,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                color = colors.textSecondary
-            )
-        }
+        PetCompanionCanvas(
+            species = snapshot.effectiveSpecies,
+            stage = snapshot.stage,
+            colors = colors,
+            auraLevel = snapshot.auraLevel,
+            activeAccessories = snapshot.activeAccessories,
+            premiumActive = snapshot.premiumEntitlement.isActive,
+            premiumUnlocks = snapshot.premiumEntitlement.activeUnlockIds,
+            controller = controller,
+            showPlatform = false,
+            showScenicBackdrop = false,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

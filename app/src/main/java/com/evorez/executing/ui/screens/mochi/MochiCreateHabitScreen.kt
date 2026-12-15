@@ -63,6 +63,7 @@ import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
@@ -183,9 +184,10 @@ fun MochiCreateHabitScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .executingTopSafePadding()
             .graphicsLayer { translationY = slideOffset.value }
             .verticalScroll(rememberScrollState())
-            .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 36.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         MochiClayCard(

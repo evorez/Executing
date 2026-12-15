@@ -302,7 +302,7 @@ fun MochiEditionRoot(
                             d.format(DateTimeFormatter.ofPattern("EEEE, d MMM"))
                         }
 
-                        if (!showFocusScreen && (showCreateHabit || (currentTab != MochiTab.PROFILE && currentTab != MochiTab.STATUS))) {
+                        if (!showFocusScreen && !showCreateHabit && currentTab != MochiTab.PROFILE && currentTab != MochiTab.STATUS) {
                             MochiTopHeader(
                                 dateSubtitle = headerDateLabel,
                                 streakCount = bestStreak,
@@ -1992,7 +1992,7 @@ private fun MochiProfileTab(
                         onUpdateSettings { it.copy(showClayWidgets = enabled) }
                     }
                 )
-                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 10.dp))
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
                 MochiToggleRow(
                     icon = if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
                     title = "Dark Mode",
@@ -2003,7 +2003,7 @@ private fun MochiProfileTab(
                         onUpdateSettings { it.withUnifiedDarkMode(dark) }
                     }
                 )
-                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 10.dp))
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
                 MochiToggleRow(
                     icon = Icons.Outlined.VolumeUp,
                     title = "Sound Effects",
@@ -2014,7 +2014,7 @@ private fun MochiProfileTab(
                         onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
                     }
                 )
-                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 10.dp))
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
                 MochiToggleRow(
                     icon = Icons.Outlined.Vibration,
                     title = "Haptic Feedback",
@@ -2029,7 +2029,7 @@ private fun MochiProfileTab(
                         }
                     }
                 )
-                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 10.dp))
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
                 MochiToggleRow(
                     icon = Icons.Outlined.Bolt,
                     title = "Lite Mode",
@@ -2074,7 +2074,7 @@ private fun MochiProfileTab(
 private fun MochiNavListRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    @Suppress("UNUSED_PARAMETER") subtitle: String,
     onClick: () -> Unit
 ) {
     val palette = LocalMochiColors.current
@@ -2086,7 +2086,7 @@ private fun MochiNavListRow(
                 haptics.buttonPress()
                 onClick()
             }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -2099,10 +2099,14 @@ private fun MochiNavListRow(
         ) {
             Icon(icon, contentDescription = null, tint = palette.purpleBottom, modifier = Modifier.size(18.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            color = palette.inkPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted, modifier = Modifier.size(18.dp))
     }
 }
@@ -2111,7 +2115,7 @@ private fun MochiNavListRow(
 private fun MochiToggleRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    @Suppress("UNUSED_PARAMETER") subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -2135,10 +2139,13 @@ private fun MochiToggleRow(
             ) {
                 Icon(icon, contentDescription = null, tint = palette.purpleBottom, modifier = Modifier.size(18.dp))
             }
-            Column {
-                Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Switch(
             checked = checked,

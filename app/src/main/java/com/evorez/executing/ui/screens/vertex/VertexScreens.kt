@@ -376,7 +376,7 @@ fun VertexEditionRoot(
                     )
                 } else {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (selectedTab != VertexTab.SETTINGS) {
+                        if (selectedTab != VertexTab.SETTINGS && selectedTab != VertexTab.STATS) {
                             VertexTopBrandBar(
                                 isDark = palette.isDark,
                                 hasNotificationAlert = !notificationsGranted,
@@ -1528,8 +1528,10 @@ private fun VertexStatsTab(
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -1956,7 +1958,7 @@ private fun VertexMainSettingsTab(
                         icon = Icons.Outlined.VolumeUp,
                         tint = palette.accent,
                         title = "Sound Effects",
-                        subtitle = "Crisp UI clicks, check-offs & completion cues",
+                        subtitle = "",
                         checked = settings.focusSoundEnabled,
                         onCheckedChange = { enabled ->
                             haptics.buttonPress()
@@ -1971,7 +1973,7 @@ private fun VertexMainSettingsTab(
                         icon = Icons.Outlined.Vibration,
                         tint = palette.accent,
                         title = "Haptic Feedback",
-                        subtitle = "Tactile response on checks, switches & sliders",
+                        subtitle = "",
                         checked = settings.hapticsEnabled,
                         onCheckedChange = { enabled ->
                             onUpdateSettings {
@@ -2002,13 +2004,13 @@ private fun VertexMainSettingsTab(
                                     haptics.buttonPress()
                                     item.onClick()
                                 }
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(item.tint.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
@@ -2017,23 +2019,17 @@ private fun VertexMainSettingsTab(
                                     imageVector = item.icon,
                                     contentDescription = null,
                                     tint = item.tint,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.inkPrimary
-                                )
-                                Text(
-                                    text = item.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
                             if (item.badge != null) {
                                 Surface(
                                     shape = RoundedCornerShape(99.dp),
@@ -3107,7 +3103,7 @@ private fun VertexSwitchRow(
     icon: ImageVector,
     tint: Color,
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -3116,22 +3112,24 @@ private fun VertexSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = if (subtitle.isBlank()) 10.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(34.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(tint.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+            }
         }
         Switch(
             checked = checked,

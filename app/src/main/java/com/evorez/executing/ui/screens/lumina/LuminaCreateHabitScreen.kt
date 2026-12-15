@@ -78,6 +78,7 @@ import com.evorez.executing.domain.model.ReminderMode
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.components.inferHabitIconKey
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
@@ -236,8 +237,10 @@ fun LuminaCreateHabitScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = LocalLuminaBottomClearance.current),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         // Back + Title Header

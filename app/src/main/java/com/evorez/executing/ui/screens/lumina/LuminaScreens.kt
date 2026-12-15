@@ -257,7 +257,7 @@ fun LuminaEditionRoot(
             CompositionLocalProvider(LocalLuminaBottomClearance provides bottomClearance) {
                 LuminaSunriseBackdrop {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (showCreateHabit || currentTab != LuminaTab.PROFILE) {
+                        if (!showCreateHabit && currentTab == LuminaTab.TODAY) {
                             LuminaTopHeader(
                                 profilePhotoPath = settings.profilePhotoPath,
                                 hasPendingReminders = hasPendingReminders,
@@ -1224,8 +1224,10 @@ private fun LuminaCalendarTab(
     val milestoneUnlocked = bestStreak >= milestoneTarget
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -1802,8 +1804,10 @@ private fun LuminaInsightsTab(
     val needsAttention = habitPerformances.lastOrNull()?.takeIf { habitPerformances.size > 1 && it.second.completionRatePercent < 80 }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -2276,8 +2280,10 @@ private fun LuminaFocusTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -2559,7 +2565,7 @@ private fun LuminaProfileTab(
         // Lumina Theme & Notifications Toggles
         item {
             LuminaGlassCard(cornerRadius = 20.dp) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -2571,10 +2577,7 @@ private fun LuminaProfileTab(
                                 contentDescription = null,
                                 tint = palette.violet
                             )
-                            Column {
-                                Text("Lumina Theme", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text(if (palette.isDark) "Twilight Dark" else "Pastel Sunrise Light", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Lumina Theme", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = palette.isDark,
@@ -2595,10 +2598,7 @@ private fun LuminaProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = palette.violet)
-                            Column {
-                                Text("Habit Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Daily notification nudges", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Habit Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.notificationsEnabled,
@@ -2627,10 +2627,7 @@ private fun LuminaProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.violet)
-                            Column {
-                                Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("UI clicks, check-offs & celebration cues", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.focusSoundEnabled,
@@ -2651,10 +2648,7 @@ private fun LuminaProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
-                            Column {
-                                Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Tactile response on checks, switches & sliders", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.hapticsEnabled,
@@ -3063,7 +3057,7 @@ private fun LuminaConsistencyHeatmap(
 private fun LuminaNavListRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    @Suppress("UNUSED_PARAMETER") subtitle: String,
     onClick: () -> Unit
 ) {
     val palette = LocalLuminaColors.current
@@ -3075,21 +3069,28 @@ private fun LuminaNavListRow(
                 haptics.buttonPress()
                 onClick()
             }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Box(
                 modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(palette.violetSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
             }
-            Column {
-                Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted, modifier = Modifier.size(18.dp))
     }

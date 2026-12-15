@@ -24,7 +24,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
@@ -36,7 +35,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +67,9 @@ import com.evorez.executing.domain.rewards.PetStage
 import com.evorez.executing.domain.rewards.PremiumConfig
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.ExecutingCard
+import com.evorez.executing.ui.components.ExecutingTopBar
+import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.executingTextFieldColors
-import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalTime
@@ -101,6 +101,12 @@ fun RewardsScreen(
         isNight = isNight,
         isBrokenStreak = snapshot.isStreakBrokenSleep
     )
+    val previewController = rememberPetAnimationController(
+        isVisibleOnScreen = true,
+        reducedMotion = reducedMotion,
+        isNight = false,
+        isBrokenStreak = false
+    )
 
     // Trigger one-time 3s evolution sequence when a new stage is reached
     LaunchedEffect(snapshot.pendingEvolutionTargetStage) {
@@ -129,64 +135,50 @@ fun RewardsScreen(
             .fillMaxSize()
             .background(colors.background)
     ) {
-        // Header bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .executingTopSafePadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {
-                    haptics.buttonPress()
-                    onBack()
-                }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = colors.textPrimary
-                    )
-                }
-                Text(
-                    text = "Rewards & Companion",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textPrimary
-                )
-            }
-
-            if (snapshot.premiumEntitlement.isActive) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFFFD859).copy(alpha = if (colors.isDark) 0.18f else 0.24f))
-                        .border(1.dp, Color(0xFFFFD859).copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ExecutingTopBar(
+            title = "Rewards & Companion",
+            onBack = onBack,
+            actions = {
+                if (snapshot.premiumEntitlement.isActive) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFFFD859).copy(alpha = if (colors.isDark) 0.18f else 0.24f))
+                            .border(1.dp, Color(0xFFFFD859).copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.WorkspacePremium,
-                            contentDescription = null,
-                            tint = Color(0xFFFFCA28),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "${snapshot.premiumEntitlement.daysRemaining}d Premium",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.textPrimary
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFFFCA28),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${snapshot.premiumEntitlement.daysRemaining}d Premium",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
+                        }
                     }
                 }
             }
-        }
+        )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 36.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clipToBounds(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = LocalExecutingBottomClearance.current
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Existing user combined historical catchup banner
@@ -527,7 +519,7 @@ fun RewardsScreen(
                 }
             }
 
-            // 3. EVOLUTION PATH (future stages rendered as silhouettes)
+            // 3. EVOLUTION PATH (real coloured animated previews of all 4 stages; lock badge shows status only)
             item(key = "evolution_path") {
                 ExecutingCard {
                     Text(
@@ -543,7 +535,7 @@ fun RewardsScreen(
                         PetStage.entries.forEach { st ->
                             val unlocked = snapshot.stage.index >= st.index
                             val isCurrent = snapshot.stage == st
-                            Column(
+                            Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(14.dp))
@@ -553,46 +545,69 @@ fun RewardsScreen(
                                         color = if (isCurrent) colors.accentBorder else colors.borderSubtle,
                                         shape = RoundedCornerShape(14.dp)
                                     )
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .padding(vertical = 8.dp, horizontal = 4.dp)
                             ) {
-                                Box(modifier = Modifier.size(62.dp)) {
-                                    PetCompanionCanvas(
-                                        species = displayedSpec.id,
-                                        stage = st,
-                                        colors = colors,
-                                        auraLevel = if (unlocked) 0.4f else 0f,
-                                        activeAccessories = emptySet(),
-                                        premiumActive = false,
-                                        premiumUnlocks = emptySet(),
-                                        silhouetteMode = !unlocked,
-                                        showPlatform = false,
-                                        showScenicBackdrop = false,
-                                        modifier = Modifier.fillMaxSize()
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(modifier = Modifier.size(62.dp)) {
+                                        PetCompanionCanvas(
+                                            species = displayedSpec.id,
+                                            stage = st,
+                                            colors = colors,
+                                            auraLevel = if (unlocked) 0.45f else 0.35f,
+                                            activeAccessories = emptySet(),
+                                            premiumActive = false,
+                                            premiumUnlocks = emptySet(),
+                                            controller = previewController,
+                                            silhouetteMode = false,
+                                            showPlatform = false,
+                                            showScenicBackdrop = false,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Text(
+                                        text = st.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (unlocked) colors.textPrimary else colors.textSecondary,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "${st.minBestStreak}d+",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = if (unlocked) colors.accent else colors.textTertiary
                                     )
                                 }
-                                Text(
-                                    text = st.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (unlocked) colors.textPrimary else colors.textTertiary,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = "${st.minBestStreak}d+",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = if (unlocked) colors.accent else colors.textTertiary
-                                )
+
+                                if (!unlocked) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .clip(CircleShape)
+                                            .background(colors.surfaceElevated.copy(alpha = 0.92f))
+                                            .border(1.dp, colors.borderSubtle, CircleShape)
+                                            .padding(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Lock,
+                                            contentDescription = "Locked",
+                                            tint = colors.textTertiary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // 4. BADGES & PREMIUM REWARDS (3, 7, 14, 30, 60, 90, 180, 365 days)
+            // 4. BADGES & MILESTONES (3, 7, 14, 30, 60, 90, 180, 365 days)
             item(key = "badges_and_rewards") {
                 ExecutingCard {
                     Text(
-                        text = "Milestones & Rewards",
+                        text = "Milestones",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary
                     )
@@ -630,7 +645,7 @@ fun RewardsScreen(
                 }
             }
 
-            // 5. PREMIUM v1 PERKS + HOME MINI PET OPT-IN
+            // 5. PREMIUM v1 PERKS (animated preview per perk; unlocking stays gated) + HOME MINI PET OPT-IN
             item(key = "premium_and_home_pet") {
                 ExecutingCard {
                     Row(
@@ -673,31 +688,80 @@ fun RewardsScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "Premium Companion Perks (v1)",
+                        text = "Premium Perks",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    PremiumConfig.v1Unlocks.forEach { perk ->
-                        val active = perk.id in snapshot.premiumEntitlement.activeUnlockIds
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (active) Icons.Outlined.AutoAwesome else Icons.Outlined.Lock,
-                                contentDescription = null,
-                                tint = if (active) Color(0xFFFFD859) else colors.textTertiary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "${perk.title} — ${perk.description}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (active) colors.textPrimary else colors.textSecondary
-                            )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PremiumConfig.v1Unlocks.forEach { perk ->
+                            val active = perk.id in snapshot.premiumEntitlement.activeUnlockIds
+                            val previewAccessories = if (perk.id == PremiumConfig.V1_EXCLUSIVE_ACCESSORY_ID) {
+                                setOf(PetAccessoryId.STARLIGHT_CROWN)
+                            } else {
+                                emptySet()
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (active) colors.accentSoft else colors.surfaceRecessed)
+                                    .border(
+                                        1.dp,
+                                        if (active) colors.accentBorder else colors.borderSubtle,
+                                        RoundedCornerShape(14.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(modifier = Modifier.size(54.dp)) {
+                                    PetCompanionCanvas(
+                                        species = displayedSpec.id,
+                                        stage = snapshot.stage,
+                                        colors = colors,
+                                        auraLevel = if (perk.id == PremiumConfig.V1_GOLDEN_AURA_ID) 0.9f else 0.35f,
+                                        activeAccessories = previewAccessories,
+                                        premiumActive = true,
+                                        premiumUnlocks = setOf(perk.id),
+                                        controller = previewController,
+                                        silhouetteMode = false,
+                                        showPlatform = false,
+                                        showScenicBackdrop = false,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = perk.title,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = perk.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(if (active) colors.accentSoft else colors.surfaceElevated)
+                                        .border(
+                                            1.dp,
+                                            if (active) Color(0xFFFFD859).copy(alpha = 0.65f) else colors.borderSubtle,
+                                            CircleShape
+                                        )
+                                        .padding(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (active) Icons.Outlined.AutoAwesome else Icons.Outlined.Lock,
+                                        contentDescription = if (active) "Unlocked" else "Locked",
+                                        tint = if (active) Color(0xFFFFD859) else colors.textTertiary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
