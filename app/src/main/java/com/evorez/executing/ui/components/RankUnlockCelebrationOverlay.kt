@@ -97,7 +97,7 @@ fun RankUnlockCelebrationOverlay(
             Surface(
                 shape = RoundedCornerShape(26.dp),
                 color = Color(0xFF0E1118),
-                border = BorderStroke(1.25.dp, palette.border),
+                border = BorderStroke(1.25.dp, palette.highlight.copy(alpha = 0.72f)),
                 shadowElevation = if (liteMode) 0.dp else 18.dp,
                 modifier = Modifier
                     .fillMaxWidth()

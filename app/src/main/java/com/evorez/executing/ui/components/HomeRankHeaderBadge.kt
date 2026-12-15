@@ -91,9 +91,9 @@ fun HomeRankHeaderBadge(
         else -> Color(0xFFF6F7FB)
     }
     val containerBorder = when {
-        model.hasMaxAuraHolder -> badgeColors.border.copy(alpha = 0.85f)
+        model.hasMaxAuraHolder -> badgeColors.highlight.copy(alpha = 0.85f)
         model.isUnranked -> if (isDark) Color(0xFF2B3242) else Color(0xFFD5DCE8)
-        else -> badgeColors.border.copy(alpha = 0.72f)
+        else -> badgeColors.primary.copy(alpha = 0.72f)
     }
     val labelColor = when {
         model.hasMaxAuraHolder -> Color(0xFFFEF3C7)

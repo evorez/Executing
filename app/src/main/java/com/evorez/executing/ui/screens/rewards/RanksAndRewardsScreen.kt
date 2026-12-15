@@ -108,7 +108,7 @@ fun RanksAndRewardsScreen(
                     color = Color.Transparent,
                     border = BorderStroke(
                         width = if (hasMaxAura) 1.5.dp else 1.dp,
-                        color = if (hasMaxAura) badgeColors.border else colors.borderSubtle
+                        color = if (hasMaxAura) badgeColors.highlight.copy(alpha = 0.85f) else colors.borderSubtle
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -352,7 +352,7 @@ fun RanksAndRewardsScreen(
                                 color = if (entry.isUnlocked) rankColors.secondary else colors.surface,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (entry.isUnlocked) rankColors.border else colors.borderSubtle
+                                    if (entry.isUnlocked) rankColors.primary else colors.borderSubtle
                                 )
                             ) {
                                 Text(
