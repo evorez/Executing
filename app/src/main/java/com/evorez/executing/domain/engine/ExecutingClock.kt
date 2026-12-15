@@ -14,6 +14,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * Injectable clock abstraction for deterministic streak calculation,
@@ -41,14 +42,14 @@ object SystemExecutingClock : ExecutingClock {
 
 class FixedExecutingClock(
     private var instant: Instant,
-    private var zone: ZoneId = ZoneId.UTC
+    private var zone: ZoneId = ZoneOffset.UTC
 ) : ExecutingClock {
 
     constructor(
         date: LocalDate,
         hour: Int = 12,
         minute: Int = 0,
-        zone: ZoneId = ZoneId.UTC
+        zone: ZoneId = ZoneOffset.UTC
     ) : this(date.atTime(hour, minute).atZone(zone).toInstant(), zone)
 
     fun setDate(date: LocalDate, hour: Int = 12, minute: Int = 0, newZone: ZoneId = zone) {

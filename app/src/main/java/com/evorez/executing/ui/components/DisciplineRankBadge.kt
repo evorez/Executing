@@ -140,7 +140,7 @@ fun DisciplineRankBadge(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     unlocked: Boolean = rank != DisciplineRank.UNRANKED,
-    liteMode: Boolean = ExecutingTheme.liteMode,
+    liteMode: Boolean = ExecutingTheme.resolved.liteMode,
     reduceMotion: Boolean = ExecutingTheme.reduceMotion
 ) {
     val material = DisciplineBadgePalette.colorsFor(rank)

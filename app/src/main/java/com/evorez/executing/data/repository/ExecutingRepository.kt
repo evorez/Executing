@@ -70,6 +70,8 @@ class ExecutingRepository(
     private val focusDao = db.focusSessionDao()
     private val templateDao = db.customTemplateDao()
     private val reviewDao = db.reviewRecordDao()
+    private val rewardDao = db.rewardDao()
+    private val rewardTransactionMutex = Mutex()
 
     // --- Habits ---
     fun observeActiveHabits(): Flow<List<HabitEntity>> = habitDao.observeActiveHabits()

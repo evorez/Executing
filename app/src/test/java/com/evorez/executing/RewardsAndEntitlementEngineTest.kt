@@ -44,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 @RunWith(RobolectricTestRunner::class)
@@ -55,6 +56,7 @@ class RewardsAndEntitlementEngineTest {
     ) : ExecutingClock {
         override fun today(): LocalDate = currentDate
         override fun nowMillis(): Long = currentMillis
+        override fun zoneId(): ZoneId = ZoneOffset.UTC
         fun advanceDays(days: Long) {
             currentDate = currentDate.plusDays(days)
             currentMillis += days * EntitlementResolver.MILLIS_PER_DAY
