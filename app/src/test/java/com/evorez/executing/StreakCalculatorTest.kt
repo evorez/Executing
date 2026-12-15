@@ -306,13 +306,13 @@ class StreakCalculatorTest {
         assertThat(summary.lastQualifyingDateIso).isEqualTo("2026-12-11")
 
         // Competitive execution score uses genuine logs only -> Dec 10 still scores 0!
-        val dec10Score = ExecutionScoreCalculator.computeDayScore(
+        val dec10Score = ExecutionScoreCalculator.calculateForDate(
             date = LocalDate.of(2026, 12, 10),
             habits = listOf(habit),
-            logs = logs,
-            tasks = emptyList(),
-            journalEntries = emptyList(),
-            trackerLogs = emptyList(),
+            logsForDate = logs.filter { it.dateIso == "2026-12-10" },
+            tasksForDate = emptyList(),
+            journalEntriesForDate = emptyList(),
+            trackerLogsForDate = emptyList(),
             weights = ExecutionScoreWeights(),
             today = clock.today()
         )
