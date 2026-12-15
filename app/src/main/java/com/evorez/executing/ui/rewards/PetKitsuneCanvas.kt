@@ -450,7 +450,7 @@ private fun DrawScope.drawKitsuneTails(
                     center = Offset(rootX, rootY)
                 )
             }
-            drawUE5SoftRim(auxPath.apply { set(path) }, rimColor, s, widthDp = 1.6f, alpha = 0.28f)
+            drawUE5SoftRim(path, rimColor, s, widthDp = 1.6f, alpha = 0.28f)
         }
     }
 }

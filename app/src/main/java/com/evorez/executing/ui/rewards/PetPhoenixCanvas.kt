@@ -259,7 +259,7 @@ fun PetPhoenixCanvas(
                                 )
                             }
                         }
-                        drawUE5SoftRim(pathB.apply { set(pathA) }, PhoenixColors.flameYellow, s, widthDp = 1.6f, alpha = 0.42f)
+                        drawUE5SoftRim(pathA, PhoenixColors.flameYellow, s, widthDp = 1.6f, alpha = 0.42f)
                     }
                 }
             }

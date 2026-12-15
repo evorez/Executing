@@ -182,7 +182,7 @@ fun PetWolfCanvas(
                             center = Offset(cx + bw * 1.38f, bcy - bh * 0.74f)
                         )
                     }
-                    drawUE5SoftRim(pathB.apply { set(pathA) }, rimColor, s, widthDp = 1.8f, alpha = 0.32f)
+                    drawUE5SoftRim(pathA, rimColor, s, widthDp = 1.8f, alpha = 0.32f)
                 }
             }
 

@@ -474,7 +474,7 @@ private fun DrawScope.drawCatTailLayer(
                 center = Offset(bodyCx + 28f * s, bodyCy + 18f * s)
             )
         }
-        drawUE5SoftRim(auxPath.apply { set(path) }, rimColor, s, widthDp = 1.9f, alpha = 0.30f)
+        drawUE5SoftRim(path, rimColor, s, widthDp = 1.9f, alpha = 0.30f)
     }
 }
 
