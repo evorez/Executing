@@ -183,6 +183,7 @@ class PetAnimationController {
         }
     }
 
+    @JvmName("applyManualSleep")
     fun setManualSleep(enabled: Boolean) {
         if (animState == PetAnimState.EVOLVE) return
         isManualSleep = enabled
