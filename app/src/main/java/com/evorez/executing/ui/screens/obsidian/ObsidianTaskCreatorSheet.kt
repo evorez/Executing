@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Remove
@@ -173,6 +174,16 @@ fun ObsidianTaskCreatorSheet(
         mutableStateOf(initial?.startDateIso ?: defaultDateIso)
     }
     var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: false) }
+    var reminderMode by remember(initial) {
+        mutableStateOf(
+            when {
+                initial == null -> ReminderMode.NOTIFICATION
+                initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
+                initial.reminderEnabled -> ReminderMode.NOTIFICATION
+                else -> ReminderMode.NOTIFICATION
+            }
+        )
+    }
     var reminderMinutes by remember(initial) {
         mutableIntStateOf(initial?.reminderTimeMinutes ?: (9 * 60))
     }
@@ -182,7 +193,7 @@ fun ObsidianTaskCreatorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (palette.isDark) Color(0xFF0A0712) else Color.White,
+        containerColor = if (palette.isDark) Color(0xFF0C0B14) else Color.White,
         contentColor = palette.inkPrimary,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -534,14 +545,15 @@ fun ObsidianTaskCreatorSheet(
                             checked = reminderEnabled,
                             onCheckedChange = { enable ->
                                 haptics.buttonPress()
-                                if (enable && !notifController.hasSystemPermission) {
-                                    notifController.requestEnable()
-                                }
                                 reminderEnabled = enable
+                                if (enable) {
+                                    notifController.requestEnable()
+                                    onEnsureRemindersEnabled?.invoke()
+                                }
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = palette.accent,
+                                checkedThumbColor = palette.onAccent,
+                                checkedTrackColor = palette.gold,
                                 uncheckedThumbColor = palette.inkSecondary,
                                 uncheckedTrackColor = palette.cardSoft
                             )
@@ -559,14 +571,64 @@ fun ObsidianTaskCreatorSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = palette.accentBright, modifier = Modifier.size(18.dp))
-                                Text("Reminder Time", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                                Icon(
+                                    imageVector = if (reminderMode == ReminderMode.ALARM) Icons.Outlined.Alarm else Icons.Outlined.Schedule,
+                                    contentDescription = null,
+                                    tint = palette.gold,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = if (reminderMode == ReminderMode.ALARM) "Alarm Time" else "Reminder Time",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary
+                                )
                             }
                             Text(
                                 text = formatTime12Hour(reminderMinutes),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = palette.accentBright
+                                color = palette.gold
                             )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                ReminderMode.NOTIFICATION to "Notification",
+                                ReminderMode.ALARM to "Full Alarm"
+                            ).forEach { (mode, label) ->
+                                val active = reminderMode == mode
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            haptics.segmentSwitch()
+                                            reminderMode = mode
+                                        },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (active) palette.goldSoft else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (active) palette.gold else palette.cardBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = if (mode == ReminderMode.ALARM) Icons.Outlined.Alarm else Icons.Outlined.NotificationsActive,
+                                            contentDescription = null,
+                                            tint = if (active) palette.gold else palette.inkSecondary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.size(6.dp))
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = if (active) palette.inkPrimary else palette.inkSecondary
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -660,6 +722,7 @@ fun ObsidianTaskCreatorSheet(
                             ObsidianGoalKind.NONE -> HabitType.BOOLEAN
                         }
                         val resolvedIconKey = inferHabitIconKey(trimmed, selectedCategory.name, selectedCategory.iconKey)
+                        val resolvedMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
                         val base = initial ?: HabitEntity(
                             name = trimmed,
                             category = selectedCategory.name,
@@ -673,8 +736,9 @@ fun ObsidianTaskCreatorSheet(
                             startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                            reminderMode = if (reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE
+                            reminderMode = resolvedMode
                         )
+                        if (reminderEnabled) onEnsureRemindersEnabled?.invoke()
                         onSave(
                             base.copy(
                                 name = trimmed,
@@ -695,7 +759,7 @@ fun ObsidianTaskCreatorSheet(
                                 startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
                                 reminderEnabled = reminderEnabled,
                                 reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                                reminderMode = if (reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE
+                                reminderMode = resolvedMode
                             )
                         )
                     }
@@ -706,9 +770,9 @@ fun ObsidianTaskCreatorSheet(
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.accent,
-                    contentColor = Color.White,
-                    disabledContainerColor = palette.accentSoft,
+                    containerColor = palette.gold,
+                    contentColor = Color(0xFF100C18),
+                    disabledContainerColor = palette.goldSoft,
                     disabledContentColor = palette.inkMuted
                 )
             ) {
@@ -725,12 +789,37 @@ fun ObsidianTaskCreatorSheet(
     if (showTimePicker) {
         ExecutingTimePickerDialog(
             initialMinutes = reminderMinutes,
+            title = if (reminderMode == ReminderMode.ALARM) "Set Alarm Time" else "Set Reminder Time",
+            taskTitle = title.trim().ifBlank { "New Obsidian Habit" },
+            taskSubtitle = "${scheduleChoice.label} habit",
+            taskIconKey = selectedCategory.iconKey,
+            taskCategory = selectedCategory.name,
+            repeatLabel = when (scheduleChoice) {
+                ObsidianScheduleChoice.DAILY -> "Every day"
+                ObsidianScheduleChoice.TODAY -> "Today only"
+                ObsidianScheduleChoice.HOURLY -> "Every ${hourlyInterval}h"
+                ObsidianScheduleChoice.WEEKLY -> "Weekly"
+                ObsidianScheduleChoice.MONTHLY -> "Monthly"
+                ObsidianScheduleChoice.YEARLY -> "Yearly"
+            },
+            showReminderToggle = true,
+            initialReminderEnabled = reminderEnabled,
+            initialReminderMode = reminderMode,
             onDismiss = { showTimePicker = false },
             onConfirm = { hour, minute ->
                 reminderMinutes = hour * 60 + minute
                 reminderEnabled = true
-                if (!notifController.hasSystemPermission) {
+                notifController.requestEnable()
+                onEnsureRemindersEnabled?.invoke()
+                showTimePicker = false
+            },
+            onConfirmWithOptions = { hour, minute, enabled, mode ->
+                reminderMinutes = hour * 60 + minute
+                reminderEnabled = enabled
+                reminderMode = if (enabled) mode else ReminderMode.NOTIFICATION
+                if (enabled) {
                     notifController.requestEnable()
+                    onEnsureRemindersEnabled?.invoke()
                 }
                 showTimePicker = false
             }

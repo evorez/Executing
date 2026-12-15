@@ -36,6 +36,9 @@ import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.domain.model.ReminderMode
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.evorez.executing.domain.rewards.PetAccessoryId
 import com.evorez.executing.domain.rewards.PetRewardsEngine
 import com.evorez.executing.domain.rewards.PetRewardsPersistedState
@@ -136,10 +139,14 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    private val refreshMutex = Mutex()
+
     private fun refreshPlatform() {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { WidgetRefresher.refreshAll(app) }
-            runCatching { ReminderScheduler.rescheduleAll(app) }
+            refreshMutex.withLock {
+                runCatching { WidgetRefresher.refreshAll(app) }
+                runCatching { ReminderScheduler.rescheduleAll(app) }
+            }
         }
     }
 
@@ -232,6 +239,16 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 category = habit.category,
                 currentKey = habit.iconKey
             )
+            if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
+                prefs.update {
+                    if (it.notificationsEnabled && it.habitRemindersEnabled && it.plannerRemindersEnabled) it
+                    else it.copy(
+                        notificationsEnabled = true,
+                        habitRemindersEnabled = true,
+                        plannerRemindersEnabled = true
+                    )
+                }
+            }
             repo.saveHabit(habit.copy(iconKey = resolvedIconKey))
             refreshPlatform()
             _messages.tryEmit("Task saved")
@@ -287,8 +304,14 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun ensureRemindersEnabled() {
         viewModelScope.launch {
             val current = settings.value
-            if (!current.notificationsEnabled) {
-                prefs.update { it.copy(notificationsEnabled = true) }
+            if (!current.notificationsEnabled || !current.habitRemindersEnabled || !current.plannerRemindersEnabled) {
+                prefs.update {
+                    it.copy(
+                        notificationsEnabled = true,
+                        habitRemindersEnabled = true,
+                        plannerRemindersEnabled = true
+                    )
+                }
                 refreshPlatform()
             }
         }

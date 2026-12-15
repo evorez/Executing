@@ -95,7 +95,7 @@ object ReminderScheduler {
 
                 if (mode == ReminderMode.NOTIFICATION && !hasNotifPerm) return@forEach
 
-                val mins = (habit.startTimeMinutes ?: habit.reminderTimeMinutes)?.coerceIn(0, 1439) ?: return@forEach
+                val mins = (habit.reminderTimeMinutes ?: habit.startTimeMinutes)?.coerceIn(0, 1439) ?: return@forEach
                 val triggerTime = LocalTime.of(mins / 60, mins % 60)
                 val habitLogs = allLogsByHabit[habit.id].orEmpty().associateBy { it.dateIso }
 

@@ -808,7 +808,8 @@ private fun VertexHomeTab(
                                             isCompleted = false,
                                             onCheck = { onCheckHabit(habit, todayIso, false) },
                                             onClick = { onOpenHabitDetail(habit.id) },
-                                            onEdit = { onEditHabit(habit) }
+                                            onEdit = { onEditHabit(habit) },
+                                            showDetails = false
                                         )
                                         if (idx < remainingItems.lastIndex) {
                                             HorizontalDivider(
@@ -858,7 +859,8 @@ private fun VertexHomeTab(
                                                 isCompleted = true,
                                                 onCheck = { onCheckHabit(habit, todayIso, true) },
                                                 onClick = { onOpenHabitDetail(habit.id) },
-                                                onEdit = { onEditHabit(habit) }
+                                                onEdit = { onEditHabit(habit) },
+                                                showDetails = false
                                             )
                                             if (idx < completedItems.lastIndex) {
                                                 HorizontalDivider(
@@ -899,10 +901,22 @@ private fun VertexHabitRow(
     onEdit: () -> Unit,
     onDelete: (() -> Unit)? = null,
     showEditActions: Boolean = false,
+    showDetails: Boolean = true,
     canComplete: Boolean = true
 ) {
     val palette = LocalVertexColors.current
     val haptics = LocalExecutingHaptics.current
+    var showLongPressMenu by remember { mutableStateOf(false) }
+
+    if (showLongPressMenu && onDelete != null) {
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = habit,
+            onDismiss = { showLongPressMenu = false },
+            onEdit = onEdit,
+            onDetails = onClick,
+            onDelete = onDelete
+        )
+    }
     val recorded = (log?.recordedValue ?: 0.0).toInt()
     val target = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
     val subLabel = buildString {
@@ -922,7 +936,19 @@ private fun VertexHabitRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(
+                if (onDelete != null) {
+                    Modifier.combinedClickable(
+                        onClick = onClick,
+                        onLongClick = {
+                            haptics.buttonPress()
+                            showLongPressMenu = true
+                        }
+                    )
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -948,16 +974,18 @@ private fun VertexHabitRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = subLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (showDetails) {
+                Text(
+                    text = subLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
-        if (streak > 0) {
+        if (showDetails && streak > 0) {
             Surface(
                 shape = RoundedCornerShape(99.dp),
                 color = palette.flameSoft

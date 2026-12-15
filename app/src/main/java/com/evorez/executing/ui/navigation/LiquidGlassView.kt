@@ -580,6 +580,12 @@ class LiquidGlassView @JvmOverloads constructor(
         invalidate()
     }
 
+    internal fun markBackdropDirty() {
+        if (!isOpaqueBypass) {
+            backdropDirty = true
+        }
+    }
+
     fun attachOpaquePill(
         fillColor: Int,
         borderColor: Int,
@@ -741,7 +747,7 @@ class LiquidGlassView @JvmOverloads constructor(
             val srcNode = src.getRenderNode()
             if (srcNode != null && src.width > 0 && src.height > 0 && srcNode.hasDisplayList()) {
                 val blurPx = (blurRadiusDp * density).coerceIn(0f, 160f)
-                val padPx = if (blurPx > 0.5f) kotlin.math.ceil(blurPx).toInt().coerceIn(2, 48) else 0
+                val padPx = if (blurPx > 0.5f) kotlin.math.ceil(blurPx).toInt().coerceIn(2, 64) else 0
                 val (effect, _) = renderer.ensureEffect(
                     radiusPx = blurPx,
                     saturation = saturationBoost,
@@ -749,9 +755,9 @@ class LiquidGlassView @JvmOverloads constructor(
                     h = h,
                     padPx = padPx.toFloat(),
                     cornerPx = rPx,
-                    bezelPx = 12f * density,
-                    refractPx = (11.5f * density) * glassAlphaScale.coerceAtLeast(0.35f),
-                    dispersionPx = (1.65f * density) * glassAlphaScale.coerceAtLeast(0.35f),
+                    bezelPx = 15f * density,
+                    refractPx = (13.5f * density) * glassAlphaScale.coerceAtLeast(0.45f),
+                    dispersionPx = (1.9f * density) * glassAlphaScale.coerceAtLeast(0.45f),
                     isDark = isDark
                 )
 

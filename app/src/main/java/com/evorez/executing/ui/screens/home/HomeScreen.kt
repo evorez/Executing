@@ -716,42 +716,16 @@ fun HomeScreen(
                                             habitName = task.name
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = task.name,
-                                                style = MaterialTheme.typography.titleSmall.copy(
-                                                    textDecoration = if (isDone) TextDecoration.LineThrough else null
-                                                ),
-                                                color = if (isDone) colors.textTertiary else colors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            task.startTimeMinutes?.let {
-                                                Text(
-                                                    text = formatTime12Hour(it),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.textTertiary
-                                                )
-                                            }
-                                        }
-                                        if (tStreak > 0) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                    .background(flameAmber.copy(alpha = 0.14f))
-                                                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = flameAmber, modifier = Modifier.size(12.dp))
-                                                Text(
-                                                    text = "${tStreak}d",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
-                                                    color = flameAmber
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                        }
+                                        Text(
+                                            text = task.name,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                textDecoration = if (isDone) TextDecoration.LineThrough else null
+                                            ),
+                                            color = if (isDone) colors.textTertiary else colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                         Box(
                                             modifier = Modifier
                                                 .size(28.dp)
@@ -874,37 +848,14 @@ fun HomeScreen(
                                                     habitName = task.name
                                                 )
                                                 Spacer(modifier = Modifier.width(10.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = task.name,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        color = colors.textPrimary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    val meta = buildList {
-                                                        add(task.category)
-                                                        task.startTimeMinutes?.let { add(formatTime12Hour(it)) }
-                                                        if (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) {
-                                                            add("${(log?.recordedValue ?: 0.0).toInt()}/${task.targetValue.toInt()} ${task.unit}".trim())
-                                                        }
-                                                    }
-                                                    Text(
-                                                        text = meta.joinToString(" · "),
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                                        color = colors.textTertiary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                                if (tStreak > 0) {
-                                                    Text(
-                                                        text = "${tStreak}d",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
-                                                        color = flameAmber,
-                                                        modifier = Modifier.padding(end = 8.dp)
-                                                    )
-                                                }
+                                                Text(
+                                                    text = task.name,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = colors.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
                                                 Box(
                                                     modifier = Modifier
                                                         .size(28.dp)
@@ -993,32 +944,6 @@ fun HomeScreen(
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
-                                                    if (doneStreak > 0) {
-                                                        Row(
-                                                            modifier = Modifier
-                                                                .padding(end = 8.dp)
-                                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                                .background(flameAmber.copy(alpha = 0.16f))
-                                                                .padding(horizontal = 7.dp, vertical = 3.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.LocalFireDepartment,
-                                                                contentDescription = null,
-                                                                tint = flameAmber,
-                                                                modifier = Modifier.size(12.dp)
-                                                            )
-                                                            Text(
-                                                                text = "${doneStreak}d",
-                                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                                    fontFeatureSettings = "tnum",
-                                                                    fontWeight = FontWeight.SemiBold
-                                                                ),
-                                                                color = flameAmber
-                                                            )
-                                                        }
-                                                    }
                                                     Box(
                                                         modifier = Modifier
                                                             .size(26.dp)

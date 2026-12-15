@@ -171,6 +171,16 @@ fun VertexTaskCreatorSheet(
     var reminderEnabled by remember(initial) {
         mutableStateOf(initial?.reminderEnabled ?: (initial?.reminderTimeMinutes != null))
     }
+    var reminderMode by remember(initial) {
+        mutableStateOf(
+            when {
+                initial == null -> ReminderMode.NOTIFICATION
+                initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
+                initial.reminderEnabled -> ReminderMode.NOTIFICATION
+                else -> ReminderMode.NOTIFICATION
+            }
+        )
+    }
     var reminderMinutes by remember(initial) {
         mutableIntStateOf(initial?.reminderTimeMinutes ?: (8 * 60 + 30))
     }
@@ -490,10 +500,11 @@ fun VertexTaskCreatorSheet(
                     Switch(
                         checked = reminderEnabled,
                         onCheckedChange = { enable ->
-                            if (enable && !notifController.hasSystemPermission) {
-                                notifController.requestEnable()
-                            }
                             reminderEnabled = enable
+                            if (enable) {
+                                notifController.requestEnable()
+                                onEnsureRemindersEnabled?.invoke()
+                            }
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = palette.onAccent,
@@ -733,8 +744,9 @@ fun VertexTaskCreatorSheet(
                             startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                            reminderMode = if (reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
                         )
+                        if (reminderEnabled) onEnsureRemindersEnabled?.invoke()
                         onSave(
                             base.copy(
                                 name = trimmed,
@@ -755,7 +767,7 @@ fun VertexTaskCreatorSheet(
                                 startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
                                 reminderEnabled = reminderEnabled,
                                 reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                                reminderMode = if (reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE
+                                reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
                             )
                         )
                     }
@@ -785,12 +797,37 @@ fun VertexTaskCreatorSheet(
     if (showTimePicker) {
         ExecutingTimePickerDialog(
             initialMinutes = reminderMinutes,
+            title = if (reminderMode == ReminderMode.ALARM) "Set Alarm Time" else "Set Reminder Time",
+            taskTitle = title.trim().ifBlank { "New Task" },
+            taskSubtitle = "${scheduleChoice.label} task",
+            taskIconKey = selectedCategory.iconKey,
+            taskCategory = selectedCategory.name,
+            repeatLabel = when (scheduleChoice) {
+                VertexScheduleChoice.DAILY -> "Every day"
+                VertexScheduleChoice.TODAY -> "Today only"
+                VertexScheduleChoice.HOURLY -> "Every ${hourlyInterval}h"
+                VertexScheduleChoice.WEEKLY -> "Weekly"
+                VertexScheduleChoice.MONTHLY -> "Monthly"
+                VertexScheduleChoice.YEARLY -> "Yearly"
+            },
+            showReminderToggle = true,
+            initialReminderEnabled = reminderEnabled,
+            initialReminderMode = reminderMode,
             onDismiss = { showTimePicker = false },
             onConfirm = { hour, minute ->
                 reminderMinutes = hour * 60 + minute
                 reminderEnabled = true
-                if (!notifController.hasSystemPermission) {
+                notifController.requestEnable()
+                onEnsureRemindersEnabled?.invoke()
+                showTimePicker = false
+            },
+            onConfirmWithOptions = { hour, minute, enabled, mode ->
+                reminderMinutes = hour * 60 + minute
+                reminderEnabled = enabled
+                reminderMode = if (enabled) mode else ReminderMode.NOTIFICATION
+                if (enabled) {
                     notifController.requestEnable()
+                    onEnsureRemindersEnabled?.invoke()
                 }
                 showTimePicker = false
             }

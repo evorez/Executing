@@ -166,6 +166,16 @@ fun LuminaCreateHabitScreen(
     }
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
     var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: true) }
+    var reminderMode by remember(initial) {
+        mutableStateOf(
+            when {
+                initial == null -> ReminderMode.NOTIFICATION
+                initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
+                initial.reminderEnabled -> ReminderMode.NOTIFICATION
+                else -> ReminderMode.NOTIFICATION
+            }
+        )
+    }
     var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (11 * 60)) }
     val notifController = rememberNotificationPermissionController { transform ->
         val updated = transform(com.evorez.executing.data.preferences.AppSettings())
@@ -784,15 +794,10 @@ fun LuminaCreateHabitScreen(
                         checked = reminderEnabled,
                         onCheckedChange = { enabled ->
                             haptics.segmentSwitch()
+                            reminderEnabled = enabled
                             if (enabled) {
-                                if (notifController.hasSystemPermission) {
-                                    reminderEnabled = true
-                                    onEnsureRemindersEnabled()
-                                } else {
-                                    notifController.requestEnable()
-                                }
-                            } else {
-                                reminderEnabled = false
+                                notifController.requestEnable()
+                                onEnsureRemindersEnabled()
                             }
                         },
                         colors = SwitchDefaults.colors(
@@ -1151,13 +1156,14 @@ fun LuminaCreateHabitScreen(
                             durationMinutes = if (resolvedType == HabitType.DURATION) targetValue else 30,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                            reminderMode = if (reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE,
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
                             notes = notes.trim(),
                             linkedGoalId = initial?.linkedGoalId,
                             sortOrder = initial?.sortOrder ?: 0,
                             isArchived = initial?.isArchived ?: false,
                             createdAtMillis = initial?.createdAtMillis ?: System.currentTimeMillis()
                         )
+                        if (reminderEnabled) onEnsureRemindersEnabled()
                         onSave(entity)
                     },
                 contentAlignment = Alignment.Center
@@ -1180,15 +1186,37 @@ fun LuminaCreateHabitScreen(
     if (showReminderTimePicker) {
         ExecutingTimePickerDialog(
             initialMinutes = reminderMinutes,
-            title = "Reminder Time",
+            title = if (reminderMode == ReminderMode.ALARM) "Set Alarm Time" else "Set Reminder Time",
+            taskTitle = title.trim().ifBlank { "New Habit" },
+            taskSubtitle = "${scheduleChoice.label} habit",
+            taskIconKey = iconKey,
+            taskCategory = "Wellness",
+            repeatLabel = when (scheduleChoice) {
+                LuminaScheduleChoice.DAILY -> "Every day"
+                LuminaScheduleChoice.TODAY -> "Today only"
+                LuminaScheduleChoice.HOURLY -> "Every ${hourlyInterval}h"
+                LuminaScheduleChoice.WEEKLY -> "Weekly"
+                LuminaScheduleChoice.MONTHLY -> "Monthly"
+                LuminaScheduleChoice.YEARLY -> "Yearly"
+            },
+            showReminderToggle = true,
+            initialReminderEnabled = reminderEnabled,
+            initialReminderMode = reminderMode,
             onDismiss = { showReminderTimePicker = false },
             onConfirm = { h, m ->
                 reminderMinutes = h * 60 + m
-                if (notifController.hasSystemPermission) {
-                    reminderEnabled = true
-                    onEnsureRemindersEnabled()
-                } else {
+                reminderEnabled = true
+                notifController.requestEnable()
+                onEnsureRemindersEnabled()
+                showReminderTimePicker = false
+            },
+            onConfirmWithOptions = { h, m, enabled, mode ->
+                reminderMinutes = h * 60 + m
+                reminderEnabled = enabled
+                reminderMode = if (enabled) mode else ReminderMode.NOTIFICATION
+                if (enabled) {
                     notifController.requestEnable()
+                    onEnsureRemindersEnabled()
                 }
                 showReminderTimePicker = false
             }

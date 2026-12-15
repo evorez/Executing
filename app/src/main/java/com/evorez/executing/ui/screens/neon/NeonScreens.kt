@@ -769,28 +769,17 @@ private fun NeonHomeTab(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = task.title,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                                            ),
-                                            color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = task.notes.takeIf { it.isNotBlank() } ?: "Scheduled task",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.inkSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (task.isTopThree) {
-                                        NeonBadgeChip(text = "TOP 3", accent = palette.magenta)
-                                    }
+                                    Text(
+                                        text = task.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                                        ),
+                                        color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     NeonMissionCheckbox(
                                         done = task.isCompleted,
                                         enabled = canCompleteSel,
@@ -1012,6 +1001,7 @@ private fun NeonMissionRow(
     progressFraction: Float,
     streakDays: Int = 0,
     canComplete: Boolean = true,
+    showDetails: Boolean = false,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit
 ) {
@@ -1058,39 +1048,43 @@ private fun NeonMissionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val curVal = (log?.recordedValue ?: 0.0).toInt()
-            val target = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
-            val sub = when (habit.type) {
-                HabitType.DURATION -> "${if (done) target else curVal} of $target min"
-                HabitType.NUMERICAL -> "${if (done) target else curVal} of $target ${habit.unit}".trim()
-                else -> habit.reminderTimeMinutes?.let { formatTime12Hour(it) } ?: habit.category
+            if (showDetails) {
+                val curVal = (log?.recordedValue ?: 0.0).toInt()
+                val target = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
+                val sub = when (habit.type) {
+                    HabitType.DURATION -> "${if (done) target else curVal} of $target min"
+                    HabitType.NUMERICAL -> "${if (done) target else curVal} of $target ${habit.unit}".trim()
+                    else -> habit.reminderTimeMinutes?.let { formatTime12Hour(it) } ?: habit.category
+                }
+                Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1)
             }
-            Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1)
         }
 
-        if (habit.isTopThree) {
-            NeonBadgeChip(text = "TOP 3", accent = palette.magenta)
-        } else if (streakDays > 0) {
-            NeonBadgeChip(text = "${streakDays}D", accent = palette.flameOrange)
-        } else {
-            NeonBadgeChip(text = habit.category.take(6).uppercase(), accent = leadColor)
-        }
+        if (showDetails) {
+            if (habit.isTopThree) {
+                NeonBadgeChip(text = "TOP 3", accent = palette.magenta)
+            } else if (streakDays > 0) {
+                NeonBadgeChip(text = "${streakDays}D", accent = palette.flameOrange)
+            } else {
+                NeonBadgeChip(text = habit.category.take(6).uppercase(), accent = leadColor)
+            }
 
-        Box(
-            modifier = Modifier
-                .width(36.dp)
-                .height(5.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(palette.cardSoft)
-        ) {
-            val barFrac = progressFraction.coerceIn(if (done) 1f else 0.10f, 1f)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(barFrac)
-                    .fillMaxHeight()
+                    .width(36.dp)
+                    .height(5.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (done) palette.lime else leadColor)
-            )
+                    .background(palette.cardSoft)
+            ) {
+                val barFrac = progressFraction.coerceIn(if (done) 1f else 0.10f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(barFrac)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (done) palette.lime else leadColor)
+                )
+            }
         }
 
         NeonMissionCheckbox(done = done, enabled = canComplete, onToggle = onToggle)
@@ -1127,6 +1121,17 @@ private fun NeonHabitsTab(
     var filter by rememberSaveable { mutableStateOf(NeonHabitsFilter.ACTIVE) }
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
     var manageMode by rememberSaveable { mutableStateOf(false) }
+    var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
+
+    longPressedHabit?.let { targetHabit ->
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = targetHabit,
+            onDismiss = { longPressedHabit = null },
+            onEdit = { onEditHabit(targetHabit) },
+            onDetails = { onOpenHabitDetail(targetHabit.id) },
+            onDelete = { onDeleteHabit(targetHabit.id) }
+        )
+    }
 
     val logByHabitAndDate = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
 
@@ -1350,6 +1355,10 @@ private fun NeonHabitsTab(
                     onClick = {
                         haptics.buttonPress()
                         onOpenHabitDetail(habit.id)
+                    },
+                    onLongClick = {
+                        haptics.buttonPress()
+                        longPressedHabit = habit
                     }
                 ) {
                     Row(
@@ -1531,6 +1540,17 @@ private fun NeonPlanTab(
 
     var dayDetailsExpanded by rememberSaveable { mutableStateOf(true) }
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
+    var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
+
+    longPressedHabit?.let { targetHabit ->
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = targetHabit,
+            onDismiss = { longPressedHabit = null },
+            onEdit = { onEditHabit(targetHabit) },
+            onDetails = { onOpenHabitDetail(targetHabit.id) },
+            onDelete = { onDeleteHabit(targetHabit.id) }
+        )
+    }
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
 
@@ -1818,7 +1838,13 @@ private fun NeonPlanTab(
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(palette.cardSoft)
-                                            .clickable { onOpenHabitDetail(habit.id) }
+                                            .combinedClickable(
+                                                onClick = { onOpenHabitDetail(habit.id) },
+                                                onLongClick = {
+                                                    haptics.buttonPress()
+                                                    longPressedHabit = habit
+                                                }
+                                            )
                                             .padding(horizontal = 10.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1922,7 +1948,13 @@ private fun NeonPlanTab(
                                                         .fillMaxWidth()
                                                         .clip(RoundedCornerShape(12.dp))
                                                         .background(palette.cardSoft)
-                                                        .clickable { onOpenHabitDetail(habit.id) }
+                                                        .combinedClickable(
+                                                            onClick = { onOpenHabitDetail(habit.id) },
+                                                            onLongClick = {
+                                                                haptics.buttonPress()
+                                                                longPressedHabit = habit
+                                                            }
+                                                        )
                                                         .padding(horizontal = 10.dp, vertical = 8.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)

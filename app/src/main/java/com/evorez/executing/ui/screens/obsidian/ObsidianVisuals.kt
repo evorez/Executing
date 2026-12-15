@@ -10,23 +10,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.evorez.executing.platform.haptics.LocalExecutingHaptics
-import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
-import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,6 +28,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Diamond
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
@@ -71,22 +63,29 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
-import com.evorez.executing.ui.navigation.EditionNavItem
-import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
+import com.evorez.executing.ui.navigation.EditionNavItem
+import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
+import com.evorez.executing.ui.theme.ExecutingTheme
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Immutable
 data class ObsidianColors(
@@ -105,7 +104,11 @@ data class ObsidianColors(
     val inkSecondary: Color,
     val inkMuted: Color,
     val flameOrange: Color,
-    val navBg: Color
+    val navBg: Color,
+    val gold: Color = Color(0xFFF5C451),
+    val goldSoft: Color = Color(0x26F5C451),
+    val emerald: Color = Color(0xFF34D399),
+    val rose: Color = Color(0xFFFB7185)
 )
 
 fun obsidianColorsFor(
@@ -113,50 +116,57 @@ fun obsidianColorsFor(
     amoledBlack: Boolean = true,
     glassIntensity: Float = 0.85f
 ): ObsidianColors {
-    val rawAccent = if (isDark) Color(0xFF9333EA) else Color(0xFF7E22CE)
-    val onAccent = Color.White
-    val cardAlpha = (0.72f + glassIntensity.coerceIn(0f, 1f) * 0.24f)
-
+    val cardAlpha = (0.78f + glassIntensity.coerceIn(0f, 1f) * 0.20f)
     return if (isDark) {
-        val baseCanvas = if (amoledBlack) Color(0xFF000000) else Color(0xFF07050E)
-        val borderTint = lerp(Color(0xFF231934), rawAccent, 0.38f)
+        val baseCanvas = if (amoledBlack) Color(0xFF000000) else Color(0xFF06060B)
+        val rawAccent = Color(0xFFA78BFA)
+        val gold = Color(0xFFF5C451)
         ObsidianColors(
             isDark = true,
             amoledBlack = amoledBlack,
             canvasBg = baseCanvas,
-            cardBg = Color(0xFF0E0B16).copy(alpha = cardAlpha),
-            cardSoft = Color(0xFF161124),
-            cardBorder = borderTint,
+            cardBg = Color(0xFF11101C).copy(alpha = cardAlpha),
+            cardSoft = Color(0xFF1A1829),
+            cardBorder = Color(0xFF2E2A44),
             accent = rawAccent,
-            accentBright = lerp(rawAccent, Color.White, 0.26f),
-            accentDeep = lerp(rawAccent, Color(0xFF1D0B38), 0.55f),
+            accentBright = Color(0xFFC4B5FD),
+            accentDeep = Color(0xFF4C1D95),
             accentSoft = rawAccent.copy(alpha = 0.18f),
-            onAccent = onAccent,
-            inkPrimary = Color(0xFFF6F4FB),
-            inkSecondary = Color(0xFFA99EC2),
-            inkMuted = Color(0xFF6F6586),
-            flameOrange = Color(0xFFFF8A2A),
-            navBg = Color(0xFF0B0812)
+            onAccent = Color(0xFF0C0914),
+            inkPrimary = Color(0xFFF7F5FC),
+            inkSecondary = Color(0xFFB5ADC9),
+            inkMuted = Color(0xFF776F8E),
+            flameOrange = Color(0xFFF59E0B),
+            navBg = Color(0xFF0B0A12),
+            gold = gold,
+            goldSoft = gold.copy(alpha = 0.16f),
+            emerald = Color(0xFF34D399),
+            rose = Color(0xFFFB7185)
         )
     } else {
-        val borderTint = lerp(Color(0xFFDCD3EE), rawAccent, 0.28f)
+        val rawAccent = Color(0xFF6D28D9)
+        val gold = Color(0xFFC58917)
         ObsidianColors(
             isDark = false,
             amoledBlack = false,
-            canvasBg = Color(0xFFF6F4FC),
-            cardBg = Color.White.copy(alpha = 0.94f),
-            cardSoft = Color(0xFFEEEAF8),
-            cardBorder = borderTint,
+            canvasBg = Color(0xFFF7F5FA),
+            cardBg = Color(0xFFFFFFFF).copy(alpha = 0.96f),
+            cardSoft = Color(0xFFEEEAF6),
+            cardBorder = Color(0xFFDCD4EC),
             accent = rawAccent,
-            accentBright = lerp(rawAccent, Color.White, 0.18f),
-            accentDeep = lerp(rawAccent, Color(0xFF1B1033), 0.40f),
+            accentBright = Color(0xFF8B5CF6),
+            accentDeep = Color(0xFF3B0764),
             accentSoft = rawAccent.copy(alpha = 0.12f),
-            onAccent = onAccent,
-            inkPrimary = Color(0xFF140E24),
-            inkSecondary = Color(0xFF554A70),
-            inkMuted = Color(0xFF83789E),
-            flameOrange = Color(0xFFEA580C),
-            navBg = Color.White
+            onAccent = Color.White,
+            inkPrimary = Color(0xFF15121F),
+            inkSecondary = Color(0xFF5A5270),
+            inkMuted = Color(0xFF8A81A1),
+            flameOrange = Color(0xFFD97706),
+            navBg = Color.White,
+            gold = gold,
+            goldSoft = gold.copy(alpha = 0.13f),
+            emerald = Color(0xFF059669),
+            rose = Color(0xFFE11D48)
         )
     }
 }
@@ -182,74 +192,102 @@ fun ObsidianBackdropCanvas(
         drawRect(color = palette.canvasBg)
         if (resolved.liteMode || !resolved.illustrationsEnabled) return@Canvas
 
-        val glowColor = when (backdropStyle) {
-            "DEEP_BLUE" -> Color(0xFF2563EB)
-            "VIOLET_NEBULA" -> Color(0xFFC026D3)
+        val primaryGlow = when (backdropStyle) {
+            "DEEP_BLUE" -> Color(0xFF38BDF8)
+            "VIOLET_NEBULA" -> Color(0xFFC084FC)
+            else -> palette.gold
+        }
+        val secondaryGlow = when (backdropStyle) {
+            "DEEP_BLUE" -> Color(0xFF6366F1)
+            "VIOLET_NEBULA" -> Color(0xFFF5C451)
             else -> palette.accent
         }
 
-        val mistAlpha = if (palette.isDark) 0.22f else 0.11f
+        // Top-right champagne/amethyst aurora bloom
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(glowColor.copy(alpha = mistAlpha), Color.Transparent),
-                center = Offset(size.width * 0.72f, size.height * 0.18f),
-                radius = size.width * 0.85f
+                colors = listOf(
+                    primaryGlow.copy(alpha = if (palette.isDark) 0.16f else 0.09f),
+                    Color.Transparent
+                ),
+                center = Offset(size.width * 0.85f, size.height * 0.10f),
+                radius = size.width * 0.80f
             ),
-            radius = size.width * 0.85f,
-            center = Offset(size.width * 0.72f, size.height * 0.18f)
+            radius = size.width * 0.80f,
+            center = Offset(size.width * 0.85f, size.height * 0.10f)
         )
 
-        if (backdropStyle == "VIOLET_NEBULA") {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.accentBright.copy(alpha = mistAlpha * 0.95f), Color.Transparent),
-                    center = Offset(size.width * 0.22f, size.height * 0.48f),
-                    radius = size.width * 0.75f
+        // Mid-left smoked amethyst sheen
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    secondaryGlow.copy(alpha = if (palette.isDark) 0.15f else 0.08f),
+                    Color.Transparent
                 ),
-                radius = size.width * 0.75f,
-                center = Offset(size.width * 0.22f, size.height * 0.48f)
-            )
-        } else {
-            val baseY = size.height * 0.56f
-            val farPeak = Path().apply {
-                moveTo(0f, baseY)
-                lineTo(size.width * 0.18f, baseY - size.height * 0.08f)
-                lineTo(size.width * 0.40f, baseY - size.height * 0.03f)
-                lineTo(size.width * 0.68f, baseY - size.height * 0.12f)
-                lineTo(size.width * 0.88f, baseY - size.height * 0.05f)
-                lineTo(size.width, baseY - size.height * 0.08f)
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(
-                path = farPeak,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        glowColor.copy(alpha = if (palette.isDark) 0.14f else 0.08f),
-                        Color.Transparent
-                    ),
-                    startY = baseY - size.height * 0.12f,
-                    endY = size.height
-                )
-            )
+                center = Offset(size.width * 0.14f, size.height * 0.36f),
+                radius = size.width * 0.72f
+            ),
+            radius = size.width * 0.72f,
+            center = Offset(size.width * 0.14f, size.height * 0.36f)
+        )
 
-            val nearPeak = Path().apply {
-                moveTo(0f, size.height * 0.65f)
-                lineTo(size.width * 0.26f, size.height * 0.56f)
-                lineTo(size.width * 0.54f, size.height * 0.63f)
-                lineTo(size.width * 0.80f, size.height * 0.54f)
-                lineTo(size.width, size.height * 0.61f)
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(
-                path = nearPeak,
-                color = if (palette.isDark) Color(0xFF07050C).copy(alpha = 0.88f)
-                else Color(0xFFEBE5F7).copy(alpha = 0.55f)
-            )
+        // Architectural faceted obsidian prism planes at bottom horizon
+        val facetA = Path().apply {
+            moveTo(0f, size.height * 0.62f)
+            lineTo(size.width * 0.48f, size.height * 0.48f)
+            lineTo(size.width, size.height * 0.58f)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
         }
+        drawPath(
+            path = facetA,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    secondaryGlow.copy(alpha = if (palette.isDark) 0.08f else 0.05f),
+                    Color.Transparent
+                ),
+                startY = size.height * 0.48f,
+                endY = size.height
+            )
+        )
+
+        val facetB = Path().apply {
+            moveTo(0f, size.height * 0.74f)
+            lineTo(size.width * 0.32f, size.height * 0.64f)
+            lineTo(size.width * 0.72f, size.height * 0.72f)
+            lineTo(size.width, size.height * 0.63f)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(
+            path = facetB,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    if (palette.isDark) Color(0xFF0A0911).copy(alpha = 0.88f)
+                    else Color(0xFFE7E2F4).copy(alpha = 0.50f),
+                    Color.Transparent
+                ),
+                startY = size.height * 0.63f,
+                endY = size.height
+            )
+        )
+
+        // Precision champagne hairline bevel across the obsidian prism ridge
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    primaryGlow.copy(alpha = if (palette.isDark) 0.30f else 0.18f),
+                    secondaryGlow.copy(alpha = if (palette.isDark) 0.28f else 0.16f),
+                    Color.Transparent
+                )
+            ),
+            start = Offset(0f, size.height * 0.62f),
+            end = Offset(size.width * 0.48f, size.height * 0.48f),
+            strokeWidth = 1.dp.toPx()
+        )
     }
 }
 
@@ -262,80 +300,71 @@ fun ObsidianMountainHeroArt(
     val palette = LocalObsidianColors.current
     val accent = accentOverride ?: when (backdropStyle) {
         "DEEP_BLUE" -> Color(0xFF38BDF8)
-        "VIOLET_NEBULA" -> Color(0xFFE879F9)
-        else -> palette.accent
+        "VIOLET_NEBULA" -> Color(0xFFC084FC)
+        else -> palette.gold
     }
     Canvas(modifier = modifier) {
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    lerp(Color(0xFF090512), accent, 0.30f),
-                    lerp(Color(0xFF180D2E), accent, 0.22f),
-                    Color(0xFF07040C)
+                    lerp(Color(0xFF08070F), accent, 0.20f),
+                    lerp(Color(0xFF141124), palette.accent, 0.18f),
+                    Color(0xFF050509)
                 )
             )
         )
 
-        val moonCenter = Offset(size.width * 0.74f, size.height * 0.28f)
+        val orbCenter = Offset(size.width * 0.76f, size.height * 0.28f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.88f), accent.copy(alpha = 0.45f), Color.Transparent),
-                center = moonCenter,
-                radius = size.minDimension * 0.36f
+                colors = listOf(accent.copy(alpha = 0.52f), palette.accent.copy(alpha = 0.25f), Color.Transparent),
+                center = orbCenter,
+                radius = size.minDimension * 0.40f
             ),
-            radius = size.minDimension * 0.36f,
-            center = moonCenter
+            radius = size.minDimension * 0.40f,
+            center = orbCenter
         )
-        if (backdropStyle != "VIOLET_NEBULA") {
-            drawCircle(
-                color = Color(0xFFF5EEFF),
-                radius = size.minDimension * 0.08f,
-                center = moonCenter
-            )
-        }
 
-        val backRidge = Path().apply {
-            moveTo(0f, size.height * 0.74f)
-            lineTo(size.width * 0.22f, size.height * 0.44f)
-            lineTo(size.width * 0.44f, size.height * 0.60f)
-            lineTo(size.width * 0.66f, size.height * 0.36f)
-            lineTo(size.width * 0.88f, size.height * 0.56f)
-            lineTo(size.width, size.height * 0.48f)
+        val prismBack = Path().apply {
+            moveTo(0f, size.height * 0.76f)
+            lineTo(size.width * 0.28f, size.height * 0.42f)
+            lineTo(size.width * 0.56f, size.height * 0.60f)
+            lineTo(size.width * 0.80f, size.height * 0.34f)
+            lineTo(size.width, size.height * 0.52f)
             lineTo(size.width, size.height)
             lineTo(0f, size.height)
             close()
         }
         drawPath(
-            path = backRidge,
+            path = prismBack,
             brush = Brush.verticalGradient(
-                colors = listOf(lerp(Color(0xFF21133A), accent, 0.32f), Color(0xFF0A0612))
+                colors = listOf(lerp(Color(0xFF1D1830), accent, 0.22f), Color(0xFF090810))
             )
         )
 
-        val frontRidge = Path().apply {
+        val prismFront = Path().apply {
             moveTo(0f, size.height * 0.88f)
-            lineTo(size.width * 0.16f, size.height * 0.64f)
-            lineTo(size.width * 0.38f, size.height * 0.78f)
-            lineTo(size.width * 0.62f, size.height * 0.54f)
-            lineTo(size.width * 0.84f, size.height * 0.72f)
-            lineTo(size.width, size.height * 0.62f)
+            lineTo(size.width * 0.22f, size.height * 0.64f)
+            lineTo(size.width * 0.50f, size.height * 0.78f)
+            lineTo(size.width * 0.74f, size.height * 0.54f)
+            lineTo(size.width, size.height * 0.68f)
             lineTo(size.width, size.height)
             lineTo(0f, size.height)
             close()
         }
         drawPath(
-            path = frontRidge,
+            path = prismFront,
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF110A1E), Color(0xFF050308))
+                colors = listOf(Color(0xFF12101D), Color(0xFF050408))
             )
         )
 
         drawLine(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, accent.copy(alpha = 0.65f), Color.Transparent)
+                colors = listOf(Color.Transparent, accent.copy(alpha = 0.75f), Color.Transparent)
             ),
-            start = Offset(size.width * 0.16f, size.height * 0.64f),
-            end = Offset(size.width * 0.62f, size.height * 0.54f),
+            start = Offset(size.width * 0.22f, size.height * 0.64f),
+            end = Offset(size.width * 0.74f, size.height * 0.54f),
             strokeWidth = 1.6.dp.toPx()
         )
     }
@@ -362,33 +391,50 @@ fun ObsidianTopBrandBar(
         Row(
             modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(9.dp))
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(
-                        Brush.linearGradient(listOf(palette.accent, palette.accentDeep))
+                        Brush.linearGradient(
+                            listOf(palette.gold.copy(alpha = 0.26f), palette.accentDeep.copy(alpha = 0.75f))
+                        )
                     )
-                    .border(1.dp, palette.accentBright.copy(alpha = 0.45f), RoundedCornerShape(9.dp)),
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(palette.gold.copy(alpha = 0.75f), palette.accent.copy(alpha = 0.45f))),
+                        RoundedCornerShape(10.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Check,
+                    imageVector = Icons.Outlined.Diamond,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
+                    tint = palette.gold,
+                    modifier = Modifier.size(17.dp)
                 )
             }
-            Text(
-                text = "Executing",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.3.sp
-                ),
-                color = palette.inkPrimary
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Text(
+                    text = "Executing",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.2.sp
+                    ),
+                    color = palette.inkPrimary
+                )
+                Text(
+                    text = "OBSIDIAN",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp
+                    ),
+                    color = palette.gold
+                )
+            }
         }
 
         TopCenterRewardsDiamondSlot(modifier = Modifier.align(Alignment.Center))
@@ -416,14 +462,15 @@ fun ObsidianTopBrandBar(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(palette.accent, palette.accentDeep)))
+                    .background(Brush.linearGradient(listOf(palette.gold, lerp(palette.gold, palette.accent, 0.45f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.38f), CircleShape)
                     .clickable(onClick = onQuickAdd),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
                     contentDescription = "Add Task or Habit",
-                    tint = Color.White,
+                    tint = Color(0xFF100C18),
                     modifier = Modifier.size(19.dp)
                 )
             }
@@ -447,8 +494,17 @@ fun ObsidianCircleIconButton(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (resolved.liteMode) palette.cardSoft.copy(alpha = 1f) else palette.cardSoft.copy(alpha = 0.86f))
-            .border(1.dp, palette.cardBorder, CircleShape)
+            .background(if (resolved.liteMode) palette.cardSoft.copy(alpha = 1f) else palette.cardSoft.copy(alpha = 0.88f))
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.70f),
+                        palette.cardBorder
+                    )
+                ),
+                CircleShape
+            )
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -473,15 +529,15 @@ fun ObsidianGlassCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 22.dp,
     highlighted: Boolean = false,
+    goldAccent: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val palette = LocalObsidianColors.current
     val resolved = ExecutingTheme.resolved
-    val themeColors = ExecutingTheme.colors
     val shape = RoundedCornerShape(cornerRadius)
     val glassActive = !resolved.liteMode && resolved.glassEnabled
-    val alphaScale = if (glassActive) resolved.effectiveTransparency.coerceIn(0.46f, 0.96f) else 1f
+    val alphaScale = if (glassActive) resolved.effectiveTransparency.coerceIn(0.48f, 0.96f) else 1f
     val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
     val sheenStrength = if (glassActive) (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity else 0f
 
@@ -491,17 +547,17 @@ fun ObsidianGlassCard(
         } else if (palette.isDark) {
             Brush.verticalGradient(
                 listOf(
-                    Color(0xFF1C1430).copy(alpha = (0.86f * alphaScale).coerceIn(0.42f, 0.95f)),
-                    palette.cardBg.copy(alpha = (0.76f * alphaScale).coerceIn(0.36f, 0.92f)),
-                    Color(0xFF0B0814).copy(alpha = (0.84f * alphaScale).coerceIn(0.40f, 0.94f))
+                    Color(0xFF1B1928).copy(alpha = (0.88f * alphaScale).coerceIn(0.44f, 0.95f)),
+                    palette.cardBg.copy(alpha = (0.80f * alphaScale).coerceIn(0.38f, 0.92f)),
+                    Color(0xFF0A0910).copy(alpha = (0.88f * alphaScale).coerceIn(0.44f, 0.95f))
                 )
             )
         } else {
             Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = (0.94f * alphaScale).coerceIn(0.55f, 0.98f)),
-                    palette.cardBg.copy(alpha = (0.84f * alphaScale).coerceIn(0.48f, 0.94f)),
-                    palette.cardSoft.copy(alpha = (0.76f * alphaScale).coerceIn(0.44f, 0.92f))
+                    Color.White.copy(alpha = (0.96f * alphaScale).coerceIn(0.60f, 0.99f)),
+                    palette.cardBg.copy(alpha = (0.88f * alphaScale).coerceIn(0.54f, 0.96f)),
+                    palette.cardSoft.copy(alpha = (0.80f * alphaScale).coerceIn(0.48f, 0.92f))
                 )
             )
         }
@@ -509,33 +565,44 @@ fun ObsidianGlassCard(
 
     val borderStroke = when {
         !glassActive -> BorderStroke(
-            width = if (highlighted) 1.4.dp else 1.dp,
-            color = if (highlighted) palette.accent else palette.cardBorder
+            width = if (highlighted || goldAccent) 1.3.dp else 1.dp,
+            color = when {
+                goldAccent -> palette.gold.copy(alpha = 0.72f)
+                highlighted -> palette.accent
+                else -> palette.cardBorder
+            }
+        )
+        goldAccent -> BorderStroke(
+            width = 1.25.dp,
+            brush = Brush.linearGradient(
+                listOf(palette.gold.copy(alpha = 0.78f), palette.accent.copy(alpha = 0.45f), palette.cardBorder)
+            )
         )
         highlighted -> BorderStroke(
-            width = 1.4.dp,
+            width = 1.35.dp,
             brush = Brush.verticalGradient(
-                listOf(palette.accentBright.copy(alpha = 0.88f), palette.accent.copy(alpha = 0.36f))
+                listOf(palette.accentBright.copy(alpha = 0.85f), palette.gold.copy(alpha = 0.45f))
             )
         )
         else -> BorderStroke(
             width = 1.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.34f else 0.88f),
-                    palette.cardBorder.copy(alpha = 0.78f),
-                    palette.accent.copy(alpha = if (palette.isDark) 0.18f else 0.16f)
+                    Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.86f),
+                    palette.cardBorder.copy(alpha = 0.85f),
+                    palette.gold.copy(alpha = if (palette.isDark) 0.14f else 0.12f)
                 )
             )
         )
     }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .outwardGlassShadow(
                 cornerRadius = cornerRadius,
-                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 5.dp else 7.dp) else 0.dp,
-                shadowColor = if (palette.isDark) palette.accent.copy(alpha = 0.11f) else Color(0xFF140E24).copy(alpha = 0.08f)
+                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 7.dp else 8.dp) else 0.dp,
+                shadowColor = if (palette.isDark) Color(0xFF000000).copy(alpha = 0.42f) else Color(0xFF15121F).copy(alpha = 0.08f)
             )
             .clip(shape)
             .background(fillBrush)
@@ -546,11 +613,11 @@ fun ObsidianGlassCard(
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = (if (palette.isDark) 0.11f else 0.36f) * sheenStrength),
+                                    Color.White.copy(alpha = (if (palette.isDark) 0.09f else 0.34f) * sheenStrength),
                                     Color.Transparent
                                 ),
                                 startY = 0f,
-                                endY = size.height * 0.46f
+                                endY = size.height * 0.42f
                             ),
                             cornerRadius = CornerRadius(rPx, rPx)
                         )
@@ -564,18 +631,21 @@ fun ObsidianGlassCard(
     }
 }
 
+/**
+ * Precision Chronograph Dial Progress Ring — 24 outer radial watch ticks + gold-to-amethyst arc.
+ */
 @Composable
 fun ObsidianProgressRing(
     completed: Int,
     total: Int,
-    size: Dp = 154.dp,
+    size: Dp = 148.dp,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalObsidianColors.current
     val targetRatio = if (total > 0) (completed.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
     val ratio by animateFloatAsState(
         targetValue = targetRatio,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
         label = "obsidian_ring_progress"
     )
     Box(
@@ -583,16 +653,51 @@ fun ObsidianProgressRing(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 11.dp.toPx()
-            val pad = strokeWidth / 2f + 4.dp.toPx()
-            val arcSize = Size(this.size.width - pad * 2f, this.size.height - pad * 2f)
-            val topLeft = Offset(pad, pad)
+            val outerR = this.size.minDimension * 0.48f
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
+
+            // 24 precision chronograph dial ticks
+            val tickCount = 24
+            for (i in 0 until tickCount) {
+                val angleDeg = i * (360f / tickCount) - 90f
+                val rad = angleDeg * (PI / 180.0)
+                val isMajor = i % 6 == 0
+                val innerTickR = outerR - (if (isMajor) 7.dp.toPx() else 4.dp.toPx())
+                val tickFilled = (i.toFloat() / tickCount.toFloat()) <= ratio && ratio > 0.01f
+                drawLine(
+                    color = when {
+                        tickFilled -> palette.gold.copy(alpha = if (isMajor) 0.95f else 0.70f)
+                        isMajor -> palette.inkMuted.copy(alpha = 0.55f)
+                        else -> palette.cardBorder.copy(alpha = 0.70f)
+                    },
+                    start = Offset(
+                        center.x + (innerTickR * cos(rad)).toFloat(),
+                        center.y + (innerTickR * sin(rad)).toFloat()
+                    ),
+                    end = Offset(
+                        center.x + (outerR * cos(rad)).toFloat(),
+                        center.y + (outerR * sin(rad)).toFloat()
+                    ),
+                    strokeWidth = if (isMajor) 1.8.dp.toPx() else 1.1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            val ringInset = 13.dp.toPx()
+            val strokeWidth = 9.5.dp.toPx()
+            val arcSize = Size(this.size.width - ringInset * 2f, this.size.height - ringInset * 2f)
+            val topLeft = Offset(ringInset, ringInset)
 
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(palette.accent.copy(alpha = 0.22f), Color.Transparent)
-                )
+                    colors = listOf(palette.gold.copy(alpha = 0.14f), palette.accent.copy(alpha = 0.08f), Color.Transparent),
+                    center = center,
+                    radius = outerR * 0.95f
+                ),
+                radius = outerR * 0.95f,
+                center = center
             )
+
             drawArc(
                 color = palette.cardSoft,
                 startAngle = 0f,
@@ -602,10 +707,17 @@ fun ObsidianProgressRing(
                 size = arcSize,
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
+
             if (ratio > 0f) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        colors = listOf(palette.accentDeep, palette.accent, palette.accentBright, palette.accent)
+                        colors = listOf(
+                            palette.accent,
+                            palette.accentBright,
+                            palette.gold,
+                            palette.emerald,
+                            palette.accent
+                        )
                     ),
                     startAngle = -90f,
                     sweepAngle = 360f * ratio,
@@ -619,14 +731,14 @@ fun ObsidianProgressRing(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             if (total == 0) {
                 Text(
-                    text = "No Data",
+                    text = "Idle",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (size < 130.dp) 13.sp else 18.sp
+                        fontSize = if (size < 130.dp) 13.sp else 17.sp
                     ),
                     color = palette.inkSecondary,
                     maxLines = 1
@@ -638,24 +750,23 @@ fun ObsidianProgressRing(
                     maxLines = 1
                 )
             } else {
-                Icon(
-                    imageVector = Icons.Outlined.Check,
-                    contentDescription = null,
-                    tint = palette.accentBright,
-                    modifier = Modifier.size(20.dp)
-                )
+                val pct = ((completed.toFloat() / total.toFloat()) * 100f).toInt()
                 Text(
-                    text = "$completed / $total",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp
+                    text = "$pct%",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum",
+                        fontSize = if (size < 130.dp) 18.sp else 23.sp
                     ),
                     color = palette.inkPrimary
                 )
                 Text(
-                    text = "Tasks Done",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.inkSecondary
+                    text = "$completed / $total",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = palette.gold
                 )
             }
         }
@@ -691,12 +802,12 @@ fun ObsidianBottomNavBar(
         containerBorderColor = palette.cardBorder,
         lensFillBrush = Brush.verticalGradient(
             listOf(
-                palette.accent.copy(alpha = 0.28f),
-                palette.accent.copy(alpha = 0.14f)
+                palette.gold.copy(alpha = 0.22f),
+                palette.accent.copy(alpha = 0.18f)
             )
         ),
-        lensBorderBrush = SolidColor(palette.accent.copy(alpha = 0.35f)),
-        activeContentColor = palette.accentBright,
+        lensBorderBrush = SolidColor(palette.gold.copy(alpha = 0.45f)),
+        activeContentColor = palette.gold,
         inactiveContentColor = palette.inkMuted,
         containerCornerRadius = 999.dp,
         lensCornerRadius = 999.dp,

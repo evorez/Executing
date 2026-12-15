@@ -1597,7 +1597,7 @@ fun ExecutingAppShell(
             val startNavVisible = showBottomBarState.value
 
             val initResolved = resolvedState.value
-            val useGlassInit = false
+            val useGlassInit = initResolved.glassEnabled
             val initLiteBg = colorsState.value.surfaceElevated.copy(alpha = 1f).toArgb()
             val initLiteBorder = colorsState.value.border.toArgb()
 
@@ -1726,7 +1726,7 @@ fun ExecutingAppShell(
             val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * viewDensity).roundToInt()
             val glowPadPx = (12f * viewDensity).roundToInt()
             val accentArgb = colors.accent.toArgb()
-            val useGlass = false
+            val useGlass = resolved.glassEnabled
             val liteBgArgb = colors.surfaceElevated.copy(alpha = 1f).toArgb()
             val liteBorderArgb = colors.border.toArgb()
             val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll || selectedTab == PrimaryTab.HOME)

@@ -325,6 +325,7 @@ fun NeonCircleIconButton(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NeonGlassCard(
     modifier: Modifier = Modifier,
@@ -332,6 +333,7 @@ fun NeonGlassCard(
     borderBrush: Brush? = null,
     chamfered: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val palette = LocalNeonColors.current
@@ -415,7 +417,17 @@ fun NeonGlassCard(
                 } else Modifier
             )
             .border(effectiveBorder, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                when {
+                    onClick != null && onLongClick != null ->
+                        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    onClick != null ->
+                        Modifier.clickable(onClick = onClick)
+                    onLongClick != null ->
+                        Modifier.combinedClickable(onClick = {}, onLongClick = onLongClick)
+                    else -> Modifier
+                }
+            )
     ) {
         content()
     }

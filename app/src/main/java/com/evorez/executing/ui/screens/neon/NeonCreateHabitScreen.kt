@@ -148,6 +148,16 @@ fun NeonCreateHabitScreen(
     var showAllSchedules by remember { mutableStateOf(false) }
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
     var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: true) }
+    var reminderMode by remember(initial) {
+        mutableStateOf(
+            when {
+                initial == null -> ReminderMode.NOTIFICATION
+                initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
+                initial.reminderEnabled -> ReminderMode.NOTIFICATION
+                else -> ReminderMode.NOTIFICATION
+            }
+        )
+    }
     var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (10 * 60)) }
     var goalType by remember(initial) {
         mutableStateOf(
@@ -506,10 +516,11 @@ fun NeonCreateHabitScreen(
                         checked = reminderEnabled,
                         onCheckedChange = { enable ->
                             haptics.buttonPress()
-                            if (enable && !notifController.hasSystemPermission) {
-                                notifController.requestEnable()
-                            }
                             reminderEnabled = enable
+                            if (enable) {
+                                notifController.requestEnable()
+                                onEnsureRemindersEnabled?.invoke()
+                            }
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -711,8 +722,9 @@ fun NeonCreateHabitScreen(
                             startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                            reminderMode = if (reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
                         )
+                        if (reminderEnabled) onEnsureRemindersEnabled?.invoke()
                         onSave(
                             base.copy(
                                 name = trimmed,
@@ -733,7 +745,7 @@ fun NeonCreateHabitScreen(
                                 startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
                                 reminderEnabled = reminderEnabled,
                                 reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                                reminderMode = if (reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE
+                                reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
                             )
                         )
                     },
@@ -756,12 +768,37 @@ fun NeonCreateHabitScreen(
     if (showTimePicker) {
         ExecutingTimePickerDialog(
             initialMinutes = reminderMinutes,
+            title = if (reminderMode == ReminderMode.ALARM) "Set Alarm Time" else "Set Reminder Time",
+            taskTitle = title.trim().ifBlank { "New Mission" },
+            taskSubtitle = "${scheduleChoice.label} mission",
+            taskIconKey = iconKey,
+            taskCategory = selectedCategory,
+            repeatLabel = when (scheduleChoice) {
+                NeonScheduleChoice.DAILY -> "Every day"
+                NeonScheduleChoice.TODAY -> "Today only"
+                NeonScheduleChoice.HOURLY -> "Every ${hourlyInterval}h"
+                NeonScheduleChoice.WEEKLY -> "Weekly"
+                NeonScheduleChoice.MONTHLY -> "Monthly"
+                NeonScheduleChoice.YEARLY -> "Yearly"
+            },
+            showReminderToggle = true,
+            initialReminderEnabled = reminderEnabled,
+            initialReminderMode = reminderMode,
             onDismiss = { showTimePicker = false },
             onConfirm = { h, m ->
                 reminderMinutes = h * 60 + m
                 reminderEnabled = true
-                if (!notifController.hasSystemPermission) {
+                notifController.requestEnable()
+                onEnsureRemindersEnabled?.invoke()
+                showTimePicker = false
+            },
+            onConfirmWithOptions = { h, m, enabled, mode ->
+                reminderMinutes = h * 60 + m
+                reminderEnabled = enabled
+                reminderMode = if (enabled) mode else ReminderMode.NOTIFICATION
+                if (enabled) {
                     notifController.requestEnable()
+                    onEnsureRemindersEnabled?.invoke()
                 }
                 showTimePicker = false
             }

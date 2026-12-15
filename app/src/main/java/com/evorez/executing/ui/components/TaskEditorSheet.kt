@@ -609,9 +609,35 @@ fun TaskEditorSheet(
         val initMins = startTimeMinutes ?: 9 * 60
         ExecutingTimePickerDialog(
             initialMinutes = initMins,
+            title = if (reminderMode == ReminderMode.ALARM) "Set Alarm Time" else "Set Reminder Time",
+            taskTitle = name.trim().ifBlank { "New Task" },
+            taskSubtitle = scheduleType.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() },
+            taskIconKey = initial?.iconKey ?: "",
+            taskCategory = category,
+            repeatLabel = when (scheduleType) {
+                ScheduleType.DAILY -> "Every day"
+                ScheduleType.ONCE -> "One time"
+                ScheduleType.HOURLY -> "Every ${hourlyIntervalHours}h"
+                ScheduleType.WEEKLY_FREQUENCY, ScheduleType.SELECTED_WEEKDAYS -> "Weekly"
+                ScheduleType.MONTHLY_FREQUENCY -> "Monthly"
+                ScheduleType.YEARLY -> "Yearly"
+                else -> "Custom"
+            },
+            showReminderToggle = true,
+            initialReminderEnabled = reminderMode != ReminderMode.NONE,
+            initialReminderMode = if (reminderMode == ReminderMode.NONE) ReminderMode.NOTIFICATION else reminderMode,
             onDismiss = { showTimePicker = false },
             onConfirm = { h, m ->
                 startTimeMinutes = h * 60 + m
+                showTimePicker = false
+            },
+            onConfirmWithOptions = { h, m, enabled, mode ->
+                startTimeMinutes = h * 60 + m
+                reminderMode = if (enabled) mode else ReminderMode.NONE
+                if (enabled) {
+                    notifController.requestEnable()
+                    onEnsureRemindersEnabled?.invoke()
+                }
                 showTimePicker = false
             }
         )

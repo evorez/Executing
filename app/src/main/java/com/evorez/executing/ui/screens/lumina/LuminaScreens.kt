@@ -977,21 +977,6 @@ private fun LuminaCompactHabitRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        if (streakDays > 0) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.peachSoft
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(11.dp))
-                    Text("${streakDays}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.orange)
-                }
-            }
-        }
         Box(
             modifier = Modifier
                 .size(24.dp)
@@ -1013,6 +998,7 @@ private fun LuminaCompactHabitRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LuminaTodayHabitRow(
     habit: HabitEntity,
@@ -1021,6 +1007,7 @@ private fun LuminaTodayHabitRow(
     streakDays: Int = 0,
     canComplete: Boolean = true,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     onCheck: () -> Unit,
     trailingExtra: (@Composable () -> Unit)? = null
 ) {
@@ -1059,7 +1046,13 @@ private fun LuminaTodayHabitRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            )
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1191,6 +1184,17 @@ private fun LuminaCalendarTab(
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
+    var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
+
+    longPressedHabit?.let { targetHabit ->
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = targetHabit,
+            onDismiss = { longPressedHabit = null },
+            onEdit = { onEditHabit(targetHabit) },
+            onDetails = { onOpenHabitDetail(targetHabit.id) },
+            onDelete = { onDeleteHabit(targetHabit.id) }
+        )
+    }
 
     val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
@@ -1425,6 +1429,10 @@ private fun LuminaCalendarTab(
                                                 streakDays = hStreak,
                                                 canComplete = canCompleteSel,
                                                 onClick = { onOpenHabitDetail(habit.id) },
+                                                onLongClick = {
+                                                    haptics.buttonPress()
+                                                    longPressedHabit = habit
+                                                },
                                                 onCheck = {
                                                     if (!canCompleteSel) return@LuminaTodayHabitRow
                                                     if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
@@ -1512,6 +1520,10 @@ private fun LuminaCalendarTab(
                                                     streakDays = hStreak,
                                                     canComplete = canCompleteSel,
                                                     onClick = { onOpenHabitDetail(habit.id) },
+                                                    onLongClick = {
+                                                        haptics.buttonPress()
+                                                        longPressedHabit = habit
+                                                    },
                                                     onCheck = {
                                                         if (!canCompleteSel) return@LuminaTodayHabitRow
                                                         haptics.habitCheck(false)

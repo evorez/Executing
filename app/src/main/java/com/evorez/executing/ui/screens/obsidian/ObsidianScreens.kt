@@ -570,29 +570,29 @@ private fun ObsidianHomeTab(
                 val obsidianCalStyle = UniversalCalendarStyle(
                         containerBg = palette.cardBg,
                         containerBorder = palette.cardBorder,
-                        containerCornerRadius = 18.dp,
+                        containerCornerRadius = 20.dp,
                         titleColor = palette.inkPrimary,
                         weekdayColor = palette.inkSecondary,
                         navButtonBg = palette.cardSoft,
-                        navButtonIcon = palette.inkPrimary,
-                        accent = palette.accentBright,
-                        onAccent = Color.White,
-                        selectedBg = palette.accentSoft,
-                        selectedBorder = palette.accentBright,
+                        navButtonIcon = palette.gold,
+                        accent = palette.gold,
+                        onAccent = Color(0xFF100C18),
+                        selectedBg = palette.goldSoft,
+                        selectedBorder = palette.gold,
                         selectedText = palette.inkPrimary,
-                        todayBorder = palette.accentBright.copy(alpha = 0.65f),
-                        todayText = palette.accentBright,
+                        todayBorder = palette.accentBright.copy(alpha = 0.70f),
+                        todayText = palette.gold,
                         defaultCellBg = Color.Transparent,
                         defaultCellBorder = Color.Transparent,
                         defaultCellText = palette.inkSecondary,
                         futureMutedText = palette.inkMuted,
-                        allDoneBg = palette.accent.copy(alpha = 0.24f),
+                        allDoneBg = palette.emerald.copy(alpha = 0.22f),
                         allDoneText = palette.inkPrimary,
-                        partialBg = palette.accent.copy(alpha = 0.12f),
+                        partialBg = palette.accent.copy(alpha = 0.14f),
                         missedBg = Color.Transparent,
                         plannedBg = palette.cardSoft,
-                        primaryDotColor = palette.accentBright,
-                        secondaryDotColor = palette.accent,
+                        primaryDotColor = palette.gold,
+                        secondaryDotColor = palette.accentBright,
                         tertiaryDotColor = palette.inkPrimary,
                         cellCornerRadius = 12.dp,
                         cellAspectSquare = false,
@@ -626,47 +626,100 @@ private fun ObsidianHomeTab(
                     )
                 }
 
-            item(key = "obsidian_ring") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ObsidianProgressRing(
-                        completed = completedForDate,
-                        total = scheduledForDate.size,
-                        size = 166.dp
-                    )
-                }
-            }
+            // Signature Obsidian Command Vault Hero Card (Chronograph Dial + Telemetry Stack)
+            item(key = "obsidian_command_vault") {
+                ObsidianGlassCard(cornerRadius = 26.dp, goldAccent = true) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            ObsidianProgressRing(
+                                completed = completedForDate,
+                                total = scheduledForDate.size,
+                                size = 136.dp
+                            )
 
-            item(key = "obsidian_metrics") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ObsidianMetricCard(
-                        icon = Icons.Outlined.LocalFireDepartment,
-                        iconTint = palette.flameOrange,
-                        value = bestStreak.toString(),
-                        label = "Day Streak",
-                        modifier = Modifier.weight(1f)
-                    )
-                    ObsidianMetricCard(
-                        icon = Icons.Outlined.TrackChanges,
-                        iconTint = palette.accentBright,
-                        value = completionPct?.let { "$it%" } ?: "—",
-                        label = "Completion",
-                        modifier = Modifier.weight(1f)
-                    )
-                    ObsidianMetricCard(
-                        icon = Icons.Outlined.BarChart,
-                        iconTint = palette.accent,
-                        value = totalCompletions.toString(),
-                        label = "Total",
-                        modifier = Modifier.weight(1f)
-                    )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                Text(
+                                    text = "COMMAND VAULT",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 1.4.sp
+                                    ),
+                                    color = palette.gold
+                                )
+                                ObsidianTelemetryRow(
+                                    icon = Icons.Outlined.LocalFireDepartment,
+                                    tint = palette.gold,
+                                    label = "Streak",
+                                    value = "${bestStreak}d"
+                                )
+                                ObsidianTelemetryRow(
+                                    icon = Icons.Outlined.TrackChanges,
+                                    tint = palette.emerald,
+                                    label = "7d Rate",
+                                    value = completionPct?.let { "$it%" } ?: "—"
+                                )
+                                ObsidianTelemetryRow(
+                                    icon = Icons.Outlined.BarChart,
+                                    tint = palette.accentBright,
+                                    label = "Done",
+                                    value = totalCompletions.toString()
+                                )
+                            }
+                        }
+
+                        val ratio = if (scheduledForDate.isNotEmpty()) {
+                            (completedForDate.toFloat() / scheduledForDate.size.toFloat()).coerceIn(0f, 1f)
+                        } else 0f
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (selectedDate == today) "Today's Execution Pulse" else "Scheduled Execution",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.inkSecondary
+                                )
+                                Text(
+                                    text = "$completedForDate of ${scheduledForDate.size}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.gold
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.cardSoft)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(ratio.coerceAtLeast(if (scheduledForDate.isEmpty()) 0f else 0.04f))
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(palette.accent, palette.gold, palette.emerald)
+                                            )
+                                        )
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -680,7 +733,8 @@ private fun ObsidianHomeTab(
                             today
                         ) == HabitDayState.COMPLETED
                         ObsidianGlassCard(
-                            cornerRadius = 18.dp,
+                            cornerRadius = 20.dp,
+                            goldAccent = !isDone,
                             onClick = {
                                 if (!canCompleteNextUp) return@ObsidianGlassCard
                                 if ((nextUpHabit.type == HabitType.NUMERICAL || nextUpHabit.type == HabitType.DURATION) && !isDone) {
@@ -704,14 +758,17 @@ private fun ObsidianHomeTab(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "Next Up",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.inkPrimary
+                                        text = "PRIORITY NEXT UP",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 1.2.sp
+                                        ),
+                                        color = palette.gold
                                     )
                                     Icon(
                                         imageVector = Icons.Outlined.ChevronRight,
                                         contentDescription = null,
-                                        tint = palette.inkSecondary,
+                                        tint = palette.gold,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -720,6 +777,7 @@ private fun ObsidianHomeTab(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
                                         .background(palette.cardSoft)
+                                        .border(1.dp, palette.cardBorder.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -750,12 +808,13 @@ private fun ObsidianHomeTab(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
-                                        color = palette.accentSoft
+                                        color = palette.goldSoft,
+                                        border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.45f))
                                     ) {
                                         Text(
                                             text = badge,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = palette.accentBright,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.gold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
@@ -830,6 +889,7 @@ private fun ObsidianHomeTab(
                                                 done = false,
                                                 streakDays = hStreak,
                                                 showCard = false,
+                                                showDetails = false,
                                                 canComplete = canCompleteSel,
                                                 onToggle = {
                                                     if (!canCompleteSel) return@ObsidianHabitCheckRow
@@ -897,6 +957,7 @@ private fun ObsidianHomeTab(
                                                     done = true,
                                                     streakDays = hStreak,
                                                     showCard = false,
+                                                    showDetails = false,
                                                     canComplete = canCompleteSel,
                                                     onToggle = {
                                                         if (!canCompleteSel) return@ObsidianHabitCheckRow
@@ -993,6 +1054,42 @@ private fun ObsidianHomeTab(
 }
 
 @Composable
+private fun ObsidianTelemetryRow(
+    icon: ImageVector,
+    tint: Color,
+    label: String,
+    value: String
+) {
+    val palette = LocalObsidianColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.cardSoft.copy(alpha = 0.85f))
+            .border(1.dp, palette.cardBorder.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.inkSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = palette.inkPrimary
+        )
+    }
+}
+
+@Composable
 private fun ObsidianMetricCard(
     icon: ImageVector,
     iconTint: Color,
@@ -1038,10 +1135,12 @@ private fun ObsidianHabitCheckRow(
     done: Boolean,
     streakDays: Int = 0,
     showCard: Boolean = true,
+    showDetails: Boolean = true,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     showEditActions: Boolean = false,
     canComplete: Boolean = true
 ) {
@@ -1051,10 +1150,12 @@ private fun ObsidianHabitCheckRow(
                 habit = habit,
                 done = done,
                 streakDays = streakDays,
+                showDetails = showDetails,
                 onToggle = onToggle,
                 onOpenDetail = onOpenDetail,
                 onEdit = onEdit,
                 onDelete = onDelete,
+                onLongClick = onLongClick,
                 showEditActions = showEditActions,
                 canComplete = canComplete
             )
@@ -1064,25 +1165,30 @@ private fun ObsidianHabitCheckRow(
             habit = habit,
             done = done,
             streakDays = streakDays,
+            showDetails = showDetails,
             onToggle = onToggle,
             onOpenDetail = onOpenDetail,
             onEdit = onEdit,
             onDelete = onDelete,
+            onLongClick = onLongClick,
             showEditActions = showEditActions,
             canComplete = canComplete
         )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ObsidianHabitCheckRowContent(
     habit: HabitEntity,
     done: Boolean,
     streakDays: Int = 0,
+    showDetails: Boolean = true,
     onToggle: () -> Unit,
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit = {},
     onDelete: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     showEditActions: Boolean = false,
     canComplete: Boolean = true
 ) {
@@ -1091,16 +1197,23 @@ private fun ObsidianHabitCheckRowContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpenDetail)
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(onClick = onOpenDetail, onLongClick = onLongClick)
+                } else {
+                    Modifier.clickable(onClick = onOpenDetail)
+                }
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(palette.cardSoft),
+                .size(36.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(palette.cardSoft)
+                .border(1.dp, palette.cardBorder.copy(alpha = 0.8f), RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -1109,7 +1222,7 @@ private fun ObsidianHabitCheckRowContent(
                 ),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(23.dp)
             )
         }
 
@@ -1124,28 +1237,30 @@ private fun ObsidianHabitCheckRowContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val subtitle = buildString {
-                val effTarget = HabitScheduleEngine.effectiveTargetValue(habit).toInt()
-                if (habit.type == HabitType.DURATION) append("$effTarget min")
-                else if (habit.type == HabitType.NUMERICAL) append("Goal $effTarget ${habit.unit}".trim())
-                else append(habit.category)
-                if (habit.scheduleType == ScheduleType.HOURLY) append(" · Every ${habit.intervalDays}h")
-                else if (habit.reminderTimeMinutes != null) append(" · ${formatTime12Hour(habit.reminderTimeMinutes)}")
+            if (showDetails) {
+                val subtitle = buildString {
+                    val effTarget = HabitScheduleEngine.effectiveTargetValue(habit).toInt()
+                    if (habit.type == HabitType.DURATION) append("$effTarget min")
+                    else if (habit.type == HabitType.NUMERICAL) append("Goal $effTarget ${habit.unit}".trim())
+                    else append(habit.category)
+                    if (habit.scheduleType == ScheduleType.HOURLY) append(" · Every ${habit.intervalDays}h")
+                    else if (habit.reminderTimeMinutes != null) append(" · ${formatTime12Hour(habit.reminderTimeMinutes)}")
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.inkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
 
-            if (streakDays > 0) {
+            if (showDetails && streakDays > 0) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = palette.cardSoft,
-                    border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.45f))
+                    color = palette.goldSoft,
+                    border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -1155,7 +1270,7 @@ private fun ObsidianHabitCheckRowContent(
                         Icon(
                             imageVector = Icons.Outlined.LocalFireDepartment,
                             contentDescription = null,
-                            tint = palette.flameOrange,
+                            tint = palette.gold,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
@@ -1193,7 +1308,7 @@ private fun ObsidianHabitCheckRowContent(
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = "Delete task",
-                            tint = palette.inkMuted,
+                            tint = palette.rose,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1204,10 +1319,10 @@ private fun ObsidianHabitCheckRowContent(
                 modifier = Modifier
                     .size(26.dp)
                 .clip(CircleShape)
-                .background(if (done) palette.accent else Color.Transparent)
+                .background(if (done) palette.gold else Color.Transparent)
                 .border(
                     width = 1.6.dp,
-                    color = if (done) palette.accentBright else palette.inkMuted,
+                    color = if (done) palette.gold else palette.inkMuted,
                     shape = CircleShape
                 )
                 .alpha(if (canComplete) 1f else 0.38f)
@@ -1218,7 +1333,7 @@ private fun ObsidianHabitCheckRowContent(
                 Icon(
                     imageVector = Icons.Outlined.Check,
                     contentDescription = "Completed",
-                    tint = Color.White,
+                    tint = Color(0xFF100C18),
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -1256,6 +1371,17 @@ private fun ObsidianHabitsTab(
     var showLastWeek by rememberSaveable { mutableStateOf(false) }
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
+    var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
+
+    longPressedHabit?.let { targetHabit ->
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = targetHabit,
+            onDismiss = { longPressedHabit = null },
+            onEdit = { onEditHabit(targetHabit) },
+            onDetails = { onOpenHabitDetail(targetHabit.id) },
+            onDelete = { onDeleteHabit(targetHabit.id) }
+        )
+    }
 
     val logByHabitAndDate = remember(allLogs) {
         allLogs.associateBy { it.habitId to it.dateIso }
@@ -1319,14 +1445,14 @@ private fun ObsidianHabitsTab(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(palette.accent)
+                        .background(palette.gold)
                         .clickable {
                             haptics.buttonPress()
                             onQuickAdd()
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Task", tint = palette.onAccent, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = "Add Task", tint = Color(0xFF100C18), modifier = Modifier.size(19.dp))
                 }
                 ObsidianCircleIconButton(
                     icon = Icons.Outlined.Settings,
@@ -1369,8 +1495,8 @@ private fun ObsidianHabitsTab(
                         val selected = selectedFilter == filter
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (selected) palette.accent else palette.cardSoft,
-                            border = BorderStroke(1.dp, if (selected) palette.accentBright else palette.cardBorder),
+                            color = if (selected) palette.gold else palette.cardSoft,
+                            border = BorderStroke(1.dp, if (selected) palette.gold else palette.cardBorder),
                             modifier = Modifier.clickable {
                                 haptics.segmentSwitch()
                                 selectedFilter = filter
@@ -1381,7 +1507,7 @@ private fun ObsidianHabitsTab(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (selected) Color.White else palette.inkSecondary,
+                                color = if (selected) Color(0xFF100C18) else palette.inkSecondary,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
@@ -1427,6 +1553,7 @@ private fun ObsidianHabitsTab(
                                         done = false,
                                         streakDays = hStreak,
                                         showCard = false,
+                                        showDetails = true,
                                         canComplete = canCompleteSel,
                                         onToggle = {
                                             if (!canCompleteSel) return@ObsidianHabitCheckRow
@@ -1444,6 +1571,10 @@ private fun ObsidianHabitsTab(
                                         },
                                         onEdit = { onEditHabit(habit) },
                                         onDelete = { onDeleteHabit(habit.id) },
+                                        onLongClick = {
+                                            haptics.buttonPress()
+                                            longPressedHabit = habit
+                                        },
                                         showEditActions = manageTaskActions
                                     )
                                     if (idx < remainingFiltered.lastIndex) {
@@ -1497,6 +1628,7 @@ private fun ObsidianHabitsTab(
                                                 done = true,
                                                 streakDays = hStreak,
                                                 showCard = false,
+                                                showDetails = true,
                                                 canComplete = canCompleteSel,
                                                 onToggle = {
                                                     if (!canCompleteSel) return@ObsidianHabitCheckRow
@@ -1509,6 +1641,10 @@ private fun ObsidianHabitsTab(
                                                 },
                                                 onEdit = { onEditHabit(habit) },
                                                 onDelete = { onDeleteHabit(habit.id) },
+                                                onLongClick = {
+                                                    haptics.buttonPress()
+                                                    longPressedHabit = habit
+                                                },
                                                 showEditActions = manageTaskActions
                                             )
                                             if (idx < completedFiltered.lastIndex) {
@@ -1835,9 +1971,9 @@ private fun ObsidianInsightsTab(
                                                 .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
                                                 .background(
                                                     if (isHighlight) {
-                                                        Brush.verticalGradient(listOf(palette.accentBright, palette.accent))
+                                                        Brush.verticalGradient(listOf(palette.gold, palette.accent))
                                                     } else if (rate > 0f) {
-                                                        Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.65f), palette.accentDeep))
+                                                        Brush.verticalGradient(listOf(palette.accentBright.copy(alpha = 0.85f), palette.accentDeep))
                                                     } else {
                                                         Brush.verticalGradient(listOf(palette.cardSoft, palette.cardSoft))
                                                     }
@@ -1851,7 +1987,7 @@ private fun ObsidianInsightsTab(
                                             fontSize = 10.sp,
                                             fontWeight = if (isHighlight) FontWeight.Bold else FontWeight.Normal
                                         ),
-                                        color = if (isHighlight) palette.accentBright else palette.inkMuted
+                                        color = if (isHighlight) palette.gold else palette.inkMuted
                                     )
                                 }
                             }
@@ -1868,21 +2004,21 @@ private fun ObsidianInsightsTab(
                 ) {
                     ObsidianMetricCard(
                         icon = Icons.Outlined.LocalFireDepartment,
-                        iconTint = palette.flameOrange,
+                        iconTint = palette.gold,
                         value = bestStreak.toString(),
                         label = "Day Streak",
                         modifier = Modifier.weight(1f)
                     )
                     ObsidianMetricCard(
                         icon = Icons.Outlined.TrackChanges,
-                        iconTint = palette.accentBright,
+                        iconTint = palette.emerald,
                         value = if (hasHistory && weekSummary.ratePercent != null) "${weekSummary.ratePercent}%" else "—",
                         label = "Completion",
                         modifier = Modifier.weight(1f)
                     )
                     ObsidianMetricCard(
                         icon = Icons.Outlined.BarChart,
-                        iconTint = palette.accent,
+                        iconTint = palette.accentBright,
                         value = weekSummary.completedCount.toString(),
                         label = "Completions",
                         modifier = Modifier.weight(1f)
@@ -1893,7 +2029,7 @@ private fun ObsidianInsightsTab(
             when (activeTab) {
                 ObsidianInsightTab.OVERVIEW -> {
                     item {
-                        ObsidianGlassCard(cornerRadius = 20.dp) {
+                        ObsidianGlassCard(cornerRadius = 22.dp, goldAccent = true) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1943,7 +2079,11 @@ private fun ObsidianInsightsTab(
                                                             .height(18.dp)
                                                             .clip(RoundedCornerShape(5.dp))
                                                             .background(
-                                                                if (done) palette.accentBright else palette.cardSoft
+                                                                if (done) {
+                                                                    if (d == today) palette.gold else palette.accentBright
+                                                                } else {
+                                                                    palette.cardSoft
+                                                                }
                                                             )
                                                     )
                                                 }

@@ -451,6 +451,11 @@ fun MochiEditionRoot(
                                     onToggleHabit = onToggleHabitOnDate,
                                     onOpenNumericLog = onOpenNumericLog,
                                     onOpenHabitDetail = onOpenHabitDetail,
+                                    onEditHabit = { h ->
+                                        editingHabitId = h.id
+                                        showCreateHabit = true
+                                    },
+                                    onDeleteHabit = onDeleteHabit,
                                     onToggleTask = onToggleTask,
                                     onOpenRoutines = onOpenRoutines,
                                     onOpenCreateHabit = {
@@ -786,7 +791,8 @@ private fun MochiHabitsTab(
                     },
                     onOpenDetail = { onOpenHabitDetail(habit.id) },
                     onEdit = { onEditHabit(habit) },
-                    onDelete = { onDeleteHabit(habit.id) }
+                    onDelete = { onDeleteHabit(habit.id) },
+                    showDetails = false
                 )
             }
 
@@ -836,7 +842,8 @@ private fun MochiHabitsTab(
                             },
                             onOpenDetail = { onOpenHabitDetail(habit.id) },
                             onEdit = { onEditHabit(habit) },
-                            onDelete = { onDeleteHabit(habit.id) }
+                            onDelete = { onDeleteHabit(habit.id) },
+                            showDetails = false
                         )
                     }
                 }
@@ -889,9 +896,11 @@ private fun MochiHabitRowCard(
     onCheckToggle: () -> Unit,
     onOpenDetail: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    showDetails: Boolean = true
 ) {
     val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
     var showMenu by remember { mutableStateOf(false) }
 
     val subtitle = remember(habit, log, isCompleted) {
@@ -928,7 +937,10 @@ private fun MochiHabitRowCard(
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onOpenDetail,
-                onLongClick = { showMenu = true }
+                onLongClick = {
+                    haptics.buttonPress()
+                    showMenu = true
+                }
             )
     ) {
         Row(
@@ -962,7 +974,7 @@ private fun MochiHabitRowCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (streak > 0) {
+                    if (showDetails && streak > 0) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = palette.clayWell,
@@ -984,13 +996,15 @@ private fun MochiHabitRowCard(
                         }
                     }
                 }
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (showDetails) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = palette.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             MochiClayCheckmark(
@@ -1003,26 +1017,12 @@ private fun MochiHabitRowCard(
     }
 
     if (showMenu) {
-        AlertDialog(
-            onDismissRequest = { showMenu = false },
-            containerColor = palette.clayElevated,
-            title = { Text(habit.name, color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
-            text = { Text("Manage this habit", color = palette.inkSecondary) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showMenu = false
-                    onEdit()
-                }) { Text("Edit", color = palette.purpleBottom, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        showMenu = false
-                        onDelete()
-                    }) { Text("Delete", color = palette.rose) }
-                    TextButton(onClick = { showMenu = false }) { Text("Close", color = palette.inkSecondary) }
-                }
-            }
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = habit,
+            onDismiss = { showMenu = false },
+            onEdit = onEdit,
+            onDetails = onOpenDetail,
+            onDelete = onDelete
         )
     }
 }
@@ -1037,6 +1037,8 @@ private fun MochiPlanTab(
     onToggleHabit: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onOpenRoutines: () -> Unit,
     onOpenCreateHabit: () -> Unit
@@ -1185,8 +1187,9 @@ private fun MochiPlanTab(
                         }
                     },
                     onOpenDetail = { onOpenHabitDetail(habit.id) },
-                    onEdit = { onOpenHabitDetail(habit.id) },
-                    onDelete = {}
+                    onEdit = { onEditHabit(habit) },
+                    onDelete = { onDeleteHabit(habit.id) },
+                    showDetails = true
                 )
             }
 

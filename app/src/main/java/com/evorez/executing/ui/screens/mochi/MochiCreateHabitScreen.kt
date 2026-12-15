@@ -684,6 +684,7 @@ fun MochiCreateHabitScreen(
                         customDatesCsv = scheduleSpec.customDatesIso.sorted().joinToString(","),
                         reminderEnabled = reminderEnabled,
                         reminderMode = resolvedMode,
+                        startTimeMinutes = if (reminderEnabled) reminderMinutes else initial?.startTimeMinutes,
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         isTopThree = isTopThree,
                         iconKey = if (iconManuallyPicked) {
@@ -701,11 +702,35 @@ fun MochiCreateHabitScreen(
     if (showTimePicker) {
         ExecutingTimePickerDialog(
             initialMinutes = reminderMinutes,
-            title = "Reminder Time",
+            title = if (reminderAlarm) "Set Alarm Time" else "Set Reminder Time",
+            taskTitle = name.trim().ifBlank { "New Habit" },
+            taskSubtitle = "${freqTab.label} habit",
+            taskIconKey = iconKey,
+            taskCategory = category,
+            repeatLabel = when (freqTab) {
+                MochiFreqTab.DAILY -> "Every day"
+                MochiFreqTab.WEEKLY -> "Weekly"
+                MochiFreqTab.CUSTOM -> "Custom"
+            },
+            showReminderToggle = true,
+            initialReminderEnabled = reminderEnabled,
+            initialReminderMode = if (reminderAlarm) ReminderMode.ALARM else ReminderMode.NOTIFICATION,
             onDismiss = { showTimePicker = false },
             onConfirm = { hour, minute ->
                 reminderMinutes = hour * 60 + minute
                 reminderEnabled = true
+                notifPerm.requestEnable()
+                onEnsureRemindersEnabled()
+                showTimePicker = false
+            },
+            onConfirmWithOptions = { hour, minute, enabled, mode ->
+                reminderMinutes = hour * 60 + minute
+                reminderEnabled = enabled
+                reminderAlarm = mode == ReminderMode.ALARM
+                if (enabled) {
+                    notifPerm.requestEnable()
+                    onEnsureRemindersEnabled()
+                }
                 showTimePicker = false
             }
         )

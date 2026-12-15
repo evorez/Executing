@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -1828,13 +1829,30 @@ private fun TasksScreenHabitRowInner(
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
+    var showLongPressOptions by remember { mutableStateOf(false) }
+
+    if (showLongPressOptions) {
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = habit,
+            onDismiss = { showLongPressOptions = false },
+            onEdit = onEdit,
+            onDetails = onOpenDetail,
+            onDelete = onDelete
+        )
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .sharedTaskBounds("task_card_${habit.id}")
             .background(colors.surface)
-            .clickable(onClick = onOpenDetail)
+            .combinedClickable(
+                onClick = onOpenDetail,
+                onLongClick = {
+                    haptics.buttonPress()
+                    showLongPressOptions = true
+                }
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

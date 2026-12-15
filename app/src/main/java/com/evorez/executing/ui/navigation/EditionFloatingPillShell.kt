@@ -279,7 +279,7 @@ fun EditionFloatingPillShell(
             )
             val initVisible = effectiveVisibleState.value
             val initResolved = resolvedState.value
-            val useGlassInit = false
+            val useGlassInit = initResolved.glassEnabled
             val initGlassTintArgb = android.graphics.Color.TRANSPARENT
 
             val glowView = NavOuterGlowView(ctx).apply {
@@ -432,7 +432,7 @@ fun EditionFloatingPillShell(
             val maxWidthPx = (EditionNavbarLayout.MaxWidthDp.value * viewDensity).roundToInt()
             val glowPadPx = (12f * viewDensity).roundToInt()
 
-            val useGlass = false
+            val useGlass = resolved.glassEnabled
             val accentArgb = themeColors.accent.toArgb()
             val glassTintArgb = android.graphics.Color.TRANSPARENT
             val liteBgArgb = litePillBackgroundColor.copy(alpha = 1f).toArgb()
