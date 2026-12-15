@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.fluentHabitIconRes
-import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -340,8 +339,6 @@ fun VertexTopBrandBar(
                 color = palette.inkPrimary
             )
         }
-
-        TopCenterRewardsDiamondSlot(modifier = Modifier.align(Alignment.Center))
 
         Row(
             modifier = Modifier.align(Alignment.CenterEnd),

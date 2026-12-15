@@ -57,7 +57,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -249,8 +248,6 @@ fun NeonTopBrandBar(
                 color = palette.inkPrimary
             )
         }
-
-        TopCenterRewardsDiamondSlot(modifier = Modifier.align(Alignment.Center))
 
         Row(
             modifier = Modifier.align(Alignment.CenterEnd),

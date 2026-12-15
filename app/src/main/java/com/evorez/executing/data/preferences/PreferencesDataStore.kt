@@ -147,12 +147,8 @@ data class AppSettings(
     val activeFocusLinkedGoalId: Long = -1L,
     val activeFocusLabel: String = "",
     val launcherWidgetTheme: String = "FOLLOW_APP",
-    // Mochi Clay Widgets & Companion Pet (opt-in on Home)
-    val showClayWidgets: Boolean = false,
-    val showHomeMiniPet: Boolean = false,
-    val homePetOffsetX: Float = -1f,
-    val homePetOffsetY: Float = -1f,
-    val petRewardsStateJson: String = ""
+    // Mochi Clay Widgets
+    val showClayWidgets: Boolean = false
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -246,10 +242,6 @@ class PreferencesRepository(private val context: Context) {
         val AF_LABEL = stringPreferencesKey("af_label")
         val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
         val SHOW_CLAY_WIDGETS = booleanPreferencesKey("show_clay_widgets")
-        val SHOW_HOME_MINI_PET = booleanPreferencesKey("show_home_mini_pet")
-        val HOME_PET_OFFSET_X = floatPreferencesKey("home_pet_offset_x")
-        val HOME_PET_OFFSET_Y = floatPreferencesKey("home_pet_offset_y")
-        val PET_REWARDS_STATE_JSON = stringPreferencesKey("pet_rewards_state_json")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -376,11 +368,7 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLinkedGoalId = p[Keys.AF_GOAL_ID] ?: -1L,
             activeFocusLabel = p[Keys.AF_LABEL] ?: "",
             launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
-            showClayWidgets = p[Keys.SHOW_CLAY_WIDGETS] ?: false,
-            showHomeMiniPet = p[Keys.SHOW_HOME_MINI_PET] ?: false,
-            homePetOffsetX = p[Keys.HOME_PET_OFFSET_X] ?: -1f,
-            homePetOffsetY = p[Keys.HOME_PET_OFFSET_Y] ?: -1f,
-            petRewardsStateJson = p[Keys.PET_REWARDS_STATE_JSON] ?: ""
+            showClayWidgets = p[Keys.SHOW_CLAY_WIDGETS] ?: false
         )
     }
 
@@ -523,10 +511,6 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_LABEL] = s.activeFocusLabel
         p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
         p[Keys.SHOW_CLAY_WIDGETS] = s.showClayWidgets
-        p[Keys.SHOW_HOME_MINI_PET] = s.showHomeMiniPet
-        p[Keys.HOME_PET_OFFSET_X] = s.homePetOffsetX
-        p[Keys.HOME_PET_OFFSET_Y] = s.homePetOffsetY
-        p[Keys.PET_REWARDS_STATE_JSON] = s.petRewardsStateJson
     }
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {

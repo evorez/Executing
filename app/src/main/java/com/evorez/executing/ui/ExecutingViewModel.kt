@@ -39,13 +39,6 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.ReminderMode
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import com.evorez.executing.domain.rewards.PetAccessoryId
-import com.evorez.executing.domain.rewards.PetRewardsEngine
-import com.evorez.executing.domain.rewards.PetRewardsPersistedState
-import com.evorez.executing.domain.rewards.PetRewardsSnapshot
-import com.evorez.executing.domain.rewards.PetRewardsStorageCodec
-import com.evorez.executing.domain.rewards.PetSpeciesId
-import com.evorez.executing.domain.rewards.PetStage
 import com.evorez.executing.platform.focus.FocusForegroundService
 import com.evorez.executing.platform.notifications.ReminderScheduler
 import com.evorez.executing.ui.screens.onboarding.OnboardingHabitPreset
@@ -119,22 +112,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     val reviews: StateFlow<List<ReviewRecordEntity>> = repo.observeAllReviews()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val petRewardsSnapshot: StateFlow<PetRewardsSnapshot> = combine(
-        settings,
-        allLogs,
-        allTasks
-    ) { s, logs, tasks ->
-        PetRewardsEngine.evaluate(
-            persisted = PetRewardsStorageCodec.decode(s.petRewardsStateJson),
-            habitLogs = logs,
-            tasks = tasks
-        )
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        PetRewardsEngine.evaluate(PetRewardsPersistedState(), emptyList(), emptyList())
-    )
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -690,96 +667,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             }
             refreshPlatform()
             _messages.tryEmit("All local data cleared")
-        }
-    }
-
-    // --- Rewards & Companion Pet ---
-    fun observeCurrentClockForRewards(today: LocalDate = LocalDate.now()) {
-        viewModelScope.launch {
-            prefs.update { s ->
-                val current = PetRewardsStorageCodec.decode(s.petRewardsStateJson)
-                val updated = PetRewardsEngine.recordClockObservation(current, today)
-                if (updated == current) s else s.copy(petRewardsStateJson = PetRewardsStorageCodec.encode(updated))
-            }
-        }
-    }
-
-    fun claimPetRewardBadge(
-        dayThreshold: Int,
-        snapshot: PetRewardsSnapshot = petRewardsSnapshot.value,
-        today: LocalDate = LocalDate.now()
-    ) {
-        if (snapshot.isClockRolledBack) {
-            _messages.tryEmit("Device date moved backwards. Rewards resume once date catches up.")
-            return
-        }
-        viewModelScope.launch {
-            prefs.update { s ->
-                val current = PetRewardsStorageCodec.decode(s.petRewardsStateJson)
-                val next = PetRewardsEngine.claimBadge(current, dayThreshold, snapshot, today)
-                s.copy(petRewardsStateJson = PetRewardsStorageCodec.encode(next))
-            }
-        }
-    }
-
-    fun claimAllExistingUserCatchup(
-        snapshot: PetRewardsSnapshot = petRewardsSnapshot.value,
-        today: LocalDate = LocalDate.now()
-    ) {
-        if (snapshot.isClockRolledBack) return
-        viewModelScope.launch {
-            prefs.update { s ->
-                val current = PetRewardsStorageCodec.decode(s.petRewardsStateJson)
-                val next = PetRewardsEngine.claimAllEarnedCatchup(current, snapshot, today)
-                s.copy(petRewardsStateJson = PetRewardsStorageCodec.encode(next))
-            }
-        }
-    }
-
-    fun markPetEvolutionSeen(stage: PetStage) {
-        viewModelScope.launch {
-            prefs.update { s ->
-                val current = PetRewardsStorageCodec.decode(s.petRewardsStateJson)
-                val next = PetRewardsEngine.markEvolutionSeen(current, stage)
-                s.copy(petRewardsStateJson = PetRewardsStorageCodec.encode(next))
-            }
-        }
-    }
-
-    fun renamePet(newName: String) {
-        val clean = newName.trim().take(24)
-        if (clean.isEmpty()) return
-        viewModelScope.launch {
-            prefs.update { s ->
-                val current = PetRewardsStorageCodec.decode(s.petRewardsStateJson)
-                val next = current.copy(petName = clean)
-                s.copy(petRewardsStateJson = PetRewardsStorageCodec.encode(next))
-            }
-        }
-    }
-
-    fun selectPetSpecies(
-        species: PetSpeciesId,
-        premiumActive: Boolean = petRewardsSnapshot.value.premiumEntitlement.isActive
-    ) {
-        viewModelScope.launch {
-            prefs.update { s ->
-                val current = PetRewardsStorageCodec.decode(s.petRewardsStateJson)
-                val next = current.copy(
-                    selectedSpecies = if (species == PetSpeciesId.CAT || premiumActive) species else current.selectedSpecies
-                )
-                s.copy(petRewardsStateJson = PetRewardsStorageCodec.encode(next))
-            }
-        }
-    }
-
-    fun togglePetAccessory(accessoryId: PetAccessoryId) {
-        viewModelScope.launch {
-            prefs.update { s ->
-                val current = PetRewardsStorageCodec.decode(s.petRewardsStateJson)
-                val next = PetRewardsEngine.toggleAccessory(current, accessoryId)
-                s.copy(petRewardsStateJson = PetRewardsStorageCodec.encode(next))
-            }
         }
     }
 }

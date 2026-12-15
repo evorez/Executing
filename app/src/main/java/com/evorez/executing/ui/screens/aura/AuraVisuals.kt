@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
 import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
-import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 
 @Immutable
 data class AuraPalette(
@@ -311,11 +310,6 @@ fun AuraTopBrandBar(
                 )
             }
         }
-
-        // Center: Universal Rewards Diamond Slot
-        TopCenterRewardsDiamondSlot(
-            modifier = Modifier.align(Alignment.Center)
-        )
 
         // Right: Search + Avatar (on Today) or Menu (on other tabs)
         Row(

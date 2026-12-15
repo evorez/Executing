@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
-import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import com.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -617,8 +616,6 @@ fun LuminaTopHeader(
                 color = palette.inkPrimary
             )
         }
-
-        TopCenterRewardsDiamondSlot(modifier = Modifier.align(Alignment.Center))
 
         Row(
             modifier = Modifier.align(Alignment.CenterEnd),

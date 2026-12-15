@@ -57,7 +57,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Widgets
-import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Adjust
 import androidx.compose.material.icons.rounded.BarChart
@@ -1651,8 +1650,6 @@ fun MochiTopHeader(
                 maxLines = 1
             )
         }
-
-        TopCenterRewardsDiamondSlot()
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),

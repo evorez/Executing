@@ -130,14 +130,6 @@ fun SettingsScreen(
                     }
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(
-                        title = "Home Mini Pet",
-                        checked = settings.showHomeMiniPet
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(showHomeMiniPet = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
                         title = "Home Greetings",
                         checked = settings.showGreetings
                     ) { v ->

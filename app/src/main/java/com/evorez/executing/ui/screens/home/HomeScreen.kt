@@ -122,7 +122,6 @@ import com.evorez.executing.ui.components.executingWordmark
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.components.resolveSemanticCategoryColor
-import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -312,8 +311,6 @@ fun HomeScreen(
                     color = colors.textPrimary
                 )
             }
-
-            TopCenterRewardsDiamondSlot(modifier = Modifier.align(Alignment.Center))
 
             Row(
                 modifier = Modifier.align(Alignment.CenterEnd),

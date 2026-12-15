@@ -17,7 +17,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
@@ -64,19 +62,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -117,10 +110,6 @@ import com.evorez.executing.ui.components.LocalSharedTransitionScope
 import com.evorez.executing.ui.components.SafeAreaInsets
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.executingTextFieldColors
-import com.evorez.executing.ui.rewards.HomeMiniPetChip
-import com.evorez.executing.ui.rewards.LocalRewardsEntryState
-import com.evorez.executing.ui.rewards.RewardsEntryState
-import com.evorez.executing.ui.rewards.RewardsScreen
 import com.evorez.executing.ui.screens.focus.FocusScreen
 import com.evorez.executing.ui.screens.habits.HabitDetailScreen
 import com.evorez.executing.ui.screens.habits.RoutinesScreen
@@ -243,11 +232,6 @@ fun ExecutingAppShell(
     val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
     val customTemplates by viewModel.customTemplates.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
-    val petRewardsSnapshot by viewModel.petRewardsSnapshot.collectAsStateWithLifecycle()
-
-    LaunchedEffect(Unit) {
-        viewModel.observeCurrentClockForRewards()
-    }
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -391,7 +375,6 @@ fun ExecutingAppShell(
     val focusSessionsState = rememberUpdatedState(focusSessions)
     val customTemplatesState = rememberUpdatedState(customTemplates)
     val reviewsState = rememberUpdatedState(reviews)
-    val petRewardsSnapshotState = rememberUpdatedState(petRewardsSnapshot)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
@@ -471,21 +454,9 @@ fun ExecutingAppShell(
                     val liveFocusSessions = focusSessionsState.value
                     val liveCustomTemplates = customTemplatesState.value
                     val liveReviews = reviewsState.value
-                    val livePetSnapshot = petRewardsSnapshotState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
-
-                    val config = LocalConfiguration.current
-                    val screenWidthPx = with(LocalDensity.current) { config.screenWidthDp.dp.toPx().coerceAtLeast(1f) }
-                    val screenHeightPx = with(LocalDensity.current) { config.screenHeightDp.dp.toPx().coerceAtLeast(1f) }
-                    var diamondCenterPx by remember { mutableStateOf(Offset(screenWidthPx * 0.5f, 96f)) }
-                    val diamondPivot = remember(diamondCenterPx, screenWidthPx, screenHeightPx) {
-                        TransformOrigin(
-                            pivotFractionX = (diamondCenterPx.x / screenWidthPx).coerceIn(0.15f, 0.85f),
-                            pivotFractionY = (diamondCenterPx.y / screenHeightPx).coerceIn(0.02f, 0.35f)
-                        )
-                    }
 
                     // Track 100% daily task/habit completion transitions across all 5 editions
                     val shellHaptics = LocalExecutingHaptics.current
@@ -523,25 +494,13 @@ fun ExecutingAppShell(
                     }
                     var prevProgressPair by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                     var prevHabitStreaks by remember { mutableStateOf<Map<Long, Int>?>(null) }
-                    var prevCompletedTasksCount by remember { mutableIntStateOf(-1) }
-                    var miniPetTaskDoneTick by remember { mutableIntStateOf(0) }
-                    var miniPetAllDoneTick by remember { mutableIntStateOf(0) }
                     var showCompletionCelebration by remember { mutableStateOf(false) }
                     var celebrationBurstId by remember { mutableIntStateOf(0) }
                     var celebrationStreakCount by remember { mutableIntStateOf(0) }
                     var celebrationFireMilestone by remember { mutableStateOf(false) }
                     var celebrationAllComplete by remember { mutableStateOf(true) }
-                    LaunchedEffect(scheduledTodayCount, habitCurrentStreaks, liveAllTasks, liveSettings.onboardingCompleted) {
-                        val todayTasksDone = liveAllTasks.count { it.dateIso == celebrationTodayIso && it.isCompleted }
-                        if (prevCompletedTasksCount >= 0 && todayTasksDone > prevCompletedTasksCount) {
-                            miniPetTaskDoneTick++
-                        }
-                        prevCompletedTasksCount = todayTasksDone
-
+                    LaunchedEffect(scheduledTodayCount, habitCurrentStreaks, liveSettings.onboardingCompleted) {
                         val prev = prevProgressPair
-                        if (prev != null && scheduledTodayCount.first > prev.first) {
-                            miniPetTaskDoneTick++
-                        }
                         val allCompleteHit = CompletionCelebrationPolicy.shouldTrigger(
                             onboardingCompleted = liveSettings.onboardingCompleted,
                             previous = prev,
@@ -552,9 +511,6 @@ fun ExecutingAppShell(
                             previousStreaks = prevHabitStreaks,
                             currentStreaks = habitCurrentStreaks
                         )
-                        if (allCompleteHit) {
-                            miniPetAllDoneTick++
-                        }
                         if (seventhDayHit != null || allCompleteHit) {
                             shellHaptics.habitComplete()
                             celebrationBurstId++
@@ -643,24 +599,12 @@ fun ExecutingAppShell(
                             LocalExecutingBottomClearance provides dynamicBottomClearance,
                             LocalDismissSnackbar provides dismissSnackbar,
                             LocalSharedTransitionScope provides this,
-                            LocalAllowTaskSharedElements provides allowTaskSharedElements,
-                            LocalRewardsEntryState provides RewardsEntryState(
-                                hasUnclaimedReward = livePetSnapshot.hasUnclaimedReward,
-                                onDiamondPositioned = { pos -> diamondCenterPx = pos },
-                                onOpenRewards = {
-                                    if (navController.currentDestination?.route != Routes.REWARDS) {
-                                        navController.navigate(Routes.REWARDS)
-                                    }
-                                }
-                            )
+                            LocalAllowTaskSharedElements provides allowTaskSharedElements
                         ) {
-                            var overlayBounds by remember { mutableStateOf(IntSize.Zero) }
-
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(liveColors.background)
-                                    .onSizeChanged { overlayBounds = it }
                                     .nestedScroll(navScrollConnection)
                             ) {
                                 fun isTabSwitch(from: String?, to: String?): Boolean =
@@ -1363,55 +1307,6 @@ fun ExecutingAppShell(
                                         LicensesScreen(onBack = { navController.popBackStack() })
                                     }
                                 }
-
-                                composable(
-                                    route = Routes.REWARDS,
-                                    enterTransition = {
-                                        if (liveReduceMotion) {
-                                            EnterTransition.None
-                                        } else {
-                                            scaleIn(
-                                                initialScale = 0.08f,
-                                                transformOrigin = diamondPivot,
-                                                animationSpec = tween(
-                                                    durationMillis = 360,
-                                                    easing = ExecutingMotion.StandardEasing
-                                                )
-                                            ) + fadeIn(tween(durationMillis = 220))
-                                        }
-                                    },
-                                    popExitTransition = {
-                                        if (liveReduceMotion) {
-                                            ExitTransition.None
-                                        } else {
-                                            scaleOut(
-                                                targetScale = 0.08f,
-                                                transformOrigin = diamondPivot,
-                                                animationSpec = tween(
-                                                    durationMillis = 300,
-                                                    easing = ExecutingMotion.FastOutEasing
-                                                )
-                                            ) + fadeOut(tween(durationMillis = 220))
-                                        }
-                                    }
-                                ) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        RewardsScreen(
-                                            snapshot = livePetSnapshot,
-                                            showHomeMiniPet = liveSettings.showHomeMiniPet,
-                                            onBack = { navController.popBackStack() },
-                                            onClaimBadge = { day -> viewModel.claimPetRewardBadge(day) },
-                                            onClaimCatchup = { viewModel.claimAllExistingUserCatchup() },
-                                            onMarkEvolutionSeen = { st -> viewModel.markPetEvolutionSeen(st) },
-                                            onRenamePet = { name -> viewModel.renamePet(name) },
-                                            onSelectSpecies = { sp -> viewModel.selectPetSpecies(sp) },
-                                            onToggleAccessory = { acc -> viewModel.togglePetAccessory(acc) },
-                                            onToggleHomeMiniPet = { enabled ->
-                                                viewModel.updateSettings { it.copy(showHomeMiniPet = enabled) }
-                                            }
-                                        )
-                                    }
-                                }
                             }
 
                             // Overlay positioning cleanly above raised nav/gesture bar in ALL 5 themes
@@ -1426,89 +1321,6 @@ fun ExecutingAppShell(
                                 } else {
                                     24.dp
                                 }
-
-                            if (liveSettings.showHomeMiniPet &&
-                                liveSettings.onboardingCompleted &&
-                                activeRoute == PrimaryTab.HOME.route
-                            ) {
-                                val overlayDensity = LocalDensity.current
-                                val petSizePx = with(overlayDensity) { 78.dp.toPx() }
-                                val edgeMarginPx = with(overlayDensity) { 8.dp.toPx() }
-                                val minX = edgeMarginPx
-                                val maxX = (overlayBounds.width - petSizePx - edgeMarginPx).coerceAtLeast(minX)
-                                val minY = with(overlayDensity) { (liveSafeInsets.top + 8.dp).toPx() }
-                                val maxY = (overlayBounds.height - with(overlayDensity) { (overlayBottomPad + 4.dp).toPx() } - petSizePx)
-                                    .coerceAtLeast(minY)
-                                val spanX = (maxX - minX).coerceAtLeast(1f)
-                                val spanY = (maxY - minY).coerceAtLeast(1f)
-
-                                val savedPosX = if (liveSettings.homePetOffsetX >= 0f) {
-                                    minX + liveSettings.homePetOffsetX.coerceIn(0f, 1f) * spanX
-                                } else {
-                                    (maxX - with(overlayDensity) { 8.dp.toPx() }).coerceAtLeast(minX)
-                                }
-                                val savedPosY = if (liveSettings.homePetOffsetY >= 0f) {
-                                    minY + liveSettings.homePetOffsetY.coerceIn(0f, 1f) * spanY
-                                } else {
-                                    maxY
-                                }
-
-                                var isDraggingPet by remember { mutableStateOf(false) }
-                                var dragPosX by remember { mutableFloatStateOf(savedPosX) }
-                                var dragPosY by remember { mutableFloatStateOf(savedPosY) }
-
-                                LaunchedEffect(savedPosX, savedPosY, isDraggingPet) {
-                                    if (!isDraggingPet) {
-                                        dragPosX = savedPosX
-                                        dragPosY = savedPosY
-                                    }
-                                }
-
-                                val activePosX = (if (isDraggingPet) dragPosX else savedPosX).coerceIn(minX, maxX)
-                                val activePosY = (if (isDraggingPet) dragPosY else savedPosY).coerceIn(minY, maxY)
-
-                                val petPlacementModifier = if (overlayBounds.width > 0 && overlayBounds.height > 0) {
-                                    Modifier
-                                        .align(Alignment.TopStart)
-                                        .offset { IntOffset(activePosX.roundToInt(), activePosY.roundToInt()) }
-                                } else {
-                                    Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = overlayBottomPad + 4.dp)
-                                }
-
-                                HomeMiniPetChip(
-                                    snapshot = livePetSnapshot,
-                                    taskDoneTick = miniPetTaskDoneTick,
-                                    allTasksDoneTick = miniPetAllDoneTick,
-                                    onOpenRewards = {
-                                        if (navController.currentDestination?.route != Routes.REWARDS) {
-                                            navController.navigate(Routes.REWARDS)
-                                        }
-                                    },
-                                    onDragStart = {
-                                        dragPosX = activePosX
-                                        dragPosY = activePosY
-                                        isDraggingPet = true
-                                    },
-                                    onDragDelta = { delta ->
-                                        dragPosX = (dragPosX + delta.x).coerceIn(minX, maxX)
-                                        dragPosY = (dragPosY + delta.y).coerceIn(minY, maxY)
-                                    },
-                                    onDragEnd = {
-                                        val normX = ((dragPosX - minX) / spanX).coerceIn(0f, 1f)
-                                        val normY = ((dragPosY - minY) / spanY).coerceIn(0f, 1f)
-                                        isDraggingPet = false
-                                        viewModel.updateSettings {
-                                            it.copy(
-                                                homePetOffsetX = normX,
-                                                homePetOffsetY = normY
-                                            )
-                                        }
-                                    },
-                                    modifier = petPlacementModifier
-                                )
-                            }
 
                             if (activeRoute !in snackbarSuppressedRoutes) {
                                 SnackbarHost(
