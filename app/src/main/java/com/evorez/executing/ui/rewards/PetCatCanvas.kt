@@ -141,12 +141,13 @@ fun PetCatCanvas(
             if (w <= 1f || h <= 1f) return@Canvas
 
             val s = minOf(w / 280f, h / 310f)
-            val cx = w * 0.5f + (controller?.danceSwayX ?: 0f) * s + (controller?.purrJitter ?: 0f) * s
-            val gy = h * (if (showPlatform) 0.80f else 0.86f)
+            val weightX = (controller?.weightShiftX ?: 0f) * s
+            val cx = w * 0.5f + weightX + (controller?.danceSwayX ?: 0f) * s + (controller?.purrJitter ?: 0f) * s
+            val gy = h * 0.86f
             val layout = catStageLayoutFor(stage)
 
             val accent = colors.accent
-            val rimColor = if (colors.isDark) accent.copy(alpha = 0.72f) else accent.copy(alpha = 0.56f)
+            val rimColor = if (colors.isDark) accent.copy(alpha = 0.48f) else accent.copy(alpha = 0.34f)
             val goldAccent = Color(0xFFFFD859)
 
             val evolveP = if (controller?.animState == PetAnimState.EVOLVE) controller.evolveProgress else -1f
@@ -154,60 +155,40 @@ fun PetCatCanvas(
             val useSilhouette = silhouetteMode || renderAsEvolveSilhouette
 
             val hopY = (controller?.hopOffsetDp ?: 0f) * s
+            val hopSquashX = controller?.hopSquashX ?: 1f
+            val hopSquashY = controller?.hopSquashY ?: 1f
             val breath = controller?.breathPhase ?: 0f
+            val chestLift = (controller?.chestLiftDp ?: 0f) * s
+            val headBob = (controller?.headBobDp ?: 0f) * s
             val curlSleep = controller?.curlSleepMix ?: 0f
             val stretch = controller?.stretchMix ?: 0f
+            val earRelax = controller?.earRelaxDeg ?: 0f
+            val sniffPulse = controller?.sniffPulse ?: 0f
             val timeSec = controller?.timeSec ?: 0f
             val hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
 
             if (!silhouetteMode) {
-                drawSharedAuraLayer(
-                    path = scratchPathC,
-                    cx = cx,
-                    gy = gy,
-                    s = s,
-                    stage = stage,
-                    auraLevel = auraLevel,
-                    accent = accent,
-                    rimColor = rimColor,
-                    isDark = colors.isDark,
-                    hasGoldenAura = premiumActive && PremiumConfig.V1_GOLDEN_AURA_ID in premiumUnlocks,
-                    hasStarfall = premiumActive && PremiumConfig.V1_SPECIAL_EFFECT_ID in premiumUnlocks,
-                    timeSec = timeSec,
-                    evolveP = evolveP
-                )
-            }
-
-            if (showPlatform && !silhouetteMode) {
-                drawSharedPlatformLayer(
-                    path = scratchPathC,
-                    cx = w * 0.5f,
-                    gy = gy,
-                    s = s,
-                    pedRx = layout.pedRx,
-                    colors = colors,
-                    petHopFraction = hopFraction
-                )
-            } else if (!silhouetteMode) {
                 drawUE5ContactShadow(
                     cx = cx,
                     gy = gy + 2f * s,
-                    rx = layout.bodyWidth * 1.15f * s,
+                    rx = layout.bodyWidth * 1.18f * s * hopSquashX,
                     ry = 11f * s,
                     hopFraction = hopFraction,
-                    intensity = if (colors.isDark) 0.95f else 0.65f
+                    intensity = if (colors.isDark) 0.92f else 0.62f
                 )
             }
 
-            val bodyScaleY = (1f + breath * 0.022f - stretch * 0.14f - curlSleep * 0.26f).coerceIn(0.62f, 1.15f)
-            val bodyScaleX = (1f - breath * 0.014f + stretch * 0.12f + curlSleep * 0.24f).coerceIn(0.85f, 1.35f)
+            val bodyScaleY = ((1f + breath * 0.022f - stretch * 0.14f - curlSleep * 0.26f) * hopSquashY).coerceIn(0.62f, 1.18f)
+            val bodyScaleX = ((1f - breath * 0.014f + stretch * 0.12f + curlSleep * 0.24f) * hopSquashX).coerceIn(0.84f, 1.38f)
             val petBaseY = gy + hopY + curlSleep * 12f * s
 
             val bodyCx = cx
-            val bodyCy = petBaseY - layout.bodyHeight * s * bodyScaleY
-            val headCx = cx + (controller?.headLeanDeg ?: 0f) * 0.35f * s + curlSleep * 12f * s
+            val bodyCy = petBaseY - layout.bodyHeight * s * bodyScaleY + chestLift * 0.35f
+            val headCx = cx + weightX * 0.35f + (controller?.headLeanDeg ?: 0f) * 0.35f * s + curlSleep * 12f * s
             val headCy = petBaseY - (layout.bodyHeight * 2f * bodyScaleY + layout.headRy * 0.72f) * s +
                 (if (stage == PetStage.BABY) 6f * s else 2f * s) +
+                chestLift * 0.65f + headBob +
+                stretch * 10f * s +
                 curlSleep * (layout.bodyHeight * 0.85f) * s
 
             val totalHeadTilt = layout.defaultTiltDeg +
@@ -215,7 +196,7 @@ fun PetCatCanvas(
                 curlSleep * 12f
             val silColor = if (colors.isDark) Color(0xFF1D2230) else Color(0xFFCBD5E1)
 
-            // Tail (behind body with subtle AO behind hip)
+            // Tail (behind body with coupled root + tip lag physics)
             drawCatTailLayer(
                 path = scratchPathA,
                 auxPath = scratchPathB,
@@ -223,7 +204,7 @@ fun PetCatCanvas(
                 bodyCy = bodyCy,
                 s = s,
                 stage = stage,
-                tailSwayDeg = (controller?.tailSwayDeg ?: 0f) + sin(timeSec * 2.1f) * 3.5f,
+                tailSwayDeg = (controller?.tailSwayDeg ?: 0f) + (controller?.tailTipLagDeg ?: 0f) * 0.35f,
                 curlSleep = curlSleep,
                 rimColor = rimColor,
                 silhouette = useSilhouette,
@@ -247,7 +228,7 @@ fun PetCatCanvas(
                 silhouetteColor = silColor
             )
 
-            // Sculpted 3D Paws & Forearms
+            // Sculpted 3D Paws & Forearms (with natural paw knead + grooming lift)
             drawCatPawsLayer(
                 path = scratchPathA,
                 bodyCx = bodyCx,
@@ -257,6 +238,9 @@ fun PetCatCanvas(
                 s = s,
                 stage = stage,
                 pawLickMix = controller?.pawLickMix ?: 0f,
+                pawKneadLeft = (controller?.pawKneadLeft ?: 0f) * s,
+                pawKneadRight = (controller?.pawKneadRight ?: 0f) * s,
+                stretchMix = stretch,
                 curlSleep = curlSleep,
                 rimColor = rimColor,
                 silhouette = useSilhouette,
@@ -275,8 +259,8 @@ fun PetCatCanvas(
                     layout = layout,
                     s = s,
                     stage = stage,
-                    leftTwitchDeg = controller?.leftEarTwitchDeg ?: 0f,
-                    rightTwitchDeg = controller?.rightEarTwitchDeg ?: 0f,
+                    leftTwitchDeg = (controller?.leftEarTwitchDeg ?: 0f) - earRelax,
+                    rightTwitchDeg = (controller?.rightEarTwitchDeg ?: 0f) + earRelax,
                     rimColor = rimColor,
                     silhouette = useSilhouette,
                     silhouetteColor = silColor
@@ -315,7 +299,8 @@ fun PetCatCanvas(
                             curlSleep = curlSleep,
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = if (stage == PetStage.ELITE || stage == PetStage.LEGENDARY) side else 0f,
-                            eyelidColor = Color(0xFF3E1E0B)
+                            eyelidColor = Color(0xFF3E1E0B),
+                            pupilScale = controller?.pupilScale ?: 1f
                         )
                     }
 
@@ -325,7 +310,8 @@ fun PetCatCanvas(
                         hy = headCy,
                         layout = layout,
                         s = s,
-                        yawnOpenness = controller?.yawnOpenness ?: 0f
+                        yawnOpenness = controller?.yawnOpenness ?: 0f,
+                        sniffPulse = sniffPulse
                     )
                 }
             }
@@ -597,13 +583,16 @@ private fun DrawScope.drawCatPawsLayer(
     s: Float,
     stage: PetStage,
     pawLickMix: Float,
+    pawKneadLeft: Float,
+    pawKneadRight: Float,
+    stretchMix: Float,
     curlSleep: Float,
     rimColor: Color,
     silhouette: Boolean,
     silhouetteColor: Color
 ) {
     val pawY = petBaseY - 4f * s
-    val spread = (14.5f + (if (stage == PetStage.LEGENDARY) 2f else 0f)) * s * (1f - curlSleep * 0.3f)
+    val spread = (14.5f + (if (stage == PetStage.LEGENDARY) 2f else 0f)) * s * (1f - curlSleep * 0.3f) + stretchMix * 6f * s
     val pawRx = 11.8f * s
     val pawRy = 9.0f * s
 
@@ -627,7 +616,8 @@ private fun DrawScope.drawCatPawsLayer(
     val legTopY = bodyCy - layout.bodyHeight * 0.20f * s
     for (side in listOf(-1f, 1f)) {
         val px = bodyCx + side * spread
-        val liftY = if (side > 0f) -pawLickMix * 34f * s else 0f
+        val kneadLift = if (side < 0f) -pawKneadLeft else -pawKneadRight
+        val liftY = (if (side > 0f) -pawLickMix * 34f * s else 0f) + kneadLift
         val liftX = if (side > 0f) -pawLickMix * 10f * s else 0f
 
         if (!silhouette) {
@@ -982,7 +972,8 @@ private fun DrawScope.drawCatMouthAndWhiskers(
     hy: Float,
     layout: CatStageLayout,
     s: Float,
-    yawnOpenness: Float
+    yawnOpenness: Float,
+    sniffPulse: Float = 0f
 ) {
     val hw = layout.headRx * s
     val hh = layout.headRy * s
@@ -1002,13 +993,13 @@ private fun DrawScope.drawCatMouthAndWhiskers(
         )
     }
 
-    // Wet sculpted pink nose
-    val ny = hy + hh * 0.28f
+    // Wet sculpted pink nose (micro sniff lifts nostrils slightly)
+    val ny = hy + hh * 0.28f - sniffPulse * 2.2f * s
     drawUE5WetNose(
         path = path,
         nx = hx,
         ny = ny,
-        halfW = 5.4f * s,
+        halfW = 5.4f * s * (1f + sniffPulse * 0.08f),
         height = 6.2f * s,
         s = s,
         topColor = CatCoatColors.noseTop,
@@ -1035,14 +1026,14 @@ private fun DrawScope.drawCatMouthAndWhiskers(
         drawPath(path, color = Color(0xFF5A2A1D), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.7f * s, cap = StrokeCap.Round))
     }
 
-    // Fine semi-translucent 3D whiskers with tapered tip opacity
+    // Fine semi-translucent 3D whiskers with tapered tip opacity + sniff micro-twitch
     for (side in listOf(-1f, 1f)) {
         val wx0 = hx + side * hw * 0.34f
-        val wy0 = hy + hh * 0.36f
+        val wy0 = hy + hh * 0.36f - sniffPulse * 1.4f * s
         for ((dyStart, dyEnd, len) in listOf(
-            Triple(-4f, -4f, 36f),
-            Triple(1f, 7f, 35f),
-            Triple(5f, 14f, 30f)
+            Triple(-4f, -4f - sniffPulse * 3.5f, 36f),
+            Triple(1f, 7f - sniffPulse * 2.5f, 35f),
+            Triple(5f, 14f - sniffPulse * 1.5f, 30f)
         )) {
             path.reset()
             path.moveTo(wx0, wy0 + dyStart * s)

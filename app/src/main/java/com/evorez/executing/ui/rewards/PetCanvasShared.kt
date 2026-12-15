@@ -46,25 +46,10 @@ fun PetCompanionCanvas(
     onTapPet: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val reduceMotion = ExecutingTheme.reduceMotion
-    val containerModifier = if (showScenicBackdrop) {
-        modifier.clipToBounds()
-    } else {
-        modifier
-    }
+    val containerModifier = modifier
 
     Box(modifier = containerModifier) {
-        // Layer 0: Completely decoupled scenic background layer (only shown when explicitly requested)
-        if (showScenicBackdrop && !silhouetteMode) {
-            PetScenicBackdropLayer(
-                species = species,
-                isDark = colors.isDark,
-                timeSec = if (reduceMotion) 0f else (controller?.timeSec ?: 0f),
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        // Layer 1: Pure real-time procedural UE5-style 3D pet canvas (zero background inside pet renderers)
+        // Pure real-time procedural 3D pet canvas with zero background effects or pedestal clutter
         when (species) {
             PetSpeciesId.CAT -> PetCatCanvas(
                 stage = stage,
@@ -318,7 +303,8 @@ internal fun DrawScope.drawUE5Eye(
     lookOffset: Offset,
     lashSide: Float = 0f,
     slitPupil: Boolean = false,
-    eyelidColor: Color = Color(0xFF281915)
+    eyelidColor: Color = Color(0xFF281915),
+    pupilScale: Float = 1f
 ) {
     val closed = curlSleep > 0.65f || eyeOpenness < 0.14f
     if (happyMix > 0.45f) {
@@ -346,7 +332,8 @@ internal fun DrawScope.drawUE5Eye(
         return
     }
 
-    val open = (eyeOpenness * (1f - sleepyMix * 0.45f)).coerceIn(0.22f, 1f)
+    val lidFollow = (lookOffset.y * 0.10f).coerceIn(-0.08f, 0.12f)
+    val open = (eyeOpenness * (1f - sleepyMix * 0.45f - lidFollow)).coerceIn(0.20f, 1f)
     val effRy = ry * open
 
     // 1. Soft recessed orbital socket AO
@@ -423,9 +410,10 @@ internal fun DrawScope.drawUE5Eye(
             )
         }
 
-        // 4. Deep Glossy Pupil
-        val px = if (slitPupil) irx * 0.46f else irx * 0.58f
-        val py = iry * 0.62f
+        // 4. Deep Glossy Pupil with natural accommodation dilation
+        val pScale = pupilScale.coerceIn(0.75f, 1.32f)
+        val px = (if (slitPupil) irx * 0.44f else irx * 0.56f) * pScale
+        val py = iry * 0.60f * pScale
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(Color(0xFF030305), Color(0xFF100C12)),
@@ -549,6 +537,7 @@ internal fun DrawScope.drawUE5WetNose(
     drawCircle(shadowColor.copy(alpha = 0.78f), 1.4f * s, Offset(nx + halfW * 0.42f, ny + height * 0.08f))
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun DrawScope.drawSharedAuraLayer(
     path: Path,
     cx: Float,
@@ -564,67 +553,10 @@ internal fun DrawScope.drawSharedAuraLayer(
     timeSec: Float,
     evolveP: Float
 ) {
-    val stageFloor = when (stage) {
-        PetStage.BABY -> 0.05f
-        PetStage.YOUNG -> 0.26f
-        PetStage.ELITE -> 0.56f
-        PetStage.LEGENDARY -> 0.92f
-    }
-    val strength = maxOf(auraLevel, stageFloor).coerceIn(0f, 1f)
-    val evolveBoost = if (evolveP >= 0f) sin(evolveP * PI.toFloat()) * 0.55f else 0f
-    val totalStrength = (strength + evolveBoost).coerceIn(0f, 1.3f)
-
-    if (totalStrength > 0.04f) {
-        val auraCy = gy - 110f * s
-        val radius = (92f + totalStrength * 58f) * s
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    accent.copy(alpha = (if (isDark) 0.30f else 0.18f) * totalStrength),
-                    rimColor.copy(alpha = (if (isDark) 0.12f else 0.07f) * totalStrength),
-                    Color.Transparent
-                ),
-                center = Offset(cx, auraCy),
-                radius = radius
-            ),
-            topLeft = Offset(cx - radius, auraCy - radius * 1.05f),
-            size = Size(radius * 2f, radius * 2.1f)
-        )
-    }
-
-    if (stage == PetStage.ELITE || stage == PetStage.LEGENDARY || hasGoldenAura) {
-        val ringCy = gy - 118f * s
-        val rx = (if (stage == PetStage.LEGENDARY) 108f else 92f) * s
-        val ry = (if (stage == PetStage.LEGENDARY) 128f else 108f) * s
-        val ringColor = if (hasGoldenAura) Color(0xFFFFD859) else rimColor
-        drawOval(
-            color = ringColor.copy(alpha = if (isDark) 0.24f else 0.20f),
-            topLeft = Offset(cx - rx, ringCy - ry),
-            size = Size(rx * 2f, ry * 2f),
-            style = Stroke(width = 3.2f * s)
-        )
-        drawOval(
-            color = ringColor.copy(alpha = if (isDark) 0.45f else 0.36f),
-            topLeft = Offset(cx - rx, ringCy - ry),
-            size = Size(rx * 2f, ry * 2f),
-            style = Stroke(width = 1.1f * s)
-        )
-    }
-
-    if (stage == PetStage.LEGENDARY || hasStarfall) {
-        val count = if (hasStarfall) 8 else 6
-        for (i in 0 until count) {
-            val angle = (i / count.toFloat()) * PI.toFloat() * 2f + timeSec * 0.45f
-            val distX = (78f + (i % 3) * 18f) * s
-            val distY = (85f + (i % 2) * 26f) * s
-            val px = cx + cos(angle) * distX
-            val py = (gy - 115f * s) + sin(angle) * distY * 0.85f
-            val r = (5.0f + (i % 2) * 2.2f) * s
-            drawSharedFourPointStar(path, px, py, r, if (hasStarfall && i % 2 == 0) Color(0xFFFFE066) else rimColor)
-        }
-    }
+    // Intentionally empty: zero background glow/ring/star clutter around realistic pets.
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun DrawScope.drawSharedPlatformLayer(
     path: Path,
     cx: Float,
@@ -634,91 +566,14 @@ internal fun DrawScope.drawSharedPlatformLayer(
     colors: ExecutingColors,
     petHopFraction: Float
 ) {
-    val rx = pedRx * s
-    val ry = 22f * s
-    val height = 14f * s
-
-    val topHi = if (colors.isDark) Color(0xFF2B3146) else Color(0xFFF6F7FB)
-    val topMid = if (colors.isDark) Color(0xFF1D2234) else Color(0xFFE7EAF3)
-    val topEdge = if (colors.isDark) Color(0xFF131724) else Color(0xFFCFD6E6)
-    val sideLit = if (colors.isDark) Color(0xFF22283C) else Color(0xFFD5DCEB)
-    val sideDark = if (colors.isDark) Color(0xFF0A0D16) else Color(0xFF9AA5BD)
-
-    // Wide ambient floor shadow & bounce glow beneath plinth
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.Black.copy(alpha = if (colors.isDark) 0.52f else 0.22f), Color.Transparent),
-            center = Offset(cx, gy + height + 8f * s),
-            radius = rx * 1.28f
-        ),
-        topLeft = Offset(cx - rx * 1.28f, gy - ry * 0.4f),
-        size = Size(rx * 2.56f, ry * 2.4f)
-    )
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(colors.accent.copy(alpha = if (colors.isDark) 0.26f else 0.14f), Color.Transparent),
-            center = Offset(cx, gy + 12f * s),
-            radius = rx * 1.18f
-        ),
-        topLeft = Offset(cx - rx * 1.18f, gy - ry * 0.55f),
-        size = Size(rx * 2.36f, ry * 2.2f)
-    )
-
-    // 3D cylindrical pedestal bevelled skirt
-    path.reset()
-    path.moveTo(cx - rx, gy)
-    path.lineTo(cx - rx, gy + height)
-    path.cubicTo(
-        cx - rx, gy + height + ry * 1.15f,
-        cx + rx, gy + height + ry * 1.15f,
-        cx + rx, gy + height
-    )
-    path.lineTo(cx + rx, gy)
-    path.close()
-    drawPath(
-        path = path,
-        brush = Brush.horizontalGradient(
-            colors = listOf(sideLit, sideDark, sideDark, sideLit.copy(alpha = 0.82f)),
-            startX = cx - rx,
-            endX = cx + rx
-        )
-    )
-
-    // 3D top deck with directional PBR sheen
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(topHi, topMid, topEdge),
-            center = Offset(cx - rx * 0.28f, gy - ry * 0.28f),
-            radius = rx * 1.25f
-        ),
-        topLeft = Offset(cx - rx, gy - ry),
-        size = Size(rx * 2f, ry * 2f)
-    )
-
-    // Chamfered metallic accent bezel
-    drawOval(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (colors.isDark) 0.42f else 0.90f),
-                colors.accent.copy(alpha = 0.65f),
-                colors.accent.copy(alpha = 0.22f)
-            ),
-            start = Offset(cx - rx, gy - ry),
-            end = Offset(cx + rx, gy + ry)
-        ),
-        topLeft = Offset(cx - rx + 1.2f * s, gy - ry + 0.9f * s),
-        size = Size((rx - 1.2f * s) * 2f, (ry - 0.9f * s) * 2f),
-        style = Stroke(width = 1.6f * s)
-    )
-
-    // Soft pet contact AO shadow on top of plinth
+    // Ground only with a realistic soft contact shadow directly under the animal's paws/feet.
     drawUE5ContactShadow(
         cx = cx,
-        gy = gy + 1.5f * s,
-        rx = rx * 0.62f,
-        ry = ry * 0.42f,
+        gy = gy + 2f * s,
+        rx = pedRx * 0.68f * s,
+        ry = 11f * s,
         hopFraction = petHopFraction,
-        intensity = if (colors.isDark) 1.15f else 0.72f
+        intensity = if (colors.isDark) 0.92f else 0.62f
     )
 }
 
@@ -915,6 +770,7 @@ internal fun DrawScope.drawSharedAccessoriesLayer(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun DrawScope.drawSharedEffectsLayer(
     path: Path,
     cx: Float,
@@ -925,85 +781,7 @@ internal fun DrawScope.drawSharedEffectsLayer(
     accent: Color,
     gold: Color
 ) {
-    if (controller.sleepyMix > 0.45f || controller.curlSleepMix > 0.55f) {
-        val zBaseX = cx + 52f * s
-        val zBaseY = hy - headRy * 0.7f * s
-        for (i in 0..2) {
-            val phase = ((controller.timeSec * 0.55f + i * 0.33f) % 1f)
-            val zx = zBaseX + i * 10f * s + sin(phase * PI.toFloat()) * 6f * s
-            val zy = zBaseY - phase * 36f * s
-            val alpha = (1f - phase).coerceIn(0f, 1f) * 0.75f
-            val sz = (7f + i * 2f) * s
-            path.reset()
-            path.moveTo(zx - sz * 0.5f, zy - sz * 0.5f)
-            path.lineTo(zx + sz * 0.5f, zy - sz * 0.5f)
-            path.lineTo(zx - sz * 0.5f, zy + sz * 0.5f)
-            path.lineTo(zx + sz * 0.5f, zy + sz * 0.5f)
-            drawPath(path, color = accent.copy(alpha = alpha), style = Stroke(width = 2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
-
-    val p = controller.burstProgress
-    when (controller.burstKind) {
-        PetBurstKind.NONE -> Unit
-        PetBurstKind.HEARTS -> {
-            val alpha = (1f - p).coerceIn(0f, 1f)
-            for (i in 0..4) {
-                val angle = -PI.toFloat() * 0.85f + (i / 4f) * PI.toFloat() * 0.7f
-                val dist = (28f + p * 74f) * s
-                val px = cx + cos(angle) * dist * 0.85f
-                val py = (hy - 30f * s) + sin(angle) * dist - p * 26f * s
-                drawSharedHeartShape(path, px, py, (7.5f + (i % 2) * 2.5f) * s, Color(0xFFFF6B9D).copy(alpha = alpha))
-            }
-        }
-        PetBurstKind.CONFETTI -> {
-            val alpha = (1f - p * 0.9f).coerceIn(0f, 1f)
-            val palette = listOf(accent, gold, Color(0xFF34D399), Color(0xFFFF6B9D))
-            for (i in 0..13) {
-                val angle = (i / 14f) * PI.toFloat() * 2f + controller.burstSeed * 0.4f
-                val dist = (20f + p * 125f) * s
-                val px = cx + cos(angle) * dist
-                val py = (hy - 10f * s) + sin(angle) * dist * 0.72f + p * p * 38f * s
-                drawSharedDiamondPolygon(path, px, py, 6.5f * s, palette[i % palette.size].copy(alpha = alpha), angle * 45f)
-            }
-        }
-        PetBurstKind.GEMS -> {
-            val alpha = (1f - p * 0.85f).coerceIn(0f, 1f)
-            for (i in 0..9) {
-                val angle = (i / 10f) * PI.toFloat() * 2f
-                val dist = (24f + p * 112f) * s
-                val px = cx + cos(angle) * dist
-                val py = (hy - 12f * s) + sin(angle) * dist * 0.8f
-                val col = if (i % 2 == 0) accent else gold
-                drawSharedDiamondPolygon(path, px, py, (8f + (i % 3) * 2f) * s, col.copy(alpha = alpha), p * 90f)
-            }
-        }
-        PetBurstKind.EVOLVE_PRISM -> {
-            val glowAlpha = sin(p * PI.toFloat()).coerceIn(0f, 1f)
-            val burstR = (45f + p * 125f) * s
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(gold.copy(alpha = glowAlpha * 0.65f), accent.copy(alpha = glowAlpha * 0.25f), Color.Transparent),
-                    center = Offset(cx, hy + 10f * s),
-                    radius = burstR
-                ),
-                radius = burstR,
-                center = Offset(cx, hy + 10f * s)
-            )
-            val confettiPalette = listOf(accent, gold, Color(0xFF34D399), Color(0xFFFF6B9D), Color(0xFF38BDF8))
-            for (i in 0..17) {
-                val angle = (i / 18f) * PI.toFloat() * 2f + p * 3.2f
-                val radius = (22f + p * 130f) * s
-                val px = cx + cos(angle) * radius
-                val py = (hy + 10f * s) + sin(angle) * radius * 0.82f + p * p * 26f * s
-                if (i % 3 == 0) {
-                    drawSharedFourPointStar(path, px, py, 7.5f * s, confettiPalette[i % confettiPalette.size].copy(alpha = glowAlpha))
-                } else {
-                    drawSharedDiamondPolygon(path, px, py, 6.2f * s, confettiPalette[i % confettiPalette.size].copy(alpha = glowAlpha), angle * 55f)
-                }
-            }
-        }
-    }
+    // Intentionally empty: zero artificial floating hearts/confetti/stars/Zzz clutter.
 }
 
 internal fun DrawScope.drawSharedFourPointStar(path: Path, x: Float, y: Float, r: Float, color: Color) {

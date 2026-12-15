@@ -87,76 +87,55 @@ fun PetWolfCanvas(
 
             val s = minOf(w / 280f, h / 320f)
             val timeSec = controller?.timeSec ?: 0f
-            val cx = w * 0.5f + (controller?.danceSwayX ?: 0f) * s + (controller?.purrJitter ?: 0f) * s
-            val gy = h * (if (showPlatform) 0.82f else 0.86f)
+            val weightX = (controller?.weightShiftX ?: 0f) * s
+            val cx = w * 0.5f + weightX + (controller?.danceSwayX ?: 0f) * s + (controller?.purrJitter ?: 0f) * s
+            val gy = h * 0.86f
             val layout = wolfLayoutFor(stage)
 
             val accent = colors.accent
-            val rimColor = accent.copy(alpha = if (colors.isDark) 0.72f else 0.56f)
+            val rimColor = accent.copy(alpha = if (colors.isDark) 0.45f else 0.34f)
             val gold = Color(0xFFFFD859)
 
             val evolveP = if (controller?.animState == PetAnimState.EVOLVE) controller.evolveProgress else -1f
             val useSilhouette = silhouetteMode || (evolveP in 0.25f..0.56f)
 
             val hopY = (controller?.hopOffsetDp ?: 0f) * s
+            val hopSquashX = controller?.hopSquashX ?: 1f
+            val hopSquashY = controller?.hopSquashY ?: 1f
             val hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
             val breath = controller?.breathPhase ?: 0f
+            val chestLift = (controller?.chestLiftDp ?: 0f) * s
+            val headBob = (controller?.headBobDp ?: 0f) * s
             val curlSleep = controller?.curlSleepMix ?: 0f
             val stretch = controller?.stretchMix ?: 0f
+            val earRelax = controller?.earRelaxDeg ?: 0f
 
             if (!silhouetteMode) {
-                drawSharedAuraLayer(
-                    path = pathC,
-                    cx = cx,
-                    gy = gy,
-                    s = s,
-                    stage = stage,
-                    auraLevel = auraLevel,
-                    accent = accent,
-                    rimColor = rimColor,
-                    isDark = colors.isDark,
-                    hasGoldenAura = premiumActive && PremiumConfig.V1_GOLDEN_AURA_ID in premiumUnlocks,
-                    hasStarfall = premiumActive && PremiumConfig.V1_SPECIAL_EFFECT_ID in premiumUnlocks,
-                    timeSec = timeSec,
-                    evolveP = evolveP
-                )
-            }
-
-            if (showPlatform && !silhouetteMode) {
-                drawSharedPlatformLayer(
-                    path = pathC,
-                    cx = w * 0.5f,
-                    gy = gy,
-                    s = s,
-                    pedRx = layout.pedRx,
-                    colors = colors,
-                    petHopFraction = hopFraction
-                )
-            } else if (!silhouetteMode) {
                 drawUE5ContactShadow(
                     cx = cx,
                     gy = gy + 2f * s,
-                    rx = layout.bodyW * 1.15f * s,
+                    rx = layout.bodyW * 1.18f * s * hopSquashX,
                     ry = 11f * s,
                     hopFraction = hopFraction,
-                    intensity = if (colors.isDark) 0.95f else 0.65f
+                    intensity = if (colors.isDark) 0.92f else 0.62f
                 )
             }
 
-            val bodyScaleY = (1f + breath * 0.022f - stretch * 0.14f - curlSleep * 0.24f).coerceIn(0.65f, 1.15f)
-            val bodyScaleX = (1f - breath * 0.014f + stretch * 0.12f + curlSleep * 0.22f).coerceIn(0.85f, 1.32f)
+            val bodyScaleY = ((1f + breath * 0.022f - stretch * 0.14f - curlSleep * 0.24f) * hopSquashY).coerceIn(0.65f, 1.18f)
+            val bodyScaleX = ((1f - breath * 0.014f + stretch * 0.12f + curlSleep * 0.22f) * hopSquashX).coerceIn(0.84f, 1.36f)
             val baseY = gy + hopY + curlSleep * 12f * s
             val bw = layout.bodyW * s * bodyScaleX
             val bh = layout.bodyH * s * bodyScaleY
-            val bcy = baseY - bh
-            val hcx = cx + (controller?.headLeanDeg ?: 0f) * 0.34f * s + curlSleep * 10f * s
-            val hcy = baseY - (bh * 1.98f + layout.headRy * 0.68f * s) + (if (stage == PetStage.BABY) 5f * s else 1f * s) + curlSleep * bh * 0.8f
+            val bcy = baseY - bh + chestLift * 0.35f
+            val hcx = cx + weightX * 0.35f + (controller?.headLeanDeg ?: 0f) * 0.34f * s + curlSleep * 10f * s
+            val hcy = baseY - (bh * 1.98f + layout.headRy * 0.68f * s) + (if (stage == PetStage.BABY) 5f * s else 1f * s) +
+                chestLift * 0.65f + headBob + stretch * 9f * s + curlSleep * bh * 0.8f
             val tilt = (if (stage == PetStage.BABY) -4f else -2f) + (controller?.headLeanDeg ?: 0f) + curlSleep * 12f
             val silCol = if (colors.isDark) Color(0xFF1D2230) else Color(0xFFCBD5E1)
 
-            // Bushy curled Wolf Tail with layered fur + cream plume tip
+            // Bushy curled Wolf Tail with coupled root + tip lag motion
             val tailPivot = Offset(cx + bw * 0.65f, bcy + bh * 0.36f)
-            val wag = (controller?.tailSwayDeg ?: 0f) * 1.25f + sin(timeSec * 3.8f) * 4f
+            val wag = (controller?.tailSwayDeg ?: 0f) * 1.18f + (controller?.tailTipLagDeg ?: 0f) * 0.38f
             withTransform({ rotate(degrees = wag, pivot = tailPivot) }) {
                 pathA.reset()
                 pathA.moveTo(cx + bw * 0.55f, bcy + bh * 0.42f)
@@ -260,7 +239,8 @@ fun PetWolfCanvas(
                     drawOval(WolfColors.cream, Offset(hxP - 7f * s, py - 7.5f * s), Size(14f * s, 9.5f * s))
                 }
                 val px = cx + side * spread + (if (side > 0f) -(controller?.pawLickMix ?: 0f) * 10f * s else 0f)
-                val liftY = if (side > 0f) -(controller?.pawLickMix ?: 0f) * 30f * s else 0f
+                val knead = if (side < 0f) -(controller?.pawKneadLeft ?: 0f) * s else -(controller?.pawKneadRight ?: 0f) * s
+                val liftY = (if (side > 0f) -(controller?.pawLickMix ?: 0f) * 30f * s else 0f) + knead
                 if (!useSilhouette) {
                     drawRoundRect(
                         brush = Brush.horizontalGradient(listOf(WolfColors.silverLight, WolfColors.silverMid, WolfColors.slateDark)),
@@ -307,7 +287,7 @@ fun PetWolfCanvas(
                     val ty = hcy - hh - eh * 0.70f
                     val ox = hcx + side * hw * 0.88f
                     val oy = hcy - hh * 0.08f
-                    val twitch = if (side < 0f) controller?.leftEarTwitchDeg ?: 0f else controller?.rightEarTwitchDeg ?: 0f
+                    val twitch = (if (side < 0f) (controller?.leftEarTwitchDeg ?: 0f) - earRelax else (controller?.rightEarTwitchDeg ?: 0f) + earRelax)
                     withTransform({ rotate(degrees = twitch, pivot = Offset(bx, by)) }) {
                         pathA.reset()
                         pathA.moveTo(bx, by)
@@ -437,17 +417,19 @@ fun PetWolfCanvas(
                             curlSleep = curlSleep,
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = side,
-                            eyelidColor = WolfColors.charcoal
+                            eyelidColor = WolfColors.charcoal,
+                            pupilScale = controller?.pupilScale ?: 1f
                         )
                     }
 
-                    // Wet sculpted dark wolf nose + cheerful open smile
-                    val ny = hcy + hh * 0.34f
+                    // Wet sculpted dark wolf nose (subtle sniff lift) + cheerful open smile
+                    val sniff = controller?.sniffPulse ?: 0f
+                    val ny = hcy + hh * 0.34f - sniff * 2.1f * s
                     drawUE5WetNose(
                         path = pathB,
                         nx = hcx,
                         ny = ny,
-                        halfW = 5.4f * s,
+                        halfW = 5.4f * s * (1f + sniff * 0.08f),
                         height = 6.2f * s,
                         s = s,
                         topColor = WolfColors.noseTop,

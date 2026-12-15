@@ -637,14 +637,23 @@ class LiquidGlassView @JvmOverloads constructor(
 
         if (isDarkTheme) {
             windowClearColor = Color.BLACK
-            rimColor = Color.argb((0x3C * glassAlphaScale).toInt().coerceIn(20, 80), 255, 255, 255)
-            specTopColor = Color.argb((150 * glassAlphaScale).toInt().coerceIn(50, 175), 255, 255, 255)
-            specBotColor = Color.argb((80 * glassAlphaScale).toInt().coerceIn(25, 110), 255, 255, 255)
+            rimColor = Color.argb((0x44 * glassAlphaScale).toInt().coerceIn(22, 92), 255, 255, 255)
+            specTopColor = Color.argb((170 * glassAlphaScale).toInt().coerceIn(60, 195), 255, 255, 255)
+            specBotColor = Color.argb((90 * glassAlphaScale).toInt().coerceIn(28, 120), 255, 255, 255)
         } else {
             windowClearColor = Color.parseColor("#F7F8FA")
-            rimColor = Color.argb((0x70 * glassAlphaScale).toInt().coerceIn(36, 130), 255, 255, 255)
-            specTopColor = Color.argb((245 * glassAlphaScale).toInt().coerceIn(110, 255), 255, 255, 255)
-            specBotColor = Color.argb((190 * glassAlphaScale).toInt().coerceIn(80, 210), 255, 255, 255)
+            rimColor = Color.argb((0x84 * glassAlphaScale).toInt().coerceIn(48, 155), 255, 255, 255)
+            specTopColor = Color.argb((250 * glassAlphaScale).toInt().coerceIn(130, 255), 255, 255, 255)
+            specBotColor = Color.argb((210 * glassAlphaScale).toInt().coerceIn(95, 225), 255, 255, 255)
+        }
+        if (Color.alpha(glassTintColor) == 0) {
+            // Sleek milky frosted glass sheen matching the frosted capsule navbar style
+            glassTintColor = if (isDarkTheme) {
+                Color.argb((74 * glassAlphaScale).toInt().coerceIn(30, 96), 18, 21, 33)
+            } else {
+                Color.argb((118 * glassAlphaScale).toInt().coerceIn(55, 145), 252, 253, 255)
+            }
+            glassTintPaint.color = glassTintColor
         }
 
         source.registerObserver(this)

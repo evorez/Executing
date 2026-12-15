@@ -54,7 +54,7 @@ fun EditionSlidingNavBar(
     @Suppress("UNUSED_PARAMETER") verticalMargin: Dp = EditionNavbarLayout.PillBottomMarginDp,
     navHeight: Dp = 64.dp,
     shadowElevation: Dp = 10.dp,
-    iconSize: Dp = 20.dp,
+    iconSize: Dp = 22.dp,
     labelFontSize: TextUnit = 10.5.sp,
     dockedFullWidth: Boolean = false,
     hostedInExternalPill: Boolean = false,

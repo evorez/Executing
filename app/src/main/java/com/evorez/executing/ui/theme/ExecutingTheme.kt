@@ -67,6 +67,7 @@ fun ExecutingTheme(
         AppEdition.NEON -> buildNeonExecutingColors(resolved.isDark)
         AppEdition.LUMINA -> buildLuminaExecutingColors(resolved.isDark)
         AppEdition.MOCHI -> buildMochiExecutingColors(resolved.isDark)
+        AppEdition.AURA -> buildAuraExecutingColors(resolved.isDark)
         AppEdition.CLASSIC -> buildExecutingColors(
             baseAppearance = settings.baseAppearance,
             accentPalette = settings.accentPalette,

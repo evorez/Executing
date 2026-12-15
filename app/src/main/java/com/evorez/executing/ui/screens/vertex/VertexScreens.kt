@@ -2530,6 +2530,7 @@ private fun VertexDesignEditionScreen(
                         AppEdition.NEON -> Color(0xFF00F0FF)
                         AppEdition.LUMINA -> Color(0xFF7C3AED)
                         AppEdition.MOCHI -> Color(0xFF7B5BF2)
+                        AppEdition.AURA -> Color(0xFF7364F0)
                         AppEdition.VERTEX -> palette.accent
                     }
                 )
@@ -2547,6 +2548,7 @@ private fun VertexDesignEditionScreen(
                             AppEdition.NEON -> "Neon Edition"
                             AppEdition.LUMINA -> "Lumina Edition"
                             AppEdition.MOCHI -> "Mochi Edition"
+                            AppEdition.AURA -> "Aura Edition"
                             AppEdition.CLASSIC -> "EXECUTING Basic"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -2559,6 +2561,7 @@ private fun VertexDesignEditionScreen(
                             AppEdition.NEON -> "Futuristic & Electric"
                             AppEdition.LUMINA -> "Pastel Sunrise & Clarity"
                             AppEdition.MOCHI -> "Soft 3D Claymorphism"
+                            AppEdition.AURA -> "Alabaster Lavender Frost"
                             AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -2598,7 +2601,8 @@ private fun VertexDesignEditionScreen(
                         Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C))),
                         Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658))),
                         Triple(AppEdition.LUMINA, "Lumina", listOf(Color(0xFF8B5CF6), Color(0xFFFFD8C2))),
-                        Triple(AppEdition.MOCHI, "Mochi", listOf(Color(0xFF8B5CF6), Color(0xFFF3EEFC)))
+                        Triple(AppEdition.MOCHI, "Mochi", listOf(Color(0xFF8B5CF6), Color(0xFFF3EEFC))),
+                        Triple(AppEdition.AURA, "Aura", listOf(Color(0xFF7364F0), Color(0xFFF7F6FC)))
                     )
                     cards.forEach { (edition, label, grad) ->
                         val selected = previewEdition == edition
@@ -2682,6 +2686,13 @@ private fun VertexDesignEditionScreen(
                             "Original 3D Icons & Clay Illustrations",
                             "Universal Modular Drag & Resize Widgets",
                             "Expandable Weekly-to-Monthly Calendar",
+                            "All 6 Schedule Frequencies"
+                        )
+                        AppEdition.AURA -> listOf(
+                            "Alabaster & Lavender Frost Aesthetic",
+                            "Execution Score & Top 3 Priorities",
+                            "5-Day Habit Matrix & Vertical Timeline",
+                            "30-Day Heatmap & Category Breakdown",
                             "All 6 Schedule Frequencies"
                         )
                         AppEdition.CLASSIC -> listOf(

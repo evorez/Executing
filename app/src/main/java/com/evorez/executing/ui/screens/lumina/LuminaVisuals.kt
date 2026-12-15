@@ -921,7 +921,7 @@ fun LuminaBottomNavBar(
         verticalMargin = 10.dp,
         navHeight = 64.dp,
         shadowElevation = if (useExternalGlassSurface) 0.dp else 10.dp,
-        iconSize = 20.dp,
+        iconSize = 22.dp,
         labelFontSize = 10.5.sp,
         hostedInExternalPill = useExternalGlassSurface,
         onInteractionChanged = onInteractionChanged

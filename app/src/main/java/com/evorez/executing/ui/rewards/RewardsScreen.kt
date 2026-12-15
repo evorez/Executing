@@ -328,8 +328,8 @@ fun RewardsScreen(
                                 premiumUnlocks = snapshot.premiumEntitlement.activeUnlockIds,
                                 controller = petController,
                                 interactive = (page == pagerState.currentPage),
-                                showPlatform = true,
-                                showScenicBackdrop = true,
+                                showPlatform = false,
+                                showScenicBackdrop = false,
                                 onTapPet = { haptics.buttonPress() },
                                 modifier = Modifier.fillMaxSize()
                             )

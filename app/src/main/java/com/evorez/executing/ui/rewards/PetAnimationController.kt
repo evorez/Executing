@@ -6,7 +6,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,7 +17,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.evorez.executing.domain.rewards.PetStage
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -28,6 +29,8 @@ enum class PetAnimState {
     STRETCH,
     PAW_LICK,
     LOOK_AROUND,
+    SNIFF,
+    SLOW_BLINK,
     TAP,
     STROKE,
     DRAG,
@@ -55,15 +58,30 @@ class PetAnimationController {
     var timeSec by mutableFloatStateOf(0f)
         private set
 
+    // Physiological asymmetric respiration & subtle chest/belly separation
     var breathPhase by mutableFloatStateOf(0f)
         private set
+    var chestLiftDp by mutableFloatStateOf(0f)
+        private set
+    var weightShiftX by mutableFloatStateOf(0f)
+        private set
+
+    // Coupled multi-harmonic tail & ear radar
     var tailSwayDeg by mutableFloatStateOf(0f)
+        private set
+    var tailTipLagDeg by mutableFloatStateOf(0f)
         private set
     var leftEarTwitchDeg by mutableFloatStateOf(0f)
         private set
     var rightEarTwitchDeg by mutableFloatStateOf(0f)
         private set
+    var earRelaxDeg by mutableFloatStateOf(0f)
+        private set
+
+    // Eye saccades, pupil dilation, realistic blinking & expressions
     var eyeOpenness by mutableFloatStateOf(1f)
+        private set
+    var pupilScale by mutableFloatStateOf(1f)
         private set
     var happyEyesMix by mutableFloatStateOf(0f)
         private set
@@ -77,12 +95,25 @@ class PetAnimationController {
         private set
     var pawLickMix by mutableFloatStateOf(0f)
         private set
+    var sniffPulse by mutableFloatStateOf(0f)
+        private set
 
+    // Real-world posture, crouch-jump squash/stretch, & paw kneading
     var lookOffset by mutableStateOf(Offset.Zero)
         private set
     var headLeanDeg by mutableFloatStateOf(0f)
         private set
+    var headBobDp by mutableFloatStateOf(0f)
+        private set
     var hopOffsetDp by mutableFloatStateOf(0f)
+        private set
+    var hopSquashX by mutableFloatStateOf(1f)
+        private set
+    var hopSquashY by mutableFloatStateOf(1f)
+        private set
+    var pawKneadLeft by mutableFloatStateOf(0f)
+        private set
+    var pawKneadRight by mutableFloatStateOf(0f)
         private set
     var danceSwayX by mutableFloatStateOf(0f)
         private set
@@ -94,6 +125,7 @@ class PetAnimationController {
     var evolveTargetStage by mutableStateOf<PetStage?>(null)
         private set
 
+    // Kept for API compatibility; always NONE so zero artificial background particles appear
     var burstKind by mutableStateOf(PetBurstKind.NONE)
         private set
     var burstProgress by mutableFloatStateOf(0f)
@@ -103,12 +135,20 @@ class PetAnimationController {
 
     private var stateTimerSec = 0f
     private var stateDurationSec = 0f
-    private var nextIdleBehaviorCountdown = 12f
-    private var nextBlinkCountdown = 3.2f
+    private var nextIdleBehaviorCountdown = 6.5f
+    private var nextBlinkCountdown = 2.4f
     private var blinkTimer = -1f
-    private var nextEarTwitchCountdown = 4.6f
+    private var doubleBlinkPending = false
+    private var nextEarTwitchCountdown = 3.4f
     private var earTwitchTimer = -1f
     private var earTwitchSide = 1
+    private var earSwivelTargetLeft = 0f
+    private var earSwivelTargetRight = 0f
+    private var nextEarSwivelCountdown = 4.2f
+    private var saccadeTarget = Offset.Zero
+    private var nextSaccadeCountdown = 1.8f
+    private var idleHeadTiltTarget = 0f
+    private var nextHeadTiltCountdown = 5.0f
 
     private var pointerTarget = Offset.Zero
     private var isNightMode = false
@@ -134,8 +174,7 @@ class PetAnimationController {
         if (animState == PetAnimState.EVOLVE) return
         animState = PetAnimState.TAP
         stateTimerSec = 0f
-        stateDurationSec = 1.25f
-        triggerBurst(PetBurstKind.HEARTS)
+        stateDurationSec = 1.35f
     }
 
     fun beginOrUpdateStroke(normalizedOffset: Offset) {
@@ -146,7 +185,7 @@ class PetAnimationController {
             normalizedOffset.y.coerceIn(-1f, 1f)
         )
         stateTimerSec = 0f
-        stateDurationSec = 0.45f
+        stateDurationSec = 0.48f
     }
 
     fun beginOrUpdateDrag(normalizedOffset: Offset) {
@@ -157,7 +196,7 @@ class PetAnimationController {
             normalizedOffset.y.coerceIn(-1f, 1f)
         )
         stateTimerSec = 0f
-        stateDurationSec = 0.4f
+        stateDurationSec = 0.42f
     }
 
     fun endPointerInteraction() {
@@ -167,14 +206,11 @@ class PetAnimationController {
         }
     }
 
-    fun triggerTaskDone(fromBrokenWake: Boolean = false) {
+    fun triggerTaskDone(@Suppress("UNUSED_PARAMETER") fromBrokenWake: Boolean = false) {
         if (animState == PetAnimState.EVOLVE) return
         animState = PetAnimState.TASK_DONE
         stateTimerSec = 0f
-        stateDurationSec = 1.35f
-        if (fromBrokenWake) {
-            triggerBurst(PetBurstKind.HEARTS)
-        }
+        stateDurationSec = 1.45f
     }
 
     fun triggerAllTasksDone() {
@@ -182,15 +218,13 @@ class PetAnimationController {
         animState = PetAnimState.ALL_TASKS_DONE
         stateTimerSec = 0f
         stateDurationSec = 2.6f
-        triggerBurst(PetBurstKind.CONFETTI)
     }
 
     fun triggerRewardClaim() {
         if (animState == PetAnimState.EVOLVE) return
         animState = PetAnimState.REWARD_CLAIM
         stateTimerSec = 0f
-        stateDurationSec = 2.1f
-        triggerBurst(PetBurstKind.GEMS)
+        stateDurationSec = 2.0f
     }
 
     fun triggerEvolution(targetStage: PetStage) {
@@ -198,8 +232,7 @@ class PetAnimationController {
         evolveProgress = 0f
         animState = PetAnimState.EVOLVE
         stateTimerSec = 0f
-        stateDurationSec = 3.0f
-        triggerBurst(PetBurstKind.EVOLVE_PRISM)
+        stateDurationSec = 2.8f
     }
 
     fun skipEvolution() {
@@ -207,32 +240,26 @@ class PetAnimationController {
             evolveProgress = 1f
             evolveTargetStage = null
             animState = restingState()
-            burstKind = PetBurstKind.NONE
-            burstProgress = 0f
         }
     }
 
     fun moodLabel(defaultMood: String): String = when (animState) {
-        PetAnimState.TAP -> "Purring & Happy"
-        PetAnimState.STROKE -> "Blissful Purr"
+        PetAnimState.TAP -> "Playful & Alert"
+        PetAnimState.STROKE -> "Content & Purring"
         PetAnimState.DRAG -> "Curious Gaze"
         PetAnimState.TASK_DONE -> "Energized!"
-        PetAnimState.ALL_TASKS_DONE -> "Celebrating 100%!"
-        PetAnimState.REWARD_CLAIM -> "Thrilled!"
-        PetAnimState.EVOLVE -> "Evolving..."
+        PetAnimState.ALL_TASKS_DONE -> "Overjoyed!"
+        PetAnimState.REWARD_CLAIM -> "Excited!"
+        PetAnimState.EVOLVE -> "Growing..."
         PetAnimState.YAWN -> "Cozy Yawn"
-        PetAnimState.STRETCH -> "Big Stretch"
+        PetAnimState.STRETCH -> "Stretching"
         PetAnimState.PAW_LICK -> "Grooming"
         PetAnimState.LOOK_AROUND -> "Observant"
-        PetAnimState.NIGHT_SLEEPY -> "Sleepy Tonight"
+        PetAnimState.SNIFF -> "Sniffing Air"
+        PetAnimState.SLOW_BLINK -> "Trusting Gaze"
+        PetAnimState.NIGHT_SLEEPY -> "Drowsy Tonight"
         PetAnimState.BROKEN_STREAK_SLEEP -> "Resting · Complete 1 task to wake"
         PetAnimState.IDLE -> defaultMood
-    }
-
-    private fun triggerBurst(kind: PetBurstKind) {
-        burstKind = kind
-        burstProgress = 0f
-        burstSeed++
     }
 
     private fun restingState(): PetAnimState = when {
@@ -241,28 +268,87 @@ class PetAnimationController {
         else -> PetAnimState.IDLE
     }
 
+    /**
+     * Natural asymmetric animal breathing curve:
+     * 0.00..0.38 smooth inhale, 0.38..0.46 brief peak hold, 0.46..0.88 relaxed exhale, 0.88..1.00 pause.
+     */
+    private fun naturalRespirationWave(cyclePhase: Float): Float {
+        val p = cyclePhase - kotlin.math.floor(cyclePhase)
+        return when {
+            p < 0.38f -> {
+                val u = p / 0.38f
+                sin(u * PI.toFloat() * 0.5f).pow(1.45f)
+            }
+            p < 0.46f -> 1f
+            p < 0.88f -> {
+                val u = (p - 0.46f) / 0.42f
+                1f - sin(u * PI.toFloat() * 0.5f).pow(0.85f)
+            }
+            else -> 0f
+        }
+    }
+
+    /**
+     * Realistic anticipation-crouch -> parabolic spring -> soft landing squash curve.
+     * Returns Triple(hopOffsetDp, squashX, squashY).
+     */
+    private fun crouchSpringJump(progress: Float, peakDp: Float): Triple<Float, Float, Float> {
+        val u = progress.coerceIn(0f, 1f)
+        return when {
+            u < 0.16f -> {
+                // Anticipation crouch down before leaping
+                val c = sin((u / 0.16f) * PI.toFloat())
+                Triple(c * 4.5f, 1f + c * 0.07f, 1f - c * 0.09f)
+            }
+            u < 0.72f -> {
+                // Air arc with gentle stretch on ascent
+                val a = (u - 0.16f) / 0.56f
+                val h = sin(a * PI.toFloat())
+                val stretchAir = sin(a * PI.toFloat()) * 0.06f
+                Triple(-h * peakDp, 1f - stretchAir * 0.65f, 1f + stretchAir)
+            }
+            else -> {
+                // Landing squash & dampened bounce settle
+                val l = (u - 0.72f) / 0.28f
+                val settle = sin(l * PI.toFloat()) * (1f - l * 0.4f)
+                Triple(settle * 3.8f, 1f + settle * 0.08f, 1f - settle * 0.10f)
+            }
+        }
+    }
+
     fun step(dtSec: Float, reducedMotion: Boolean) {
         val dt = dtSec.coerceIn(0f, 0.05f)
         timeSec += dt
+        burstKind = PetBurstKind.NONE
+        burstProgress = 0f
+
         if (reducedMotion) {
-            // Keep clean calm pose and disable motion/particle bursts when reducedMotion is enabled
             breathPhase = 0f
+            chestLiftDp = 0f
+            weightShiftX = 0f
             tailSwayDeg = 0f
+            tailTipLagDeg = 0f
             leftEarTwitchDeg = 0f
             rightEarTwitchDeg = 0f
-            eyeOpenness = if (isBrokenStreakSleep) 0f else if (isNightMode) 0.45f else 1f
+            earRelaxDeg = 0f
+            eyeOpenness = if (isBrokenStreakSleep) 0f else if (isNightMode) 0.48f else 1f
+            pupilScale = 1f
             happyEyesMix = 0f
             sleepyMix = if (isNightMode) 0.7f else 0f
             curlSleepMix = if (isBrokenStreakSleep) 1f else 0f
             yawnOpenness = 0f
             stretchMix = 0f
             pawLickMix = 0f
+            sniffPulse = 0f
             hopOffsetDp = 0f
+            hopSquashX = 1f
+            hopSquashY = 1f
+            pawKneadLeft = 0f
+            pawKneadRight = 0f
             danceSwayX = 0f
             purrJitter = 0f
             headLeanDeg = 0f
-            burstKind = PetBurstKind.NONE
-            burstProgress = 0f
+            headBobDp = 0f
             if (animState == PetAnimState.EVOLVE) {
                 skipEvolution()
             } else if (animState != restingState() && animState != PetAnimState.STROKE && animState != PetAnimState.DRAG) {
@@ -272,7 +358,6 @@ class PetAnimationController {
             return
         }
 
-        // Timed states auto-transition back to resting state
         stateTimerSec += dt
         if (animState in setOf(
                 PetAnimState.TAP,
@@ -282,192 +367,317 @@ class PetAnimationController {
                 PetAnimState.YAWN,
                 PetAnimState.STRETCH,
                 PetAnimState.PAW_LICK,
-                PetAnimState.LOOK_AROUND
+                PetAnimState.LOOK_AROUND,
+                PetAnimState.SNIFF,
+                PetAnimState.SLOW_BLINK
             ) && stateTimerSec >= stateDurationSec
         ) {
             animState = restingState()
             pointerTarget = Offset.Zero
         }
 
-        // Evolve 3s sequence
         if (animState == PetAnimState.EVOLVE) {
-            evolveProgress = (stateTimerSec / 3.0f).coerceIn(0f, 1f)
-            if (stateTimerSec >= 3.0f) {
+            evolveProgress = (stateTimerSec / 2.8f).coerceIn(0f, 1f)
+            if (stateTimerSec >= 2.8f) {
                 skipEvolution()
             }
         }
 
-        // Every 10-20s random idle micro-behavior when resting in IDLE
+        // Rich realistic idle micro-behaviors every 5.5-12s
         if (animState == PetAnimState.IDLE) {
             nextIdleBehaviorCountdown -= dt
             if (nextIdleBehaviorCountdown <= 0f) {
-                nextIdleBehaviorCountdown = 10f + Random.nextFloat() * 10f
-                val pick = when (Random.nextInt(4)) {
+                nextIdleBehaviorCountdown = 5.5f + Random.nextFloat() * 6.5f
+                val pick = when (Random.nextInt(6)) {
                     0 -> PetAnimState.YAWN
                     1 -> PetAnimState.STRETCH
                     2 -> PetAnimState.PAW_LICK
+                    3 -> PetAnimState.SNIFF
+                    4 -> PetAnimState.SLOW_BLINK
                     else -> PetAnimState.LOOK_AROUND
                 }
                 animState = pick
                 stateTimerSec = 0f
                 stateDurationSec = when (pick) {
-                    PetAnimState.YAWN -> 2.1f
-                    PetAnimState.STRETCH -> 2.4f
-                    PetAnimState.PAW_LICK -> 2.5f
-                    else -> 2.2f
+                    PetAnimState.YAWN -> 2.3f
+                    PetAnimState.STRETCH -> 2.5f
+                    PetAnimState.PAW_LICK -> 2.6f
+                    PetAnimState.SNIFF -> 1.85f
+                    PetAnimState.SLOW_BLINK -> 1.45f
+                    else -> 2.4f
                 }
             }
         }
 
-        // Random blink (disabled while sleeping/stroking/yawning)
-        if (blinkTimer >= 0f) {
-            blinkTimer += dt
-            if (blinkTimer >= 0.18f) blinkTimer = -1f
-        } else if (animState == PetAnimState.IDLE || animState == PetAnimState.LOOK_AROUND) {
-            nextBlinkCountdown -= dt
-            if (nextBlinkCountdown <= 0f) {
-                blinkTimer = 0f
-                nextBlinkCountdown = 2.6f + Random.nextFloat() * 3.0f
+        // Natural eye saccades (quick micro-glances around room)
+        nextSaccadeCountdown -= dt
+        if (nextSaccadeCountdown <= 0f) {
+            nextSaccadeCountdown = 1.4f + Random.nextFloat() * 2.4f
+            saccadeTarget = if (Random.nextFloat() < 0.35f) {
+                Offset.Zero
+            } else {
+                Offset(
+                    (Random.nextFloat() * 2f - 1f) * 0.58f,
+                    (Random.nextFloat() * 2f - 1f) * 0.28f
+                )
             }
         }
 
-        // Random ear twitch
+        // Subtle head curiosity tilt shifts
+        nextHeadTiltCountdown -= dt
+        if (nextHeadTiltCountdown <= 0f) {
+            nextHeadTiltCountdown = 3.8f + Random.nextFloat() * 4.5f
+            idleHeadTiltTarget = if (Random.nextFloat() < 0.4f) 0f else (Random.nextFloat() * 2f - 1f) * 4.5f
+        }
+
+        // Independent ear radar swivels (animal listening to ambient sounds)
+        nextEarSwivelCountdown -= dt
+        if (nextEarSwivelCountdown <= 0f) {
+            nextEarSwivelCountdown = 3.2f + Random.nextFloat() * 4.2f
+            val which = Random.nextInt(3)
+            earSwivelTargetLeft = if (which == 0) (Random.nextFloat() * 11f - 3f) else 0f
+            earSwivelTargetRight = if (which == 1) -(Random.nextFloat() * 11f - 3f) else 0f
+        }
+
+        // Natural blink + occasional rapid double-blink
+        if (blinkTimer >= 0f) {
+            blinkTimer += dt
+            if (blinkTimer >= 0.16f) {
+                blinkTimer = -1f
+                if (doubleBlinkPending) {
+                    doubleBlinkPending = false
+                    blinkTimer = 0f
+                }
+            }
+        } else if (animState in setOf(PetAnimState.IDLE, PetAnimState.LOOK_AROUND, PetAnimState.SNIFF)) {
+            nextBlinkCountdown -= dt
+            if (nextBlinkCountdown <= 0f) {
+                blinkTimer = 0f
+                doubleBlinkPending = Random.nextFloat() < 0.24f
+                nextBlinkCountdown = 2.1f + Random.nextFloat() * 3.2f
+            }
+        }
+
+        // Fast natural ear flicks
         if (earTwitchTimer >= 0f) {
             earTwitchTimer += dt
-            if (earTwitchTimer >= 0.34f) earTwitchTimer = -1f
-        } else if (animState == PetAnimState.IDLE || animState == PetAnimState.NIGHT_SLEEPY) {
+            if (earTwitchTimer >= 0.32f) earTwitchTimer = -1f
+        } else if (animState in setOf(PetAnimState.IDLE, PetAnimState.NIGHT_SLEEPY, PetAnimState.SNIFF, PetAnimState.LOOK_AROUND)) {
             nextEarTwitchCountdown -= dt
             if (nextEarTwitchCountdown <= 0f) {
                 earTwitchTimer = 0f
                 earTwitchSide = if (Random.nextBoolean()) 1 else -1
-                nextEarTwitchCountdown = 3.8f + Random.nextFloat() * 4.5f
+                nextEarTwitchCountdown = 3.0f + Random.nextFloat() * 4.2f
             }
         }
 
-        // Smooth blend targets
+        // Exponential damping factors
+        val dampSnap = 1f - exp(-22f * dt)
         val dampFast = 1f - exp(-14f * dt)
         val dampMed = 1f - exp(-8f * dt)
-        val dampSlow = 1f - exp(-4.5f * dt)
+        val dampSlow = 1f - exp(-4.2f * dt)
 
-        val breathSpeed = if (isBrokenStreakSleep || isNightMode) 1.4f else 2.2f
-        breathPhase = sin(timeSec * breathSpeed)
+        // Asymmetric physiological breathing
+        val breathRateHz = when {
+            isBrokenStreakSleep || isNightMode -> 0.24f
+            animState == PetAnimState.TAP || animState == PetAnimState.TASK_DONE || animState == PetAnimState.ALL_TASKS_DONE -> 0.56f
+            animState == PetAnimState.SNIFF -> 0.45f
+            else -> 0.34f
+        }
+        val rawBreath = naturalRespirationWave(timeSec * breathRateHz)
+        breathPhase = rawBreath * 2f - 0.85f // normalized smooth chest/belly wave
+        chestLiftDp = lerp(chestLiftDp, -rawBreath * 2.1f, dampMed)
 
+        // Subtle organic weight shift from paw to paw
+        val targetWeightX = if (animState in setOf(PetAnimState.IDLE, PetAnimState.LOOK_AROUND, PetAnimState.SNIFF)) {
+            sin(timeSec * 0.65f) * 1.8f + sin(timeSec * 0.29f) * 1.1f
+        } else 0f
+        weightShiftX = lerp(weightShiftX, targetWeightX, dampSlow)
+
+        // Coupled multi-harmonic tail sway + delayed tip whip
         val tailFreq = when (animState) {
-            PetAnimState.TAP, PetAnimState.TASK_DONE, PetAnimState.ALL_TASKS_DONE, PetAnimState.REWARD_CLAIM -> 6.8f
-            PetAnimState.STROKE -> 3.6f
-            PetAnimState.BROKEN_STREAK_SLEEP -> 0.7f
-            else -> 1.9f
+            PetAnimState.TAP, PetAnimState.TASK_DONE, PetAnimState.ALL_TASKS_DONE, PetAnimState.REWARD_CLAIM -> 6.2f
+            PetAnimState.STROKE -> 3.4f
+            PetAnimState.SNIFF -> 4.2f
+            PetAnimState.BROKEN_STREAK_SLEEP -> 0.65f
+            else -> 1.85f
         }
         val tailAmp = when (animState) {
-            PetAnimState.TAP, PetAnimState.ALL_TASKS_DONE, PetAnimState.REWARD_CLAIM -> 12f
-            PetAnimState.BROKEN_STREAK_SLEEP -> 1.8f
-            else -> 5.5f
+            PetAnimState.TAP, PetAnimState.ALL_TASKS_DONE, PetAnimState.REWARD_CLAIM -> 11.5f
+            PetAnimState.STROKE -> 8.5f
+            PetAnimState.BROKEN_STREAK_SLEEP -> 1.6f
+            else -> 5.8f
         }
-        tailSwayDeg = lerp(tailSwayDeg, sin(timeSec * tailFreq) * tailAmp, dampMed)
+        val targetTailBase = sin(timeSec * tailFreq) * tailAmp + sin(timeSec * tailFreq * 0.47f) * (tailAmp * 0.32f)
+        val targetTailTip = sin(timeSec * tailFreq - 0.68f) * (tailAmp * 1.18f)
+        tailSwayDeg = lerp(tailSwayDeg, targetTailBase, dampMed)
+        tailTipLagDeg = lerp(tailTipLagDeg, targetTailTip, dampMed * 0.85f)
 
+        // Ear flick + radar swivel + affectionate relaxed ear drop when stroked/yawning
         val twitchEnv = if (earTwitchTimer >= 0f) {
-            val u = earTwitchTimer / 0.34f
-            sin(u * PI.toFloat() * 2f) * (1f - u) * 9f
+            val u = earTwitchTimer / 0.32f
+            sin(u * PI.toFloat() * 2.2f) * (1f - u) * 10.5f
         } else 0f
-        leftEarTwitchDeg = if (earTwitchSide < 0) twitchEnv else 0f
-        rightEarTwitchDeg = if (earTwitchSide > 0) -twitchEnv else 0f
+        leftEarTwitchDeg = lerp(
+            leftEarTwitchDeg,
+            earSwivelTargetLeft + (if (earTwitchSide < 0) twitchEnv else 0f),
+            dampFast
+        )
+        rightEarTwitchDeg = lerp(
+            rightEarTwitchDeg,
+            earSwivelTargetRight + (if (earTwitchSide > 0) -twitchEnv else 0f),
+            dampFast
+        )
+        val targetEarRelax = when (animState) {
+            PetAnimState.STROKE -> 7.5f
+            PetAnimState.YAWN -> 9.0f * yawnOpenness
+            PetAnimState.NIGHT_SLEEPY -> 4.5f
+            else -> 0f
+        }
+        earRelaxDeg = lerp(earRelaxDeg, targetEarRelax, dampMed)
 
+        // Blink / slow-blink / sleepy eyelid aperture
         val blinkVal = if (blinkTimer >= 0f) {
-            val u = blinkTimer / 0.18f
-            if (u < 0.5f) 1f - (u * 2f) else (u - 0.5f) * 2f
+            val u = blinkTimer / 0.16f
+            if (u < 0.45f) 1f - (u / 0.45f) else (u - 0.45f) / 0.55f
+        } else 1f
+
+        val slowBlinkAperture = if (animState == PetAnimState.SLOW_BLINK) {
+            val u = (stateTimerSec / 1.45f).coerceIn(0f, 1f)
+            1f - sin(u * PI.toFloat()).pow(1.4f) * 0.96f
         } else 1f
 
         val targetOpenness = when (animState) {
             PetAnimState.STROKE, PetAnimState.BROKEN_STREAK_SLEEP -> 0f
-            PetAnimState.YAWN -> 0.22f
+            PetAnimState.YAWN -> (1f - yawnOpenness * 0.88f).coerceIn(0.12f, 1f)
+            PetAnimState.SLOW_BLINK -> slowBlinkAperture
             PetAnimState.NIGHT_SLEEPY -> 0.42f * blinkVal
             else -> blinkVal
         }
-        eyeOpenness = lerp(eyeOpenness, targetOpenness, dampFast)
+        eyeOpenness = lerp(eyeOpenness, targetOpenness, dampSnap)
+
+        val targetPupilScale = when (animState) {
+            PetAnimState.TAP, PetAnimState.TASK_DONE, PetAnimState.REWARD_CLAIM, PetAnimState.DRAG -> 1.18f
+            PetAnimState.STROKE -> 1.22f
+            PetAnimState.NIGHT_SLEEPY -> 1.14f
+            else -> if (isNightMode) 1.12f else 0.94f
+        }
+        pupilScale = lerp(pupilScale, targetPupilScale, dampMed)
+
         happyEyesMix = lerp(
             happyEyesMix,
             if (animState == PetAnimState.STROKE || animState == PetAnimState.TAP || animState == PetAnimState.ALL_TASKS_DONE) 1f else 0f,
             dampFast
         )
-        sleepyMix = lerp(
-            sleepyMix,
-            if (animState == PetAnimState.NIGHT_SLEEPY) 1f else 0f,
-            dampSlow
-        )
-        curlSleepMix = lerp(
-            curlSleepMix,
-            if (animState == PetAnimState.BROKEN_STREAK_SLEEP) 1f else 0f,
-            dampSlow
-        )
+        sleepyMix = lerp(sleepyMix, if (animState == PetAnimState.NIGHT_SLEEPY) 1f else 0f, dampSlow)
+        curlSleepMix = lerp(curlSleepMix, if (animState == PetAnimState.BROKEN_STREAK_SLEEP) 1f else 0f, dampSlow)
+
         yawnOpenness = lerp(
             yawnOpenness,
-            if (animState == PetAnimState.YAWN) sin((stateTimerSec / 2.1f).coerceIn(0f, 1f) * PI.toFloat()) else 0f,
+            if (animState == PetAnimState.YAWN) sin((stateTimerSec / 2.3f).coerceIn(0f, 1f) * PI.toFloat()).pow(0.85f) else 0f,
             dampMed
         )
         stretchMix = lerp(
             stretchMix,
-            if (animState == PetAnimState.STRETCH) sin((stateTimerSec / 2.4f).coerceIn(0f, 1f) * PI.toFloat()) else 0f,
+            if (animState == PetAnimState.STRETCH) sin((stateTimerSec / 2.5f).coerceIn(0f, 1f) * PI.toFloat()) else 0f,
             dampMed
         )
         pawLickMix = lerp(
             pawLickMix,
-            if (animState == PetAnimState.PAW_LICK) sin((stateTimerSec / 2.5f).coerceIn(0f, 1f) * PI.toFloat()) else 0f,
+            if (animState == PetAnimState.PAW_LICK) sin((stateTimerSec / 2.6f).coerceIn(0f, 1f) * PI.toFloat()) else 0f,
             dampMed
         )
 
+        val targetSniff = if (animState == PetAnimState.SNIFF) {
+            val u = (stateTimerSec / 1.85f).coerceIn(0f, 1f)
+            sin(u * PI.toFloat()) * (0.5f + 0.5f * sin(stateTimerSec * 22f))
+        } else 0f
+        sniffPulse = lerp(sniffPulse, targetSniff, dampSnap)
+
+        // Gaze tracking with crisp natural saccades
         val targetLook = when (animState) {
             PetAnimState.DRAG, PetAnimState.STROKE -> pointerTarget
-            PetAnimState.LOOK_AROUND -> Offset(sin(stateTimerSec * 2.6f) * 0.75f, -0.15f)
+            PetAnimState.LOOK_AROUND -> Offset(sin(stateTimerSec * 2.4f) * 0.78f, -0.14f + sin(stateTimerSec * 1.3f) * 0.12f)
+            PetAnimState.SNIFF -> Offset(sin(stateTimerSec * 3.1f) * 0.24f, -0.22f)
+            PetAnimState.IDLE -> saccadeTarget
             else -> Offset.Zero
         }
         lookOffset = Offset(
-            lerp(lookOffset.x, targetLook.x, dampFast),
-            lerp(lookOffset.y, targetLook.y, dampFast)
+            lerp(lookOffset.x, targetLook.x, dampSnap),
+            lerp(lookOffset.y, targetLook.y, dampSnap)
         )
 
+        // Head tilt & rhythmic bobbing during grooming / sniffing / stroking
         val targetLean = when (animState) {
-            PetAnimState.STROKE -> pointerTarget.x * 11f
-            PetAnimState.DRAG -> pointerTarget.x * 6f
-            PetAnimState.ALL_TASKS_DONE -> sin(timeSec * 8f) * 7f
-            PetAnimState.LOOK_AROUND -> sin(stateTimerSec * 2.6f) * 5f
+            PetAnimState.STROKE -> pointerTarget.x * 12f + sin(timeSec * 1.8f) * 2.5f
+            PetAnimState.DRAG -> pointerTarget.x * 7f
+            PetAnimState.ALL_TASKS_DONE -> sin(timeSec * 6.5f) * 6.5f
+            PetAnimState.LOOK_AROUND -> sin(stateTimerSec * 2.4f) * 6.5f
+            PetAnimState.YAWN -> -4.5f * yawnOpenness
+            PetAnimState.PAW_LICK -> 6f * pawLickMix
+            PetAnimState.SNIFF -> sin(stateTimerSec * 4.5f) * 3.5f
+            PetAnimState.IDLE -> idleHeadTiltTarget
             else -> 0f
         }
         headLeanDeg = lerp(headLeanDeg, targetLean, dampMed)
 
-        val targetHop = when (animState) {
+        val targetHeadBob = when (animState) {
+            PetAnimState.PAW_LICK -> pawLickMix * (6.5f + sin(stateTimerSec * 11f) * 3.5f)
+            PetAnimState.SNIFF -> -sniffPulse * 2.8f
+            PetAnimState.YAWN -> -yawnOpenness * 2.6f
+            else -> rawBreath * 1.4f
+        }
+        headBobDp = lerp(headBobDp, targetHeadBob, dampFast)
+
+        // Realistic anticipation crouch -> spring -> landing squash
+        when (animState) {
             PetAnimState.TAP -> {
-                val u = (stateTimerSec / 0.55f).coerceIn(0f, 1f)
-                if (u < 1f) -sin(u * PI.toFloat()) * 18f else 0f
+                val (hy, sx, sy) = crouchSpringJump(stateTimerSec / 0.85f, 17f)
+                hopOffsetDp = hy
+                hopSquashX = sx
+                hopSquashY = sy
             }
             PetAnimState.TASK_DONE -> {
-                val u = (stateTimerSec / 0.72f).coerceIn(0f, 1f)
-                if (u < 1f) -sin(u * PI.toFloat()) * 24f else 0f
+                val (hy, sx, sy) = crouchSpringJump(stateTimerSec / 0.95f, 22f)
+                hopOffsetDp = hy
+                hopSquashX = sx
+                hopSquashY = sy
             }
-            PetAnimState.ALL_TASKS_DONE -> -kotlin.math.abs(sin(timeSec * 6.5f)) * 16f
             PetAnimState.REWARD_CLAIM -> {
-                val u = (stateTimerSec / 0.85f).coerceIn(0f, 1f)
-                if (u < 1f) -sin(u * PI.toFloat()) * 22f else 0f
+                val (hy, sx, sy) = crouchSpringJump(stateTimerSec / 1.05f, 20f)
+                hopOffsetDp = hy
+                hopSquashX = sx
+                hopSquashY = sy
             }
-            else -> 0f
+            PetAnimState.ALL_TASKS_DONE -> {
+                val cyc = (stateTimerSec * 1.55f) % 1f
+                val (hy, sx, sy) = crouchSpringJump(cyc, 15f)
+                hopOffsetDp = hy
+                hopSquashX = sx
+                hopSquashY = sy
+            }
+            else -> {
+                hopOffsetDp = lerp(hopOffsetDp, 0f, dampFast)
+                hopSquashX = lerp(hopSquashX, 1f, dampFast)
+                hopSquashY = lerp(hopSquashY, 1f, dampFast)
+            }
         }
-        hopOffsetDp = lerp(hopOffsetDp, targetHop, dampFast)
 
-        val targetDanceX = if (animState == PetAnimState.ALL_TASKS_DONE) sin(timeSec * 6.5f) * 10f else 0f
+        // Happy paw knead ("making biscuits" when stroked or excited)
+        val kneadActive = animState == PetAnimState.STROKE || animState == PetAnimState.TAP
+        val targetKneadL = if (kneadActive) ((sin(timeSec * 7.2f) * 0.5f + 0.5f) * 4.5f) else 0f
+        val targetKneadR = if (kneadActive) ((sin(timeSec * 7.2f + PI.toFloat()) * 0.5f + 0.5f) * 4.5f) else 0f
+        pawKneadLeft = lerp(pawKneadLeft, targetKneadL, dampFast)
+        pawKneadRight = lerp(pawKneadRight, targetKneadR, dampFast)
+
+        val targetDanceX = if (animState == PetAnimState.ALL_TASKS_DONE) sin(timeSec * 5.2f) * 8f else 0f
         danceSwayX = lerp(danceSwayX, targetDanceX, dampMed)
 
-        val targetPurr = if (animState == PetAnimState.STROKE || animState == PetAnimState.TAP) {
-            sin(timeSec * 48f) * 0.9f
+        // Subtle realistic purr chest resonance (tiny natural tremor, not jerky jitter)
+        val targetPurr = if (animState == PetAnimState.STROKE) {
+            sin(timeSec * 42f) * 0.45f
         } else 0f
         purrJitter = targetPurr
-
-        if (burstKind != PetBurstKind.NONE) {
-            val dur = if (burstKind == PetBurstKind.EVOLVE_PRISM) 2.8f else 1.55f
-            burstProgress = (burstProgress + dt / dur).coerceIn(0f, 1f)
-            if (burstProgress >= 1f) {
-                burstKind = PetBurstKind.NONE
-                burstProgress = 0f
-            }
-        }
     }
 
     private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
@@ -500,20 +710,16 @@ fun rememberPetAnimationController(
         controller.updateEnvironment(isNight = isNight, isBrokenStreak = isBrokenStreak)
     }
 
-    // Pauses automatically when off-screen or backgrounded!
-    androidx.compose.runtime.LaunchedEffect(isVisibleOnScreen, lifecycleResumed, reducedMotion) {
+    androidx.compose.runtime.LaunchedEffect(isVisibleOnScreen, reducedMotion, lifecycleResumed) {
         if (!isVisibleOnScreen || !lifecycleResumed) return@LaunchedEffect
-        var lastNs = 0L
+        var lastNanos = 0L
         while (isActive) {
-            withFrameNanos { frameNs ->
-                if (lastNs != 0L) {
-                    val dt = (frameNs - lastNs) / 1_000_000_000f
-                    controller.step(dt, reducedMotion)
-                }
-                lastNs = frameNs
+            withFrameNanos { frameNanos ->
+                val dt = if (lastNanos == 0L) 0.016f else (frameNanos - lastNanos) / 1_000_000_000f
+                lastNanos = frameNanos
+                controller.step(dt, reducedMotion = reducedMotion)
             }
         }
     }
-
     return controller
 }

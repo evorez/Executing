@@ -176,6 +176,16 @@ fun AppearanceStudioScreen(
                 badgeBg = Color(0xFF7B5BF2),
                 badgeText = Color.White,
                 lightInk = true
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.AURA,
+                title = "Aura",
+                subtitle = "Alabaster lavender frost · Execution Score, 5-day habit matrix & planner timeline",
+                gradientColors = listOf(Color(0xFFF9F8FD), Color(0xFFE6E0FA)),
+                borderColor = Color(0xFF7364F0),
+                badgeBg = Color(0xFF7364F0),
+                badgeText = Color.White,
+                lightInk = true
             )
         )
     }

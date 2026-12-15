@@ -1761,10 +1761,10 @@ fun MochiBottomNavBar(
     val palette = LocalMochiColors.current
     val navItems = remember {
         listOf(
-            EditionNavItem("Habits", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
-            EditionNavItem("Plan", Icons.Rounded.CalendarToday, Icons.Outlined.CalendarToday),
-            EditionNavItem("Status", Icons.Rounded.BarChart, Icons.Outlined.BarChart),
-            EditionNavItem("Profile", Icons.Rounded.AccountCircle, Icons.Outlined.AccountCircle)
+            EditionNavItem("Habits", Icons.Outlined.CheckCircle, Icons.Outlined.CheckCircle),
+            EditionNavItem("Plan", Icons.Outlined.CalendarToday, Icons.Outlined.CalendarToday),
+            EditionNavItem("Status", Icons.Outlined.BarChart, Icons.Outlined.BarChart),
+            EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
         )
     }
 

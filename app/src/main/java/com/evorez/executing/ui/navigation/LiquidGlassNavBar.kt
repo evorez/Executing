@@ -96,13 +96,13 @@ fun ExecutingBottomNavBar(
         tabs.map { tab ->
             EditionNavItem(
                 label = tab.label,
-                selectedIcon = tab.selectedIcon,
+                selectedIcon = tab.unselectedIcon,
                 unselectedIcon = tab.unselectedIcon
             )
         }
     }
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
-    val inactiveColor = if (colors.isDark) Color(0xFFB5BAC7) else Color(0xFF5A606E)
+    val inactiveColor = if (colors.isDark) Color(0xFFB5BAC7) else Color(0xFF2D323C)
     val capsuleShape = RoundedCornerShape(ExecutingRadii.pill)
     val navHeight = EditionNavbarLayout.pillHeightDp(settings.showNavLabels).dp
 
@@ -112,10 +112,10 @@ fun ExecutingBottomNavBar(
             selectedIndex = selectedIndex,
             onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
             accentColor = colors.accent,
-            activeContentColor = colors.textPrimary,
+            activeContentColor = colors.accent,
             inactiveContentColor = inactiveColor,
             liteLensFillColor = colors.accentSoft,
-            liteLensBorderColor = colors.accent.copy(alpha = 0.45f),
+            liteLensBorderColor = colors.accent.copy(alpha = 0.35f),
             showLabels = settings.showNavLabels,
             onInteractionChanged = onInteractionChanged,
             modifier = pillModifier
@@ -201,7 +201,7 @@ internal fun SharedLiquidGlassPillEngine(
     modifier: Modifier = Modifier,
     editionLensTintBrush: Brush? = null,
     lensCornerRadius: Dp = 999.dp,
-    iconSize: Dp = 21.dp,
+    iconSize: Dp = 22.dp,
     labelFontSize: TextUnit = 10.5.sp,
     showLabels: Boolean = ExecutingTheme.settings.showNavLabels,
     onInteractionChanged: (Boolean) -> Unit = {}
@@ -266,20 +266,20 @@ internal fun SharedLiquidGlassPillEngine(
         else if (gestureState.isDragging) gestureState.dragBend.floatValue else releaseBend.value
     }
 
-    // Cached lens brushes & strokes (rebuilt only on theme/accent changes, zero per-frame allocs)
+    // Cached frosted-bubble lens brushes & strokes (Image 1 sleek frosted pill + soft accent mist)
     val lensFillBrush = remember(isDark, accentColor) {
         Brush.verticalGradient(
             colors = if (isDark) {
                 listOf(
-                    Color.White.copy(alpha = 0.14f),
-                    Color.White.copy(alpha = 0.03f),
-                    accentColor.copy(alpha = 0.12f)
+                    Color.White.copy(alpha = 0.16f),
+                    accentColor.copy(alpha = 0.10f),
+                    accentColor.copy(alpha = 0.20f)
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.68f),
-                    Color.White.copy(alpha = 0.24f),
-                    accentColor.copy(alpha = 0.09f)
+                    Color.White.copy(alpha = 0.78f),
+                    Color.White.copy(alpha = 0.44f),
+                    accentColor.copy(alpha = 0.16f)
                 )
             }
         )
@@ -287,42 +287,48 @@ internal fun SharedLiquidGlassPillEngine(
     val dropletDomeBrush = remember(isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.18f else 0.56f),
+                Color.White.copy(alpha = if (isDark) 0.22f else 0.64f),
                 Color.Transparent
             )
         )
     }
-    val ringStrokeBrush = remember(accentColor) {
+    val ringStrokeBrush = remember(isDark, accentColor) {
         Brush.verticalGradient(
-            colors = listOf(
-                accentColor,
-                accentColor.copy(alpha = 0.72f),
-                accentColor.copy(alpha = 0.92f)
-            )
+            colors = if (isDark) {
+                listOf(
+                    Color.White.copy(alpha = 0.34f),
+                    accentColor.copy(alpha = 0.48f),
+                    accentColor.copy(alpha = 0.28f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.88f),
+                    accentColor.copy(alpha = 0.34f),
+                    accentColor.copy(alpha = 0.44f)
+                )
+            }
         )
     }
     val specularBrush = remember(isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.36f else 0.86f),
+                Color.White.copy(alpha = if (isDark) 0.34f else 0.90f),
                 Color.Transparent
             )
         )
     }
 
-    val ringStrokeWidthPx = with(density) { 1.5.dp.toPx() }
-    val outerGlowWidthPx = with(density) { 3.5.dp.toPx() }
+    val ringStrokeWidthPx = with(density) { 1.05.dp.toPx() }
     val specStrokeWidthPx = with(density) { 0.75.dp.toPx() }
     val liteBorderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
     val ringStroke = remember(ringStrokeWidthPx) { Stroke(width = ringStrokeWidthPx) }
-    val glowStroke = remember(outerGlowWidthPx) { Stroke(width = outerGlowWidthPx) }
     val specStroke = remember(specStrokeWidthPx) { Stroke(width = specStrokeWidthPx) }
 
     val innerPadPx = with(density) { 6.dp.toPx() }
-    val vertPadPx = with(density) { 10.dp.toPx() }
+    val vertPadPx = with(density) { 8.dp.toPx() }
     val expHeightPx = with(density) { 2.5.dp.toPx() }
-    val glowExpandPx = with(density) { 1.75.dp.toPx() }
-    val domeInsetXPx = with(density) { 4.dp.toPx() }
+    val glowExpandPx = with(density) { 1.8.dp.toPx() }
+    val domeInsetXPx = with(density) { 6.dp.toPx() }
     val domeInsetYPx = with(density) { 1.5.dp.toPx() }
     val maxLensRadiusPx = with(density) { lensCornerRadius.toPx() }
 
@@ -599,19 +605,26 @@ internal fun SharedLiquidGlassPillEngine(
 
                 val skewX = (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
                 val drawLensLayers: () -> Unit = {
-                    val glowAlpha = ((if (isDark) 0.19f else 0.13f) + 0.08f * exp + stretch * 0.24f)
-                        .coerceIn(0f, 0.44f)
+                    val glowAlpha = ((if (isDark) 0.24f else 0.18f) + 0.08f * exp + stretch * 0.22f)
+                        .coerceIn(0f, 0.42f)
 
-                    // 1. Exterior accent glow / bloom around the liquid droplet
+                    // 1. Soft ambient mist glow underneath & around the active frosted bubble (Image 1)
                     drawRoundRect(
-                        color = accentColor.copy(alpha = glowAlpha),
-                        topLeft = Offset(left - glowExpandPx, top - glowExpandPx),
-                        size = Size(lensWidthPx + glowExpandPx * 2f, lensHeightPx + glowExpandPx * 2f),
-                        cornerRadius = CornerRadius(radius + glowExpandPx, radius + glowExpandPx),
-                        style = glowStroke
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = glowAlpha),
+                                accentColor.copy(alpha = glowAlpha * 0.35f),
+                                Color.Transparent
+                            ),
+                            center = Offset(lensCenterX, top + lensHeightPx * 0.65f),
+                            radius = maxOf(lensWidthPx * 0.75f, lensHeightPx * 1.1f)
+                        ),
+                        topLeft = Offset(left - glowExpandPx * 2f, top - glowExpandPx),
+                        size = Size(lensWidthPx + glowExpandPx * 4f, lensHeightPx + glowExpandPx * 3f),
+                        cornerRadius = CornerRadius(radius + glowExpandPx * 2f, radius + glowExpandPx * 2f)
                     )
 
-                    // 2. Translucent optical glass interior + optional subtle edition color glaze
+                    // 2. Translucent milky frosted glass bubble + soft edition glaze
                     drawRoundRect(
                         brush = lensFillBrush,
                         topLeft = topLeft,
@@ -624,13 +637,13 @@ internal fun SharedLiquidGlassPillEngine(
                             topLeft = topLeft,
                             size = rectSize,
                             cornerRadius = cr,
-                            alpha = if (isDark) 0.34f else 0.24f
+                            alpha = if (isDark) 0.28f else 0.18f
                         )
                     }
 
                     // 3. Upper droplet specular highlight dome
                     val domeW = (lensWidthPx - domeInsetXPx * 2f).coerceAtLeast(1f)
-                    val domeH = (lensHeightPx * 0.44f).coerceAtLeast(1f)
+                    val domeH = (lensHeightPx * 0.42f).coerceAtLeast(1f)
                     drawRoundRect(
                         brush = dropletDomeBrush,
                         topLeft = Offset(left + domeInsetXPx, top + domeInsetYPx),
@@ -638,7 +651,7 @@ internal fun SharedLiquidGlassPillEngine(
                         cornerRadius = CornerRadius(domeH * 0.5f, domeH * 0.5f)
                     )
 
-                    // 4. Crisp capsule-shaped accent optical outer ring
+                    // 4. Delicate 1dp frosted glass rim around the active pill
                     drawRoundRect(
                         brush = ringStrokeBrush,
                         topLeft = topLeft,

@@ -192,24 +192,24 @@ private fun rememberClockThemePalette(): ClockThemePalette {
                 wheelBgBottom = Color(0xFFF4EFFD)
             )
 
-            AppEdition.LUMINA -> ClockThemePalette(
+            AppEdition.LUMINA, AppEdition.AURA -> ClockThemePalette(
                 isDark = isDark,
-                bgTop = if (isDark) Color(0xFF0C0E1A) else Color(0xFFF4F5FF),
-                bgBottom = if (isDark) Color(0xFF070811) else Color(0xFFEBEBFF),
-                glowPrimary = Color(0xFF6366F1),
-                glowSecondary = Color(0xFFA855F7),
+                bgTop = if (isDark) Color(0xFF0C0E1A) else Color(0xFFF8F7FD),
+                bgBottom = if (isDark) Color(0xFF070811) else Color(0xFFF0EDF9),
+                glowPrimary = Color(0xFF7364F0),
+                glowSecondary = Color(0xFFA78BFA),
                 cardBg = if (isDark) Color(0xFF15182B) else Color(0xFFFFFFFF),
-                cardSoft = if (isDark) Color(0xFF1D223A) else Color(0xFFEEF0FC),
-                cardBorder = if (isDark) Color(0xFF2E3559) else Color(0xFFDADDF5),
-                accent = Color(0xFF7C6CF6),
-                accentBright = Color(0xFFA78BFA),
+                cardSoft = if (isDark) Color(0xFF1D223A) else Color(0xFFF2EFFA),
+                cardBorder = if (isDark) Color(0xFF2E3559) else Color(0xFFE6E1F6),
+                accent = Color(0xFF7364F0),
+                accentBright = Color(0xFF9487F6),
                 onAccent = Color.White,
                 inkPrimary = colors.textPrimary,
                 inkSecondary = colors.textSecondary,
                 inkMuted = colors.textTertiary,
-                iconTileBg = if (isDark) Color(0xFF222745) else Color(0xFFE8E6FD),
+                iconTileBg = if (isDark) Color(0xFF222745) else Color(0xFFEBE7FE),
                 wheelBgTop = if (isDark) Color(0xFF191D33) else Color(0xFFFFFFFF),
-                wheelBgBottom = if (isDark) Color(0xFF101324) else Color(0xFFF2F3FD)
+                wheelBgBottom = if (isDark) Color(0xFF101324) else Color(0xFFF4F1FC)
             )
 
             else -> {

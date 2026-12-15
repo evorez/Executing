@@ -88,75 +88,53 @@ fun PetPandaCanvas(
 
             val s = minOf(w / 280f, h / 320f)
             val timeSec = controller?.timeSec ?: 0f
+            val weightX = (controller?.weightShiftX ?: 0f) * s
             val waddle = if (controller?.animState == PetAnimState.ALL_TASKS_DONE) {
-                sin(timeSec * 6f) * 8f * s
+                sin(timeSec * 5.2f) * 6.5f * s
             } else {
-                sin(timeSec * 1.4f) * 2.2f * s
+                0f
             }
-            val cx = w * 0.5f + (controller?.danceSwayX ?: 0f) * s + waddle + (controller?.purrJitter ?: 0f) * s
-            val gy = h * (if (showPlatform) 0.82f else 0.86f)
+            val cx = w * 0.5f + weightX + (controller?.danceSwayX ?: 0f) * s + waddle + (controller?.purrJitter ?: 0f) * s
+            val gy = h * 0.86f
             val layout = pandaLayoutFor(stage)
 
             val accent = colors.accent
-            val rimColor = accent.copy(alpha = if (colors.isDark) 0.70f else 0.54f)
+            val rimColor = accent.copy(alpha = if (colors.isDark) 0.44f else 0.32f)
             val gold = Color(0xFFFFD859)
 
             val evolveP = if (controller?.animState == PetAnimState.EVOLVE) controller.evolveProgress else -1f
             val useSilhouette = silhouetteMode || (evolveP in 0.25f..0.56f)
 
             val hopY = (controller?.hopOffsetDp ?: 0f) * s
+            val hopSquashX = controller?.hopSquashX ?: 1f
+            val hopSquashY = controller?.hopSquashY ?: 1f
             val hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
             val breath = controller?.breathPhase ?: 0f
+            val chestLift = (controller?.chestLiftDp ?: 0f) * s
+            val headBob = (controller?.headBobDp ?: 0f) * s
             val curlSleep = controller?.curlSleepMix ?: 0f
             val stretch = controller?.stretchMix ?: 0f
 
             if (!silhouetteMode) {
-                drawSharedAuraLayer(
-                    path = pathC,
-                    cx = cx,
-                    gy = gy,
-                    s = s,
-                    stage = stage,
-                    auraLevel = auraLevel,
-                    accent = accent,
-                    rimColor = rimColor,
-                    isDark = colors.isDark,
-                    hasGoldenAura = premiumActive && PremiumConfig.V1_GOLDEN_AURA_ID in premiumUnlocks,
-                    hasStarfall = premiumActive && PremiumConfig.V1_SPECIAL_EFFECT_ID in premiumUnlocks,
-                    timeSec = timeSec,
-                    evolveP = evolveP
-                )
-            }
-
-            if (showPlatform && !silhouetteMode) {
-                drawSharedPlatformLayer(
-                    path = pathC,
-                    cx = w * 0.5f,
-                    gy = gy,
-                    s = s,
-                    pedRx = layout.pedRx,
-                    colors = colors,
-                    petHopFraction = hopFraction
-                )
-            } else if (!silhouetteMode) {
                 drawUE5ContactShadow(
                     cx = cx,
                     gy = gy + 2f * s,
-                    rx = layout.bodyW * 1.12f * s,
+                    rx = layout.bodyW * 1.15f * s * hopSquashX,
                     ry = 11f * s,
                     hopFraction = hopFraction,
-                    intensity = if (colors.isDark) 0.95f else 0.65f
+                    intensity = if (colors.isDark) 0.92f else 0.62f
                 )
             }
 
-            val bodyScaleY = (1f + breath * 0.025f - stretch * 0.12f - curlSleep * 0.22f).coerceIn(0.68f, 1.15f)
-            val bodyScaleX = (1f - breath * 0.015f + stretch * 0.10f + curlSleep * 0.20f).coerceIn(0.86f, 1.30f)
+            val bodyScaleY = ((1f + breath * 0.025f - stretch * 0.12f - curlSleep * 0.22f) * hopSquashY).coerceIn(0.66f, 1.18f)
+            val bodyScaleX = ((1f - breath * 0.015f + stretch * 0.10f + curlSleep * 0.20f) * hopSquashX).coerceIn(0.84f, 1.34f)
             val baseY = gy + hopY + curlSleep * 12f * s
             val bw = layout.bodyW * s * bodyScaleX
             val bh = layout.bodyH * s * bodyScaleY
-            val bcy = baseY - bh
-            val hcx = cx + (controller?.headLeanDeg ?: 0f) * 0.30f * s
-            val hcy = baseY - (bh * 1.92f + layout.headRy * 0.65f * s) + (if (stage == PetStage.BABY) 6f * s else 2f * s) + curlSleep * bh * 0.7f
+            val bcy = baseY - bh + chestLift * 0.35f
+            val hcx = cx + weightX * 0.35f + (controller?.headLeanDeg ?: 0f) * 0.30f * s
+            val hcy = baseY - (bh * 1.92f + layout.headRy * 0.65f * s) + (if (stage == PetStage.BABY) 6f * s else 2f * s) +
+                chestLift * 0.65f + headBob + stretch * 8f * s + curlSleep * bh * 0.7f
             val tilt = (if (stage == PetStage.BABY) 5f else 2f) + (controller?.headLeanDeg ?: 0f) + curlSleep * 10f
             val silCol = if (colors.isDark) Color(0xFF1D2230) else Color(0xFFCBD5E1)
 
@@ -241,7 +219,8 @@ fun PetPandaCanvas(
                 }
 
                 val armX = cx + side * bw * 0.46f
-                val armY = bcy - bh * 0.10f + (if (side > 0f) -(controller?.pawLickMix ?: 0f) * 18f * s else 0f)
+                val knead = if (side < 0f) -(controller?.pawKneadLeft ?: 0f) * s else -(controller?.pawKneadRight ?: 0f) * s
+                val armY = bcy - bh * 0.10f + (if (side > 0f) -(controller?.pawLickMix ?: 0f) * 18f * s else 0f) + knead
                 withTransform({
                     rotate(degrees = -side * 16f, pivot = Offset(armX, armY))
                 }) {
@@ -411,12 +390,14 @@ fun PetPandaCanvas(
                             curlSleep = curlSleep,
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = side,
-                            eyelidColor = PandaColors.cream
+                            eyelidColor = PandaColors.cream,
+                            pupilScale = controller?.pupilScale ?: 1f
                         )
                     }
 
                     // Soft muzzle cushion + sculpted wet glossy Panda nose + smile
-                    val ny = hcy + hh * 0.34f
+                    val sniff = controller?.sniffPulse ?: 0f
+                    val ny = hcy + hh * 0.34f - sniff * 2.0f * s
                     drawOval(
                         brush = Brush.radialGradient(listOf(PandaColors.cream, PandaColors.creamMid)),
                         topLeft = Offset(hcx - 19f * s, ny - 6f * s),
@@ -426,7 +407,7 @@ fun PetPandaCanvas(
                         path = pathB,
                         nx = hcx,
                         ny = ny,
-                        halfW = 6.8f * s,
+                        halfW = 6.8f * s * (1f + sniff * 0.08f),
                         height = 6.2f * s,
                         s = s,
                         topColor = PandaColors.noseTop,

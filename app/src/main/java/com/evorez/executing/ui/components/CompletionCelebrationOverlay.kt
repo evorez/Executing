@@ -203,6 +203,13 @@ fun CompletionCelebrationOverlay(
                     Color(0xFF34C77B),
                     Color(0xFFF26B9A)
                 )
+                AppEdition.AURA -> listOf(
+                    Color(0xFF7364F0),
+                    Color(0xFF9487F6),
+                    Color(0xFF10B981),
+                    Color(0xFFF97316),
+                    Color(0xFFC4B5FD)
+                )
             }
         }
     }
@@ -257,7 +264,7 @@ fun CompletionCelebrationOverlay(
                 val speed = when (edition) {
                     AppEdition.VERTEX, AppEdition.NEON -> if (fromCenterBurst) 460f + rng.nextFloat() * 860f else 180f + rng.nextFloat() * 420f
                     AppEdition.OBSIDIAN -> if (fromCenterBurst) 360f + rng.nextFloat() * 720f else 140f + rng.nextFloat() * 340f
-                    AppEdition.LUMINA, AppEdition.MOCHI -> if (fromCenterBurst) 300f + rng.nextFloat() * 620f else 130f + rng.nextFloat() * 300f
+                    AppEdition.LUMINA, AppEdition.MOCHI, AppEdition.AURA -> if (fromCenterBurst) 300f + rng.nextFloat() * 620f else 130f + rng.nextFloat() * 300f
                     AppEdition.CLASSIC -> if (fromCenterBurst) 380f + rng.nextFloat() * 760f else 160f + rng.nextFloat() * 360f
                 }
                 // Strictly non-circular geometric shapes only (0 = rect, 2 = diamond, 3 = streak/bolt, 4 = angular shard)
@@ -265,7 +272,7 @@ fun CompletionCelebrationOverlay(
                     AppEdition.VERTEX -> if (idx % 3 == 0) 3 else 2
                     AppEdition.NEON -> if (idx % 2 == 0) 3 else 2
                     AppEdition.OBSIDIAN -> if (idx % 2 == 0) 2 else 0
-                    AppEdition.LUMINA, AppEdition.MOCHI -> when (idx % 3) {
+                    AppEdition.LUMINA, AppEdition.MOCHI, AppEdition.AURA -> when (idx % 3) {
                         0 -> 0
                         1 -> 2
                         else -> 4
@@ -282,7 +289,7 @@ fun CompletionCelebrationOverlay(
                     vx = cos(angle) * speed * (if (fromCenterBurst) 1f else 0.45f),
                     vy = if (fromCenterBurst) sin(angle) * speed - 260f else 180f + rng.nextFloat() * 260f,
                     gravity = when (edition) {
-                        AppEdition.LUMINA, AppEdition.MOCHI -> 460f + rng.nextFloat() * 240f
+                        AppEdition.LUMINA, AppEdition.MOCHI, AppEdition.AURA -> 460f + rng.nextFloat() * 240f
                         AppEdition.OBSIDIAN -> 540f + rng.nextFloat() * 300f
                         else -> 680f + rng.nextFloat() * 380f
                     },
@@ -322,6 +329,7 @@ fun CompletionCelebrationOverlay(
             AppEdition.NEON -> Triple(Icons.Outlined.Bolt, "OVERDRIVE · 100%", colors.accent)
             AppEdition.LUMINA -> Triple(Icons.Outlined.WbSunny, "Day Complete · 100%", colors.accent)
             AppEdition.MOCHI -> Triple(Icons.Outlined.EmojiEvents, "Great Work!", colors.accent)
+            AppEdition.AURA -> Triple(Icons.Outlined.AutoAwesome, "100% Execution!", colors.accent)
         }
     }
 
@@ -563,19 +571,20 @@ fun CompletionCelebrationOverlay(
                     edition == AppEdition.NEON -> Color(0xFF08142E).copy(alpha = 0.96f)
                     edition == AppEdition.LUMINA -> Color(0xFFFFFAF7).copy(alpha = 0.97f)
                     edition == AppEdition.MOCHI -> Color(0xFFFAF8FF).copy(alpha = 0.97f)
+                    edition == AppEdition.AURA -> Color(0xFFF9F8FD).copy(alpha = 0.97f)
                     else -> colors.surfaceElevated.copy(alpha = 0.96f)
                 }
                 val titleInk = when {
                     fireMode && !colors.isDark -> Color(0xFF2B1204)
                     fireMode -> Color(0xFFFFF3E0)
-                    edition == AppEdition.LUMINA -> Color(0xFF1B1630)
+                    edition == AppEdition.LUMINA || edition == AppEdition.AURA -> Color(0xFF1B1630)
                     edition == AppEdition.CLASSIC -> colors.textPrimary
                     else -> Color.White
                 }
                 val subInk = when {
                     fireMode && !colors.isDark -> Color(0xFF7C3B14)
                     fireMode -> Color(0xFFFFCC80)
-                    edition == AppEdition.LUMINA -> Color(0xFF5F567C)
+                    edition == AppEdition.LUMINA || edition == AppEdition.AURA -> Color(0xFF5F567C)
                     edition == AppEdition.CLASSIC -> colors.textSecondary
                     else -> Color.White.copy(alpha = 0.78f)
                 }

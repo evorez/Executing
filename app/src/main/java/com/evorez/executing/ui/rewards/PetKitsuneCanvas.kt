@@ -91,71 +91,50 @@ fun PetKitsuneCanvas(
             if (w <= 1f || h <= 1f) return@Canvas
 
             val s = minOf(w / 280f, h / 325f)
-            val cx = w * 0.5f + (controller?.danceSwayX ?: 0f) * s + (controller?.purrJitter ?: 0f) * s
-            val gy = h * (if (showPlatform) 0.825f else 0.86f)
+            val weightX = (controller?.weightShiftX ?: 0f) * s
+            val cx = w * 0.5f + weightX + (controller?.danceSwayX ?: 0f) * s + (controller?.purrJitter ?: 0f) * s
+            val gy = h * 0.86f
             val layout = kitsuneLayoutFor(stage)
             val timeSec = controller?.timeSec ?: 0f
 
             val accent = colors.accent
-            val rimColor = accent.copy(alpha = if (colors.isDark) 0.70f else 0.55f)
+            val rimColor = accent.copy(alpha = if (colors.isDark) 0.45f else 0.34f)
             val gold = Color(0xFFFFD859)
 
             val evolveP = if (controller?.animState == PetAnimState.EVOLVE) controller.evolveProgress else -1f
             val useSilhouette = silhouetteMode || (evolveP in 0.25f..0.56f)
 
             val hopY = (controller?.hopOffsetDp ?: 0f) * s
+            val hopSquashX = controller?.hopSquashX ?: 1f
+            val hopSquashY = controller?.hopSquashY ?: 1f
             val hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
             val breath = controller?.breathPhase ?: 0f
+            val chestLift = (controller?.chestLiftDp ?: 0f) * s
+            val headBob = (controller?.headBobDp ?: 0f) * s
             val curlSleep = controller?.curlSleepMix ?: 0f
             val stretch = controller?.stretchMix ?: 0f
+            val earRelax = controller?.earRelaxDeg ?: 0f
 
             if (!silhouetteMode) {
-                drawSharedAuraLayer(
-                    path = pathC,
-                    cx = cx,
-                    gy = gy,
-                    s = s,
-                    stage = stage,
-                    auraLevel = auraLevel,
-                    accent = accent,
-                    rimColor = rimColor,
-                    isDark = colors.isDark,
-                    hasGoldenAura = premiumActive && PremiumConfig.V1_GOLDEN_AURA_ID in premiumUnlocks,
-                    hasStarfall = premiumActive && PremiumConfig.V1_SPECIAL_EFFECT_ID in premiumUnlocks,
-                    timeSec = timeSec,
-                    evolveP = evolveP
-                )
-            }
-
-            if (showPlatform && !silhouetteMode) {
-                drawSharedPlatformLayer(
-                    path = pathC,
-                    cx = w * 0.5f,
-                    gy = gy,
-                    s = s,
-                    pedRx = layout.pedRx,
-                    colors = colors,
-                    petHopFraction = hopFraction
-                )
-            } else if (!silhouetteMode) {
                 drawUE5ContactShadow(
                     cx = cx,
                     gy = gy + 2f * s,
-                    rx = layout.bodyW * 1.15f * s,
+                    rx = layout.bodyW * 1.18f * s * hopSquashX,
                     ry = 11f * s,
                     hopFraction = hopFraction,
-                    intensity = if (colors.isDark) 0.95f else 0.65f
+                    intensity = if (colors.isDark) 0.92f else 0.62f
                 )
             }
 
-            val bodyScaleY = (1f + breath * 0.022f - stretch * 0.14f - curlSleep * 0.24f).coerceIn(0.65f, 1.15f)
-            val bodyScaleX = (1f - breath * 0.014f + stretch * 0.12f + curlSleep * 0.22f).coerceIn(0.85f, 1.32f)
+            val bodyScaleY = ((1f + breath * 0.022f - stretch * 0.14f - curlSleep * 0.24f) * hopSquashY).coerceIn(0.65f, 1.18f)
+            val bodyScaleX = ((1f - breath * 0.014f + stretch * 0.12f + curlSleep * 0.22f) * hopSquashX).coerceIn(0.84f, 1.36f)
             val baseY = gy + hopY + curlSleep * 12f * s
             val bw = layout.bodyW * s * bodyScaleX
             val bh = layout.bodyH * s * bodyScaleY
-            val bcy = baseY - bh
-            val hcx = cx + (controller?.headLeanDeg ?: 0f) * 0.32f * s + curlSleep * 10f * s
-            val hcy = baseY - (bh * 2f + layout.headRy * 0.68f * s) + (if (stage == PetStage.BABY) 4f * s else 1f * s) + curlSleep * bh * 0.8f
+            val bcy = baseY - bh + chestLift * 0.35f
+            val hcx = cx + weightX * 0.35f + (controller?.headLeanDeg ?: 0f) * 0.32f * s + curlSleep * 10f * s
+            val hcy = baseY - (bh * 2f + layout.headRy * 0.68f * s) + (if (stage == PetStage.BABY) 4f * s else 1f * s) +
+                chestLift * 0.65f + headBob + stretch * 9f * s + curlSleep * bh * 0.8f
             val tilt = (if (stage == PetStage.BABY) -3f else if (stage == PetStage.YOUNG) -1f else 0f) +
                 (controller?.headLeanDeg ?: 0f) + curlSleep * 12f
 
@@ -169,7 +148,7 @@ fun PetKitsuneCanvas(
                 bh = bh,
                 s = s,
                 tailCount = layout.tailCount,
-                tailSwayDeg = controller?.tailSwayDeg ?: 0f,
+                tailSwayDeg = (controller?.tailSwayDeg ?: 0f) + (controller?.tailTipLagDeg ?: 0f) * 0.30f,
                 timeSec = timeSec,
                 rimColor = rimColor,
                 silhouette = useSilhouette,
@@ -216,8 +195,8 @@ fun PetKitsuneCanvas(
                     hcy = hcy,
                     layout = layout,
                     s = s,
-                    leftTwitch = controller?.leftEarTwitchDeg ?: 0f,
-                    rightTwitch = controller?.rightEarTwitchDeg ?: 0f,
+                    leftTwitch = (controller?.leftEarTwitchDeg ?: 0f) - earRelax,
+                    rightTwitch = (controller?.rightEarTwitchDeg ?: 0f) + earRelax,
                     rimColor = rimColor,
                     silhouette = useSilhouette,
                     silhouetteColor = silCol
@@ -256,7 +235,8 @@ fun PetKitsuneCanvas(
                             curlSleep = curlSleep,
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = side,
-                            eyelidColor = Color(0xFF2B0B10)
+                            eyelidColor = Color(0xFF2B0B10),
+                            pupilScale = controller?.pupilScale ?: 1f
                         )
                     }
 

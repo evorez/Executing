@@ -76,6 +76,7 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
         "NEON" -> AppEdition.NEON
         "LUMINA" -> AppEdition.LUMINA
         "MOCHI" -> AppEdition.MOCHI
+        "AURA" -> AppEdition.AURA
         else -> prefs.appEdition
     }
     return when (edition) {
@@ -216,6 +217,29 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
                 brandAccent = ColorProvider(Color(0xFFA68BFF)),
                 success = ColorProvider(Color(0xFF2EC47A)),
                 editionTag = "MOCHI"
+            )
+        }
+        AppEdition.AURA -> if (isDark) {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFF0B0A14)),
+                surface = ColorProvider(Color(0xFF171528)),
+                textPrimary = ColorProvider(Color(0xFFF4F2FF)),
+                textMuted = ColorProvider(Color(0xFFBBB5DA)),
+                accent = ColorProvider(Color(0xFF8C7EF8)),
+                brandAccent = ColorProvider(Color(0xFFA79CFA)),
+                success = ColorProvider(Color(0xFF34D399)),
+                editionTag = "AURA"
+            )
+        } else {
+            GlanceWidgetPalette(
+                bg = ColorProvider(Color(0xFFF9F8FD)),
+                surface = ColorProvider(Color(0xFFFFFFFF)),
+                textPrimary = ColorProvider(Color(0xFF171625)),
+                textMuted = ColorProvider(Color(0xFF6A687E)),
+                accent = ColorProvider(Color(0xFF7364F0)),
+                brandAccent = ColorProvider(Color(0xFF9487F6)),
+                success = ColorProvider(Color(0xFF0E8F63)),
+                editionTag = "AURA"
             )
         }
     }

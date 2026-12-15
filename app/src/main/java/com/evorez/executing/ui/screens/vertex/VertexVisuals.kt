@@ -781,7 +781,7 @@ fun VertexBottomNavBar(
     val palette = LocalVertexColors.current
     val tabs = VertexTab.entries
     val items = remember(tabs) {
-        tabs.map { EditionNavItem(it.label, it.selectedIcon, it.unselectedIcon) }
+        tabs.map { EditionNavItem(it.label, it.unselectedIcon, it.unselectedIcon) }
     }
     EditionSlidingNavBar(
         items = items,
@@ -799,8 +799,8 @@ fun VertexBottomNavBar(
         verticalMargin = 10.dp,
         navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 8.dp else 10.dp,
-        iconSize = 20.dp,
-        labelFontSize = 10.sp,
+        iconSize = 22.dp,
+        labelFontSize = 10.5.sp,
         hostedInExternalPill = hostedInExternalPill,
         onInteractionChanged = onInteractionChanged,
         modifier = modifier

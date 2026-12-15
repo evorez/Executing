@@ -643,11 +643,11 @@ fun NeonBottomNavBar(
     val items = remember {
         tabs.map { tab ->
             when (tab) {
-                NeonTab.HOME -> EditionNavItem(tab.label, Icons.Rounded.Home, Icons.Outlined.Home)
-                NeonTab.HABITS -> EditionNavItem(tab.label, Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt)
-                NeonTab.PLAN -> EditionNavItem(tab.label, Icons.Rounded.CalendarToday, Icons.Outlined.CalendarToday)
-                NeonTab.STATUS -> EditionNavItem(tab.label, Icons.Rounded.BarChart, Icons.Outlined.BarChart)
-                NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Rounded.Person, Icons.Outlined.Person)
+                NeonTab.HOME -> EditionNavItem(tab.label, Icons.Outlined.Home, Icons.Outlined.Home)
+                NeonTab.HABITS -> EditionNavItem(tab.label, Icons.Outlined.TaskAlt, Icons.Outlined.TaskAlt)
+                NeonTab.PLAN -> EditionNavItem(tab.label, Icons.Outlined.CalendarToday, Icons.Outlined.CalendarToday)
+                NeonTab.STATUS -> EditionNavItem(tab.label, Icons.Outlined.BarChart, Icons.Outlined.BarChart)
+                NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Outlined.Person, Icons.Outlined.Person)
             }
         }
     }
@@ -672,8 +672,8 @@ fun NeonBottomNavBar(
         verticalMargin = 10.dp,
         navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 14.dp else 6.dp,
-        iconSize = 20.dp,
-        labelFontSize = 10.sp,
+        iconSize = 22.dp,
+        labelFontSize = 10.5.sp,
         hostedInExternalPill = hostedInExternalPill,
         onInteractionChanged = onInteractionChanged,
         modifier = modifier

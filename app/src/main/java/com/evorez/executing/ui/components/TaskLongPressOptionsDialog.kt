@@ -121,7 +121,7 @@ private fun rememberLongPressMenuTheme(): LongPressMenuTheme {
                 iconBg = Color(0xFFECE2FC)
             )
 
-            AppEdition.LUMINA -> LongPressMenuTheme(
+            AppEdition.LUMINA, AppEdition.AURA -> LongPressMenuTheme(
                 containerBrush = Brush.verticalGradient(
                     if (isDark) listOf(Color(0xFF191D33), Color(0xFF101324))
                     else listOf(Color(0xFFFFFFFF), Color(0xFFF1F2FE))

@@ -2977,7 +2977,8 @@ private fun ObsidianDesignEditionScreen(
         Triple(AppEdition.OBSIDIAN, "Obsidian", "Dark, cinematic and focused"),
         Triple(AppEdition.NEON, "Neon", "Futuristic and electric"),
         Triple(AppEdition.LUMINA, "Lumina", "Pastel sunrise, calm & bright"),
-        Triple(AppEdition.MOCHI, "Mochi", "Soft 3D claymorphism")
+        Triple(AppEdition.MOCHI, "Mochi", "Soft 3D claymorphism"),
+        Triple(AppEdition.AURA, "Aura", "Alabaster lavender frost & score")
     )
 
     LazyColumn(
@@ -2995,6 +2996,7 @@ private fun ObsidianDesignEditionScreen(
                             AppEdition.NEON -> Color(0xFF00F0FF)
                             AppEdition.LUMINA -> Color(0xFF7C3AED)
                             AppEdition.MOCHI -> Color(0xFF7B5BF2)
+                            AppEdition.AURA -> Color(0xFF7364F0)
                             AppEdition.CLASSIC -> Color(0xFF64748B)
                             AppEdition.OBSIDIAN -> palette.accent
                         },
@@ -3012,6 +3014,7 @@ private fun ObsidianDesignEditionScreen(
                                 AppEdition.NEON -> "Futuristic · Electric · Momentum"
                                 AppEdition.LUMINA -> "Pastel Sunrise · Calm · Insights"
                                 AppEdition.MOCHI -> "Soft 3D Claymorphism · Tactile"
+                                AppEdition.AURA -> "Alabaster Lavender Frost · Clarity"
                                 AppEdition.VERTEX -> "Performance & Discipline"
                                 AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                             },
@@ -3076,6 +3079,7 @@ private fun ObsidianDesignEditionScreen(
                                         AppEdition.NEON -> Color(0xFF00F0FF)
                                         AppEdition.LUMINA -> Color(0xFF7C3AED)
                                         AppEdition.MOCHI -> Color(0xFF7B5BF2)
+                                        AppEdition.AURA -> Color(0xFF7364F0)
                                         AppEdition.CLASSIC -> palette.inkMuted
                                     }
                                     Column(
@@ -3146,6 +3150,12 @@ private fun ObsidianDesignEditionScreen(
                     "Original 3D icons & illustrations",
                     "Universal drag & resize widgets",
                     "Expandable week-to-month calendar"
+                )
+                AppEdition.AURA -> listOf(
+                    "Alabaster & lavender frost aesthetic",
+                    "Execution Score hero & 5-day check matrix",
+                    "Day/Week/Month vertical timeline planner",
+                    "30-day heatmap & category performance"
                 )
                 AppEdition.VERTEX -> listOf(
                     "Obsidian-emerald glass cards",

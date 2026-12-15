@@ -144,6 +144,7 @@ import com.evorez.executing.ui.screens.settings.PrivacySecurityScreen
 import com.evorez.executing.ui.screens.settings.SettingsScreen
 import com.evorez.executing.ui.screens.stats.StatsScreen
 import com.evorez.executing.ui.screens.stats.WeeklyReviewScreen
+import com.evorez.executing.ui.screens.aura.AuraEditionRoot
 import com.evorez.executing.ui.screens.lumina.LuminaEditionRoot
 import com.evorez.executing.ui.screens.mochi.MochiBackdrop
 import com.evorez.executing.ui.screens.mochi.MochiBouncingDots
@@ -923,6 +924,34 @@ fun ExecutingAppShell(
                                                 onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
                                                 onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
                                                 onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                            )
+
+                                            AppEdition.AURA -> AuraEditionRoot(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                allTasks = liveAllTasks,
+                                                allBlocks = liveAllBlocks,
+                                                focusSessions = liveFocusSessions,
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onDeleteHabit = { viewModel.deleteHabit(it) },
+                                                onToggleTask = { viewModel.toggleTask(it) },
+                                                onSaveTask = { viewModel.saveTask(it) },
+                                                onDeleteTask = { viewModel.deleteTask(it) },
+                                                onSavePlannerBlock = { viewModel.savePlannerBlock(it) },
+                                                onDeletePlannerBlock = { viewModel.deletePlannerBlock(it) },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
