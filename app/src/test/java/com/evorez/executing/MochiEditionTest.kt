@@ -158,7 +158,9 @@ class MochiEditionTest {
         assertEquals(1f, obsidianColorsFor(isDark = false).navBg.alpha, 0.001f)
         assertEquals(1f, obsidianColorsFor(isDark = true).navBg.alpha, 0.001f)
 
-        val hydrationTemplate = BuiltInTemplates.ALL.first { it.name == "Morning Sunlight & Hydration" }
+        val hydrationTemplate = BuiltInTemplates.ALL
+            .flatMap { it.habits }
+            .first { it.name == "Morning Sunlight & Hydration" }
         assertEquals("water", hydrationTemplate.iconKey)
         assertEquals("water", inferHabitIconKey("Morning Sunlight & Hydration"))
         assertEquals("reading", inferHabitIconKey("Read 20 pages"))
