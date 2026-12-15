@@ -55,7 +55,7 @@ fun EditionSlidingNavBar(
     navHeight: Dp = 64.dp,
     shadowElevation: Dp = 10.dp,
     iconSize: Dp = 22.dp,
-    labelFontSize: TextUnit = 10.5.sp,
+    labelFontSize: TextUnit = 11.5.sp,
     dockedFullWidth: Boolean = false,
     hostedInExternalPill: Boolean = false,
     showLabels: Boolean = ExecutingTheme.settings.showNavLabels,

@@ -62,21 +62,32 @@ class NavOuterGlowView @JvmOverloads constructor(
         val pad = 12f * density
         if (w <= pad * 2f || h <= pad * 2f) return
 
-        val blurPx = 10f * density
+        val blurPx = 11f * density
         if (blurPx != lastBlurPx) {
             lastBlurPx = blurPx
-            shadowPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.OUTER)
-            rimAmbientPaint.maskFilter = BlurMaskFilter(blurPx * 0.55f, BlurMaskFilter.Blur.OUTER)
-            accentGlowPaint.maskFilter = BlurMaskFilter(blurPx * 1.05f, BlurMaskFilter.Blur.OUTER)
+            shadowPaint.maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+            rimAmbientPaint.maskFilter = BlurMaskFilter(blurPx * 0.45f, BlurMaskFilter.Blur.OUTER)
+            accentGlowPaint.maskFilter = BlurMaskFilter(blurPx * 0.90f, BlurMaskFilter.Blur.OUTER)
         }
 
-        glowRect.set(pad, pad, w - pad, h - pad)
+        // Soft offset ambient drop shadow beneath the floating capsule (matching 1792.png)
+        val shadowOffY = 2.6f * density
+        glowRect.set(pad, pad + shadowOffY, w - pad, h - pad + shadowOffY)
         val r = minOf(glowRect.width(), glowRect.height()) * 0.5f
 
-        if (Color.alpha(accentColor) > 0) {
-            accentGlowPaint.strokeWidth = 3.2f * density
+        shadowPaint.style = Paint.Style.FILL
+        shadowPaint.color = if (isDark) {
+            Color.argb(115, 0, 0, 0)
+        } else {
+            Color.argb(38, 22, 26, 36)
+        }
+        canvas.drawRoundRect(glowRect, r, r, shadowPaint)
+
+        glowRect.set(pad, pad, w - pad, h - pad)
+        if (isDark && Color.alpha(accentColor) > 0) {
+            accentGlowPaint.strokeWidth = 2.4f * density
             accentGlowPaint.color = Color.argb(
-                if (isDark) 44 else 28,
+                24,
                 Color.red(accentColor),
                 Color.green(accentColor),
                 Color.blue(accentColor)
@@ -84,21 +95,13 @@ class NavOuterGlowView @JvmOverloads constructor(
             canvas.drawRoundRect(glowRect, r, r, accentGlowPaint)
         }
 
-        rimAmbientPaint.strokeWidth = 2.2f * density
+        rimAmbientPaint.strokeWidth = 1.6f * density
         rimAmbientPaint.color = if (isDark) {
-            Color.argb(30, 255, 255, 255)
+            Color.argb(24, 255, 255, 255)
         } else {
-            Color.argb(26, 20, 24, 34)
+            Color.argb(20, 18, 22, 32)
         }
         canvas.drawRoundRect(glowRect, r, r, rimAmbientPaint)
-
-        shadowPaint.strokeWidth = 3.5f * density
-        shadowPaint.color = if (isDark) {
-            Color.argb(72, 0, 0, 0)
-        } else {
-            Color.argb(28, 16, 20, 30)
-        }
-        canvas.drawRoundRect(glowRect, r, r, shadowPaint)
     }
 }
 
@@ -637,21 +640,21 @@ class LiquidGlassView @JvmOverloads constructor(
 
         if (isDarkTheme) {
             windowClearColor = Color.BLACK
-            rimColor = Color.argb((0x44 * glassAlphaScale).toInt().coerceIn(22, 92), 255, 255, 255)
-            specTopColor = Color.argb((170 * glassAlphaScale).toInt().coerceIn(60, 195), 255, 255, 255)
-            specBotColor = Color.argb((90 * glassAlphaScale).toInt().coerceIn(28, 120), 255, 255, 255)
+            rimColor = Color.argb((0x3A * glassAlphaScale).toInt().coerceIn(22, 84), 255, 255, 255)
+            specTopColor = Color.argb((150 * glassAlphaScale).toInt().coerceIn(58, 185), 255, 255, 255)
+            specBotColor = Color.argb((82 * glassAlphaScale).toInt().coerceIn(28, 115), 255, 255, 255)
         } else {
-            windowClearColor = Color.parseColor("#F7F8FA")
-            rimColor = Color.argb((0x84 * glassAlphaScale).toInt().coerceIn(48, 155), 255, 255, 255)
-            specTopColor = Color.argb((250 * glassAlphaScale).toInt().coerceIn(130, 255), 255, 255, 255)
-            specBotColor = Color.argb((210 * glassAlphaScale).toInt().coerceIn(95, 225), 255, 255, 255)
+            windowClearColor = Color.parseColor("#F5F6F7")
+            rimColor = Color.argb((0xCC * glassAlphaScale).toInt().coerceIn(110, 225), 255, 255, 255)
+            specTopColor = Color.argb((252 * glassAlphaScale).toInt().coerceIn(180, 255), 255, 255, 255)
+            specBotColor = Color.argb((232 * glassAlphaScale).toInt().coerceIn(150, 245), 255, 255, 255)
         }
         if (Color.alpha(glassTintColor) == 0) {
-            // Sleek milky frosted glass sheen matching the frosted capsule navbar style
+            // Sleek milky frosted porcelain sheen matching 1792.png
             glassTintColor = if (isDarkTheme) {
-                Color.argb((74 * glassAlphaScale).toInt().coerceIn(30, 96), 18, 21, 33)
+                Color.argb((124 * glassAlphaScale).toInt().coerceIn(60, 155), 20, 24, 36)
             } else {
-                Color.argb((118 * glassAlphaScale).toInt().coerceIn(55, 145), 252, 253, 255)
+                Color.argb((168 * glassAlphaScale).toInt().coerceIn(95, 192), 250, 251, 253)
             }
             glassTintPaint.color = glassTintColor
         }
@@ -692,7 +695,7 @@ class LiquidGlassView @JvmOverloads constructor(
         shapePath.reset()
         shapePath.addRoundRect(rectF, rPx, rPx, Path.Direction.CW)
 
-        val strokePx = (0.85f * density).coerceAtLeast(1f)
+        val strokePx = (1.05f * density).coerceAtLeast(1f)
         val half = strokePx * 0.5f
         borderRectF.set(half, half, wf - half, hf - half)
         val bMaxR = minOf(borderRectF.width(), borderRectF.height()) * 0.5f
@@ -703,11 +706,35 @@ class LiquidGlassView @JvmOverloads constructor(
             borderPaint.color = opaqueBorderColor
         } else {
             borderPaint.shader = LinearGradient(
-                0f, 0f, wf * 0.35f, hf,
+                0f, 0f, 0f, hf,
                 intArrayOf(specTopColor, rimColor, specBotColor),
                 floatArrayOf(0f, 0.45f, 1f),
                 Shader.TileMode.CLAMP
             )
+        }
+        if (!isOpaqueBypass && Color.alpha(glassTintColor) > 0) {
+            val baseA = Color.alpha(glassTintColor)
+            val baseR = Color.red(glassTintColor)
+            val baseG = Color.green(glassTintColor)
+            val baseB = Color.blue(glassTintColor)
+            val topTint = if (isDark) {
+                Color.argb((baseA * 1.06f).toInt().coerceIn(0, 220), (baseR + 10).coerceAtMost(255), (baseG + 10).coerceAtMost(255), (baseB + 14).coerceAtMost(255))
+            } else {
+                Color.argb((baseA * 1.08f).toInt().coerceIn(0, 232), 255, 255, 255)
+            }
+            val botTint = if (isDark) {
+                Color.argb((baseA * 0.96f).toInt().coerceIn(0, 210), baseR, baseG, baseB)
+            } else {
+                Color.argb((baseA * 0.94f).toInt().coerceIn(0, 220), 236, 240, 244)
+            }
+            glassTintPaint.shader = LinearGradient(
+                0f, 0f, 0f, hf,
+                intArrayOf(topTint, glassTintColor, botTint),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        } else {
+            glassTintPaint.shader = null
         }
     }
 
@@ -765,8 +792,8 @@ class LiquidGlassView @JvmOverloads constructor(
                     padPx = padPx.toFloat(),
                     cornerPx = rPx,
                     bezelPx = 15f * density,
-                    refractPx = (13.5f * density) * glassAlphaScale.coerceAtLeast(0.45f),
-                    dispersionPx = (1.9f * density) * glassAlphaScale.coerceAtLeast(0.45f),
+                    refractPx = (4.6f * density) * glassAlphaScale.coerceAtLeast(0.45f),
+                    dispersionPx = (0.65f * density) * glassAlphaScale.coerceAtLeast(0.45f),
                     isDark = isDark
                 )
 

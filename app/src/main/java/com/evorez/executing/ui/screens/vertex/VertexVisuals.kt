@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -167,10 +168,10 @@ enum class VertexTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME("Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    CALENDAR("Tasks", Icons.Rounded.TaskAlt, Icons.Outlined.TaskAlt),
-    STATS("Insights", Icons.Rounded.BarChart, Icons.Outlined.BarChart),
-    SETTINGS("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
+    HOME("Home", ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home),
+    CALENDAR("Tasks", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+    STATS("Insights", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
+    SETTINGS("Settings", Icons.Outlined.Settings, Icons.Outlined.Settings)
 }
 
 @Composable
@@ -800,7 +801,7 @@ fun VertexBottomNavBar(
         navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 8.dp else 10.dp,
         iconSize = 22.dp,
-        labelFontSize = 10.5.sp,
+        labelFontSize = 11.5.sp,
         hostedInExternalPill = hostedInExternalPill,
         onInteractionChanged = onInteractionChanged,
         modifier = modifier

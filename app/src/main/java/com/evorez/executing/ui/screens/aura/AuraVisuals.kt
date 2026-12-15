@@ -23,10 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
@@ -59,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 
 @Immutable
@@ -151,10 +148,10 @@ fun buildAuraPalette(isDark: Boolean): AuraPalette = if (!isDark) {
 val LocalAuraColors = compositionLocalOf { buildAuraPalette(false) }
 
 enum class AuraTab(val label: String, val icon: ImageVector) {
-    TODAY("Today", Icons.Outlined.Home),
-    HABITS("Habits", Icons.Outlined.CheckCircle),
-    PLANNER("Planner", Icons.Outlined.CalendarToday),
-    INSIGHTS("Insights", Icons.Outlined.BarChart)
+    TODAY("Today", ExecutingNavbarIcons.Home),
+    HABITS("Habits", ExecutingNavbarIcons.Habits),
+    PLANNER("Planner", ExecutingNavbarIcons.Planner),
+    INSIGHTS("Insights", ExecutingNavbarIcons.Insights)
 }
 
 @Composable
@@ -497,7 +494,7 @@ fun AuraBottomNavBar(
         navHeight = 64.dp,
         shadowElevation = if (useExternalGlassSurface) 0.dp else 10.dp,
         iconSize = 22.dp,
-        labelFontSize = 10.5.sp,
+        labelFontSize = 11.5.sp,
         hostedInExternalPill = useExternalGlassSurface,
         onInteractionChanged = onInteractionChanged
     )

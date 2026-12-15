@@ -81,6 +81,7 @@ import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import com.evorez.executing.ui.rewards.TopCenterRewardsDiamondSlot
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.PI
@@ -786,9 +787,9 @@ fun ObsidianBottomNavBar(
     val items = remember {
         tabs.map { tab ->
             when (tab) {
-                ObsidianTab.HOME -> EditionNavItem(tab.label, Icons.Outlined.Home, Icons.Outlined.Home)
-                ObsidianTab.HABITS -> EditionNavItem(tab.label, Icons.Outlined.Layers, Icons.Outlined.Layers)
-                ObsidianTab.INSIGHTS -> EditionNavItem(tab.label, Icons.Outlined.BarChart, Icons.Outlined.BarChart)
+                ObsidianTab.HOME -> EditionNavItem(tab.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home)
+                ObsidianTab.HABITS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits)
+                ObsidianTab.INSIGHTS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
                 ObsidianTab.FOCUS -> EditionNavItem(tab.label, Icons.Outlined.Timer, Icons.Outlined.Timer)
                 ObsidianTab.SETTINGS -> EditionNavItem(tab.label, Icons.Outlined.Settings, Icons.Outlined.Settings)
             }
@@ -816,7 +817,7 @@ fun ObsidianBottomNavBar(
         navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 14.dp else 6.dp,
         iconSize = 22.dp,
-        labelFontSize = 10.5.sp,
+        labelFontSize = 11.5.sp,
         hostedInExternalPill = hostedInExternalPill,
         onInteractionChanged = onInteractionChanged,
         modifier = modifier

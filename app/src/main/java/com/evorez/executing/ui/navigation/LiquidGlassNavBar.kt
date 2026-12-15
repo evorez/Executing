@@ -45,9 +45,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -74,6 +79,151 @@ private class NavGestureState(initialPos: Float) {
     val dragPosition = mutableFloatStateOf(initialPos)
     val dragStretch = mutableFloatStateOf(0f)
     val dragBend = mutableFloatStateOf(0f)
+}
+
+/**
+ * Crisp custom line icons matching the frosted capsule navbar design:
+ * - [Home]: Soft rounded gable roof + arched doorway cutout
+ * - [Habits]: Uniform outline circle + rounded checkmark
+ * - [Planner]: Rounded calendar frame + twin top rings + 3x2 dot grid
+ * - [Insights]: 4 ascending vertical rounded bars
+ */
+object ExecutingNavbarIcons {
+    val Home: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "NavbarHome",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(3.6f, 10.6f)
+                lineTo(11.1f, 4.2f)
+                quadTo(12f, 3.4f, 12.9f, 4.2f)
+                lineTo(20.4f, 10.6f)
+                quadTo(21f, 11.2f, 21f, 12.0f)
+                lineTo(21f, 18.2f)
+                quadTo(21f, 20.2f, 19f, 20.2f)
+                lineTo(15.1f, 20.2f)
+                lineTo(15.1f, 15.8f)
+                quadTo(15.1f, 13.7f, 13.3f, 13.7f)
+                lineTo(10.7f, 13.7f)
+                quadTo(8.9f, 13.7f, 8.9f, 15.8f)
+                lineTo(8.9f, 20.2f)
+                lineTo(5f, 20.2f)
+                quadTo(3f, 20.2f, 3f, 18.2f)
+                lineTo(3f, 12.0f)
+                quadTo(3f, 11.2f, 3.6f, 10.6f)
+                close()
+            }
+        }.build()
+    }
+
+    val Habits: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "NavbarHabits",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 3.2f)
+                arcTo(8.8f, 8.8f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.99f, 3.2f)
+                close()
+                moveTo(8.4f, 12.2f)
+                lineTo(10.9f, 14.7f)
+                lineTo(15.8f, 9.5f)
+            }
+        }.build()
+    }
+
+    val Planner: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "NavbarPlanner",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                // Rounded outer calendar body
+                moveTo(6.2f, 5.5f)
+                lineTo(17.8f, 5.5f)
+                quadTo(20.5f, 5.5f, 20.5f, 8.2f)
+                lineTo(20.5f, 17.5f)
+                quadTo(20.5f, 20.2f, 17.8f, 20.2f)
+                lineTo(6.2f, 20.2f)
+                quadTo(3.5f, 20.2f, 3.5f, 17.5f)
+                lineTo(3.5f, 8.2f)
+                quadTo(3.5f, 5.5f, 6.2f, 5.5f)
+                close()
+                // Two top ring lugs
+                moveTo(8.3f, 3.3f)
+                lineTo(8.3f, 6.4f)
+                moveTo(15.7f, 3.3f)
+                lineTo(15.7f, 6.4f)
+            }
+            // 3x2 grid of crisp calendar dots
+            val xs = listOf(7.8f, 12.0f, 16.2f)
+            val ys = listOf(11.3f, 15.3f)
+            for (y in ys) {
+                for (x in xs) {
+                    path(fill = SolidColor(Color.Black)) {
+                        moveTo(x, y - 1.0f)
+                        arcTo(1.0f, 1.0f, 0f, true, true, x - 0.01f, y - 1.0f)
+                        close()
+                    }
+                }
+            }
+        }.build()
+    }
+
+    val Insights: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "NavbarInsights",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.15f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(5.3f, 16.4f)
+                lineTo(5.3f, 19.3f)
+                moveTo(9.7f, 13.0f)
+                lineTo(9.7f, 19.3f)
+                moveTo(14.3f, 9.4f)
+                lineTo(14.3f, 19.3f)
+                moveTo(18.7f, 5.4f)
+                lineTo(18.7f, 19.3f)
+            }
+        }.build()
+    }
 }
 
 /**
@@ -158,17 +308,23 @@ fun ExecutingBottomNavBar(
                     .clip(capsuleShape)
                     .then(blurFallbackMod)
                     .background(
-                        if (ExecutingTheme.resolved.liteMode) colors.surfaceElevated else Color.Transparent,
+                        brush = if (ExecutingTheme.resolved.liteMode) {
+                            Brush.verticalGradient(listOf(colors.surfaceElevated, colors.surfaceElevated))
+                        } else if (colors.isDark) {
+                            Brush.verticalGradient(listOf(Color(0xB8181C28), Color(0x9C121622)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xD8FFFFFF), Color(0xBCEDF1F5)))
+                        },
                         shape = capsuleShape
                     )
                     .border(
-                        width = 0.85.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color(0x8CFFFFFF),
-                                Color(0x38FFFFFF),
-                                Color(0x4AFFFFFF)
-                            )
+                        width = 1.05.dp,
+                        brush = Brush.verticalGradient(
+                            colors = if (colors.isDark) {
+                                listOf(Color(0x5AFFFFFF), Color(0x22FFFFFF), Color(0x34FFFFFF))
+                            } else {
+                                listOf(Color(0xFCFFFFFF), Color(0xCCFFFFFF), Color(0xEBFFFFFF))
+                            }
                         ),
                         shape = capsuleShape
                     )
@@ -202,7 +358,7 @@ internal fun SharedLiquidGlassPillEngine(
     editionLensTintBrush: Brush? = null,
     lensCornerRadius: Dp = 999.dp,
     iconSize: Dp = 22.dp,
-    labelFontSize: TextUnit = 10.5.sp,
+    labelFontSize: TextUnit = 11.5.sp,
     showLabels: Boolean = ExecutingTheme.settings.showNavLabels,
     onInteractionChanged: (Boolean) -> Unit = {}
 ) {
@@ -266,19 +422,19 @@ internal fun SharedLiquidGlassPillEngine(
         else if (gestureState.isDragging) gestureState.dragBend.floatValue else releaseBend.value
     }
 
-    // Cached frosted-bubble lens brushes & strokes (Image 1 sleek frosted pill + soft accent mist)
+    // Cached frosted-bubble lens brushes & strokes (exact match to 1792.png)
     val lensFillBrush = remember(isDark, accentColor) {
         Brush.verticalGradient(
             colors = if (isDark) {
                 listOf(
-                    Color.White.copy(alpha = 0.16f),
-                    accentColor.copy(alpha = 0.10f),
-                    accentColor.copy(alpha = 0.20f)
+                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = 0.07f),
+                    accentColor.copy(alpha = 0.22f)
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.78f),
-                    Color.White.copy(alpha = 0.44f),
+                    Color.White.copy(alpha = 0.72f),
+                    Color.White.copy(alpha = 0.34f),
                     accentColor.copy(alpha = 0.16f)
                 )
             }
@@ -287,7 +443,7 @@ internal fun SharedLiquidGlassPillEngine(
     val dropletDomeBrush = remember(isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.22f else 0.64f),
+                Color.White.copy(alpha = if (isDark) 0.24f else 0.74f),
                 Color.Transparent
             )
         )
@@ -296,14 +452,14 @@ internal fun SharedLiquidGlassPillEngine(
         Brush.verticalGradient(
             colors = if (isDark) {
                 listOf(
-                    Color.White.copy(alpha = 0.34f),
-                    accentColor.copy(alpha = 0.48f),
-                    accentColor.copy(alpha = 0.28f)
+                    Color.White.copy(alpha = 0.44f),
+                    accentColor.copy(alpha = 0.34f),
+                    accentColor.copy(alpha = 0.56f)
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.88f),
-                    accentColor.copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.94f),
+                    accentColor.copy(alpha = 0.22f),
                     accentColor.copy(alpha = 0.44f)
                 )
             }
@@ -312,22 +468,22 @@ internal fun SharedLiquidGlassPillEngine(
     val specularBrush = remember(isDark) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.34f else 0.90f),
+                Color.White.copy(alpha = if (isDark) 0.38f else 0.94f),
                 Color.Transparent
             )
         )
     }
 
-    val ringStrokeWidthPx = with(density) { 1.05.dp.toPx() }
+    val ringStrokeWidthPx = with(density) { 1.0.dp.toPx() }
     val specStrokeWidthPx = with(density) { 0.75.dp.toPx() }
     val liteBorderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
     val ringStroke = remember(ringStrokeWidthPx) { Stroke(width = ringStrokeWidthPx) }
     val specStroke = remember(specStrokeWidthPx) { Stroke(width = specStrokeWidthPx) }
 
-    val innerPadPx = with(density) { 6.dp.toPx() }
-    val vertPadPx = with(density) { 8.dp.toPx() }
+    val innerPadPx = with(density) { 5.dp.toPx() }
+    val vertPadPx = with(density) { 7.dp.toPx() }
     val expHeightPx = with(density) { 2.5.dp.toPx() }
-    val glowExpandPx = with(density) { 1.8.dp.toPx() }
+    val glowExpandPx = with(density) { 2.0.dp.toPx() }
     val domeInsetXPx = with(density) { 6.dp.toPx() }
     val domeInsetYPx = with(density) { 1.5.dp.toPx() }
     val maxLensRadiusPx = with(density) { lensCornerRadius.toPx() }
@@ -337,7 +493,7 @@ internal fun SharedLiquidGlassPillEngine(
 
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
         fontSize = labelFontSize,
-        letterSpacing = 0.2.sp
+        letterSpacing = 0.1.sp
     )
 
     val refractionModifier = LiquidGlassShader.createDynamicLensRefractionModifier(
@@ -567,7 +723,7 @@ internal fun SharedLiquidGlassPillEngine(
                 val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)
                 val tabWidthPx = usableW / items.size
 
-                val lensWidthPx = (tabWidthPx * (0.91f + 0.06f * exp + stretch))
+                val lensWidthPx = (tabWidthPx * (0.94f + 0.04f * exp + stretch))
                     .coerceAtMost(usableW)
                 val lensCenterX = innerPadPx + tabWidthPx * (pos + 0.5f)
                 val lensCenterY = size.height / 2f
@@ -579,7 +735,7 @@ internal fun SharedLiquidGlassPillEngine(
                     innerPadPx,
                     size.width - innerPadPx - lensWidthPx
                 )
-                val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(4f)
+                val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(3.5f)
                 val radius = minOf(maxLensRadiusPx, lensHeightPx / 2f)
                 val cr = CornerRadius(radius, radius)
                 val topLeft = Offset(left, top)
@@ -605,28 +761,42 @@ internal fun SharedLiquidGlassPillEngine(
 
                 val skewX = (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
                 val drawLensLayers: () -> Unit = {
-                    val glowAlpha = ((if (isDark) 0.24f else 0.18f) + 0.08f * exp + stretch * 0.22f)
-                        .coerceIn(0f, 0.42f)
+                    val glowAlpha = ((if (isDark) 0.34f else 0.25f) + 0.08f * exp + stretch * 0.22f)
+                        .coerceIn(0f, 0.48f)
 
-                    // 1. Soft ambient mist glow underneath & around the active frosted bubble (Image 1)
+                    // 1. Soft accent mist radiating from the bottom-center of the active pill (1792.png)
                     drawRoundRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 accentColor.copy(alpha = glowAlpha),
-                                accentColor.copy(alpha = glowAlpha * 0.35f),
+                                accentColor.copy(alpha = glowAlpha * 0.40f),
                                 Color.Transparent
                             ),
-                            center = Offset(lensCenterX, top + lensHeightPx * 0.65f),
-                            radius = maxOf(lensWidthPx * 0.75f, lensHeightPx * 1.1f)
+                            center = Offset(lensCenterX, top + lensHeightPx * 0.88f),
+                            radius = maxOf(lensWidthPx * 0.78f, lensHeightPx * 1.15f)
                         ),
-                        topLeft = Offset(left - glowExpandPx * 2f, top - glowExpandPx),
-                        size = Size(lensWidthPx + glowExpandPx * 4f, lensHeightPx + glowExpandPx * 3f),
-                        cornerRadius = CornerRadius(radius + glowExpandPx * 2f, radius + glowExpandPx * 2f)
+                        topLeft = Offset(left - glowExpandPx * 2.5f, top - glowExpandPx),
+                        size = Size(lensWidthPx + glowExpandPx * 5f, lensHeightPx + glowExpandPx * 3.5f),
+                        cornerRadius = CornerRadius(radius + glowExpandPx * 2.5f, radius + glowExpandPx * 2.5f)
                     )
 
-                    // 2. Translucent milky frosted glass bubble + soft edition glaze
+                    // 2. Translucent milky frosted glass bubble + radial bottom-center tint mist
                     drawRoundRect(
                         brush = lensFillBrush,
+                        topLeft = topLeft,
+                        size = rectSize,
+                        cornerRadius = cr
+                    )
+                    drawRoundRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = if (isDark) 0.28f else 0.18f),
+                                accentColor.copy(alpha = if (isDark) 0.10f else 0.06f),
+                                Color.Transparent
+                            ),
+                            center = Offset(lensCenterX, top + lensHeightPx * 0.86f),
+                            radius = maxOf(lensWidthPx * 0.65f, lensHeightPx * 0.85f)
+                        ),
                         topLeft = topLeft,
                         size = rectSize,
                         cornerRadius = cr
@@ -637,7 +807,7 @@ internal fun SharedLiquidGlassPillEngine(
                             topLeft = topLeft,
                             size = rectSize,
                             cornerRadius = cr,
-                            alpha = if (isDark) 0.28f else 0.18f
+                            alpha = if (isDark) 0.14f else 0.10f
                         )
                     }
 
@@ -708,7 +878,7 @@ internal fun SharedLiquidGlassPillEngine(
                         modifier = Modifier.graphicsLayer {
                             val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
                             val exp = expansionProvider()
-                            val sc = if (reduceMotion) 1f else (1f + 0.15f * prox + 0.05f * exp * prox)
+                            val sc = if (reduceMotion) 1f else (1f + 0.05f * prox + 0.03f * exp * prox)
                             scaleX = sc
                             scaleY = sc
                             alpha = (1f - prox).coerceIn(0f, 1f)
@@ -721,7 +891,7 @@ internal fun SharedLiquidGlassPillEngine(
                             modifier = Modifier.size(iconSize)
                         )
                         if (showLabels) {
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = item.label,
                                 style = labelStyle.copy(fontWeight = FontWeight.Medium),
@@ -739,7 +909,7 @@ internal fun SharedLiquidGlassPillEngine(
                         modifier = Modifier.graphicsLayer {
                             val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
                             val exp = expansionProvider()
-                            val sc = if (reduceMotion) 1f else (1f + 0.15f * prox + 0.05f * exp * prox)
+                            val sc = if (reduceMotion) 1f else (1f + 0.05f * prox + 0.03f * exp * prox)
                             scaleX = sc
                             scaleY = sc
                             alpha = prox.coerceIn(0f, 1f)
@@ -752,10 +922,10 @@ internal fun SharedLiquidGlassPillEngine(
                             modifier = Modifier.size(iconSize)
                         )
                         if (showLabels) {
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = item.label,
-                                style = labelStyle.copy(fontWeight = FontWeight.Bold),
+                                style = labelStyle.copy(fontWeight = FontWeight.SemiBold),
                                 color = activeContentColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

@@ -1,12 +1,5 @@
 package com.evorez.executing.ui.navigation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class PrimaryTab(
@@ -15,9 +8,9 @@ enum class PrimaryTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME("tab_home", "Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    TASKS("tab_tasks", "Tasks", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
-    STATS("tab_stats", "Insights", Icons.Rounded.Analytics, Icons.Outlined.Analytics)
+    HOME("tab_home", "Home", ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home),
+    TASKS("tab_tasks", "Tasks", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+    STATS("tab_stats", "Insights", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
 }
 
 object Routes {

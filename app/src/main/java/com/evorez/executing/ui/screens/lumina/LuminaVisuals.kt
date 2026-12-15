@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -172,9 +173,9 @@ val LocalLuminaColors = compositionLocalOf { buildLuminaPalette(false) }
 val LocalLuminaBottomClearance = compositionLocalOf { 104.dp }
 
 enum class LuminaTab(val label: String, val icon: ImageVector) {
-    TODAY("Today", Icons.Outlined.Home),
-    CALENDAR("Tasks", Icons.Outlined.CalendarToday),
-    INSIGHTS("Insights", Icons.Outlined.BarChart),
+    TODAY("Today", ExecutingNavbarIcons.Home),
+    CALENDAR("Tasks", ExecutingNavbarIcons.Planner),
+    INSIGHTS("Insights", ExecutingNavbarIcons.Insights),
     FOCUS("Focus", Icons.Outlined.Adjust),
     PROFILE("Profile", Icons.Outlined.AccountCircle)
 }
@@ -922,7 +923,7 @@ fun LuminaBottomNavBar(
         navHeight = 64.dp,
         shadowElevation = if (useExternalGlassSurface) 0.dp else 10.dp,
         iconSize = 22.dp,
-        labelFontSize = 10.5.sp,
+        labelFontSize = 11.5.sp,
         hostedInExternalPill = useExternalGlassSurface,
         onInteractionChanged = onInteractionChanged
     )

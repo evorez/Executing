@@ -109,6 +109,7 @@ import com.evorez.executing.ui.components.fluentHabitIconRes
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1761,9 +1762,9 @@ fun MochiBottomNavBar(
     val palette = LocalMochiColors.current
     val navItems = remember {
         listOf(
-            EditionNavItem("Habits", Icons.Outlined.CheckCircle, Icons.Outlined.CheckCircle),
-            EditionNavItem("Plan", Icons.Outlined.CalendarToday, Icons.Outlined.CalendarToday),
-            EditionNavItem("Status", Icons.Outlined.BarChart, Icons.Outlined.BarChart),
+            EditionNavItem("Habits", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+            EditionNavItem("Plan", ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
+            EditionNavItem("Status", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
             EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
         )
     }

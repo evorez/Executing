@@ -82,6 +82,7 @@ import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
 import com.evorez.executing.ui.navigation.EditionNavItem
 import com.evorez.executing.ui.navigation.EditionSlidingNavBar
+import com.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import com.evorez.executing.ui.theme.ExecutingFonts
 import com.evorez.executing.ui.theme.ExecutingTheme
 
@@ -643,10 +644,10 @@ fun NeonBottomNavBar(
     val items = remember {
         tabs.map { tab ->
             when (tab) {
-                NeonTab.HOME -> EditionNavItem(tab.label, Icons.Outlined.Home, Icons.Outlined.Home)
-                NeonTab.HABITS -> EditionNavItem(tab.label, Icons.Outlined.TaskAlt, Icons.Outlined.TaskAlt)
-                NeonTab.PLAN -> EditionNavItem(tab.label, Icons.Outlined.CalendarToday, Icons.Outlined.CalendarToday)
-                NeonTab.STATUS -> EditionNavItem(tab.label, Icons.Outlined.BarChart, Icons.Outlined.BarChart)
+                NeonTab.HOME -> EditionNavItem(tab.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home)
+                NeonTab.HABITS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits)
+                NeonTab.PLAN -> EditionNavItem(tab.label, ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner)
+                NeonTab.STATUS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
                 NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Outlined.Person, Icons.Outlined.Person)
             }
         }
@@ -673,7 +674,7 @@ fun NeonBottomNavBar(
         navHeight = 64.dp,
         shadowElevation = if (palette.isDark) 14.dp else 6.dp,
         iconSize = 22.dp,
-        labelFontSize = 10.5.sp,
+        labelFontSize = 11.5.sp,
         hostedInExternalPill = hostedInExternalPill,
         onInteractionChanged = onInteractionChanged,
         modifier = modifier
