@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.evorez.executing.domain.rewards.MilestoneBadgeStatus
 import com.evorez.executing.domain.rewards.PetAccessoryId
 import com.evorez.executing.domain.rewards.PetCatalog
@@ -119,6 +121,8 @@ fun RewardsScreen(
 
     var showRenameDialog by rememberSaveable { mutableStateOf(false) }
     var nameDraft by rememberSaveable(snapshot.petName) { mutableStateOf(snapshot.petName) }
+    var previewStage by remember(snapshot.stage) { mutableStateOf(snapshot.stage) }
+    val scope = rememberCoroutineScope()
 
     val speciesList = remember { PetCatalog.allSpecies }
     val initialPage = remember(snapshot.effectiveSpecies) {
@@ -126,8 +130,8 @@ fun RewardsScreen(
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { speciesList.size })
     val displayedSpec = speciesList[pagerState.currentPage]
-    val displayedStageSpec = remember(displayedSpec, snapshot.stage) {
-        displayedSpec.stages.firstOrNull { it.stage == snapshot.stage } ?: displayedSpec.stages.first()
+    val displayedStageSpec = remember(displayedSpec, previewStage) {
+        displayedSpec.stages.firstOrNull { it.stage == previewStage } ?: displayedSpec.stages.first()
     }
 
     Column(
@@ -249,10 +253,18 @@ fun RewardsScreen(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(colors.accentSoft)
                                     .border(ExecutingBorders.hairline, colors.accentBorder, RoundedCornerShape(10.dp))
+                                    .clickable(enabled = previewStage != snapshot.stage) {
+                                        haptics.segmentSwitch()
+                                        previewStage = snapshot.stage
+                                    }
                                     .padding(horizontal = 9.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = "${snapshot.stage.label.uppercase()} · STAGE ${snapshot.stage.index + 1}/4",
+                                    text = if (previewStage != snapshot.stage) {
+                                        "${previewStage.label.uppercase()} · PREVIEW"
+                                    } else {
+                                        "${previewStage.label.uppercase()} · STAGE ${previewStage.index + 1}/4"
+                                    },
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
                                     color = colors.accent
                                 )
@@ -297,6 +309,7 @@ fun RewardsScreen(
                     // Swipeable Pet Picker with live animated preview & iconic scenic backdrop
                     HorizontalPager(
                         state = pagerState,
+                        beyondViewportPageCount = 1,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(265.dp)
@@ -307,7 +320,7 @@ fun RewardsScreen(
                         Box(modifier = Modifier.fillMaxSize()) {
                             PetCompanionCanvas(
                                 species = spec.id,
-                                stage = snapshot.stage,
+                                stage = previewStage,
                                 colors = colors,
                                 auraLevel = snapshot.auraLevel,
                                 activeAccessories = snapshot.activeAccessories,
@@ -341,7 +354,7 @@ fun RewardsScreen(
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Text(
-                                            text = "Premium · 30d+",
+                                            text = "Locked · Premium",
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                                             color = colors.textPrimary
                                         )
@@ -416,6 +429,31 @@ fun RewardsScreen(
                                     color = colors.success
                                 )
                             }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.surfaceRecessed)
+                                    .border(1.dp, colors.borderSubtle, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Lock,
+                                        contentDescription = "Locked",
+                                        tint = colors.textTertiary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Locked",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.textSecondary
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -445,6 +483,122 @@ fun RewardsScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (equipped) colors.accent else colors.textSecondary
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1B. ALL PET SPECIES GALLERY (live animated previews for all 6 pets; locked badge preserves gating)
+            item(key = "all_companions_gallery") {
+                ExecutingCard {
+                    Text(
+                        text = "All Pets",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        speciesList.chunked(3).forEach { rowSpecs ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowSpecs.forEach { spec ->
+                                    val speciesIdx = speciesList.indexOf(spec)
+                                    val isSelectedInPager = pagerState.currentPage == speciesIdx
+                                    val isEquipped = snapshot.effectiveSpecies == spec.id
+                                    val isLocked = !spec.isFree && !snapshot.premiumEntitlement.isActive
+                                    val shortLabel = when (spec.id) {
+                                        PetSpeciesId.CAT -> "Cat"
+                                        else -> spec.displayName
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (isSelectedInPager) colors.accentSoft else colors.surfaceRecessed)
+                                            .border(
+                                                width = if (isSelectedInPager) 1.3.dp else 1.dp,
+                                                color = if (isSelectedInPager) colors.accentBorder else colors.borderSubtle,
+                                                shape = RoundedCornerShape(14.dp)
+                                            )
+                                            .clickable {
+                                                haptics.segmentSwitch()
+                                                scope.launch {
+                                                    pagerState.animateScrollToPage(speciesIdx)
+                                                }
+                                            }
+                                            .padding(vertical = 8.dp, horizontal = 6.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Box(modifier = Modifier.size(66.dp)) {
+                                                PetCompanionCanvas(
+                                                    species = spec.id,
+                                                    stage = previewStage,
+                                                    colors = colors,
+                                                    auraLevel = 0.42f,
+                                                    activeAccessories = emptySet(),
+                                                    premiumActive = false,
+                                                    premiumUnlocks = emptySet(),
+                                                    controller = previewController,
+                                                    silhouetteMode = false,
+                                                    showPlatform = false,
+                                                    showScenicBackdrop = false,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = shortLabel,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        if (isLocked) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .clip(CircleShape)
+                                                    .background(colors.surfaceElevated.copy(alpha = 0.92f))
+                                                    .border(1.dp, colors.borderSubtle, CircleShape)
+                                                    .padding(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Lock,
+                                                    contentDescription = "Locked",
+                                                    tint = colors.textTertiary,
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                            }
+                                        } else if (isEquipped) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .clip(CircleShape)
+                                                    .background(colors.successSoft)
+                                                    .border(1.dp, colors.success.copy(alpha = 0.55f), CircleShape)
+                                                    .padding(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Check,
+                                                    contentDescription = "Active",
+                                                    tint = colors.success,
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                repeat(3 - rowSpecs.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -534,17 +688,21 @@ fun RewardsScreen(
                     ) {
                         PetStage.entries.forEach { st ->
                             val unlocked = snapshot.stage.index >= st.index
-                            val isCurrent = snapshot.stage == st
+                            val isSelectedPreview = previewStage == st
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isCurrent) colors.accentSoft else colors.surfaceRecessed)
+                                    .background(if (isSelectedPreview) colors.accentSoft else colors.surfaceRecessed)
                                     .border(
-                                        width = if (isCurrent) 1.2.dp else 1.dp,
-                                        color = if (isCurrent) colors.accentBorder else colors.borderSubtle,
+                                        width = if (isSelectedPreview) 1.2.dp else 1.dp,
+                                        color = if (isSelectedPreview) colors.accentBorder else colors.borderSubtle,
                                         shape = RoundedCornerShape(14.dp)
                                     )
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        previewStage = st
+                                    }
                                     .padding(vertical = 8.dp, horizontal = 4.dp)
                             ) {
                                 Column(
@@ -718,7 +876,7 @@ fun RewardsScreen(
                                 Box(modifier = Modifier.size(54.dp)) {
                                     PetCompanionCanvas(
                                         species = displayedSpec.id,
-                                        stage = snapshot.stage,
+                                        stage = previewStage,
                                         colors = colors,
                                         auraLevel = if (perk.id == PremiumConfig.V1_GOLDEN_AURA_ID) 0.9f else 0.35f,
                                         activeAccessories = previewAccessories,
