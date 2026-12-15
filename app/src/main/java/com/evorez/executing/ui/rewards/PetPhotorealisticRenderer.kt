@@ -68,6 +68,8 @@ internal data class PetRigSample(
     val hopSquashY: Float = 1f,
     val danceSwayX: Float = 0f,
     val purrJitter: Float = 0f,
+    val featherRuffleMix: Float = 0f,
+    val wingTakeOffMix: Float = 0f,
     val animState: PetAnimState = PetAnimState.IDLE,
     val evolveProgress: Float = 0f
 )
@@ -100,6 +102,8 @@ private fun PetAnimationController?.toRigSample(): PetRigSample = if (this == nu
         hopSquashY = hopSquashY,
         danceSwayX = danceSwayX,
         purrJitter = purrJitter,
+        featherRuffleMix = featherRuffleMix,
+        wingTakeOffMix = wingTakeOffMix,
         animState = animState,
         evolveProgress = evolveProgress
     )
@@ -137,12 +141,32 @@ internal fun computePetSkeletalMesh(
 
     val groundPxY = drawTop + drawH * spec.pawBaselineY
     val groundPxX = drawLeft + drawW * 0.5f + rig.danceSwayX * density * 0.55f
-    val hopPx = rig.hopOffsetDp * density * 0.65f
+    val wingRig = spec.wingRig
+    val airborneHoverNorm = if (wingRig != null && (wingRig.isAirborneHover || rig.wingTakeOffMix > 0.02f)) {
+        val hoverCycle = sin(rig.timeSec * (wingRig.flapFrequencyHz * 2f * PI.toFloat()) - 0.55f) * 0.016f
+        val takeOffLift = rig.wingTakeOffMix * (0.028f + sin(rig.timeSec * 14f) * 0.008f)
+        if (wingRig.isAirborneHover) hoverCycle - takeOffLift * 0.6f else -takeOffLift
+    } else 0f
+    val hopPx = rig.hopOffsetDp * density * 0.65f + airborneHoverNorm * drawH
 
     val tailRect = spec.tailRig.region
     val tailPivot = spec.tailRig.pivot
     val tailSpanY = max(0.08f, tailPivot.y - tailRect.top)
     val tailSpanX = max(0.08f, if (spec.tailRig.tipOnRight) tailRect.right - tailPivot.x else tailPivot.x - tailRect.left)
+
+    // Precompute independent left & right articulated wing angles (shoulder + primary feather tip flex)
+    val leftWingDeg: Float
+    val rightWingDeg: Float
+    if (wingRig != null) {
+        val baseFreqRad = wingRig.flapFrequencyHz * 2f * PI.toFloat()
+        val takeOffBeat = rig.wingTakeOffMix * sin(rig.timeSec * 16.5f) * (wingRig.flapAmplitudeDeg * 1.45f)
+        val idleScale = if (wingRig.isAirborneHover) 1f else 0.48f
+        leftWingDeg = sin(rig.timeSec * baseFreqRad) * wingRig.flapAmplitudeDeg * idleScale + takeOffBeat
+        rightWingDeg = -(sin(rig.timeSec * baseFreqRad + 0.16f) * wingRig.flapAmplitudeDeg * idleScale + takeOffBeat * 0.94f)
+    } else {
+        leftWingDeg = 0f
+        rightWingDeg = 0f
+    }
 
     var idx = 0
     for (row in 0..PET_MESH_ROWS) {
@@ -150,8 +174,11 @@ internal fun computePetSkeletalMesh(
         for (col in 0..PET_MESH_COLS) {
             val nx = col.toFloat() / PET_MESH_COLS.toFloat()
 
-            // Anchor paws firmly to ground baseline so limbs stay planted during idle/breathing/stretching
-            val groundAnchor = 1f - smoothstep(spec.pawBaselineY - 0.12f, spec.pawBaselineY - 0.02f, ny)
+            // Anchor paws/talons firmly when perched; release anchor smoothly during airborne hover / take-off
+            val anchorStrength = if (wingRig != null && (wingRig.isAirborneHover || rig.wingTakeOffMix > 0.25f)) {
+                (1f - rig.wingTakeOffMix).coerceIn(0f, if (wingRig.isAirborneHover) 0f else 1f)
+            } else 1f
+            val groundAnchor = 1f - smoothstep(spec.pawBaselineY - 0.12f, spec.pawBaselineY - 0.02f, ny) * anchorStrength
 
             var dx = 0f
             var dy = 0f
@@ -219,6 +246,60 @@ internal fun computePetSkeletalMesh(
                 dy += perkY * tailMask
             }
 
+            // 6. Independent articulated wing movements & feather ruffling (Phoenix / winged companions)
+            if (wingRig != null) {
+                val lRect = wingRig.leftRegion
+                val lMask = smoothstep(lRect.left - 0.04f, lRect.left + 0.04f, nx) *
+                    (1f - smoothstep(lRect.right - 0.03f, lRect.right + 0.04f, nx)) *
+                    smoothstep(lRect.top - 0.04f, lRect.top + 0.04f, ny) *
+                    (1f - smoothstep(lRect.bottom - 0.04f, lRect.bottom + 0.04f, ny))
+                if (lMask > 0.001f) {
+                    val rx = nx - wingRig.leftPivot.x
+                    val ry = ny - wingRig.leftPivot.y
+                    val spanDist = hypot(rx, ry).coerceIn(0f, 0.65f)
+                    val tipLag = (spanDist / 0.45f).coerceIn(0f, 1.3f)
+                    val ang = leftWingDeg * (0.65f + 0.45f * tipLag) * (PI.toFloat() / 180f)
+                    val cW = cos(ang); val sW = sin(ang)
+                    dx += (rx * cW - ry * sW - rx) * lMask
+                    dy += (rx * sW + ry * cW - ry) * lMask
+                    if (rig.featherRuffleMix > 0.01f) {
+                        val ruffle = sin(rig.timeSec * 28f + nx * 24f + ny * 18f) * 0.009f * rig.featherRuffleMix
+                        dx += ruffle * lMask
+                        dy += ruffle * 0.7f * lMask
+                    }
+                }
+
+                val rRect = wingRig.rightRegion
+                val rPivot = wingRig.rightPivot
+                if (rRect != null && rPivot != null) {
+                    val rMask = smoothstep(rRect.left - 0.04f, rRect.left + 0.03f, nx) *
+                        (1f - smoothstep(rRect.right - 0.04f, rRect.right + 0.04f, nx)) *
+                        smoothstep(rRect.top - 0.04f, rRect.top + 0.04f, ny) *
+                        (1f - smoothstep(rRect.bottom - 0.04f, rRect.bottom + 0.04f, ny))
+                    if (rMask > 0.001f) {
+                        val rx = nx - rPivot.x
+                        val ry = ny - rPivot.y
+                        val spanDist = hypot(rx, ry).coerceIn(0f, 0.65f)
+                        val tipLag = (spanDist / 0.45f).coerceIn(0f, 1.3f)
+                        val ang = rightWingDeg * (0.65f + 0.45f * tipLag) * (PI.toFloat() / 180f)
+                        val cW = cos(ang); val sW = sin(ang)
+                        dx += (rx * cW - ry * sW - rx) * rMask
+                        dy += (rx * sW + ry * cW - ry) * rMask
+                        if (rig.featherRuffleMix > 0.01f) {
+                            val ruffle = sin(rig.timeSec * 26f + nx * 22f - ny * 16f) * 0.009f * rig.featherRuffleMix
+                            dx += ruffle * rMask
+                            dy += ruffle * 0.7f * rMask
+                        }
+                    }
+                }
+
+                // Chest & crest feather ruffling ripple
+                if (rig.featherRuffleMix > 0.01f) {
+                    val bodyRuffle = sin(rig.timeSec * 24f + ny * 26f) * 0.0055f * rig.featherRuffleMix * (chestWeight + headMask * 0.6f)
+                    dx += bodyRuffle
+                }
+            }
+
             // Convert to destination pixel space with squash/stretch & hop around paw baseline
             val rawPxX = drawLeft + (nx + dx) * drawW
             val rawPxY = drawTop + (ny + dy) * drawH
@@ -259,7 +340,13 @@ private fun transformFacePoint(
 
     val groundPxY = drawTop + drawH * spec.pawBaselineY
     val groundPxX = drawLeft + drawW * 0.5f + rig.danceSwayX * density * 0.55f
-    val hopPx = rig.hopOffsetDp * density * 0.65f
+    val wingRig = spec.wingRig
+    val airborneHoverNorm = if (wingRig != null && (wingRig.isAirborneHover || rig.wingTakeOffMix > 0.02f)) {
+        val hoverCycle = sin(rig.timeSec * (wingRig.flapFrequencyHz * 2f * PI.toFloat()) - 0.55f) * 0.016f
+        val takeOffLift = rig.wingTakeOffMix * (0.028f + sin(rig.timeSec * 14f) * 0.008f)
+        if (wingRig.isAirborneHover) hoverCycle - takeOffLift * 0.6f else -takeOffLift
+    } else 0f
+    val hopPx = rig.hopOffsetDp * density * 0.65f + airborneHoverNorm * drawH
     val rawPxX = drawLeft + (normPt.x + dx) * drawW
     val rawPxY = drawTop + (normPt.y + dy) * drawH
     return Offset(
@@ -533,7 +620,19 @@ fun PetPhotorealisticRenderer(
                     )
                 }
 
-                // 6. Happy task-completion golden sparkles
+                // 6. Animated Phoenix fire wisps & rising glowing embers
+                if (spec.fireEmbersIntensity > 0.05f && !silhouetteMode) {
+                    val fireBoost = spec.fireEmbersIntensity * (1f + rig.wingTakeOffMix * 0.65f + happyBoost * 0.55f)
+                    drawPhoenixFireAndEmbers(
+                        center = Offset(drawLeft + drawW * 0.5f, drawTop + drawH * 0.55f),
+                        drawW = drawW,
+                        drawH = drawH,
+                        timeSec = rig.timeSec,
+                        intensity = fireBoost
+                    )
+                }
+
+                // 7. Happy task-completion golden sparkles
                 if (happyBoost > 0.3f && !silhouetteMode) {
                     drawGoldenSparkles(
                         center = Offset(drawLeft + drawW * 0.5f, drawTop + drawH * 0.42f),
@@ -588,7 +687,7 @@ private fun DrawScope.drawCatEyelidsAndCatchlights(
     auxPath: Path
 ) {
     val leftEyePx = transformFacePoint(spec.leftEye, spec, rig, drawLeft, drawTop, drawW, drawH, density)
-    val rightEyePx = transformFacePoint(spec.rightEye, spec, rig, drawLeft, drawTop, drawW, drawH, density)
+    val rightEyePx = spec.rightEye?.let { transformFacePoint(it, spec, rig, drawLeft, drawTop, drawW, drawH, density) }
     val rx = drawW * spec.eyeRadiusX
     val ry = drawH * spec.eyeRadiusY
 
@@ -602,7 +701,7 @@ private fun DrawScope.drawCatEyelidsAndCatchlights(
         blue = (spec.eyelidFurColor.blue * 0.82f).coerceIn(0f, 1f)
     )
 
-    for (eyeCenter in listOf(leftEyePx, rightEyePx)) {
+    for (eyeCenter in listOfNotNull(leftEyePx, rightEyePx)) {
         // Subtle live catchlight dot that tracks lookOffset when eye is open
         if (aperture > 0.38f && rig.happyEyesMix < 0.5f) {
             val glintOffset = Offset(
@@ -804,3 +903,54 @@ private fun DrawScope.drawEvolutionCinematicFx(
         )
     }
 }
+
+private fun DrawScope.drawPhoenixFireAndEmbers(
+    center: Offset,
+    drawW: Float,
+    drawH: Float,
+    timeSec: Float,
+    intensity: Float
+) {
+    val pulse = 0.78f + 0.22f * sin(timeSec * 3.6f)
+    val glowAlpha = (0.14f * intensity * pulse).coerceIn(0f, 0.34f)
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFFB347).copy(alpha = glowAlpha),
+                Color(0xFFFF5E1A).copy(alpha = glowAlpha * 0.45f),
+                Color.Transparent
+            ),
+            center = center,
+            radius = drawW * 0.56f
+        ),
+        topLeft = Offset(center.x - drawW * 0.55f, center.y - drawH * 0.48f),
+        size = Size(drawW * 1.10f, drawH * 0.96f),
+        blendMode = BlendMode.Screen
+    )
+
+    val emberCount = if (intensity > 1.0f) 14 else 9
+    for (i in 0 until emberCount) {
+        val speed = 0.28f + (i % 4) * 0.08f
+        val phase = (timeSec * speed + i * 0.31f) % 1f
+        val env = sin(phase * PI.toFloat()).coerceIn(0f, 1f)
+        val spreadX = sin(i * 2.17f + timeSec * 1.45f) * drawW * 0.38f
+        val emberX = center.x + spreadX + sin(phase * 6f + i) * drawW * 0.03f
+        val emberY = center.y + drawH * (0.28f - phase * 0.76f)
+        val emberR = max(1.4f, drawW * (0.0055f + (i % 3) * 0.0028f) * (1f - phase * 0.45f))
+        val emberAlpha = (env * 0.78f * min(1.25f, intensity)).coerceIn(0f, 0.92f)
+        val coreColor = if (i % 2 == 0) Color(0xFFFFE57F) else Color(0xFFFF7A29)
+        drawCircle(
+            color = coreColor.copy(alpha = emberAlpha * 0.35f),
+            radius = emberR * 2.4f,
+            center = Offset(emberX, emberY),
+            blendMode = BlendMode.Screen
+        )
+        drawCircle(
+            color = coreColor.copy(alpha = emberAlpha),
+            radius = emberR,
+            center = Offset(emberX, emberY),
+            blendMode = BlendMode.Screen
+        )
+    }
+}
+

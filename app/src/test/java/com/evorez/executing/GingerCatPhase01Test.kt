@@ -44,10 +44,11 @@ class GingerCatPhase01Test {
             requireNotNull(spec)
             assertThat(spec.spriteRes).isNotEqualTo(0)
             assertThat(spec.leftEye.x).isGreaterThan(0.2f)
-            assertThat(spec.leftEye.x).isLessThan(spec.rightEye.x)
-            assertThat(spec.rightEye.x).isLessThan(0.8f)
+            val rightEye = requireNotNull(spec.rightEye)
+            assertThat(spec.leftEye.x).isLessThan(rightEye.x)
+            assertThat(rightEye.x).isLessThan(0.8f)
             assertThat(spec.leftEarTip.y).isLessThan(spec.leftEye.y)
-            assertThat(spec.rightEarTip.y).isLessThan(spec.rightEye.y)
+            assertThat(spec.rightEarTip.y).isLessThan(rightEye.y)
             assertThat(spec.pawBaselineY).isAtLeast(0.85f)
             assertThat(spec.tailRig.region.width).isGreaterThan(0.15f)
 
@@ -56,10 +57,9 @@ class GingerCatPhase01Test {
             assertThat(status.blockerReason).isNotEmpty()
         }
 
-        // Only Cat is migrated in Phase 01; all other 5 species remain untouched
+        // Remaining unmigrated species stay on their legacy canvas until later phases
         listOf(
             PetSpeciesId.KITSUNE,
-            PetSpeciesId.PHOENIX,
             PetSpeciesId.DRAGON,
             PetSpeciesId.WOLF,
             PetSpeciesId.PANDA

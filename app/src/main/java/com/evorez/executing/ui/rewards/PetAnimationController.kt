@@ -119,6 +119,10 @@ class PetAnimationController {
         private set
     var purrJitter by mutableFloatStateOf(0f)
         private set
+    var featherRuffleMix by mutableFloatStateOf(0f)
+        private set
+    var wingTakeOffMix by mutableFloatStateOf(0f)
+        private set
 
     var evolveProgress by mutableFloatStateOf(0f)
         private set
@@ -206,6 +210,22 @@ class PetAnimationController {
         animState = PetAnimState.LOOK_AROUND
         stateTimerSec = 0f
         stateDurationSec = 2.4f
+    }
+
+    fun triggerFeatherRuffle() {
+        if (animState == PetAnimState.EVOLVE) return
+        isManualSleep = false
+        animState = PetAnimState.PAW_LICK
+        stateTimerSec = 0f
+        stateDurationSec = 2.2f
+    }
+
+    fun triggerWingTakeOff() {
+        if (animState == PetAnimState.EVOLVE) return
+        isManualSleep = false
+        animState = PetAnimState.TASK_DONE
+        stateTimerSec = 0f
+        stateDurationSec = 1.9f
     }
 
     fun triggerTap() {
@@ -386,6 +406,8 @@ class PetAnimationController {
             pawKneadRight = 0f
             danceSwayX = 0f
             purrJitter = 0f
+            featherRuffleMix = 0f
+            wingTakeOffMix = 0f
             headLeanDeg = 0f
             headBobDp = 0f
             if (animState == PetAnimState.EVOLVE) {
@@ -626,6 +648,20 @@ class PetAnimationController {
             if (animState == PetAnimState.PAW_LICK) sin((stateTimerSec / 2.6f).coerceIn(0f, 1f) * PI.toFloat()) else 0f,
             dampMed
         )
+        val targetRuffle = when (animState) {
+            PetAnimState.PAW_LICK -> sin((stateTimerSec / stateDurationSec.coerceAtLeast(0.5f)).coerceIn(0f, 1f) * PI.toFloat())
+            PetAnimState.STRETCH -> stretchMix * 0.72f
+            PetAnimState.TAP -> 0.55f
+            else -> 0f
+        }
+        featherRuffleMix = lerp(featherRuffleMix, targetRuffle, dampFast)
+        val targetTakeOff = when (animState) {
+            PetAnimState.TASK_DONE, PetAnimState.ALL_TASKS_DONE, PetAnimState.REWARD_CLAIM -> 1f
+            PetAnimState.EVOLVE -> sin(evolveProgress.coerceIn(0f, 1f) * PI.toFloat())
+            PetAnimState.TAP -> 0.65f
+            else -> 0f
+        }
+        wingTakeOffMix = lerp(wingTakeOffMix, targetTakeOff, dampFast)
 
         val targetSniff = if (animState == PetAnimState.SNIFF) {
             val u = (stateTimerSec / 1.85f).coerceIn(0f, 1f)

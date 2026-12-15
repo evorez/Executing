@@ -353,6 +353,16 @@ fun PetInteractive3DInspectDialog(
                     haptics.buttonPress()
                     controller.triggerSlowBlink()
                 }
+                if (speciesSpec.id == PetSpeciesId.PHOENIX) {
+                    InspectAnimChip("Ruffle", controller.animState == PetAnimState.PAW_LICK, colors.accent, colors.surfaceElevated, colors.textPrimary) {
+                        haptics.buttonPress()
+                        controller.triggerFeatherRuffle()
+                    }
+                    InspectAnimChip("Take-Off", controller.animState == PetAnimState.TASK_DONE, colors.accent, colors.surfaceElevated, colors.textPrimary) {
+                        haptics.buttonPress()
+                        controller.triggerWingTakeOff()
+                    }
+                }
                 InspectAnimChip("Look Around", controller.animState == PetAnimState.LOOK_AROUND, colors.accent, colors.surfaceElevated, colors.textPrimary) {
                     haptics.buttonPress()
                     controller.triggerLookAround()

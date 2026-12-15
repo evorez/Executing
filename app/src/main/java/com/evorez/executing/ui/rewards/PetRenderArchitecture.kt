@@ -35,6 +35,17 @@ data class PetTailRigSpec(
 )
 
 @Immutable
+data class PetWingRigSpec(
+    val leftRegion: Rect,
+    val leftPivot: Offset,
+    val rightRegion: Rect? = null,
+    val rightPivot: Offset? = null,
+    val flapAmplitudeDeg: Float = 8f,
+    val flapFrequencyHz: Float = 1.25f,
+    val isAirborneHover: Boolean = false
+)
+
+@Immutable
 data class PetStageVisualSpec(
     val species: PetSpeciesId,
     val stage: PetStage,
@@ -45,16 +56,18 @@ data class PetStageVisualSpec(
     val chestCenter: Offset,
     val pawBaselineY: Float,
     val leftEye: Offset,
-    val rightEye: Offset,
+    val rightEye: Offset?,
     val eyeRadiusX: Float,
     val eyeRadiusY: Float,
     val eyelidFurColor: Color,
     val leftEarTip: Offset,
     val rightEarTip: Offset,
     val tailRig: PetTailRigSpec,
+    val wingRig: PetWingRigSpec? = null,
     val rearCoatColor: Color,
     val capeTrimColor: Color? = null,
-    val goldenLightingBoost: Float = 1f
+    val goldenLightingBoost: Float = 1f,
+    val fireEmbersIntensity: Float = 0f
 )
 
 /**
@@ -165,8 +178,144 @@ object PetStageAssetRegistry {
         )
     )
 
+    private val phoenixSpecs: Map<PetStage, PetStageVisualSpec> = mapOf(
+        PetStage.BABY to PetStageVisualSpec(
+            species = PetSpeciesId.PHOENIX,
+            stage = PetStage.BABY,
+            spriteRes = R.drawable.pet_phoenix_baby,
+            headCenter = Offset(0.635f, 0.495f),
+            neckY = 0.605f,
+            chestCenter = Offset(0.655f, 0.750f),
+            pawBaselineY = 0.945f,
+            leftEye = Offset(0.585f, 0.515f),
+            rightEye = Offset(0.708f, 0.486f),
+            eyeRadiusX = 0.042f,
+            eyeRadiusY = 0.036f,
+            eyelidFurColor = Color(0xFFE7823B),
+            leftEarTip = Offset(0.530f, 0.340f),
+            rightEarTip = Offset(0.740f, 0.390f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.16f, 0.69f, 0.40f, 0.90f),
+                pivot = Offset(0.39f, 0.84f),
+                tipOnRight = false
+            ),
+            wingRig = PetWingRigSpec(
+                leftRegion = Rect(0.37f, 0.64f, 0.56f, 0.87f),
+                leftPivot = Offset(0.52f, 0.68f),
+                rightRegion = null,
+                rightPivot = null,
+                flapAmplitudeDeg = 5.5f,
+                flapFrequencyHz = 1.35f,
+                isAirborneHover = false
+            ),
+            rearCoatColor = Color(0xFFD95B1C),
+            goldenLightingBoost = 1.05f,
+            fireEmbersIntensity = 0.35f
+        ),
+        PetStage.YOUNG to PetStageVisualSpec(
+            species = PetSpeciesId.PHOENIX,
+            stage = PetStage.YOUNG,
+            spriteRes = R.drawable.pet_phoenix_young,
+            headCenter = Offset(0.495f, 0.370f),
+            neckY = 0.485f,
+            chestCenter = Offset(0.460f, 0.610f),
+            pawBaselineY = 0.942f,
+            leftEye = Offset(0.482f, 0.382f),
+            rightEye = null,
+            eyeRadiusX = 0.025f,
+            eyeRadiusY = 0.020f,
+            eyelidFurColor = Color(0xFFD95624),
+            leftEarTip = Offset(0.345f, 0.275f),
+            rightEarTip = Offset(0.470f, 0.255f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.58f, 0.70f, 0.90f, 0.92f),
+                pivot = Offset(0.59f, 0.74f),
+                tipOnRight = true
+            ),
+            wingRig = PetWingRigSpec(
+                leftRegion = Rect(0.08f, 0.45f, 0.39f, 0.79f),
+                leftPivot = Offset(0.38f, 0.55f),
+                rightRegion = Rect(0.52f, 0.44f, 0.90f, 0.77f),
+                rightPivot = Offset(0.54f, 0.54f),
+                flapAmplitudeDeg = 7.5f,
+                flapFrequencyHz = 1.15f,
+                isAirborneHover = false
+            ),
+            rearCoatColor = Color(0xFFC83D18),
+            goldenLightingBoost = 1.15f,
+            fireEmbersIntensity = 0.65f
+        ),
+        PetStage.ELITE to PetStageVisualSpec(
+            species = PetSpeciesId.PHOENIX,
+            stage = PetStage.ELITE,
+            spriteRes = R.drawable.pet_phoenix_elite,
+            headCenter = Offset(0.515f, 0.285f),
+            neckY = 0.400f,
+            chestCenter = Offset(0.505f, 0.545f),
+            pawBaselineY = 0.905f,
+            leftEye = Offset(0.520f, 0.280f),
+            rightEye = null,
+            eyeRadiusX = 0.022f,
+            eyeRadiusY = 0.017f,
+            eyelidFurColor = Color(0xFFC8341B),
+            leftEarTip = Offset(0.425f, 0.165f),
+            rightEarTip = Offset(0.520f, 0.185f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.11f, 0.62f, 0.62f, 0.96f),
+                pivot = Offset(0.48f, 0.66f),
+                tipOnRight = false
+            ),
+            wingRig = PetWingRigSpec(
+                leftRegion = Rect(0.05f, 0.15f, 0.46f, 0.72f),
+                leftPivot = Offset(0.45f, 0.46f),
+                rightRegion = Rect(0.55f, 0.24f, 0.95f, 0.76f),
+                rightPivot = Offset(0.56f, 0.45f),
+                flapAmplitudeDeg = 9.0f,
+                flapFrequencyHz = 1.05f,
+                isAirborneHover = false
+            ),
+            rearCoatColor = Color(0xFFB52512),
+            goldenLightingBoost = 1.25f,
+            fireEmbersIntensity = 0.95f
+        ),
+        PetStage.LEGENDARY to PetStageVisualSpec(
+            species = PetSpeciesId.PHOENIX,
+            stage = PetStage.LEGENDARY,
+            spriteRes = R.drawable.pet_phoenix_legendary,
+            headCenter = Offset(0.565f, 0.295f),
+            neckY = 0.385f,
+            chestCenter = Offset(0.560f, 0.510f),
+            pawBaselineY = 0.935f,
+            leftEye = Offset(0.574f, 0.293f),
+            rightEye = null,
+            eyeRadiusX = 0.021f,
+            eyeRadiusY = 0.016f,
+            eyelidFurColor = Color(0xFFD6451E),
+            leftEarTip = Offset(0.455f, 0.245f),
+            rightEarTip = Offset(0.535f, 0.235f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.18f, 0.57f, 0.89f, 0.96f),
+                pivot = Offset(0.52f, 0.58f),
+                tipOnRight = false
+            ),
+            wingRig = PetWingRigSpec(
+                leftRegion = Rect(0.08f, 0.08f, 0.51f, 0.58f),
+                leftPivot = Offset(0.50f, 0.44f),
+                rightRegion = Rect(0.58f, 0.04f, 0.94f, 0.52f),
+                rightPivot = Offset(0.60f, 0.42f),
+                flapAmplitudeDeg = 12.5f,
+                flapFrequencyHz = 1.38f,
+                isAirborneHover = true
+            ),
+            rearCoatColor = Color(0xFFDC4F18),
+            goldenLightingBoost = 1.42f,
+            fireEmbersIntensity = 1.35f
+        )
+    )
+
     fun visualSpecFor(species: PetSpeciesId, stage: PetStage): PetStageVisualSpec? = when (species) {
         PetSpeciesId.CAT -> catSpecs[stage]
+        PetSpeciesId.PHOENIX -> phoenixSpecs[stage]
         else -> null
     }
 
