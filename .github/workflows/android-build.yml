@@ -51,11 +51,11 @@ jobs:
             cp "$HOME/.executing-ci/debug.keystore" "$HOME/.android/debug.keystore"
           fi
 
-      - name: Run Unit Tests, Lint & Build Debug + Release APKs
+      - name: Run Unit Tests, Lint & Build Release APK
         id: gradle_build
         run: |
           set -o pipefail
-          gradle testDebugUnitTest lintDebug assembleDebug assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          gradle testDebugUnitTest lintDebug assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log
           if [ ! -f "$HOME/.executing-ci/debug.keystore" ] && [ -f "$HOME/.android/debug.keystore" ]; then
             cp "$HOME/.android/debug.keystore" "$HOME/.executing-ci/debug.keystore"
           fi
@@ -95,10 +95,8 @@ jobs:
           urllib.request.urlopen(req)
           PY
 
-      - name: Prepare & Sign EXECUTING-release.apk and EXECUTING-debug.apk
+      - name: Prepare & Sign EXECUTING-release.apk
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk EXECUTING-debug.apk
-
           RELEASE_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
           RELEASE_SIGNED_CANDIDATE="app/build/outputs/apk/release/app-release.apk"
           if [ -f "$RELEASE_SIGNED_CANDIDATE" ]; then
@@ -127,8 +125,8 @@ jobs:
             "$BUILD_TOOLS_DIR/apksigner" verify --print-certs EXECUTING-release.apk
           fi
 
-          ls -lh EXECUTING-release.apk EXECUTING-debug.apk
-          sha256sum EXECUTING-release.apk EXECUTING-debug.apk
+          ls -lh EXECUTING-release.apk
+          sha256sum EXECUTING-release.apk
 
       - name: Report Test & APK Summary to Commit Comment
         if: success()
@@ -151,13 +149,10 @@ jobs:
               lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
           rel_bytes = open("EXECUTING-release.apk", "rb").read()
           rel_sha = hashlib.sha256(rel_bytes).hexdigest()
-          dbg_bytes = open("EXECUTING-debug.apk", "rb").read()
-          dbg_sha = hashlib.sha256(dbg_bytes).hexdigest()
           summary = (
               f"### CI Build & Test Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Total unit tests: **{total_tests}** (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
-              f"- Release APK (`EXECUTING-release.apk`): **{len(rel_bytes)} bytes** ({len(rel_bytes)/1024/1024:.2f} MiB), SHA-256: `{rel_sha}`\n"
-              f"- Debug APK (`EXECUTING-debug.apk`): **{len(dbg_bytes)} bytes** ({len(dbg_bytes)/1024/1024:.2f} MiB), SHA-256: `{dbg_sha}`\n\n"
+              f"- Release APK (`EXECUTING-release.apk`): **{len(rel_bytes)} bytes** ({len(rel_bytes)/1024/1024:.2f} MiB), SHA-256: `{rel_sha}`\n\n"
               + "\n".join(lines)
           )
           req = urllib.request.Request(
@@ -179,8 +174,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="preview-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" EXECUTING-release.apk EXECUTING-debug.apk \
+          gh release create "$TAG" EXECUTING-release.apk \
             --target "$GITHUB_SHA" \
             --title "EXECUTING Preview Build #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated release + debug APK build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA})." \
+            --notes "Automated release APK build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA})." \
             --prerelease

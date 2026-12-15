@@ -53,7 +53,6 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -109,7 +108,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.evorez.executing.BuildConfig
 import com.evorez.executing.R
 import com.evorez.executing.data.db.FocusSessionEntity
 import com.evorez.executing.data.db.GoalWithMilestones
@@ -215,7 +213,6 @@ fun MochiEditionRoot(
     var widgetEditMode by rememberSaveable { mutableStateOf(false) }
     var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
     var showAchievements by rememberSaveable { mutableStateOf(false) }
-    var showReminderPreview by rememberSaveable { mutableStateOf(false) }
 
     val dismissSnackbar = LocalDismissSnackbar.current
     LaunchedEffect(currentTab, showCreateHabit, showFocusScreen, showWidgetGallery, showAchievements) {
@@ -482,7 +479,6 @@ fun MochiEditionRoot(
                                     focusSessions = focusSessions,
                                     onOpenAchievements = { showAchievements = true },
                                     onOpenWidgetGallery = { showWidgetGallery = true },
-                                    onPreviewReminder = { showReminderPreview = true },
                                     onOpenGoals = onOpenGoals,
                                     onOpenRoutines = onOpenRoutines,
                                     onOpenJournal = onOpenJournal,
@@ -529,20 +525,6 @@ fun MochiEditionRoot(
                 focusSessions = focusSessions,
                 bestStreak = bestStreak,
                 onDismiss = { showAchievements = false }
-            )
-        }
-    }
-
-    if (BuildConfig.DEBUG && showReminderPreview) {
-        val sampleHabit = activeHabits.firstOrNull()
-        CompositionLocalProvider(LocalMochiColors provides palette) {
-            MochiReminderDialog(
-                habit = sampleHabit,
-                onMarkDone = {
-                    if (sampleHabit != null) onToggleHabitOnDate(sampleHabit, todayIso)
-                    showReminderPreview = false
-                },
-                onDismiss = { showReminderPreview = false }
             )
         }
     }
@@ -1821,7 +1803,6 @@ private fun MochiProfileTab(
     focusSessions: List<FocusSessionEntity>,
     onOpenAchievements: () -> Unit,
     onOpenWidgetGallery: () -> Unit,
-    onPreviewReminder: () -> Unit,
     onOpenGoals: () -> Unit,
     onOpenRoutines: () -> Unit,
     onOpenJournal: () -> Unit,
@@ -1979,10 +1960,6 @@ private fun MochiProfileTab(
                 MochiNavListRow(Icons.Outlined.TrendingUp, "Personal Trackers", "Track health & personal metrics", onOpenTrackers)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse habit starter packs", onOpenTemplates)
-                if (BuildConfig.DEBUG) {
-                    HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                    MochiNavListRow(Icons.Outlined.NotificationsActive, "Reminder Card Preview", "Preview reminder prompt", onPreviewReminder)
-                }
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Customize theme & visual style", onOpenAppearanceStudio)
             }
@@ -2248,67 +2225,4 @@ private fun MochiAchievementsSheet(
             Spacer(modifier = Modifier.height(14.dp))
         }
     }
-}
-
-@Composable
-private fun MochiReminderDialog(
-    habit: HabitEntity?,
-    onMarkDone: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val palette = LocalMochiColors.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = palette.claySurface,
-        title = null,
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MochiClayAlarmClock3D(size = 96.dp, animate = true)
-                Text(
-                    text = "Time to Execute!",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = palette.inkPrimary,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Don't break the streak. Complete your habits.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkSecondary,
-                    textAlign = TextAlign.Center
-                )
-                if (habit != null) {
-                    MochiClayCard(cornerRadius = 20.dp, padding = PaddingValues(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            MochiClayIcon3D(iconKey = habit.iconKey, category = habit.category, size = 38.dp)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(habit.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text(habit.category.ifBlank { "Scheduled habit" }, style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
-                            }
-                        }
-                    }
-                }
-                MochiClayButton(
-                    text = "Mark as Done",
-                    onClick = onMarkDone,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                MochiClayButton(
-                    text = "Later",
-                    secondary = true,
-                    height = 46.dp,
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {}
-    )
 }
