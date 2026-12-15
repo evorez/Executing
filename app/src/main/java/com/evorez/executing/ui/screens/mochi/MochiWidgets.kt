@@ -114,6 +114,7 @@ fun MochiWidgetBoardSection(
     onOpenGallery: () -> Unit,
     onUpdateLayout: (List<MochiWidgetInstance>) -> Unit,
     onOpenTab: (MochiTab) -> Unit,
+    onOpenFocus: () -> Unit,
     onToggleHabitToday: (HabitEntity) -> Unit,
     onLogHydration: () -> Unit
 ) {
@@ -279,7 +280,7 @@ fun MochiWidgetBoardSection(
                                     when (widget.kind) {
                                         MochiWidgetKind.CONSISTENCY_RING,
                                         MochiWidgetKind.WEEKLY_ACTIVITY -> onOpenTab(MochiTab.STATUS)
-                                        MochiWidgetKind.QUICK_FOCUS -> onOpenTab(MochiTab.FOCUS)
+                                        MochiWidgetKind.QUICK_FOCUS -> onOpenFocus()
                                         MochiWidgetKind.STREAK_FLAME -> onOpenTab(MochiTab.STATUS)
                                         MochiWidgetKind.TOP_PRIORITIES,
                                         MochiWidgetKind.DAILY_PROGRESS,

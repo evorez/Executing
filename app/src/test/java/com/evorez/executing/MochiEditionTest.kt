@@ -1,5 +1,6 @@
 package com.evorez.executing
 
+import androidx.compose.ui.graphics.toArgb
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withResetAppearance
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
@@ -77,11 +78,20 @@ class MochiEditionTest {
     }
 
     @Test
-    fun mochiTabs_preserveFiveRouteNavigationStructure() {
+    fun mochiTabs_preserveFourRouteNavigationStructure() {
         assertEquals(
-            listOf("Habits", "Plan", "Status", "Focus", "Profile"),
+            listOf("Habits", "Plan", "Status", "Profile"),
             MochiTab.entries.map { it.label }
         )
+    }
+
+    @Test
+    fun mochiLightPalette_matchesExactClayTokens() {
+        val pal = buildMochiPalette(darkMode = false)
+        assertEquals(0xFFEDE8F4.toInt(), pal.bgTop.toArgb())
+        assertEquals(0xFFF6F3FA.toInt(), pal.claySurface.toArgb())
+        assertEquals(0xFF1D1B26.toInt(), pal.inkPrimary.toArgb())
+        assertEquals(0xFF8B68DF.toInt(), pal.purpleBottom.toArgb())
     }
 
     @Test

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +34,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
@@ -98,12 +101,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.evorez.executing.R
 import com.evorez.executing.data.db.FocusSessionEntity
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
@@ -120,6 +126,7 @@ import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
+import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.HapticIntensity
@@ -136,6 +143,10 @@ import com.evorez.executing.ui.components.rememberUniversalProfilePhotoControlle
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
+import com.evorez.executing.ui.theme.LocalExecutingColors
+import com.evorez.executing.ui.theme.LocalResolvedAppearance
+import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
+import com.evorez.executing.ui.theme.buildMochiExecutingColors
 import android.graphics.Bitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -187,12 +198,17 @@ fun MochiEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val resolved = ExecutingTheme.resolved
-    val palette = remember(resolved.isDark) {
-        buildMochiPalette(resolved.isDark)
+    val palette = remember { buildMochiPalette(darkMode = false) }
+    val lightResolved = remember(resolved) {
+        resolved.copy(isDark = false, baseAppearance = BaseAppearance.WHITE)
+    }
+    val lightExecutingColors = remember(lightResolved) {
+        applyResolvedAppearanceToColors(buildMochiExecutingColors(false), lightResolved)
     }
     var currentTab by rememberSaveable { mutableStateOf(MochiTab.HABITS) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
+    var showFocusScreen by rememberSaveable { mutableStateOf(false) }
     var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
     var widgetEditMode by rememberSaveable { mutableStateOf(false) }
     var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
@@ -223,44 +239,52 @@ fun MochiEditionRoot(
         }
     }
 
-    val showBottomNav = !showCreateHabit
+    val showBottomNav = !showCreateHabit && !showFocusScreen
 
-    BackHandler(enabled = showCreateHabit || widgetEditMode || currentTab != MochiTab.HABITS) {
+    BackHandler(enabled = showCreateHabit || showFocusScreen || widgetEditMode || currentTab != MochiTab.HABITS) {
         when {
             showCreateHabit -> {
                 showCreateHabit = false
                 editingHabitId = null
             }
+            showFocusScreen -> showFocusScreen = false
             widgetEditMode -> widgetEditMode = false
             else -> currentTab = MochiTab.HABITS
         }
     }
 
     val currentSettings = ExecutingTheme.settings
-    val effectiveMochiSettings = remember(currentSettings, currentTab, showCreateHabit) {
-        if (currentTab == MochiTab.HABITS && !showCreateHabit) {
-            currentSettings.copy(autoHideNavOnScroll = false)
+    val effectiveMochiSettings = remember(currentSettings, currentTab, showCreateHabit, showFocusScreen) {
+        val forcedLight = currentSettings.copy(
+            baseAppearance = BaseAppearance.WHITE,
+            mochiDarkMode = false
+        )
+        if (currentTab == MochiTab.HABITS && !showCreateHabit && !showFocusScreen) {
+            forcedLight.copy(autoHideNavOnScroll = false)
         } else {
-            currentSettings
+            forcedLight
         }
     }
 
     CompositionLocalProvider(
         LocalMochiColors provides palette,
+        LocalResolvedAppearance provides lightResolved,
+        LocalExecutingColors provides lightExecutingColors,
         LocalAppSettings provides effectiveMochiSettings
     ) {
         EditionFloatingPillShell(
             showNavBar = showBottomNav,
             litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
-            litePillBorderColor = palette.divider,
-            glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.42f else 0.46f),
-            resetKey = currentTab to showCreateHabit,
+            litePillBorderColor = Color.White,
+            glassTintColor = palette.navBg.copy(alpha = 0.56f),
+            resetKey = Triple(currentTab, showCreateHabit, showFocusScreen),
             navBarContent = { onInteractionChanged ->
                 MochiBottomNavBar(
                     currentTab = currentTab,
                     onSelectTab = { tab ->
                         widgetEditMode = false
                         showCreateHabit = false
+                        showFocusScreen = false
                         editingHabitId = null
                         currentTab = tab
                     },
@@ -277,7 +301,7 @@ fun MochiEditionRoot(
                             d.format(DateTimeFormatter.ofPattern("EEEE, d MMM"))
                         }
 
-                        if (showCreateHabit || currentTab != MochiTab.PROFILE) {
+                        if (!showFocusScreen && (showCreateHabit || (currentTab != MochiTab.PROFILE && currentTab != MochiTab.STATUS))) {
                             MochiTopHeader(
                                 dateSubtitle = headerDateLabel,
                                 streakCount = bestStreak,
@@ -293,7 +317,7 @@ fun MochiEditionRoot(
                                     currentTab = MochiTab.PLAN
                                 },
                                 onToggleTheme = {
-                                    onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
+                                    onUpdateSettings { it.withUnifiedDarkMode(false) }
                                 },
                                 onLongPressThemeToggle = onOpenAppearanceStudio,
                                 onWidgetsClick = { showWidgetGallery = true },
@@ -319,6 +343,50 @@ fun MochiEditionRoot(
                                     editingHabitId = null
                                 }
                             )
+                        } else if (showFocusScreen) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .executingTopSafePadding()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    MochiClayCard(
+                                        cornerRadius = 14.dp,
+                                        padding = PaddingValues(0.dp),
+                                        onClick = { showFocusScreen = false },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                                contentDescription = "Back",
+                                                tint = palette.inkPrimary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "Focus",
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = palette.inkPrimary
+                                    )
+                                }
+                                MochiFocusTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    focusSessions = focusSessions,
+                                    onStartOrResumeFocus = onStartOrResumeFocus,
+                                    onPauseFocus = onPauseFocus,
+                                    onFinishFocus = onFinishFocus,
+                                    onCancelFocus = onCancelFocus
+                                )
+                            }
                         } else {
                             when (currentTab) {
                                 MochiTab.HABITS -> MochiHabitsTab(
@@ -353,6 +421,7 @@ fun MochiEditionRoot(
                                         }
                                     },
                                     onOpenTab = { currentTab = it },
+                                    onOpenFocus = { showFocusScreen = true },
                                     onLogHydration = {
                                         val water = trackers.firstOrNull { it.key == "water" }
                                         if (water != null) {
@@ -391,16 +460,6 @@ fun MochiEditionRoot(
                                     onOpenWeeklyReview = onOpenWeeklyReview,
                                     onOpenTrackers = onOpenTrackers,
                                     onOpenGoals = onOpenGoals
-                                )
-
-                                MochiTab.FOCUS -> MochiFocusTab(
-                                    settings = settings,
-                                    activeHabits = activeHabits,
-                                    focusSessions = focusSessions,
-                                    onStartOrResumeFocus = onStartOrResumeFocus,
-                                    onPauseFocus = onPauseFocus,
-                                    onFinishFocus = onFinishFocus,
-                                    onCancelFocus = onCancelFocus
                                 )
 
                                 MochiTab.PROFILE -> MochiProfileTab(
@@ -498,6 +557,7 @@ private fun MochiHabitsTab(
     onOpenWidgetGallery: () -> Unit,
     onUpdateWidgetLayout: (List<MochiWidgetInstance>) -> Unit,
     onOpenTab: (MochiTab) -> Unit,
+    onOpenFocus: () -> Unit,
     onLogHydration: () -> Unit
 ) {
     val palette = LocalMochiColors.current
@@ -618,6 +678,24 @@ private fun MochiHabitsTab(
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.clayElevated,
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.clickable {
+                                haptics.buttonPress()
+                                onOpenFocus()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Outlined.Adjust, contentDescription = "Open Focus", tint = palette.purpleBottom, modifier = Modifier.size(14.dp))
+                                Text("Focus", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            }
+                        }
                         Surface(
                             shape = CircleShape,
                             color = palette.purpleBottom,
@@ -780,6 +858,7 @@ private fun MochiHabitsTab(
                 onOpenGallery = onOpenWidgetGallery,
                 onUpdateLayout = onUpdateWidgetLayout,
                 onOpenTab = onOpenTab,
+                onOpenFocus = onOpenFocus,
                 onToggleHabitToday = { h -> onToggleHabit(h, todayIso) },
                 onLogHydration = onLogHydration
             )
@@ -1180,82 +1259,67 @@ private fun MochiStatusTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = LocalMochiBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "mochi_status_header") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Status",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = "Your progress overview",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkSecondary
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.clayElevated,
-                        border = BorderStroke(1.dp, palette.cardBorder),
-                        shadowElevation = 0.dp,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clickable {
-                                haptics.buttonPress()
-                                onOpenWeeklyReview()
-                            }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Assessment,
-                                contentDescription = "Weekly Review",
-                                tint = palette.inkPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Status",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = "Your progress overview",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary
+                    )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MochiStatusPeriod.entries.forEach { p ->
-                        val sel = period == p
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (sel) palette.purpleBottom else palette.clayElevated,
-                            border = BorderStroke(1.dp, if (sel) Color.White.copy(alpha = 0.25f) else palette.divider),
-                            shadowElevation = 0.dp,
-                            modifier = Modifier.clickable {
-                                haptics.segmentSwitch()
-                                period = p
-                            }
-                        ) {
-                            Text(
-                                text = p.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (sel) Color.White else palette.inkPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+                MochiClayCard(
+                    cornerRadius = 14.dp,
+                    padding = PaddingValues(0.dp),
+                    onClick = {
+                        haptics.buttonPress()
+                        onOpenWeeklyReview()
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Assessment,
+                            contentDescription = "Weekly Review",
+                            tint = palette.inkPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
         }
 
-        // Hero Consistency Clay Card with 3D Target
+        // Hero Consistency Clay Card (#DCCBF7 with glossy Fluent Emoji 3D Bullseye)
         item(key = "mochi_consistency_hero") {
+            val deltaLabel = when {
+                delta > 0 -> "↑ +$delta% this week"
+                delta < 0 -> "↓ $delta% this week"
+                else -> "0% this week"
+            }
+            val deltaColor = when {
+                delta > 0 -> Color(0xFF1EA861)
+                delta < 0 -> palette.flameOrange
+                else -> palette.inkSecondary
+            }
             MochiClayCard(
                 cornerRadius = 26.dp,
-                tinted = if (palette.isDark) Color(0xFF2B224D) else Color(0xFFE3D8FC),
-                padding = PaddingValues(18.dp)
+                tinted = Color(0xFFDCCBF7),
+                padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1265,8 +1329,8 @@ private fun MochiStatusTab(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "Consistency",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkSecondary
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = "$ratePercent%",
@@ -1274,58 +1338,120 @@ private fun MochiStatusTab(
                             color = palette.inkPrimary
                         )
                         Text(
-                            text = if (delta >= 0) "↑ +$delta% vs prior" else "↓ $delta% vs prior",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (delta >= 0) palette.mint else palette.flameOrange
+                            text = deltaLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = deltaColor
                         )
                     }
-                    MochiClayTarget3D(size = 90.dp)
+                    Image(
+                        painter = painterResource(R.drawable.mochi_fluent_bullseye_3d),
+                        contentDescription = "Consistency target",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(92.dp)
+                    )
                 }
             }
         }
 
-        // 3 Clay Stat Tiles: Streak / Done / Total (matches 1576.png Status tiles)
+        // 3 Compact Centred Clay Stat Tiles with Fluent Emoji 3D Icons
         item(key = "mochi_stat_trio") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 MochiClayCard(
                     cornerRadius = 22.dp,
-                    padding = PaddingValues(14.dp),
+                    padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    MochiClayFlame3D(size = 26.dp, animate = bestStreak > 0)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("$bestStreak", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
-                    Text("Day Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.mochi_fluent_fire_3d),
+                            contentDescription = "Day Streak",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "$bestStreak",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Day Streak",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
 
                 MochiClayCard(
                     cornerRadius = 22.dp,
-                    padding = PaddingValues(14.dp),
+                    padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    MochiClayIcon3D(iconKey = "done_green", size = 26.dp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("${summary.completedCount}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
-                    Text("Done", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.mochi_fluent_check_3d),
+                            contentDescription = "Done",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "${summary.completedCount}",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Done",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
 
                 MochiClayCard(
                     cornerRadius = 22.dp,
-                    padding = PaddingValues(14.dp),
+                    padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    MochiClayIcon3D(iconKey = "calendar", size = 26.dp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("${summary.scheduledCount}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
-                    Text("Total", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.mochi_fluent_calendar_3d),
+                            contentDescription = "Total",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "${summary.scheduledCount}",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Total",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
 
-        // Weekly Activity 3D Pill Bar Chart Card
+        // Weekly Activity Rounded Purple Pill Bar Chart Card
         item(key = "mochi_weekly_activity") {
             MochiClayCard(
                 cornerRadius = 26.dp,
@@ -1341,11 +1467,30 @@ private fun MochiStatusTab(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = palette.inkPrimary
                     )
-                    Text(
-                        text = "This week",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.inkSecondary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                haptics.segmentSwitch()
+                                val entries = MochiStatusPeriod.entries
+                                period = entries[(entries.indexOf(period) + 1) % entries.size]
+                            }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = period.label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkSecondary
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandMore,
+                            contentDescription = "Change period",
+                            tint = palette.inkSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 MochiClayWeeklyChart(dayValues = weekFractions, chartHeight = 136.dp)

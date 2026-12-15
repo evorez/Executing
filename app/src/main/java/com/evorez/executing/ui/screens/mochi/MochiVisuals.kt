@@ -152,27 +152,27 @@ data class MochiPalette(
 fun buildMochiPalette(
     darkMode: Boolean
 ): MochiPalette {
-    val purpleTop = if (darkMode) Color(0xFFB399FF) else Color(0xFFA68BFF)
-    val purpleBottom = if (darkMode) Color(0xFF9E7EFF) else Color(0xFF7B5BF2)
+    val purpleTop = if (darkMode) Color(0xFFB399FF) else Color(0xFFA484EB)
+    val purpleBottom = if (darkMode) Color(0xFF9E7EFF) else Color(0xFF8B68DF)
 
     return if (!darkMode) {
         MochiPalette(
             isDark = false,
-            bgTop = Color(0xFFF4F0FB),
-            bgMid = Color(0xFFF6F2FD),
-            bgBottom = Color(0xFFECE4F9),
-            claySurface = Color(0xFFFAF8FF),
-            clayElevated = Color(0xFFFFFFFF),
-            clayWell = Color(0xFFE9E1F7),
-            claySoftLavender = Color(0xFFE4DAFA),
+            bgTop = Color(0xFFEDE8F4),
+            bgMid = Color(0xFFEDE8F4),
+            bgBottom = Color(0xFFEDE8F4),
+            claySurface = Color(0xFFF6F3FA),
+            clayElevated = Color(0xFFF6F3FA),
+            clayWell = Color(0xFFE5DEF0),
+            claySoftLavender = Color(0xFFDCCBF7),
             clayHighlight = Color(0xFFFFFFFF),
-            clayInnerShadow = Color(0xFFD0C0EC),
-            clayDropShadow = Color(0xFF7B63B8).copy(alpha = 0.20f),
-            cardBorder = Color(0xFFFFFFFF).copy(alpha = 0.94f),
-            navBg = Color(0xEBFAF7FF),
-            inkPrimary = Color(0xFF231B3E),
-            inkSecondary = Color(0xFF625884),
-            inkMuted = Color(0xFF9388B5),
+            clayInnerShadow = Color(0xFFD7CCE9),
+            clayDropShadow = Color(0xFF8372A8).copy(alpha = 0.22f),
+            cardBorder = Color(0xFFFFFFFF).copy(alpha = 0.92f),
+            navBg = Color(0xF0F6F3FA),
+            inkPrimary = Color(0xFF1D1B26),
+            inkSecondary = Color(0xFF6B6580),
+            inkMuted = Color(0xFF8C85A1),
             purpleTop = purpleTop,
             purpleBottom = purpleBottom,
             purpleSoft = purpleBottom.copy(alpha = 0.14f),
@@ -183,7 +183,7 @@ fun buildMochiPalette(
             sky = Color(0xFF56A8FF),
             rose = Color(0xFFF26B9A),
             gold = Color(0xFFFFC13B),
-            divider = Color(0xFFE1D7F5)
+            divider = Color(0xFFE2DAEE)
         )
     } else {
         MochiPalette(
@@ -241,37 +241,23 @@ fun MochiBackdrop(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(palette.bgTop, palette.bgMid, palette.bgBottom)
-                )
-            )
+            .background(palette.bgTop)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.purpleTop.copy(alpha = if (palette.isDark) 0.16f else 0.22f),
-                        Color.Transparent
+        if (!palette.isDark) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.20f, size.height * 0.08f),
+                        radius = size.width * 0.65f
                     ),
-                    center = Offset(size.width * 0.16f, size.height * 0.08f),
-                    radius = size.width * 0.65f
-                ),
-                radius = size.width * 0.65f,
-                center = Offset(size.width * 0.16f, size.height * 0.08f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.clayHighlight.copy(alpha = if (palette.isDark) 0.06f else 0.45f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.85f, size.height * 0.34f),
-                    radius = size.width * 0.58f
-                ),
-                radius = size.width * 0.58f,
-                center = Offset(size.width * 0.85f, size.height * 0.34f)
-            )
+                    radius = size.width * 0.65f,
+                    center = Offset(size.width * 0.20f, size.height * 0.08f)
+                )
+            }
         }
         content()
     }
@@ -318,27 +304,26 @@ fun MochiClayCard(
     val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
     val sheenStrength = if (glassActive) (0.60f + 0.40f * blurNorm) * resolved.effectiveGlassIntensity else 0.35f
 
-    val fillBrush = if (lite) {
+    val fillBrush = if (lite || !palette.isDark) {
         Brush.verticalGradient(listOf(fillColor, fillColor))
     } else {
         Brush.linearGradient(
             colors = listOf(
                 fillColor.copy(alpha = alphaScale),
-                if (palette.isDark) fillColor.copy(alpha = (0.90f * alphaScale).coerceIn(0.54f, 0.96f))
-                else Color(0xFFF6F2FD).copy(alpha = (0.92f * alphaScale).coerceIn(0.58f, 0.98f))
+                fillColor.copy(alpha = (0.90f * alphaScale).coerceIn(0.54f, 0.96f))
             )
         )
     }
 
     val borderStroke = when {
-        selectedBorder -> BorderStroke(1.8.dp, palette.purpleBottom)
-        lite -> BorderStroke(1.dp, palette.divider)
+        selectedBorder -> BorderStroke(1.6.dp, palette.purpleBottom)
+        lite -> BorderStroke(1.dp, palette.clayHighlight.copy(alpha = 0.7f))
         else -> BorderStroke(
-            width = 1.15.dp,
+            width = 1.25.dp,
             brush = Brush.verticalGradient(
                 listOf(
                     palette.clayHighlight.copy(alpha = if (palette.isDark) 0.24f else 0.98f),
-                    palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.30f else 0.40f)
+                    Color.Transparent
                 )
             )
         )
@@ -1646,37 +1631,49 @@ fun MochiClayWeeklyChart(
                     Box(
                         modifier = Modifier
                             .width(18.dp)
-                            .weight(1f)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.clayWell.copy(alpha = 0.72f)),
+                            .weight(1f),
                         contentAlignment = Alignment.BottomCenter
                     ) {
-                        val barFrac = if (animFraction <= 0.01f) 0.08f else animFraction.coerceIn(0.14f, 1f)
+                        val isZero = value <= 0.01f
+                        val barFrac = if (isZero) 0.08f else animFraction.coerceIn(0.14f, 1f)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .fillMaxHeight(barFrac)
+                                .then(
+                                    if (!isZero && !resolved.liteMode && resolved.shadowsEnabled) {
+                                        Modifier.outwardGlassShadow(
+                                            cornerRadius = 999.dp,
+                                            elevation = 5.dp,
+                                            shadowColor = palette.purpleBottom.copy(alpha = 0.28f)
+                                        )
+                                    } else Modifier
+                                )
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(
-                                    if (value <= 0.01f) {
-                                        Brush.verticalGradient(listOf(palette.clayWell, palette.clayWell))
-                                    } else {
-                                        Brush.horizontalGradient(
+                                    if (isZero) {
+                                        Brush.verticalGradient(
                                             listOf(
-                                                palette.purpleTop.copy(alpha = 0.96f),
-                                                palette.purpleBottom,
-                                                Color(0xFF6B48E8)
+                                                palette.purpleBottom.copy(alpha = 0.22f),
+                                                palette.purpleBottom.copy(alpha = 0.16f)
+                                            )
+                                        )
+                                    } else {
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                palette.purpleTop,
+                                                palette.purpleBottom
                                             )
                                         )
                                     }
                                 )
                                 .then(
-                                    if (value > 0.01f && !resolved.liteMode) {
+                                    if (!isZero && !resolved.liteMode) {
                                         Modifier.drawBehind {
                                             drawRoundRect(
                                                 color = Color.White.copy(alpha = 0.28f),
-                                                topLeft = Offset(size.width * 0.16f, size.height * 0.04f),
-                                                size = Size(size.width * 0.22f, size.height * 0.90f),
+                                                topLeft = Offset(size.width * 0.18f, size.height * 0.05f),
+                                                size = Size(size.width * 0.22f, size.height * 0.88f),
                                                 cornerRadius = CornerRadius(size.width / 2f, size.width / 2f)
                                             )
                                         }
@@ -2050,7 +2047,7 @@ fun MochiTopHeader(
 }
 
 /**
- * Preserved bendy Liquid Glass navbar wrapper for MOCHI's 5 tabs.
+ * Preserved bendy Liquid Glass navbar wrapper for MOCHI's 4 tabs.
  * Never replaces or alters the shared Liquid Glass engine.
  */
 @Composable
@@ -2066,7 +2063,6 @@ fun MochiBottomNavBar(
             EditionNavItem("Habits", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
             EditionNavItem("Plan", Icons.Rounded.CalendarToday, Icons.Outlined.CalendarToday),
             EditionNavItem("Status", Icons.Rounded.BarChart, Icons.Outlined.BarChart),
-            EditionNavItem("Focus", Icons.Rounded.Adjust, Icons.Outlined.Adjust),
             EditionNavItem("Profile", Icons.Rounded.AccountCircle, Icons.Outlined.AccountCircle)
         )
     }

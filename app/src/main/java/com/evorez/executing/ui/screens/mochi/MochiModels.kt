@@ -8,7 +8,6 @@ enum class MochiTab(val label: String) {
     HABITS("Habits"),
     PLAN("Plan"),
     STATUS("Status"),
-    FOCUS("Focus"),
     PROFILE("Profile")
 }
 
