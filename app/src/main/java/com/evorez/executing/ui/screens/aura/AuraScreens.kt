@@ -463,23 +463,8 @@ fun AuraEditionRoot(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AuraHomeTab(
-    settings: AppSettings,
-    activeHabits: List<HabitEntity>,
-    allLogs: List<HabitLogEntity>,
-    allTasks: List<TaskEntity>,
-    bottomClearance: androidx.compose.ui.unit.Dp,
-    onToggleHabit: (HabitEntity) -> Unit,
-    onToggleTask: (TaskEntity) -> Unit,
-    onOpenHabitDetail: (Long) -> Unit,
-    onLongPressHabit: (HabitEntity) -> Unit,
-    onAddPriority: () -> Unit,
-    onShowScoreInfo: () -> Unit,
-    onOpenFocus: () -> Unit,
-    onToggleDiscipline: () -> Unit
-) {
+private fun AuraSearchPanel(
     query: String,
     onQueryChange: (String) -> Unit,
     activeHabits: List<HabitEntity>,
@@ -557,8 +542,23 @@ private fun AuraHomeTab(
 // =========================================================================
 // SCREEN 1 — TODAY (Copy-paste of Image 2 Screen 1)
 // =========================================================================
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AuraSearchPanel(
+private fun AuraHomeTab(
+    settings: AppSettings,
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity>,
+    bottomClearance: androidx.compose.ui.unit.Dp,
+    onToggleHabit: (HabitEntity) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onLongPressHabit: (HabitEntity) -> Unit,
+    onAddPriority: () -> Unit,
+    onShowScoreInfo: () -> Unit,
+    onOpenFocus: () -> Unit,
+    onToggleDiscipline: () -> Unit
+) {
     val palette = LocalAuraColors.current
     val today = remember { LocalDate.now() }
     val todayIso = remember(today) { today.toString() }
