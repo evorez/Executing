@@ -32,6 +32,9 @@ class DemoDataSeederTest {
             .allowMainThreadQueries()
             .build()
         prefs = PreferencesRepository(ctx)
+        kotlinx.coroutines.runBlocking {
+            prefs.clearDemo100SeededForTest()
+        }
     }
 
     @After

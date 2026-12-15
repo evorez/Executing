@@ -407,6 +407,12 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    internal suspend fun clearDemo100SeededForTest() {
+        context.executingDataStore.edit { p ->
+            p.remove(Keys.DEMO_100_SEEDED)
+        }
+    }
+
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         context.executingDataStore.edit { p ->
             val current = mapPreferences(p)
