@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.Junction
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.evorez.executing.domain.model.AccessTier
 import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.GoalHorizon
@@ -14,6 +15,9 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.JournalStyle
 import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.RewardLifecycleStatus
+import com.evorez.executing.domain.model.RewardType
+import com.evorez.executing.domain.model.RewardVerificationStatus
 import com.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 
@@ -358,5 +362,29 @@ data class ReviewRecordEntity(
     val reflectionText: String = "",
     val nextPrioritiesText: String = "",
     val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "reward_records",
+    indices = [
+        Index(value = ["milestoneId"]),
+        Index(value = ["status"])
+    ]
+)
+data class RewardRecordEntity(
+    @PrimaryKey val rewardId: String,
+    val milestoneId: String,
+    val rewardType: RewardType,
+    val entitlementTier: AccessTier? = null,
+    val durationDays: Int = 0,
+    val status: RewardLifecycleStatus = RewardLifecycleStatus.LOCKED,
+    val earnedAtMillis: Long? = null,
+    val claimedAtMillis: Long? = null,
+    val activatedAtMillis: Long? = null,
+    val expiresAtMillis: Long? = null,
+    val verificationStatus: RewardVerificationStatus = RewardVerificationStatus.UNVERIFIED,
+    val verificationProofId: String? = null,
     val updatedAtMillis: Long = System.currentTimeMillis()
 )

@@ -1,6 +1,7 @@
 package com.evorez.executing.data.db
 
 import androidx.room.TypeConverter
+import com.evorez.executing.domain.model.AccessTier
 import com.evorez.executing.domain.model.FocusModeType
 import com.evorez.executing.domain.model.FocusSessionPhase
 import com.evorez.executing.domain.model.GoalHorizon
@@ -8,6 +9,9 @@ import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.JournalStyle
 import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.RewardLifecycleStatus
+import com.evorez.executing.domain.model.RewardType
+import com.evorez.executing.domain.model.RewardVerificationStatus
 import com.evorez.executing.domain.model.ScheduleType
 
 class ExecutingTypeConverters {
@@ -35,4 +39,20 @@ class ExecutingTypeConverters {
     @TypeConverter fun fromReminderMode(v: ReminderMode): String = v.name
     @TypeConverter fun toReminderMode(v: String): ReminderMode =
         runCatching { ReminderMode.valueOf(v) }.getOrDefault(ReminderMode.NONE)
+
+    @TypeConverter fun fromRewardType(v: RewardType): String = v.name
+    @TypeConverter fun toRewardType(v: String): RewardType =
+        runCatching { RewardType.valueOf(v) }.getOrDefault(RewardType.BADGE)
+
+    @TypeConverter fun fromRewardLifecycleStatus(v: RewardLifecycleStatus): String = v.name
+    @TypeConverter fun toRewardLifecycleStatus(v: String): RewardLifecycleStatus =
+        runCatching { RewardLifecycleStatus.valueOf(v) }.getOrDefault(RewardLifecycleStatus.LOCKED)
+
+    @TypeConverter fun fromAccessTier(v: AccessTier?): String? = v?.name
+    @TypeConverter fun toAccessTier(v: String?): AccessTier? =
+        v?.let { runCatching { AccessTier.valueOf(it) }.getOrNull() }
+
+    @TypeConverter fun fromRewardVerificationStatus(v: RewardVerificationStatus): String = v.name
+    @TypeConverter fun toRewardVerificationStatus(v: String): RewardVerificationStatus =
+        runCatching { RewardVerificationStatus.valueOf(v) }.getOrDefault(RewardVerificationStatus.UNVERIFIED)
 }

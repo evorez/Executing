@@ -210,5 +210,32 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `reward_records` (
+                    `rewardId` TEXT NOT NULL,
+                    `milestoneId` TEXT NOT NULL,
+                    `rewardType` TEXT NOT NULL,
+                    `entitlementTier` TEXT,
+                    `durationDays` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `earnedAtMillis` INTEGER,
+                    `claimedAtMillis` INTEGER,
+                    `activatedAtMillis` INTEGER,
+                    `expiresAtMillis` INTEGER,
+                    `verificationStatus` TEXT NOT NULL,
+                    `verificationProofId` TEXT,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`rewardId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_reward_records_milestoneId` ON `reward_records` (`milestoneId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_reward_records_status` ON `reward_records` (`status`)")
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

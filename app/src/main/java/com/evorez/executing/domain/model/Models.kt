@@ -256,3 +256,55 @@ data class TimeBlockOverlap(
 )
 
 fun todayIso(): String = LocalDate.now().toString()
+
+@Serializable
+enum class RewardType {
+    BADGE,
+    TEMPORARY_PREMIUM,
+    PERMANENT_COSMETIC
+}
+
+@Serializable
+enum class RewardLifecycleStatus {
+    LOCKED,
+    EARNED,
+    CLAIMABLE,
+    PENDING_VERIFICATION,
+    ACTIVE,
+    EXPIRED,
+    COMPLETED
+}
+
+@Serializable
+enum class AccessTier(
+    val rankOrder: Int,
+    val displayName: String,
+    val defaultAdsEnabled: Boolean
+) {
+    FREE(
+        rankOrder = 0,
+        displayName = "Free",
+        defaultAdsEnabled = true
+    ),
+    PREMIUM_LITE(
+        rankOrder = 1,
+        displayName = "Premium Lite",
+        defaultAdsEnabled = true
+    ),
+    FULL_PREMIUM(
+        rankOrder = 2,
+        displayName = "Full Premium",
+        defaultAdsEnabled = false
+    );
+
+    fun isAtLeast(other: AccessTier): Boolean = this.rankOrder >= other.rankOrder
+}
+
+@Serializable
+enum class RewardVerificationStatus {
+    UNVERIFIED,
+    LOCAL_MILESTONE_VERIFIED,
+    PENDING_SERVER_VERIFICATION,
+    TRUSTED_VERIFIED,
+    REJECTED
+}

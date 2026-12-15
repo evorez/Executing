@@ -13,20 +13,39 @@ import com.evorez.executing.data.db.MilestoneEntity
 import com.evorez.executing.data.db.PersonalTrackerEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.ReviewRecordEntity
+import com.evorez.executing.data.db.RewardRecordEntity
 import com.evorez.executing.data.db.RoutineEntity
 import com.evorez.executing.data.db.RoutineWithHabits
 import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.templates.StarterTemplate
+import com.evorez.executing.domain.engine.DisciplineRankingState
+import com.evorez.executing.domain.engine.EntitlementAuthority
+import com.evorez.executing.domain.engine.EntitlementFeatureConfig
+import com.evorez.executing.domain.engine.EntitlementResolver
+import com.evorez.executing.domain.engine.EntitlementState
 import com.evorez.executing.domain.engine.ExecutingClock
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
+import com.evorez.executing.domain.engine.ProductionEntitlementAuthority
+import com.evorez.executing.domain.engine.ProductionRewardVerificationProvider
+import com.evorez.executing.domain.engine.RewardClaimResult
+import com.evorez.executing.domain.engine.RewardClaimVerificationOutcome
+import com.evorez.executing.domain.engine.RewardClaimVerificationRequest
+import com.evorez.executing.domain.engine.RewardRegistry
+import com.evorez.executing.domain.engine.RewardVerificationProvider
+import com.evorez.executing.domain.engine.RewardsEngine
 import com.evorez.executing.domain.engine.SystemExecutingClock
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.JournalStyle
 import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.RewardLifecycleStatus
+import com.evorez.executing.domain.model.RewardVerificationStatus
 import com.evorez.executing.domain.model.ScheduleType
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 data class HabitMutationOutcome(
@@ -618,4 +637,168 @@ class ExecutingRepository(
     suspend fun getReview(periodKey: String, reviewType: String): ReviewRecordEntity? =
         reviewDao.getReview(periodKey, reviewType)
     suspend fun saveReview(review: ReviewRecordEntity): Long = reviewDao.upsert(review)
+
+    // --- Rewards & Entitlements (Project Legacy Phase 03) ---
+    fun observeRewardRecords(): Flow<List<RewardRecordEntity>> = rewardDao.observeAllRewards()
+
+    suspend fun getRewardRecords(): List<RewardRecordEntity> = rewardDao.getAllRewards()
+
+    suspend fun syncRewardsWithRanking(
+        rankingState: DisciplineRankingState,
+        consumedRewardClaims: Set<String> = emptySet(),
+        billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
+        featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
+        entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority
+    ): List<RewardRecordEntity> = rewardTransactionMutex.withLock {
+        val nowMillis = clock.nowMillis()
+        db.withTransaction {
+            val current = rewardDao.getAllRewards()
+            val entitlementState: EntitlementState = EntitlementResolver.resolve(
+                rewardRecords = current,
+                billingSnapshot = billingSnapshot,
+                featureConfig = featureConfig,
+                authority = entitlementAuthority,
+                nowMillis = nowMillis
+            )
+            val reconciled = RewardsEngine.reconcileRecords(
+                existingRecords = current,
+                rankingState = rankingState,
+                entitlementState = entitlementState,
+                consumedRewardClaims = consumedRewardClaims,
+                nowMillis = nowMillis
+            )
+            if (reconciled != current) {
+                rewardDao.upsertAll(reconciled)
+            }
+            reconciled
+        }
+    }
+
+    suspend fun claimTemporaryPremiumReward(
+        rewardId: String,
+        consumedRewardClaims: Set<String> = emptySet(),
+        billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
+        featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
+        entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority,
+        verificationProvider: RewardVerificationProvider = ProductionRewardVerificationProvider,
+        onClaimConsumed: suspend (String) -> Unit = {}
+    ): RewardClaimResult = rewardTransactionMutex.withLock {
+        val definition = RewardRegistry.findById(rewardId)
+            ?: return@withLock RewardClaimResult.Rejected(rewardId, "Unknown reward ID")
+        if (definition.autoUnlock) {
+            return@withLock RewardClaimResult.AutoUnlockedNotManuallyClaimable(rewardId)
+        }
+        val requestedTier = definition.entitlementTier
+            ?: return@withLock RewardClaimResult.Rejected(rewardId, "Reward has no entitlement tier")
+
+        val nowMillis = clock.nowMillis()
+        db.withTransaction {
+            val allRecords = rewardDao.getAllRewards()
+            val existing = allRecords.firstOrNull { it.rewardId == rewardId }
+
+            if (rewardId in consumedRewardClaims) {
+                return@withTransaction RewardClaimResult.AlreadyClaimed(
+                    rewardId = rewardId,
+                    currentStatus = existing?.status ?: RewardLifecycleStatus.EXPIRED
+                )
+            }
+            if (existing == null || existing.status == RewardLifecycleStatus.LOCKED) {
+                return@withTransaction RewardClaimResult.NotEarned(rewardId)
+            }
+            if (existing.claimedAtMillis != null || existing.status in setOf(
+                    RewardLifecycleStatus.PENDING_VERIFICATION,
+                    RewardLifecycleStatus.ACTIVE,
+                    RewardLifecycleStatus.EXPIRED,
+                    RewardLifecycleStatus.COMPLETED
+                )
+            ) {
+                return@withTransaction RewardClaimResult.AlreadyClaimed(
+                    rewardId = rewardId,
+                    currentStatus = existing.status
+                )
+            }
+
+            val currentEntitlement = EntitlementResolver.resolve(
+                rewardRecords = allRecords,
+                billingSnapshot = billingSnapshot,
+                featureConfig = featureConfig,
+                authority = entitlementAuthority,
+                nowMillis = nowMillis
+            )
+            if (EntitlementResolver.shouldPreserveUnactivatedReward(requestedTier, currentEntitlement)) {
+                if (existing.status != RewardLifecycleStatus.EARNED) {
+                    rewardDao.upsert(
+                        existing.copy(
+                            status = RewardLifecycleStatus.EARNED,
+                            updatedAtMillis = nowMillis
+                        )
+                    )
+                }
+                return@withTransaction RewardClaimResult.PreservedDueToActiveEntitlement(
+                    rewardId = rewardId,
+                    activeTier = currentEntitlement.effectiveTier
+                )
+            }
+
+            val verificationOutcome = verificationProvider.verifyRewardClaim(
+                RewardClaimVerificationRequest(
+                    rewardId = rewardId,
+                    milestoneId = definition.milestoneId,
+                    requestedTier = requestedTier,
+                    durationDays = definition.durationDays,
+                    earnedAtMillis = existing.earnedAtMillis ?: nowMillis,
+                    requestedAtMillis = nowMillis
+                )
+            )
+
+            when (verificationOutcome) {
+                RewardClaimVerificationOutcome.PendingServerVerification -> {
+                    val pendingRecord = existing.copy(
+                        status = RewardLifecycleStatus.PENDING_VERIFICATION,
+                        claimedAtMillis = nowMillis,
+                        activatedAtMillis = null,
+                        expiresAtMillis = null,
+                        verificationStatus = RewardVerificationStatus.PENDING_SERVER_VERIFICATION,
+                        verificationProofId = null,
+                        updatedAtMillis = nowMillis
+                    )
+                    rewardDao.upsert(pendingRecord)
+                    onClaimConsumed(rewardId)
+                    RewardClaimResult.PendingVerification(pendingRecord)
+                }
+
+                is RewardClaimVerificationOutcome.Verified -> {
+                    val activatedAt = verificationOutcome.verifiedAtMillis.coerceAtLeast(nowMillis)
+                    val expiresAt = activatedAt + (definition.durationDays.toLong() * EntitlementResolver.MILLIS_PER_DAY)
+                    val activeRecord = existing.copy(
+                        status = RewardLifecycleStatus.ACTIVE,
+                        claimedAtMillis = nowMillis,
+                        activatedAtMillis = activatedAt,
+                        expiresAtMillis = expiresAt,
+                        verificationStatus = RewardVerificationStatus.TRUSTED_VERIFIED,
+                        verificationProofId = verificationOutcome.verificationProofId,
+                        updatedAtMillis = nowMillis
+                    )
+                    rewardDao.upsert(activeRecord)
+                    onClaimConsumed(rewardId)
+                    RewardClaimResult.Activated(activeRecord)
+                }
+
+                is RewardClaimVerificationOutcome.Rejected -> {
+                    val rejectedRecord = existing.copy(
+                        status = RewardLifecycleStatus.PENDING_VERIFICATION,
+                        claimedAtMillis = nowMillis,
+                        activatedAtMillis = null,
+                        expiresAtMillis = null,
+                        verificationStatus = RewardVerificationStatus.REJECTED,
+                        verificationProofId = null,
+                        updatedAtMillis = nowMillis
+                    )
+                    rewardDao.upsert(rejectedRecord)
+                    onClaimConsumed(rewardId)
+                    RewardClaimResult.Rejected(rewardId, verificationOutcome.reason)
+                }
+            }
+        }
+    }
 }

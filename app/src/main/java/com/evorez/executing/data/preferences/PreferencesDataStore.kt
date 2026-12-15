@@ -156,7 +156,9 @@ data class AppSettings(
     val streakHighestObservedDateIso: String = "",
     val streakRescueEnabled: Boolean = false,
     // Project Legacy Phase 02: Discipline Ranking Engine persisted milestone records (rankId -> "dateIso|epochMs")
-    val rankUnlockRecords: Map<String, String> = emptyMap()
+    val rankUnlockRecords: Map<String, String> = emptyMap(),
+    // Project Legacy Phase 03: Anti-replay consumed temporary reward claims (never grants Premium authorization)
+    val consumedRewardClaims: Set<String> = emptySet()
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -256,6 +258,7 @@ class PreferencesRepository(private val context: Context) {
         val STREAK_HIGHEST_DATE = stringPreferencesKey("streak_highest_observed_date")
         val STREAK_RESCUE_ENABLED = booleanPreferencesKey("streak_rescue_enabled")
         val RANK_UNLOCK_RECORDS = stringPreferencesKey("rank_unlock_records")
+        val CONSUMED_REWARD_CLAIMS = stringPreferencesKey("consumed_reward_claims")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -388,7 +391,8 @@ class PreferencesRepository(private val context: Context) {
             streakRescuedDateIsos = parseIsoDateSet(p[Keys.STREAK_RESCUED_DATES]),
             streakHighestObservedDateIso = p[Keys.STREAK_HIGHEST_DATE] ?: "",
             streakRescueEnabled = false, // Disabled in Phase 01 (future rewarded-ad extension point)
-            rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS])
+            rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS]),
+            consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS])
         )
     }
 
@@ -548,6 +552,30 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.STREAK_HIGHEST_DATE] = s.streakHighestObservedDateIso
         p[Keys.STREAK_RESCUE_ENABLED] = false
         p[Keys.RANK_UNLOCK_RECORDS] = encodeRankUnlockRecords(s.rankUnlockRecords)
+        p[Keys.CONSUMED_REWARD_CLAIMS] = s.consumedRewardClaims.sorted().joinToString(",")
+    }
+
+    suspend fun recordConsumedRewardClaim(rewardId: String) {
+        if (rewardId.isBlank()) return
+        mergeConsumedRewardClaims(setOf(rewardId.trim()))
+    }
+
+    suspend fun mergeConsumedRewardClaims(rewardIds: Set<String>) {
+        if (rewardIds.isEmpty()) return
+        context.executingDataStore.edit { p ->
+            val current = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS])
+            val merged = (current + rewardIds.map { it.trim() }.filter { it.isNotEmpty() }).toSortedSet()
+            p[Keys.CONSUMED_REWARD_CLAIMS] = merged.joinToString(",")
+        }
+    }
+
+    private fun parseStringSet(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        return raw.split(",")
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toCollection(linkedSetOf())
     }
 
     suspend fun saveRankUnlockRecordsIfChanged(records: Map<String, String>) {

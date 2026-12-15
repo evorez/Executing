@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
         TrackerLogEntity::class,
         FocusSessionEntity::class,
         CustomTemplateEntity::class,
-        ReviewRecordEntity::class
+        ReviewRecordEntity::class,
+        RewardRecordEntity::class
     ],
     version = ExecutingDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -43,10 +44,11 @@ abstract class ExecutingDatabase : RoomDatabase() {
     abstract fun focusSessionDao(): FocusSessionDao
     abstract fun customTemplateDao(): CustomTemplateDao
     abstract fun reviewRecordDao(): ReviewRecordDao
+    abstract fun rewardDao(): RewardDao
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
 
         @Volatile
         private var INSTANCE: ExecutingDatabase? = null

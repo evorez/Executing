@@ -12,6 +12,7 @@ import com.evorez.executing.data.db.MilestoneEntity
 import com.evorez.executing.data.db.PersonalTrackerEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.ReviewRecordEntity
+import com.evorez.executing.data.db.RewardRecordEntity
 import com.evorez.executing.data.db.RoutineEntity
 import com.evorez.executing.data.db.RoutineHabitCrossRef
 import com.evorez.executing.data.db.TaskEntity
@@ -20,6 +21,9 @@ import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.PreferencesRepository
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.RewardLifecycleStatus
+import com.evorez.executing.domain.model.RewardType
+import com.evorez.executing.domain.model.RewardVerificationStatus
 import com.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -42,6 +46,7 @@ data class BackupDataBody(
     val focusSessions: List<FocusSessionEntity> = emptyList(),
     val customTemplates: List<CustomTemplateEntity> = emptyList(),
     val reviewRecords: List<ReviewRecordEntity> = emptyList(),
+    val rewards: List<RewardRecordEntity> = emptyList(),
     val settings: AppSettings = AppSettings()
 )
 
@@ -107,6 +112,7 @@ object BackupManager {
             focusSessions = db.focusSessionDao().getAllSessions(),
             customTemplates = db.customTemplateDao().getAllTemplates(),
             reviewRecords = db.reviewRecordDao().getAllReviews(),
+            rewards = db.rewardDao().getAllRewards(),
             settings = prefs.getSnapshot()
         )
         val digest = sha256(canonicalJson.encodeToString(body))
@@ -168,6 +174,71 @@ object BackupManager {
         val body = valid.envelope.data
 
         return runCatching {
+            val existingSettings = prefs.getSnapshot()
+            val existingRewards = db.rewardDao().getAllRewards()
+            val existingConsumedClaims = existingSettings.consumedRewardClaims +
+                existingRewards
+                    .filter {
+                        it.rewardType == RewardType.TEMPORARY_PREMIUM &&
+                            (it.claimedAtMillis != null || it.status in setOf(
+                                RewardLifecycleStatus.PENDING_VERIFICATION,
+                                RewardLifecycleStatus.ACTIVE,
+                                RewardLifecycleStatus.EXPIRED
+                            ))
+                    }
+                    .map { it.rewardId }
+            val backupConsumedClaims = body.settings.consumedRewardClaims +
+                body.rewards
+                    .filter {
+                        it.rewardType == RewardType.TEMPORARY_PREMIUM &&
+                            (it.claimedAtMillis != null || it.status in setOf(
+                                RewardLifecycleStatus.PENDING_VERIFICATION,
+                                RewardLifecycleStatus.ACTIVE,
+                                RewardLifecycleStatus.EXPIRED
+                            ))
+                    }
+                    .map { it.rewardId }
+            val mergedConsumedClaims = (existingConsumedClaims + backupConsumedClaims).toSortedSet()
+
+            val sanitizedRewards = body.rewards.map { record ->
+                when {
+                    record.rewardType == RewardType.TEMPORARY_PREMIUM &&
+                        record.rewardId in existingConsumedClaims &&
+                        record.status in setOf(
+                            RewardLifecycleStatus.LOCKED,
+                            RewardLifecycleStatus.EARNED,
+                            RewardLifecycleStatus.CLAIMABLE
+                        ) -> {
+                        val existingMatch = existingRewards.firstOrNull { it.rewardId == record.rewardId }
+                        record.copy(
+                            status = existingMatch?.status?.takeIf {
+                                it in setOf(
+                                    RewardLifecycleStatus.PENDING_VERIFICATION,
+                                    RewardLifecycleStatus.ACTIVE,
+                                    RewardLifecycleStatus.EXPIRED
+                                )
+                            } ?: RewardLifecycleStatus.EXPIRED,
+                            claimedAtMillis = existingMatch?.claimedAtMillis ?: System.currentTimeMillis(),
+                            verificationStatus = existingMatch?.verificationStatus ?: RewardVerificationStatus.PENDING_SERVER_VERIFICATION
+                        )
+                    }
+
+                    record.rewardType == RewardType.TEMPORARY_PREMIUM &&
+                        record.status == RewardLifecycleStatus.ACTIVE &&
+                        (record.verificationStatus != RewardVerificationStatus.TRUSTED_VERIFIED || record.verificationProofId.isNullOrBlank()) -> {
+                        record.copy(
+                            status = RewardLifecycleStatus.PENDING_VERIFICATION,
+                            activatedAtMillis = null,
+                            expiresAtMillis = null,
+                            verificationStatus = RewardVerificationStatus.UNVERIFIED,
+                            verificationProofId = null
+                        )
+                    }
+
+                    else -> record
+                }
+            }
+
             db.withTransaction {
                 db.clearAllTables()
 
@@ -260,10 +331,11 @@ object BackupManager {
                 if (body.focusSessions.isNotEmpty()) db.focusSessionDao().insertAll(body.focusSessions)
                 if (body.customTemplates.isNotEmpty()) db.customTemplateDao().insertAll(body.customTemplates)
                 if (body.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(body.reviewRecords)
+                if (sanitizedRewards.isNotEmpty()) db.rewardDao().upsertAll(sanitizedRewards)
 
                 ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
             }
-            prefs.replaceAll(body.settings)
+            prefs.replaceAll(body.settings.copy(consumedRewardClaims = mergedConsumedClaims))
             valid.preview
         }
     }

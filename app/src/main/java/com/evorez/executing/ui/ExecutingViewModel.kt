@@ -23,6 +23,7 @@ import com.evorez.executing.data.db.MilestoneEntity
 import com.evorez.executing.data.db.PersonalTrackerEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.ReviewRecordEntity
+import com.evorez.executing.data.db.RewardRecordEntity
 import com.evorez.executing.data.db.RoutineEntity
 import com.evorez.executing.data.db.RoutineWithHabits
 import com.evorez.executing.data.db.TaskEntity
@@ -32,10 +33,19 @@ import com.evorez.executing.data.templates.StarterTemplate
 import com.evorez.executing.domain.engine.DisabledStreakRescuePolicy
 import com.evorez.executing.domain.engine.DisciplineRankingEngine
 import com.evorez.executing.domain.engine.DisciplineRankingState
+import com.evorez.executing.domain.engine.EntitlementFeatureConfig
+import com.evorez.executing.domain.engine.EntitlementResolver
+import com.evorez.executing.domain.engine.EntitlementState
 import com.evorez.executing.domain.engine.ExecutingClock
 import com.evorez.executing.domain.engine.ExecutionStreakSummary
 import com.evorez.executing.domain.engine.FocusTimerEngine
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
+import com.evorez.executing.domain.engine.ProductionEntitlementAuthority
+import com.evorez.executing.domain.engine.ProductionRewardVerificationProvider
+import com.evorez.executing.domain.engine.RewardClaimResult
+import com.evorez.executing.domain.engine.RewardsEngine
+import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.SystemExecutingClock
 import com.evorez.executing.domain.model.AccentPalette
@@ -148,6 +158,29 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private val _rankingState = MutableStateFlow(DisciplineRankingState())
     val rankingState: StateFlow<DisciplineRankingState> = _rankingState.asStateFlow()
 
+    val rewardRecords: StateFlow<List<RewardRecordEntity>> = repo.observeRewardRecords()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val entitlementState: StateFlow<EntitlementState> = combine(
+        rewardRecords,
+        currentDate
+    ) { records, _ ->
+        EntitlementResolver.resolve(
+            rewardRecords = records,
+            billingSnapshot = PlayBillingEntitlementSnapshot(),
+            featureConfig = EntitlementFeatureConfig(
+                enforceTaskLimits = false,
+                enforceThemeLocks = false
+            ),
+            authority = ProductionEntitlementAuthority,
+            nowMillis = clock.nowMillis()
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntitlementState())
+
+    val rewardsSnapshot: StateFlow<RewardsEngineSnapshot> = rewardRecords
+        .map { records -> RewardsEngine.buildSnapshot(records, clock.nowMillis()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -176,12 +209,60 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     today = today,
                     nowMillis = clock.nowMillis()
                 )
-                Triple(evaluation, currentSettings.rankUnlockRecords, Unit)
-            }.collect { (evaluation, persistedRecords, _) ->
+                Triple(evaluation, currentSettings.rankUnlockRecords, currentSettings.consumedRewardClaims)
+            }.collect { (evaluation, persistedRecords, consumedClaims) ->
                 _rankingState.value = evaluation.state
                 if (evaluation.reconciledRecords != persistedRecords) {
                     prefs.saveRankUnlockRecordsIfChanged(evaluation.reconciledRecords)
                 }
+                withContext(Dispatchers.IO) {
+                    repo.syncRewardsWithRanking(
+                        rankingState = evaluation.state,
+                        consumedRewardClaims = consumedClaims,
+                        billingSnapshot = PlayBillingEntitlementSnapshot(),
+                        featureConfig = EntitlementFeatureConfig(
+                            enforceTaskLimits = false,
+                            enforceThemeLocks = false
+                        ),
+                        entitlementAuthority = ProductionEntitlementAuthority
+                    )
+                }
+            }
+        }
+    }
+
+    fun claimReward(rewardId: String) {
+        viewModelScope.launch {
+            val consumed = loadedSettings.value?.consumedRewardClaims ?: emptySet()
+            val result = withContext(Dispatchers.IO) {
+                repo.claimTemporaryPremiumReward(
+                    rewardId = rewardId,
+                    consumedRewardClaims = consumed,
+                    billingSnapshot = PlayBillingEntitlementSnapshot(),
+                    featureConfig = EntitlementFeatureConfig(
+                        enforceTaskLimits = false,
+                        enforceThemeLocks = false
+                    ),
+                    entitlementAuthority = ProductionEntitlementAuthority,
+                    verificationProvider = ProductionRewardVerificationProvider,
+                    onClaimConsumed = { claimedId -> prefs.recordConsumedRewardClaim(claimedId) }
+                )
+            }
+            when (result) {
+                is RewardClaimResult.PendingVerification ->
+                    _messages.tryEmit("Reward claim submitted and awaiting server verification.")
+                is RewardClaimResult.Activated ->
+                    _messages.tryEmit("Temporary Premium reward activated.")
+                is RewardClaimResult.PreservedDueToActiveEntitlement ->
+                    _messages.tryEmit("Reward preserved while ${result.activeTier.displayName} is active.")
+                is RewardClaimResult.AlreadyClaimed ->
+                    _messages.tryEmit("This reward has already been claimed.")
+                is RewardClaimResult.NotEarned ->
+                    _messages.tryEmit("Complete the required milestone before claiming this reward.")
+                is RewardClaimResult.AutoUnlockedNotManuallyClaimable ->
+                    _messages.tryEmit("Badges and permanent cosmetics unlock automatically.")
+                is RewardClaimResult.Rejected ->
+                    _messages.tryEmit(result.reason)
             }
         }
     }

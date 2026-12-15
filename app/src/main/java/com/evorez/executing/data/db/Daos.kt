@@ -361,3 +361,21 @@ interface ReviewRecordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(reviews: List<ReviewRecordEntity>)
 }
+
+@Dao
+interface RewardDao {
+    @Query("SELECT * FROM reward_records ORDER BY rewardId ASC")
+    fun observeAllRewards(): Flow<List<RewardRecordEntity>>
+
+    @Query("SELECT * FROM reward_records ORDER BY rewardId ASC")
+    suspend fun getAllRewards(): List<RewardRecordEntity>
+
+    @Query("SELECT * FROM reward_records WHERE rewardId = :rewardId LIMIT 1")
+    suspend fun getReward(rewardId: String): RewardRecordEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(reward: RewardRecordEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(rewards: List<RewardRecordEntity>)
+}
