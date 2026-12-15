@@ -10,7 +10,7 @@ import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.migrateAppEdition
 import com.evorez.executing.ui.components.inferHabitIconKey
-import com.evorez.executing.ui.screens.lumina.luminaColorsFor
+import com.evorez.executing.ui.screens.lumina.buildLuminaPalette
 import com.evorez.executing.ui.screens.mochi.MochiTab
 import com.evorez.executing.ui.screens.mochi.MochiWidgetInstance
 import com.evorez.executing.ui.screens.mochi.MochiWidgetKind
@@ -151,12 +151,12 @@ class MochiEditionTest {
 
         assertEquals(1f, buildMochiPalette(darkMode = false).navBg.alpha, 0.001f)
         assertEquals(1f, buildMochiPalette(darkMode = true).navBg.alpha, 0.001f)
-        assertEquals(1f, luminaColorsFor(dark = false).navBg.alpha, 0.001f)
-        assertEquals(1f, luminaColorsFor(dark = true).navBg.alpha, 0.001f)
+        assertEquals(1f, buildLuminaPalette(darkMode = false).navBg.alpha, 0.001f)
+        assertEquals(1f, buildLuminaPalette(darkMode = true).navBg.alpha, 0.001f)
         assertEquals(1f, neonColorsFor(isDark = false).navBg.alpha, 0.001f)
         assertEquals(1f, neonColorsFor(isDark = true).navBg.alpha, 0.001f)
-        assertEquals(1f, obsidianColorsFor(dark = false).navBg.alpha, 0.001f)
-        assertEquals(1f, obsidianColorsFor(dark = true).navBg.alpha, 0.001f)
+        assertEquals(1f, obsidianColorsFor(isDark = false).navBg.alpha, 0.001f)
+        assertEquals(1f, obsidianColorsFor(isDark = true).navBg.alpha, 0.001f)
 
         val hydrationTemplate = BuiltInTemplates.ALL.first { it.name == "Morning Sunlight & Hydration" }
         assertEquals("water", hydrationTemplate.iconKey)
