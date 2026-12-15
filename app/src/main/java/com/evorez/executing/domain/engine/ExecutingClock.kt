@@ -66,7 +66,7 @@ class FixedExecutingClock(
         zone = newZone
     }
 
-    override fun today(): LocalDate = LocalDate.ofInstant(instant, zone)
+    override fun today(): LocalDate = instant.atZone(zone).toLocalDate()
     override fun nowMillis(): Long = instant.toEpochMilli()
     override fun zoneId(): ZoneId = zone
 }
