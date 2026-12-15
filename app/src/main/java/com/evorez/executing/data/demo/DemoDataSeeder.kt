@@ -92,7 +92,7 @@ object DemoDataSeeder {
                 GoalEntity(
                     title = "100-Day Consistency Sprint",
                     description = "Execute core daily discipline blocks for 100 straight days.",
-                    horizon = GoalHorizon.QUARTERLY,
+                    horizon = GoalHorizon.MONTHLY,
                     targetDateIso = todayIso,
                     targetValue = 100.0,
                     currentValue = 100.0,
@@ -105,7 +105,7 @@ object DemoDataSeeder {
                 GoalEntity(
                     title = "Read 12 Deep Books",
                     description = "20+ pages every evening before winding down.",
-                    horizon = GoalHorizon.YEARLY,
+                    horizon = GoalHorizon.LONG_TERM,
                     targetDateIso = today.plusDays(45).toString(),
                     targetValue = 12.0,
                     currentValue = 9.0,
@@ -235,7 +235,7 @@ object DemoDataSeeder {
                         logs += HabitLogEntity(
                             habitId = readingId,
                             dateIso = dateIso,
-                            state = HabitDayState.SKIPPED,
+                            state = HabitDayState.INTENTIONALLY_SKIPPED,
                             recordedValue = 0.0,
                             updatedAtMillis = dayEndMs
                         )
@@ -309,7 +309,7 @@ object DemoDataSeeder {
                         dateIso = todayIso,
                         title = "Day 100 Reflection",
                         content = "100 consecutive days of showing up. Small daily blocks compounded far faster than intensity bursts.",
-                        style = JournalStyle.DAILY_DEBRIEF,
+                        style = JournalStyle.DAILY_REFLECTION,
                         moodLevel = 5,
                         isDailyDebrief = true
                     ),
@@ -317,7 +317,7 @@ object DemoDataSeeder {
                         dateIso = today.minusDays(1).toString(),
                         title = "Day 99 Check-In",
                         content = "Locked in 90 minutes of uninterrupted work before checking messages. Energy stayed steady all afternoon.",
-                        style = JournalStyle.DAILY_DEBRIEF,
+                        style = JournalStyle.DAILY_REFLECTION,
                         moodLevel = 5,
                         isDailyDebrief = true
                     ),
