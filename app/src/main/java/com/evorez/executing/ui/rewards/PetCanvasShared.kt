@@ -49,92 +49,107 @@ fun PetCompanionCanvas(
     val containerModifier = modifier
 
     Box(modifier = containerModifier) {
-        // Pure real-time procedural 3D pet canvas with zero background effects or pedestal clutter
-        when (species) {
-            PetSpeciesId.CAT -> PetCatCanvas(
-                stage = stage,
+        val visualSpec = PetStageAssetRegistry.visualSpecFor(species, stage)
+        if (visualSpec != null) {
+            PetPhotorealisticRenderer(
+                spec = visualSpec,
                 colors = colors,
                 auraLevel = auraLevel,
                 activeAccessories = activeAccessories,
-                premiumActive = premiumActive,
-                premiumUnlocks = premiumUnlocks,
                 controller = controller,
                 silhouetteMode = silhouetteMode,
                 interactive = interactive,
-                showPlatform = showPlatform,
                 onTapPet = onTapPet,
                 modifier = Modifier.fillMaxSize()
             )
-            PetSpeciesId.KITSUNE -> PetKitsuneCanvas(
-                stage = stage,
-                colors = colors,
-                auraLevel = auraLevel,
-                activeAccessories = activeAccessories,
-                premiumActive = premiumActive,
-                premiumUnlocks = premiumUnlocks,
-                controller = controller,
-                silhouetteMode = silhouetteMode,
-                interactive = interactive,
-                showPlatform = showPlatform,
-                onTapPet = onTapPet,
-                modifier = Modifier.fillMaxSize()
-            )
-            PetSpeciesId.PANDA -> PetPandaCanvas(
-                stage = stage,
-                colors = colors,
-                auraLevel = auraLevel,
-                activeAccessories = activeAccessories,
-                premiumActive = premiumActive,
-                premiumUnlocks = premiumUnlocks,
-                controller = controller,
-                silhouetteMode = silhouetteMode,
-                interactive = interactive,
-                showPlatform = showPlatform,
-                onTapPet = onTapPet,
-                modifier = Modifier.fillMaxSize()
-            )
-            PetSpeciesId.WOLF -> PetWolfCanvas(
-                stage = stage,
-                colors = colors,
-                auraLevel = auraLevel,
-                activeAccessories = activeAccessories,
-                premiumActive = premiumActive,
-                premiumUnlocks = premiumUnlocks,
-                controller = controller,
-                silhouetteMode = silhouetteMode,
-                interactive = interactive,
-                showPlatform = showPlatform,
-                onTapPet = onTapPet,
-                modifier = Modifier.fillMaxSize()
-            )
-            PetSpeciesId.PHOENIX -> PetPhoenixCanvas(
-                stage = stage,
-                colors = colors,
-                auraLevel = auraLevel,
-                activeAccessories = activeAccessories,
-                premiumActive = premiumActive,
-                premiumUnlocks = premiumUnlocks,
-                controller = controller,
-                silhouetteMode = silhouetteMode,
-                interactive = interactive,
-                showPlatform = showPlatform,
-                onTapPet = onTapPet,
-                modifier = Modifier.fillMaxSize()
-            )
-            PetSpeciesId.DRAGON -> PetDragonCanvas(
-                stage = stage,
-                colors = colors,
-                auraLevel = auraLevel,
-                activeAccessories = activeAccessories,
-                premiumActive = premiumActive,
-                premiumUnlocks = premiumUnlocks,
-                controller = controller,
-                silhouetteMode = silhouetteMode,
-                interactive = interactive,
-                showPlatform = showPlatform,
-                onTapPet = onTapPet,
-                modifier = Modifier.fillMaxSize()
-            )
+        } else {
+            // Legacy procedural renderer for species not yet migrated in current phase
+            when (species) {
+                PetSpeciesId.CAT -> PetCatCanvas(
+                    stage = stage,
+                    colors = colors,
+                    auraLevel = auraLevel,
+                    activeAccessories = activeAccessories,
+                    premiumActive = premiumActive,
+                    premiumUnlocks = premiumUnlocks,
+                    controller = controller,
+                    silhouetteMode = silhouetteMode,
+                    interactive = interactive,
+                    showPlatform = showPlatform,
+                    onTapPet = onTapPet,
+                    modifier = Modifier.fillMaxSize()
+                )
+                PetSpeciesId.KITSUNE -> PetKitsuneCanvas(
+                    stage = stage,
+                    colors = colors,
+                    auraLevel = auraLevel,
+                    activeAccessories = activeAccessories,
+                    premiumActive = premiumActive,
+                    premiumUnlocks = premiumUnlocks,
+                    controller = controller,
+                    silhouetteMode = silhouetteMode,
+                    interactive = interactive,
+                    showPlatform = showPlatform,
+                    onTapPet = onTapPet,
+                    modifier = Modifier.fillMaxSize()
+                )
+                PetSpeciesId.PANDA -> PetPandaCanvas(
+                    stage = stage,
+                    colors = colors,
+                    auraLevel = auraLevel,
+                    activeAccessories = activeAccessories,
+                    premiumActive = premiumActive,
+                    premiumUnlocks = premiumUnlocks,
+                    controller = controller,
+                    silhouetteMode = silhouetteMode,
+                    interactive = interactive,
+                    showPlatform = showPlatform,
+                    onTapPet = onTapPet,
+                    modifier = Modifier.fillMaxSize()
+                )
+                PetSpeciesId.WOLF -> PetWolfCanvas(
+                    stage = stage,
+                    colors = colors,
+                    auraLevel = auraLevel,
+                    activeAccessories = activeAccessories,
+                    premiumActive = premiumActive,
+                    premiumUnlocks = premiumUnlocks,
+                    controller = controller,
+                    silhouetteMode = silhouetteMode,
+                    interactive = interactive,
+                    showPlatform = showPlatform,
+                    onTapPet = onTapPet,
+                    modifier = Modifier.fillMaxSize()
+                )
+                PetSpeciesId.PHOENIX -> PetPhoenixCanvas(
+                    stage = stage,
+                    colors = colors,
+                    auraLevel = auraLevel,
+                    activeAccessories = activeAccessories,
+                    premiumActive = premiumActive,
+                    premiumUnlocks = premiumUnlocks,
+                    controller = controller,
+                    silhouetteMode = silhouetteMode,
+                    interactive = interactive,
+                    showPlatform = showPlatform,
+                    onTapPet = onTapPet,
+                    modifier = Modifier.fillMaxSize()
+                )
+                PetSpeciesId.DRAGON -> PetDragonCanvas(
+                    stage = stage,
+                    colors = colors,
+                    auraLevel = auraLevel,
+                    activeAccessories = activeAccessories,
+                    premiumActive = premiumActive,
+                    premiumUnlocks = premiumUnlocks,
+                    controller = controller,
+                    silhouetteMode = silhouetteMode,
+                    interactive = interactive,
+                    showPlatform = showPlatform,
+                    onTapPet = onTapPet,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
     }
 }

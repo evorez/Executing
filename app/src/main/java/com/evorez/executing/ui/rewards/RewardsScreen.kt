@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -120,6 +121,7 @@ fun RewardsScreen(
     }
 
     var showRenameDialog by rememberSaveable { mutableStateOf(false) }
+    var show3DInspectDialog by rememberSaveable { mutableStateOf(false) }
     var nameDraft by rememberSaveable(snapshot.petName) { mutableStateOf(snapshot.petName) }
     var previewStage by remember(snapshot.stage) { mutableStateOf(snapshot.stage) }
     val scope = rememberCoroutineScope()
@@ -333,6 +335,38 @@ fun RewardsScreen(
                                 onTapPet = { haptics.buttonPress() },
                                 modifier = Modifier.fillMaxSize()
                             )
+                            if (PetStageAssetRegistry.visualSpecFor(spec.id, previewStage) != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(10.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.surfaceElevated.copy(alpha = 0.86f))
+                                        .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            show3DInspectDialog = true
+                                        }
+                                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Autorenew,
+                                            contentDescription = "Open 360 degree inspect view",
+                                            tint = colors.accent,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "360° View",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                }
+                            }
                             if (isLockedPremium) {
                                 Box(
                                     modifier = Modifier
@@ -959,6 +993,16 @@ fun RewardsScreen(
                     Text("Cancel", color = colors.textSecondary)
                 }
             }
+        )
+    }
+
+    if (show3DInspectDialog) {
+        PetInteractive3DInspectDialog(
+            speciesSpec = displayedSpec,
+            initialStage = previewStage,
+            auraLevel = snapshot.auraLevel,
+            activeAccessories = snapshot.activeAccessories,
+            onDismiss = { show3DInspectDialog = false }
         )
     }
 }

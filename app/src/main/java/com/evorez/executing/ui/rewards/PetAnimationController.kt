@@ -153,6 +153,8 @@ class PetAnimationController {
     private var pointerTarget = Offset.Zero
     private var isNightMode = false
     private var isBrokenStreakSleep = false
+    var isManualSleep by mutableStateOf(false)
+        private set
 
     fun updateEnvironment(
         isNight: Boolean,
@@ -162,16 +164,53 @@ class PetAnimationController {
         isNightMode = isNight
         isBrokenStreakSleep = isBrokenStreak
         if (wakingFromBroken) {
+            isManualSleep = false
             triggerTaskDone(fromBrokenWake = true)
         } else if (isBrokenStreak && animState == PetAnimState.IDLE) {
             animState = PetAnimState.BROKEN_STREAK_SLEEP
-        } else if (!isBrokenStreak && animState == PetAnimState.BROKEN_STREAK_SLEEP) {
+        } else if (!isBrokenStreak && animState == PetAnimState.BROKEN_STREAK_SLEEP && !isManualSleep) {
             animState = if (isNight) PetAnimState.NIGHT_SLEEPY else PetAnimState.IDLE
         }
     }
 
+    fun setManualSleep(enabled: Boolean) {
+        if (animState == PetAnimState.EVOLVE) return
+        isManualSleep = enabled
+        animState = if (enabled) {
+            PetAnimState.BROKEN_STREAK_SLEEP
+        } else {
+            restingState()
+        }
+        stateTimerSec = 0f
+    }
+
+    fun triggerStretch() {
+        if (animState == PetAnimState.EVOLVE) return
+        isManualSleep = false
+        animState = PetAnimState.STRETCH
+        stateTimerSec = 0f
+        stateDurationSec = 2.5f
+    }
+
+    fun triggerSlowBlink() {
+        if (animState == PetAnimState.EVOLVE) return
+        isManualSleep = false
+        animState = PetAnimState.SLOW_BLINK
+        stateTimerSec = 0f
+        stateDurationSec = 1.45f
+    }
+
+    fun triggerLookAround() {
+        if (animState == PetAnimState.EVOLVE) return
+        isManualSleep = false
+        animState = PetAnimState.LOOK_AROUND
+        stateTimerSec = 0f
+        stateDurationSec = 2.4f
+    }
+
     fun triggerTap() {
         if (animState == PetAnimState.EVOLVE) return
+        isManualSleep = false
         animState = PetAnimState.TAP
         stateTimerSec = 0f
         stateDurationSec = 1.35f
@@ -258,12 +297,12 @@ class PetAnimationController {
         PetAnimState.SNIFF -> "Sniffing Air"
         PetAnimState.SLOW_BLINK -> "Trusting Gaze"
         PetAnimState.NIGHT_SLEEPY -> "Drowsy Tonight"
-        PetAnimState.BROKEN_STREAK_SLEEP -> "Resting · Complete 1 task to wake"
+        PetAnimState.BROKEN_STREAK_SLEEP -> if (isManualSleep) "Sleeping Peacefully" else "Resting · Complete 1 task to wake"
         PetAnimState.IDLE -> defaultMood
     }
 
     private fun restingState(): PetAnimState = when {
-        isBrokenStreakSleep -> PetAnimState.BROKEN_STREAK_SLEEP
+        isManualSleep || isBrokenStreakSleep -> PetAnimState.BROKEN_STREAK_SLEEP
         isNightMode -> PetAnimState.NIGHT_SLEEPY
         else -> PetAnimState.IDLE
     }
