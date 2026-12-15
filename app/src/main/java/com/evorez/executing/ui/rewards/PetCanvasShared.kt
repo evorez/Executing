@@ -1,35 +1,26 @@
 package com.evorez.executing.ui.rewards
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import com.evorez.executing.domain.rewards.PetAccessoryId
 import com.evorez.executing.domain.rewards.PetSpeciesId
 import com.evorez.executing.domain.rewards.PetStage
-import com.evorez.executing.domain.rewards.PremiumConfig
 import com.evorez.executing.ui.theme.ExecutingColors
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.PI
@@ -51,464 +42,113 @@ fun PetCompanionCanvas(
     interactive: Boolean = false,
     showPlatform: Boolean = true,
     showScenicBackdrop: Boolean = true,
-    preferCutout: Boolean = !showScenicBackdrop,
     onTapPet: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val reduceMotion = ExecutingTheme.reduceMotion
-    val (resolvedAsset, bitmap) = rememberPetStageImage(
-        species = species,
-        stage = stage,
-        preferCutout = preferCutout
-    )
-
-    val pathA = remember { Path() }
-    val pathB = remember { Path() }
-    val pathC = remember { Path() }
-
-    val timeSec = if (reduceMotion) 0f else (controller?.timeSec ?: 0f)
-    val breath = if (reduceMotion) 0f else (controller?.breathPhase ?: 0f)
-    val hopDp = if (reduceMotion) 0f else (controller?.hopOffsetDp ?: 0f)
-    val headLean = if (reduceMotion) 0f else (controller?.headLeanDeg ?: 0f)
-    val swayX = if (reduceMotion) 0f else (controller?.danceSwayX ?: 0f)
-
-    // Compose-only float & tap bounce
-    val floatOffsetPx = if (reduceMotion || controller == null) 0f else sin(timeSec * 2.0f) * 4.5f
-    val hopFraction = (-hopDp / 24f).coerceIn(0f, 1f)
-    val tapSquashX = if (reduceMotion) 1f else 1f - hopFraction * 0.05f
-    val tapSquashY = if (reduceMotion) 1f else 1f + hopFraction * 0.06f
-
-    // TEMP: temporary stage scale difference while Young/Elite/Legendary use Baby still WebP fallback
-    val tempStageScale = if (resolvedAsset.isBabyFallback) {
-        when (stage) {
-            PetStage.BABY -> 1.00f
-            PetStage.YOUNG -> if (preferCutout) 1.05f else 1.04f // TEMP
-            PetStage.ELITE -> if (preferCutout) 1.10f else 1.08f // TEMP
-            PetStage.LEGENDARY -> if (preferCutout) 1.15f else 1.12f // TEMP
-        }
-    } else {
-        1.00f
-    }
-
-    val speciesAccent = remember(species) { speciesParticleAccent(species) }
-    val hasGoldenAura = premiumActive && PremiumConfig.V1_GOLDEN_AURA_ID in premiumUnlocks
-    val hasStarfall = premiumActive && PremiumConfig.V1_SPECIAL_EFFECT_ID in premiumUnlocks
-    val evolveProgress = if (!reduceMotion && controller?.animState == PetAnimState.EVOLVE) {
-        controller.evolveProgress
-    } else {
-        -1f
-    }
-
-    val boxModifier = if (preferCutout) {
-        modifier.petInteractiveGestures(interactive, controller, onTapPet)
+    val containerModifier = if (showScenicBackdrop) {
+        modifier.clipToBounds()
     } else {
         modifier
-            .clipToBounds()
-            .petInteractiveGestures(interactive, controller, onTapPet)
     }
 
-    Box(
-        modifier = boxModifier,
-        contentAlignment = Alignment.Center
-    ) {
-        // Layer 0: Aura glow (TEMP stage aura when using Baby fallback + Premium Golden Aura / Starfall)
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            if (w <= 1f || h <= 1f) return@Canvas
-            val s = minOf(w, h) / 260f
-            val cx = w * 0.5f
-            val cy = h * 0.54f
-
-            if (!silhouetteMode) {
-                drawStageAndTempAuraLayer(
-                    path = pathC,
-                    cx = cx,
-                    cy = cy,
-                    s = s,
-                    stage = stage,
-                    isTempFallback = resolvedAsset.isBabyFallback,
-                    auraLevel = auraLevel,
-                    accent = speciesAccent,
-                    isDark = colors.isDark,
-                    hasGoldenAura = hasGoldenAura,
-                    hasStarfall = hasStarfall,
-                    timeSec = timeSec,
-                    evolveProgress = evolveProgress
-                )
-            }
-        }
-
-        // Layer 1: Still WebP Pet Asset animated purely in Compose (breathing, float, tap bounce)
-        if (bitmap != null) {
-            val baseOverscan = if (preferCutout) 0.90f else 1.05f
-            val scaleX = baseOverscan * tempStageScale * (1f - breath * 0.012f) * tapSquashX
-            val scaleY = baseOverscan * tempStageScale * (1f + breath * 0.026f) * tapSquashY
-            val silhouetteFilter = if (silhouetteMode) {
-                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-            } else {
-                null
-            }
-
-            Image(
-                bitmap = bitmap,
-                contentDescription = "${species.name.lowercase()} ${stage.label}",
-                contentScale = if (preferCutout) ContentScale.Fit else ContentScale.Crop,
-                colorFilter = silhouetteFilter,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        this.scaleX = scaleX
-                        this.scaleY = scaleY
-                        translationX = swayX * 1.4f
-                        translationY = (hopDp * 1.8f) + floatOffsetPx
-                        rotationZ = headLean * 0.35f
-                    }
+    Box(modifier = containerModifier) {
+        // Layer 0: Completely decoupled scenic background layer (only shown when explicitly requested)
+        if (showScenicBackdrop && !silhouetteMode) {
+            PetScenicBackdropLayer(
+                species = species,
+                isDark = colors.isDark,
+                timeSec = if (reduceMotion) 0f else (controller?.timeSec ?: 0f),
+                modifier = Modifier.fillMaxSize()
             )
         }
 
-        // Layer 2: Per-pet particles, TEMP stage crown/accessory overlay, Milestone reward overlays, & Evolution burst/confetti
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            if (w <= 1f || h <= 1f) return@Canvas
-
-            val s = minOf(w, h) / 260f
-            val cx = w * 0.5f + swayX * s
-            val gy = h * (if (preferCutout) 0.90f else 0.88f) + hopDp * s + floatOffsetPx * 0.35f
-            val neckY = h * (if (preferCutout) 0.58f else 0.60f) + hopDp * s + floatOffsetPx * 0.35f
-            val hx = cx
-            val hy = h * (if (preferCutout) 0.36f else 0.38f) + hopDp * s + floatOffsetPx * 0.35f
-            val goldAccent = Color(0xFFFFD859)
-
-            // TEMP: temporary crown / crest overlay while Young/Elite/Legendary use Baby still WebP fallback
-            if (resolvedAsset.isBabyFallback && !silhouetteMode) {
-                drawTempStageCrownOverlay(
-                    path = pathA,
-                    hx = hx,
-                    hy = hy,
-                    s = s,
-                    stage = stage,
-                    accent = speciesAccent,
-                    goldAccent = goldAccent,
-                    headTiltDeg = headLean * 0.35f
-                )
-            }
-
-            // Milestone reward overlays (Toy Ball, Golden Bell, Scarf, Golden Collar, Halo, Starlight Crown)
-            if (!silhouetteMode && activeAccessories.isNotEmpty()) {
-                drawSharedAccessoriesLayer(
-                    path = pathA,
-                    auxPath = pathB,
-                    cx = cx,
-                    gy = gy,
-                    neckY = neckY,
-                    hx = hx,
-                    hy = hy,
-                    headRy = 52f,
-                    s = s,
-                    stage = PetStage.BABY, // Do not auto-add TEMP collar from stage here; milestone accessories control exact overlay
-                    headTiltDeg = headLean * 0.35f,
-                    activeAccessories = activeAccessories,
-                    accent = speciesAccent,
-                    goldAccent = goldAccent,
-                    hopFraction = hopFraction,
-                    timeSec = timeSec,
-                    haloExtraClearanceDp = 24f
-                )
-            }
-
-            // Per-pet particle effect (respects reducedMotion)
-            if (!reduceMotion && !silhouetteMode && controller != null) {
-                drawSpeciesParticlesLayer(
-                    path = pathC,
-                    species = species,
-                    w = w,
-                    h = h,
-                    s = s,
-                    timeSec = timeSec,
-                    accent = speciesAccent
-                )
-            }
-
-            // Tap hearts / Task confetti / Reward gems / Evolution unlock glow burst + confetti (respects reducedMotion)
-            if (!reduceMotion && !silhouetteMode && controller != null) {
-                drawSharedEffectsLayer(
-                    path = pathC,
-                    cx = cx,
-                    hy = hy,
-                    headRy = 48f,
-                    s = s,
-                    controller = controller,
-                    accent = speciesAccent,
-                    gold = goldAccent
-                )
-            }
-        }
-    }
-}
-
-private fun speciesParticleAccent(species: PetSpeciesId): Color = when (species) {
-    PetSpeciesId.PHOENIX -> Color(0xFFFF7A2F)
-    PetSpeciesId.WOLF -> Color(0xFF38BDF8)
-    PetSpeciesId.KITSUNE -> Color(0xFFFB7185)
-    PetSpeciesId.PANDA -> Color(0xFF22C55E)
-    PetSpeciesId.CAT -> Color(0xFFF59E0B)
-    PetSpeciesId.DRAGON -> Color(0xFF10B981)
-}
-
-private fun DrawScope.drawStageAndTempAuraLayer(
-    path: Path,
-    cx: Float,
-    cy: Float,
-    s: Float,
-    stage: PetStage,
-    isTempFallback: Boolean,
-    auraLevel: Float,
-    accent: Color,
-    isDark: Boolean,
-    hasGoldenAura: Boolean,
-    hasStarfall: Boolean,
-    timeSec: Float,
-    evolveProgress: Float
-) {
-    // TEMP: stage floor aura boost when Young/Elite/Legendary use Baby still WebP fallback
-    val tempStageFloor = if (isTempFallback) {
-        when (stage) {
-            PetStage.BABY -> 0.08f
-            PetStage.YOUNG -> 0.36f // TEMP
-            PetStage.ELITE -> 0.65f // TEMP
-            PetStage.LEGENDARY -> 0.96f // TEMP
-        }
-    } else {
-        when (stage) {
-            PetStage.BABY -> 0.06f
-            PetStage.YOUNG -> 0.25f
-            PetStage.ELITE -> 0.50f
-            PetStage.LEGENDARY -> 0.85f
-        }
-    }
-
-    val strength = maxOf(auraLevel, tempStageFloor).coerceIn(0f, 1.15f)
-    val evolveBoost = if (evolveProgress >= 0f) sin(evolveProgress * PI.toFloat()) * 0.7f else 0f
-    val totalStrength = (strength + evolveBoost).coerceIn(0f, 1.4f)
-
-    if (totalStrength > 0.04f) {
-        val radius = (86f + totalStrength * 48f) * s
-        val baseGlowColor = if (hasGoldenAura || stage == PetStage.LEGENDARY) Color(0xFFFFD859) else accent
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    baseGlowColor.copy(alpha = (if (isDark) 0.42f else 0.28f) * totalStrength.coerceAtMost(1.1f)),
-                    accent.copy(alpha = (if (isDark) 0.16f else 0.10f) * totalStrength.coerceAtMost(1.1f)),
-                    Color.Transparent
-                ),
-                center = Offset(cx, cy),
-                radius = radius
-            ),
-            radius = radius,
-            center = Offset(cx, cy)
-        )
-    }
-
-    // TEMP: aura ring for Young/Elite/Legendary (or Golden Aura perk)
-    if ((isTempFallback && stage != PetStage.BABY) || stage == PetStage.ELITE || stage == PetStage.LEGENDARY || hasGoldenAura) {
-        val pulse = 1f + sin(timeSec * 2.6f) * 0.03f
-        val ringR = (when (stage) {
-            PetStage.BABY -> 86f
-            PetStage.YOUNG -> 94f
-            PetStage.ELITE -> 104f
-            PetStage.LEGENDARY -> 114f
-        }) * s * pulse
-        val ringColor = if (hasGoldenAura || stage == PetStage.LEGENDARY) Color(0xFFFFD859) else accent
-        drawCircle(
-            color = ringColor.copy(alpha = if (isDark) 0.44f else 0.36f),
-            radius = ringR,
-            center = Offset(cx, cy),
-            style = Stroke(width = (if (stage == PetStage.LEGENDARY) 2.4f else 1.7f) * s)
-        )
-    }
-
-    if (stage == PetStage.LEGENDARY || hasStarfall) {
-        val count = if (hasStarfall) 8 else 6
-        for (i in 0 until count) {
-            val angle = (i / count.toFloat()) * PI.toFloat() * 2f + timeSec * 0.55f
-            val dist = (86f + (i % 2) * 20f) * s
-            val px = cx + cos(angle) * dist
-            val py = cy + sin(angle) * dist * 0.88f
-            val r = (5.0f + (i % 2) * 2.2f) * s
-            drawSharedFourPointStar(path, px, py, r, if (i % 2 == 0) Color(0xFFFFE066) else accent)
-        }
-    }
-}
-
-/**
- * TEMP: temporary stage crown / crest overlay while Young, Elite, and Legendary share the Baby still WebP asset.
- */
-private fun DrawScope.drawTempStageCrownOverlay(
-    path: Path,
-    hx: Float,
-    hy: Float,
-    s: Float,
-    stage: PetStage,
-    accent: Color,
-    goldAccent: Color,
-    headTiltDeg: Float
-) {
-    if (stage == PetStage.BABY) return
-    withTransform({
-        rotate(degrees = headTiltDeg, pivot = Offset(hx, hy))
-    }) {
-        when (stage) {
-            PetStage.BABY -> Unit
-            PetStage.YOUNG -> {
-                // TEMP: cute mini gem crest badge above forehead
-                val cy = hy - 56f * s
-                drawCircle(color = goldAccent.copy(alpha = 0.28f), radius = 13f * s, center = Offset(hx, cy))
-                drawSharedFourPointStar(path, hx, cy, 9.5f * s, goldAccent)
-                drawCircle(color = accent, radius = 3.2f * s, center = Offset(hx, cy))
-            }
-            PetStage.ELITE -> {
-                // TEMP: silver-accent circlet crown
-                val cy = hy - 58f * s
-                val silver = Color(0xFFE2E8F0)
-                path.reset()
-                path.moveTo(hx - 18f * s, cy + 7f * s)
-                path.lineTo(hx - 15f * s, cy - 5f * s)
-                path.lineTo(hx - 7f * s, cy + 1f * s)
-                path.lineTo(hx, cy - 11f * s)
-                path.lineTo(hx + 7f * s, cy + 1f * s)
-                path.lineTo(hx + 15f * s, cy - 5f * s)
-                path.lineTo(hx + 18f * s, cy + 7f * s)
-                path.close()
-                drawPath(path, color = silver)
-                drawPath(path, color = accent, style = Stroke(width = 1.6f * s, join = StrokeJoin.Round))
-                drawCircle(color = accent, radius = 3.4f * s, center = Offset(hx, cy - 1f * s))
-            }
-            PetStage.LEGENDARY -> {
-                // TEMP: ornate royal golden crown
-                val cy = hy - 60f * s
-                path.reset()
-                path.moveTo(hx - 22f * s, cy + 8f * s)
-                path.lineTo(hx - 24f * s, cy - 10f * s)
-                path.lineTo(hx - 10f * s, cy - 1f * s)
-                path.lineTo(hx, cy - 18f * s)
-                path.lineTo(hx + 10f * s, cy - 1f * s)
-                path.lineTo(hx + 24f * s, cy - 10f * s)
-                path.lineTo(hx + 22f * s, cy + 8f * s)
-                path.close()
-                drawPath(path, color = goldAccent)
-                drawPath(path, color = Color.White.copy(alpha = 0.72f), style = Stroke(width = 1.6f * s, join = StrokeJoin.Round))
-                drawCircle(color = accent, radius = 4.2f * s, center = Offset(hx, cy - 3f * s))
-                drawCircle(color = Color(0xFFFFF6C4), radius = 2.6f * s, center = Offset(hx - 12f * s, cy + 1f * s))
-                drawCircle(color = Color(0xFFFFF6C4), radius = 2.6f * s, center = Offset(hx + 12f * s, cy + 1f * s))
-            }
-        }
-    }
-}
-
-/**
- * Per-pet particle effect drawn purely in Compose:
- * - Phoenix: rising embers
- * - Wolf: falling snow
- * - Kitsune: drifting sakura petals
- * - Panda: floating bamboo leaves
- * - Cat: twinkling sparkles
- * - Dragon: rising emerald-gold sparks
- */
-private fun DrawScope.drawSpeciesParticlesLayer(
-    path: Path,
-    species: PetSpeciesId,
-    w: Float,
-    h: Float,
-    s: Float,
-    timeSec: Float,
-    accent: Color
-) {
-    val count = 10
-    for (i in 0 until count) {
-        val seed = i * 1.37f
+        // Layer 1: Pure real-time procedural 3D pet canvas (zero background inside pet renderers)
         when (species) {
-            PetSpeciesId.PHOENIX -> {
-                // Rising glowing embers
-                val p = ((timeSec * (0.32f + (i % 3) * 0.09f) + i * 0.11f) % 1f)
-                val x = w * (0.15f + ((i * 0.17f) % 0.70f)) + sin(timeSec * 2.5f + seed) * 10f * s
-                val y = h * (0.90f - p * 0.80f)
-                val alpha = sin(p * PI.toFloat()).coerceIn(0f, 1f) * 0.9f
-                val r = (3.4f + (i % 3) * 1.4f) * s
-                val col = if (i % 2 == 0) Color(0xFFFFB020) else Color(0xFFFF5A1F)
-                drawCircle(color = col.copy(alpha = alpha * 0.35f), radius = r * 2.0f, center = Offset(x, y))
-                drawCircle(color = Color(0xFFFFF3B0).copy(alpha = alpha), radius = r * 0.75f, center = Offset(x, y))
-            }
-            PetSpeciesId.WOLF -> {
-                // Falling snow crystals
-                val p = ((timeSec * (0.24f + (i % 3) * 0.06f) + i * 0.13f) % 1f)
-                val x = w * (0.10f + ((i * 0.19f) % 0.80f)) + sin(timeSec * 1.6f + seed) * 12f * s
-                val y = h * (0.06f + p * 0.86f)
-                val alpha = sin(p * PI.toFloat()).coerceIn(0f, 1f) * 0.88f
-                val r = (3.2f + (i % 3) * 1.2f) * s
-                val col = if (i % 3 == 0) Color(0xFFBAE6FD) else Color.White
-                drawCircle(color = col.copy(alpha = alpha), radius = r, center = Offset(x, y))
-                if (i % 2 == 0) {
-                    drawSharedFourPointStar(path, x, y, r * 1.4f, col.copy(alpha = alpha * 0.7f))
-                }
-            }
-            PetSpeciesId.KITSUNE -> {
-                // Drifting sakura petals
-                val p = ((timeSec * (0.22f + (i % 3) * 0.05f) + i * 0.12f) % 1f)
-                val x = w * (0.12f + ((i * 0.18f) % 0.76f)) + sin(timeSec * 1.8f + seed) * 16f * s
-                val y = h * (0.08f + p * 0.84f)
-                val alpha = sin(p * PI.toFloat()).coerceIn(0f, 1f) * 0.90f
-                val r = (5.2f + (i % 2) * 1.8f) * s
-                val rot = timeSec * 45f + i * 36f
-                withTransform({ rotate(degrees = rot, pivot = Offset(x, y)) }) {
-                    path.reset()
-                    path.moveTo(x, y - r)
-                    path.cubicTo(x + r * 0.8f, y - r * 0.3f, x + r * 0.6f, y + r * 0.8f, x, y + r)
-                    path.cubicTo(x - r * 0.6f, y + r * 0.8f, x - r * 0.8f, y - r * 0.3f, x, y - r)
-                    path.close()
-                    val petalCol = if (i % 2 == 0) Color(0xFFFFB7C5) else Color(0xFFFF8FAB)
-                    drawPath(path, color = petalCol.copy(alpha = alpha))
-                }
-            }
-            PetSpeciesId.PANDA -> {
-                // Floating bamboo leaves
-                val p = ((timeSec * (0.21f + (i % 3) * 0.05f) + i * 0.14f) % 1f)
-                val x = w * (0.12f + ((i * 0.19f) % 0.76f)) + cos(timeSec * 1.5f + seed) * 15f * s
-                val y = h * (0.08f + p * 0.84f)
-                val alpha = sin(p * PI.toFloat()).coerceIn(0f, 1f) * 0.86f
-                val r = (6.0f + (i % 2) * 2.0f) * s
-                val rot = sin(timeSec * 1.8f + seed) * 35f + i * 25f
-                withTransform({ rotate(degrees = rot, pivot = Offset(x, y)) }) {
-                    path.reset()
-                    path.moveTo(x - r, y)
-                    path.quadraticTo(x, y - r * 0.65f, x + r, y)
-                    path.quadraticTo(x, y + r * 0.65f, x - r, y)
-                    path.close()
-                    val leafCol = if (i % 2 == 0) Color(0xFF4ADE80) else Color(0xFF16A34A)
-                    drawPath(path, color = leafCol.copy(alpha = alpha))
-                }
-            }
-            PetSpeciesId.CAT -> {
-                // Twinkling sparkles
-                val phase = (timeSec * 1.7f + seed) % (PI.toFloat() * 2f)
-                val twinkle = ((sin(phase) + 1f) * 0.5f).coerceIn(0.1f, 1f)
-                val x = w * (0.14f + ((i * 0.19f) % 0.72f))
-                val y = h * (0.14f + ((i * 0.23f) % 0.68f)) + sin(timeSec * 1.4f + seed) * 5f * s
-                val r = (4.5f + twinkle * 4.5f) * s
-                val col = if (i % 2 == 0) Color(0xFFFFE58F) else Color(0xFFFFFFFF)
-                drawSharedFourPointStar(path, x, y, r, col.copy(alpha = twinkle * 0.92f))
-            }
-            PetSpeciesId.DRAGON -> {
-                // Rising emerald-gold sparks
-                val p = ((timeSec * (0.36f + (i % 3) * 0.10f) + i * 0.11f) % 1f)
-                val x = w * (0.14f + ((i * 0.17f) % 0.72f)) + sin(timeSec * 3.4f + seed) * 9f * s
-                val y = h * (0.88f - p * 0.78f)
-                val alpha = sin(p * PI.toFloat()).coerceIn(0f, 1f) * 0.92f
-                val r = (4.2f + (i % 2) * 1.6f) * s
-                val col = if (i % 2 == 0) Color(0xFF34D399) else Color(0xFFFBBF24)
-                drawSharedDiamondPolygon(path, x, y, r, col.copy(alpha = alpha), timeSec * 120f + i * 30f)
-            }
+            PetSpeciesId.CAT -> PetCatCanvas(
+                stage = stage,
+                colors = colors,
+                auraLevel = auraLevel,
+                activeAccessories = activeAccessories,
+                premiumActive = premiumActive,
+                premiumUnlocks = premiumUnlocks,
+                controller = controller,
+                silhouetteMode = silhouetteMode,
+                interactive = interactive,
+                showPlatform = showPlatform,
+                onTapPet = onTapPet,
+                modifier = Modifier.fillMaxSize()
+            )
+            PetSpeciesId.KITSUNE -> PetKitsuneCanvas(
+                stage = stage,
+                colors = colors,
+                auraLevel = auraLevel,
+                activeAccessories = activeAccessories,
+                premiumActive = premiumActive,
+                premiumUnlocks = premiumUnlocks,
+                controller = controller,
+                silhouetteMode = silhouetteMode,
+                interactive = interactive,
+                showPlatform = showPlatform,
+                onTapPet = onTapPet,
+                modifier = Modifier.fillMaxSize()
+            )
+            PetSpeciesId.PANDA -> PetPandaCanvas(
+                stage = stage,
+                colors = colors,
+                auraLevel = auraLevel,
+                activeAccessories = activeAccessories,
+                premiumActive = premiumActive,
+                premiumUnlocks = premiumUnlocks,
+                controller = controller,
+                silhouetteMode = silhouetteMode,
+                interactive = interactive,
+                showPlatform = showPlatform,
+                onTapPet = onTapPet,
+                modifier = Modifier.fillMaxSize()
+            )
+            PetSpeciesId.WOLF -> PetWolfCanvas(
+                stage = stage,
+                colors = colors,
+                auraLevel = auraLevel,
+                activeAccessories = activeAccessories,
+                premiumActive = premiumActive,
+                premiumUnlocks = premiumUnlocks,
+                controller = controller,
+                silhouetteMode = silhouetteMode,
+                interactive = interactive,
+                showPlatform = showPlatform,
+                onTapPet = onTapPet,
+                modifier = Modifier.fillMaxSize()
+            )
+            PetSpeciesId.PHOENIX -> PetPhoenixCanvas(
+                stage = stage,
+                colors = colors,
+                auraLevel = auraLevel,
+                activeAccessories = activeAccessories,
+                premiumActive = premiumActive,
+                premiumUnlocks = premiumUnlocks,
+                controller = controller,
+                silhouetteMode = silhouetteMode,
+                interactive = interactive,
+                showPlatform = showPlatform,
+                onTapPet = onTapPet,
+                modifier = Modifier.fillMaxSize()
+            )
+            PetSpeciesId.DRAGON -> PetDragonCanvas(
+                stage = stage,
+                colors = colors,
+                auraLevel = auraLevel,
+                activeAccessories = activeAccessories,
+                premiumActive = premiumActive,
+                premiumUnlocks = premiumUnlocks,
+                controller = controller,
+                silhouetteMode = silhouetteMode,
+                interactive = interactive,
+                showPlatform = showPlatform,
+                onTapPet = onTapPet,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -560,6 +200,139 @@ internal fun Modifier.petInteractiveGestures(
         }
 }
 
+internal fun DrawScope.drawSharedAuraLayer(
+    path: Path,
+    cx: Float,
+    gy: Float,
+    s: Float,
+    stage: PetStage,
+    auraLevel: Float,
+    accent: Color,
+    rimColor: Color,
+    isDark: Boolean,
+    hasGoldenAura: Boolean,
+    hasStarfall: Boolean,
+    timeSec: Float,
+    evolveP: Float
+) {
+    val stageFloor = when (stage) {
+        PetStage.BABY -> 0f
+        PetStage.YOUNG -> 0.25f
+        PetStage.ELITE -> 0.55f
+        PetStage.LEGENDARY -> 0.90f
+    }
+    val strength = maxOf(auraLevel, stageFloor).coerceIn(0f, 1f)
+    val evolveBoost = if (evolveP >= 0f) sin(evolveP * PI.toFloat()) * 0.55f else 0f
+    val totalStrength = (strength + evolveBoost).coerceIn(0f, 1.3f)
+
+    if (totalStrength > 0.04f) {
+        val auraCy = gy - 110f * s
+        val radius = (90f + totalStrength * 55f) * s
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    accent.copy(alpha = (if (isDark) 0.34f else 0.20f) * totalStrength),
+                    rimColor.copy(alpha = (if (isDark) 0.14f else 0.08f) * totalStrength),
+                    Color.Transparent
+                ),
+                center = Offset(cx, auraCy),
+                radius = radius
+            ),
+            topLeft = Offset(cx - radius, auraCy - radius * 1.05f),
+            size = Size(radius * 2f, radius * 2.1f)
+        )
+    }
+
+    if (stage == PetStage.ELITE || stage == PetStage.LEGENDARY || hasGoldenAura) {
+        val ringCy = gy - 118f * s
+        val rx = (if (stage == PetStage.LEGENDARY) 108f else 92f) * s
+        val ry = (if (stage == PetStage.LEGENDARY) 128f else 108f) * s
+        val ringColor = if (hasGoldenAura) Color(0xFFFFD859) else rimColor
+        drawOval(
+            color = ringColor.copy(alpha = if (isDark) 0.38f else 0.32f),
+            topLeft = Offset(cx - rx, ringCy - ry),
+            size = Size(rx * 2f, ry * 2f),
+            style = Stroke(width = 1.6f * s)
+        )
+    }
+
+    if (stage == PetStage.LEGENDARY || hasStarfall) {
+        val count = if (hasStarfall) 8 else 6
+        for (i in 0 until count) {
+            val angle = (i / count.toFloat()) * PI.toFloat() * 2f + timeSec * 0.45f
+            val distX = (78f + (i % 3) * 18f) * s
+            val distY = (85f + (i % 2) * 26f) * s
+            val px = cx + cos(angle) * distX
+            val py = (gy - 115f * s) + sin(angle) * distY * 0.85f
+            val r = (5.2f + (i % 2) * 2.4f) * s
+            drawSharedFourPointStar(path, px, py, r, if (hasStarfall && i % 2 == 0) Color(0xFFFFE066) else rimColor)
+        }
+    }
+}
+
+internal fun DrawScope.drawSharedPlatformLayer(
+    path: Path,
+    cx: Float,
+    gy: Float,
+    s: Float,
+    pedRx: Float,
+    colors: ExecutingColors,
+    petHopFraction: Float
+) {
+    val rx = pedRx * s
+    val ry = 22f * s
+    val height = 13f * s
+    val pedTop = if (colors.isDark) colors.surfaceElevated else Color.White
+    val pedSide = if (colors.isDark) colors.surfaceRecessed else colors.surfaceMuted
+
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(colors.accent.copy(alpha = if (colors.isDark) 0.32f else 0.18f), Color.Transparent),
+            center = Offset(cx, gy + 12f * s),
+            radius = rx * 1.25f
+        ),
+        topLeft = Offset(cx - rx * 1.25f, gy - ry * 0.6f),
+        size = Size(rx * 2.5f, ry * 2.4f)
+    )
+
+    path.reset()
+    path.moveTo(cx - rx, gy)
+    path.lineTo(cx - rx, gy + height)
+    path.cubicTo(
+        cx - rx, gy + height + ry * 1.1f,
+        cx + rx, gy + height + ry * 1.1f,
+        cx + rx, gy + height
+    )
+    path.lineTo(cx + rx, gy)
+    path.close()
+    drawPath(path, color = pedSide)
+
+    drawOval(
+        color = pedTop,
+        topLeft = Offset(cx - rx, gy - ry),
+        size = Size(rx * 2f, ry * 2f)
+    )
+    drawOval(
+        color = colors.accent.copy(alpha = 0.65f),
+        topLeft = Offset(cx - rx + 1.5f * s, gy - ry + 1f * s),
+        size = Size((rx - 1.5f * s) * 2f, (ry - 1f * s) * 2f),
+        style = Stroke(width = 1.9f * s)
+    )
+    drawOval(
+        color = Color.White.copy(alpha = if (colors.isDark) 0.18f else 0.8f),
+        topLeft = Offset(cx - rx * 0.76f, gy - ry * 0.72f),
+        size = Size(rx * 1.52f, ry * 1.44f),
+        style = Stroke(width = 1.0f * s)
+    )
+
+    val shadowScale = (1f - petHopFraction * 0.42f).coerceIn(0.45f, 1f)
+    drawOval(
+        color = Color.Black.copy(alpha = (if (colors.isDark) 0.48f else 0.16f) * shadowScale),
+        topLeft = Offset(cx - rx * 0.56f * shadowScale, gy - ry * 0.36f * shadowScale),
+        size = Size(rx * 1.12f * shadowScale, ry * 0.72f * shadowScale)
+    )
+}
+
 internal fun DrawScope.drawSharedAccessoriesLayer(
     path: Path,
     auxPath: Path,
@@ -578,7 +351,7 @@ internal fun DrawScope.drawSharedAccessoriesLayer(
     hopFraction: Float,
     timeSec: Float,
     customCollarColor: Color? = null,
-    haloExtraClearanceDp: Float = 24f
+    haloExtraClearanceDp: Float = 44f
 ) {
     if (PetAccessoryId.TOY_BALL in activeAccessories) {
         val bx = cx - 54f * s
@@ -609,26 +382,26 @@ internal fun DrawScope.drawSharedAccessoriesLayer(
     if (PetAccessoryId.SCARF in activeAccessories) {
         val wave = sin(timeSec * 2.4f) * 3.5f * s
         path.reset()
-        path.moveTo(cx - 20f * s, neckY + 4f * s)
+        path.moveTo(cx - 22f * s, neckY + 4f * s)
         path.cubicTo(
-            cx - 44f * s, neckY + 10f * s + wave,
-            cx - 56f * s, neckY + 28f * s,
-            cx - 48f * s, neckY + 46f * s + wave
+            cx - 48f * s, neckY + 10f * s + wave,
+            cx - 60f * s, neckY + 30f * s,
+            cx - 52f * s, neckY + 50f * s + wave
         )
-        path.lineTo(cx - 33f * s, neckY + 40f * s + wave)
+        path.lineTo(cx - 36f * s, neckY + 44f * s + wave)
         path.cubicTo(
-            cx - 36f * s, neckY + 26f * s,
-            cx - 26f * s, neckY + 16f * s,
+            cx - 40f * s, neckY + 28f * s,
+            cx - 28f * s, neckY + 16f * s,
             cx - 12f * s, neckY + 12f * s
         )
         path.close()
         drawPath(path, color = accent)
 
         path.reset()
-        path.moveTo(cx - 30f * s, neckY - 3f * s)
-        path.quadraticTo(cx, neckY + 14f * s, cx + 30f * s, neckY - 3f * s)
-        path.quadraticTo(cx + 31f * s, neckY + 9f * s, cx, neckY + 18f * s)
-        path.quadraticTo(cx - 31f * s, neckY + 9f * s, cx - 30f * s, neckY - 3f * s)
+        path.moveTo(cx - 32f * s, neckY - 3f * s)
+        path.quadraticTo(cx, neckY + 15f * s, cx + 32f * s, neckY - 3f * s)
+        path.quadraticTo(cx + 33f * s, neckY + 10f * s, cx, neckY + 20f * s)
+        path.quadraticTo(cx - 33f * s, neckY + 10f * s, cx - 32f * s, neckY - 3f * s)
         path.close()
         drawPath(path, color = accent.copy(alpha = 0.94f))
     }
@@ -641,11 +414,11 @@ internal fun DrawScope.drawSharedAccessoriesLayer(
             customCollarColor != null -> customCollarColor
             else -> accent
         }
-        val collarWidth = (if (showGoldenCollar) 7.6f else 6.2f) * s
-        val cHalfW = 24f * s
+        val collarWidth = (if (showGoldenCollar) 8.0f else 6.6f) * s
+        val cHalfW = 26f * s
         path.reset()
         path.moveTo(cx - cHalfW, neckY - 2f * s)
-        path.quadraticTo(cx, neckY + 11f * s, cx + cHalfW, neckY - 2f * s)
+        path.quadraticTo(cx, neckY + 12f * s, cx + cHalfW, neckY - 2f * s)
         drawPath(path, color = collarColor, style = Stroke(width = collarWidth, cap = StrokeCap.Round))
         drawPath(path, color = Color.White.copy(alpha = 0.35f), style = Stroke(width = 1.4f * s, cap = StrokeCap.Round))
 
@@ -672,7 +445,7 @@ internal fun DrawScope.drawSharedAccessoriesLayer(
         rotate(degrees = headTiltDeg, pivot = Offset(hx, hy))
     }) {
         if (PetAccessoryId.STARLIGHT_CROWN in activeAccessories) {
-            val cyCrown = hy - headRy * s - 10f * s
+            val cyCrown = hy - headRy * s - 12f * s
             path.reset()
             path.moveTo(hx - 16f * s, cyCrown + 6f * s)
             path.lineTo(hx - 18f * s, cyCrown - 8f * s)
@@ -717,7 +490,7 @@ internal fun DrawScope.drawSharedEffectsLayer(
     gold: Color
 ) {
     if (controller.sleepyMix > 0.45f || controller.curlSleepMix > 0.55f) {
-        val zBaseX = cx + 48f * s
+        val zBaseX = cx + 52f * s
         val zBaseY = hy - headRy * 0.7f * s
         for (i in 0..2) {
             val phase = ((controller.timeSec * 0.55f + i * 0.33f) % 1f)
@@ -750,8 +523,8 @@ internal fun DrawScope.drawSharedEffectsLayer(
         PetBurstKind.CONFETTI -> {
             val alpha = (1f - p * 0.9f).coerceIn(0f, 1f)
             val palette = listOf(accent, gold, Color(0xFF34D399), Color(0xFFFF6B9D))
-            for (i in 0..15) {
-                val angle = (i / 16f) * PI.toFloat() * 2f + controller.burstSeed * 0.4f
+            for (i in 0..13) {
+                val angle = (i / 14f) * PI.toFloat() * 2f + controller.burstSeed * 0.4f
                 val dist = (20f + p * 125f) * s
                 val px = cx + cos(angle) * dist
                 val py = (hy - 10f * s) + sin(angle) * dist * 0.72f + p * p * 38f * s
@@ -770,7 +543,6 @@ internal fun DrawScope.drawSharedEffectsLayer(
             }
         }
         PetBurstKind.EVOLVE_PRISM -> {
-            // Evolution unlock: radial glow burst + colorful confetti
             val glowAlpha = sin(p * PI.toFloat()).coerceIn(0f, 1f)
             val burstR = (45f + p * 125f) * s
             drawCircle(

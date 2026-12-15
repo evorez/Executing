@@ -3,27 +3,26 @@ package com.evorez.executing.domain.rewards
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class PetSpeciesId(val assetFolder: String) {
-    CAT("cat"),
-    KITSUNE("kitsune"),
-    PHOENIX("phoenix"),
-    DRAGON("dragon"),
-    WOLF("wolf"),
-    PANDA("panda")
+enum class PetSpeciesId {
+    CAT,
+    KITSUNE,
+    PHOENIX,
+    DRAGON,
+    WOLF,
+    PANDA
 }
 
 @Serializable
 enum class PetStage(
     val index: Int,
     val label: String,
-    val assetKey: String,
     val minBestStreak: Int,
     val maxBestStreakInclusive: Int?
 ) {
-    BABY(0, "Baby", "baby", 0, 6),
-    YOUNG(1, "Young", "young", 7, 29),
-    ELITE(2, "Elite", "elite", 30, 89),
-    LEGENDARY(3, "Legendary", "legendary", 90, null);
+    BABY(0, "Baby", 0, 6),
+    YOUNG(1, "Young", 7, 29),
+    ELITE(2, "Elite", 30, 89),
+    LEGENDARY(3, "Legendary", 90, null);
 
     companion object {
         fun fromBestStreak(bestStreak: Int): PetStage {
@@ -37,11 +36,6 @@ enum class PetStage(
         }
     }
 }
-
-data class PetStageAsset(
-    val stage: PetStage,
-    val assetPath: String
-)
 
 @Serializable
 enum class PetAccessoryId(
@@ -87,22 +81,7 @@ data class PetSpeciesSpec(
     val isImplemented: Boolean,
     val stages: List<PetStageSpec>,
     val coat: PetCoatPalette
-) {
-    /** Canonical still WebP asset path per stage (`pets/<species>/<stage>.webp`). */
-    val stageAssets: List<PetStageAsset>
-        get() = PetStage.entries.map { stage ->
-            PetStageAsset(
-                stage = stage,
-                assetPath = "pets/${id.assetFolder}/${stage.assetKey}.webp"
-            )
-        }
-
-    fun stageAssetPath(stage: PetStage): String =
-        "pets/${id.assetFolder}/${stage.assetKey}.webp"
-
-    fun stageCutoutAssetPath(stage: PetStage): String =
-        "pets/${id.assetFolder}/${stage.assetKey}_cutout.webp"
-}
+)
 
 /**
  * Species defined purely as data so adding Kitsune, Phoenix, Dragon, Wolf, and Panda
