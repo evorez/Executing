@@ -61,7 +61,6 @@ class GingerCatPhase01Test {
         listOf(
             PetSpeciesId.KITSUNE,
             PetSpeciesId.DRAGON,
-            PetSpeciesId.WOLF,
             PetSpeciesId.PANDA
         ).forEach { other ->
             PetStage.entries.forEach { stage ->

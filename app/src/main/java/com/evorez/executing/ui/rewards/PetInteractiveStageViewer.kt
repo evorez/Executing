@@ -363,6 +363,16 @@ fun PetInteractive3DInspectDialog(
                         controller.triggerWingTakeOff()
                     }
                 }
+                if (speciesSpec.id == PetSpeciesId.WOLF) {
+                    InspectAnimChip("Walk", controller.animState == PetAnimState.WALK, colors.accent, colors.surfaceElevated, colors.textPrimary) {
+                        haptics.buttonPress()
+                        controller.triggerWalk()
+                    }
+                    InspectAnimChip("Howl", controller.animState == PetAnimState.HOWL, colors.accent, colors.surfaceElevated, colors.textPrimary) {
+                        haptics.buttonPress()
+                        controller.triggerHowl()
+                    }
+                }
                 InspectAnimChip("Look Around", controller.animState == PetAnimState.LOOK_AROUND, colors.accent, colors.surfaceElevated, colors.textPrimary) {
                     haptics.buttonPress()
                     controller.triggerLookAround()

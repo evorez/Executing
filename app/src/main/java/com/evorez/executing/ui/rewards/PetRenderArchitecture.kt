@@ -67,7 +67,9 @@ data class PetStageVisualSpec(
     val rearCoatColor: Color,
     val capeTrimColor: Color? = null,
     val goldenLightingBoost: Float = 1f,
-    val fireEmbersIntensity: Float = 0f
+    val fireEmbersIntensity: Float = 0f,
+    val lavenderEnergyIntensity: Float = 0f,
+    val supportsQuadrupedWalk: Boolean = false
 )
 
 /**
@@ -313,9 +315,114 @@ object PetStageAssetRegistry {
         )
     )
 
+    private val wolfSpecs: Map<PetStage, PetStageVisualSpec> = mapOf(
+        PetStage.BABY to PetStageVisualSpec(
+            species = PetSpeciesId.WOLF,
+            stage = PetStage.BABY,
+            spriteRes = R.drawable.pet_wolf_baby,
+            headCenter = Offset(0.605f, 0.475f),
+            neckY = 0.600f,
+            chestCenter = Offset(0.575f, 0.760f),
+            pawBaselineY = 0.955f,
+            leftEye = Offset(0.556f, 0.478f),
+            rightEye = Offset(0.665f, 0.448f),
+            eyeRadiusX = 0.024f,
+            eyeRadiusY = 0.020f,
+            eyelidFurColor = Color(0xFF9E9FA4),
+            leftEarTip = Offset(0.452f, 0.348f),
+            rightEarTip = Offset(0.662f, 0.296f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.25f, 0.81f, 0.43f, 0.96f),
+                pivot = Offset(0.41f, 0.87f),
+                tipOnRight = false
+            ),
+            rearCoatColor = Color(0xFF7D828B),
+            goldenLightingBoost = 1.05f,
+            lavenderEnergyIntensity = 0f,
+            supportsQuadrupedWalk = false
+        ),
+        PetStage.YOUNG to PetStageVisualSpec(
+            species = PetSpeciesId.WOLF,
+            stage = PetStage.YOUNG,
+            spriteRes = R.drawable.pet_wolf_young,
+            headCenter = Offset(0.310f, 0.345f),
+            neckY = 0.485f,
+            chestCenter = Offset(0.340f, 0.620f),
+            pawBaselineY = 0.952f,
+            leftEye = Offset(0.264f, 0.340f),
+            rightEye = Offset(0.365f, 0.340f),
+            eyeRadiusX = 0.020f,
+            eyeRadiusY = 0.015f,
+            eyelidFurColor = Color(0xFF969492),
+            leftEarTip = Offset(0.212f, 0.175f),
+            rightEarTip = Offset(0.415f, 0.175f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.70f, 0.56f, 0.88f, 0.78f),
+                pivot = Offset(0.70f, 0.58f),
+                tipOnRight = true
+            ),
+            rearCoatColor = Color(0xFF73767C),
+            goldenLightingBoost = 1.12f,
+            lavenderEnergyIntensity = 0f,
+            supportsQuadrupedWalk = true
+        ),
+        PetStage.ELITE to PetStageVisualSpec(
+            species = PetSpeciesId.WOLF,
+            stage = PetStage.ELITE,
+            spriteRes = R.drawable.pet_wolf_elite,
+            headCenter = Offset(0.270f, 0.285f),
+            neckY = 0.415f,
+            chestCenter = Offset(0.285f, 0.545f),
+            pawBaselineY = 0.955f,
+            leftEye = Offset(0.228f, 0.275f),
+            rightEye = Offset(0.316f, 0.275f),
+            eyeRadiusX = 0.017f,
+            eyeRadiusY = 0.013f,
+            eyelidFurColor = Color(0xFF8C8D92),
+            leftEarTip = Offset(0.195f, 0.105f),
+            rightEarTip = Offset(0.362f, 0.105f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.68f, 0.58f, 0.86f, 0.90f),
+                pivot = Offset(0.69f, 0.60f),
+                tipOnRight = true
+            ),
+            rearCoatColor = Color(0xFF5D6068),
+            goldenLightingBoost = 1.18f,
+            lavenderEnergyIntensity = 0f,
+            supportsQuadrupedWalk = true
+        ),
+        PetStage.LEGENDARY to PetStageVisualSpec(
+            species = PetSpeciesId.WOLF,
+            stage = PetStage.LEGENDARY,
+            spriteRes = R.drawable.pet_wolf_legendary,
+            headCenter = Offset(0.305f, 0.240f),
+            neckY = 0.365f,
+            chestCenter = Offset(0.285f, 0.520f),
+            pawBaselineY = 0.955f,
+            leftEye = Offset(0.272f, 0.216f),
+            rightEye = Offset(0.354f, 0.220f),
+            eyeRadiusX = 0.017f,
+            eyeRadiusY = 0.013f,
+            eyelidFurColor = Color(0xFFA7A2B4),
+            leftEarTip = Offset(0.215f, 0.085f),
+            rightEarTip = Offset(0.356f, 0.092f),
+            tailRig = PetTailRigSpec(
+                region = Rect(0.62f, 0.53f, 0.94f, 0.95f),
+                pivot = Offset(0.76f, 0.54f),
+                tipOnRight = true
+            ),
+            rearCoatColor = Color(0xFF7B6F99),
+            capeTrimColor = Color(0xFFD8B4FE),
+            goldenLightingBoost = 1.28f,
+            lavenderEnergyIntensity = 1.0f,
+            supportsQuadrupedWalk = true
+        )
+    )
+
     fun visualSpecFor(species: PetSpeciesId, stage: PetStage): PetStageVisualSpec? = when (species) {
         PetSpeciesId.CAT -> catSpecs[stage]
         PetSpeciesId.PHOENIX -> phoenixSpecs[stage]
+        PetSpeciesId.WOLF -> wolfSpecs[stage]
         else -> null
     }
 

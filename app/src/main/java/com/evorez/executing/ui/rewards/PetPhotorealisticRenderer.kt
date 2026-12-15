@@ -70,6 +70,8 @@ internal data class PetRigSample(
     val purrJitter: Float = 0f,
     val featherRuffleMix: Float = 0f,
     val wingTakeOffMix: Float = 0f,
+    val walkMix: Float = 0f,
+    val howlMix: Float = 0f,
     val animState: PetAnimState = PetAnimState.IDLE,
     val evolveProgress: Float = 0f
 )
@@ -104,6 +106,8 @@ private fun PetAnimationController?.toRigSample(): PetRigSample = if (this == nu
         purrJitter = purrJitter,
         featherRuffleMix = featherRuffleMix,
         wingTakeOffMix = wingTakeOffMix,
+        walkMix = walkMix,
+        howlMix = howlMix,
         animState = animState,
         evolveProgress = evolveProgress
     )
@@ -134,7 +138,7 @@ internal fun computePetSkeletalMesh(
     val breathNorm = (rig.breathPhase + 0.85f) * 0.5f // ~0..1
     val sleepFactor = max(rig.sleepyMix * 0.55f, rig.curlSleepMix)
     val headShiftX = rig.lookOffset.x * 0.026f + rig.weightShiftX * 0.0025f
-    val headShiftY = rig.lookOffset.y * 0.018f + rig.headBobDp * 0.0022f + sleepFactor * 0.042f + rig.stretchMix * 0.032f
+    val headShiftY = rig.lookOffset.y * 0.018f + rig.headBobDp * 0.0022f + sleepFactor * 0.042f + rig.stretchMix * 0.032f - rig.howlMix * 0.028f
     val headAngleRad = (rig.headLeanDeg + sleepFactor * 5.5f) * (PI.toFloat() / 180f)
     val cosH = cos(headAngleRad)
     val sinH = sin(headAngleRad)
@@ -300,6 +304,19 @@ internal fun computePetSkeletalMesh(
                 }
             }
 
+            // 7. Quadruped walking leg stride (diagonal pair cadence for standing wolves)
+            if (rig.walkMix > 0.01f && spec.supportsQuadrupedWalk) {
+                val legWeight = smoothstep(spec.chestCenter.y + 0.05f, spec.pawBaselineY - 0.04f, ny)
+                if (legWeight > 0.001f) {
+                    val frontBackSplit = if (nx < spec.chestCenter.x + 0.14f) 1f else -1f
+                    val leftRightPhase = if ((nx < spec.chestCenter.x) || (nx in (spec.chestCenter.x + 0.14f)..(spec.chestCenter.x + 0.28f))) 0f else PI.toFloat()
+                    val stride = sin(rig.timeSec * 8.8f + leftRightPhase) * rig.walkMix * legWeight
+                    val lift = max(0f, cos(rig.timeSec * 8.8f + leftRightPhase)) * rig.walkMix * legWeight
+                    dx += stride * 0.022f * frontBackSplit
+                    dy -= lift * 0.024f
+                }
+            }
+
             // Convert to destination pixel space with squash/stretch & hop around paw baseline
             val rawPxX = drawLeft + (nx + dx) * drawW
             val rawPxY = drawTop + (ny + dy) * drawH
@@ -328,7 +345,7 @@ private fun transformFacePoint(
 ): Offset {
     val sleepFactor = max(rig.sleepyMix * 0.55f, rig.curlSleepMix)
     val headShiftX = rig.lookOffset.x * 0.026f + rig.weightShiftX * 0.0025f
-    val headShiftY = rig.lookOffset.y * 0.018f + rig.headBobDp * 0.0022f + sleepFactor * 0.042f + rig.stretchMix * 0.032f
+    val headShiftY = rig.lookOffset.y * 0.018f + rig.headBobDp * 0.0022f + sleepFactor * 0.042f + rig.stretchMix * 0.032f - rig.howlMix * 0.028f
     val headAngleRad = (rig.headLeanDeg + sleepFactor * 5.5f) * (PI.toFloat() / 180f)
     val cosH = cos(headAngleRad)
     val sinH = sin(headAngleRad)
@@ -629,6 +646,22 @@ fun PetPhotorealisticRenderer(
                         drawH = drawH,
                         timeSec = rig.timeSec,
                         intensity = fireBoost
+                    )
+                }
+
+                // 6b. Subtle Lavender energy wisps & howling breath aura (Wolf Legendary / Howl)
+                if ((spec.lavenderEnergyIntensity > 0.05f || rig.howlMix > 0.12f) && !silhouetteMode) {
+                    val headPx = transformFacePoint(spec.headCenter, spec, rig, drawLeft, drawTop, drawW, drawH, density)
+                    drawWolfLavenderEnergy(
+                        maneCenter = Offset(drawLeft + drawW * spec.chestCenter.x, drawTop + drawH * (spec.chestCenter.y - 0.06f)),
+                        tailCenter = Offset(drawLeft + drawW * spec.tailRig.pivot.x, drawTop + drawH * (spec.tailRig.pivot.y + 0.12f)),
+                        snoutCenter = Offset(headPx.x + drawW * 0.06f, headPx.y - drawH * 0.02f),
+                        drawW = drawW,
+                        drawH = drawH,
+                        timeSec = rig.timeSec,
+                        energyIntensity = spec.lavenderEnergyIntensity * (1f + happyBoost * 0.4f + rig.howlMix * 0.45f),
+                        howlMix = rig.howlMix,
+                        auxPath = auxPath
                     )
                 }
 
@@ -949,6 +982,105 @@ private fun DrawScope.drawPhoenixFireAndEmbers(
             color = coreColor.copy(alpha = emberAlpha),
             radius = emberR,
             center = Offset(emberX, emberY),
+            blendMode = BlendMode.Screen
+        )
+    }
+}
+
+private fun DrawScope.drawWolfLavenderEnergy(
+    maneCenter: Offset,
+    tailCenter: Offset,
+    snoutCenter: Offset,
+    drawW: Float,
+    drawH: Float,
+    timeSec: Float,
+    energyIntensity: Float,
+    howlMix: Float,
+    auxPath: Path
+) {
+    if (energyIntensity > 0.05f) {
+        val pulse = 0.78f + 0.22f * sin(timeSec * 2.4f)
+        val glowAlpha = (0.13f * energyIntensity * pulse).coerceIn(0f, 0.28f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFC084FC).copy(alpha = glowAlpha), Color.Transparent),
+                center = maneCenter,
+                radius = drawW * 0.34f
+            ),
+            radius = drawW * 0.34f,
+            center = maneCenter,
+            blendMode = BlendMode.Screen
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFA855F7).copy(alpha = glowAlpha * 0.9f), Color.Transparent),
+                center = tailCenter,
+                radius = drawW * 0.30f
+            ),
+            radius = drawW * 0.30f,
+            center = tailCenter,
+            blendMode = BlendMode.Screen
+        )
+
+        // Subtle flowing lavender energy ribbons around mane & sweeping tail
+        for (i in 0 until 3) {
+            val anchor = if (i == 0) maneCenter else tailCenter
+            val phase = timeSec * (1.25f + i * 0.22f) + i * 2.1f
+            val rX = drawW * (0.16f + i * 0.03f)
+            val rY = drawH * (0.12f + i * 0.025f)
+            auxPath.reset()
+            auxPath.moveTo(anchor.x - rX * 0.7f, anchor.y + sin(phase) * rY * 0.4f)
+            auxPath.cubicTo(
+                anchor.x - rX * 0.15f,
+                anchor.y - rY * 0.85f + cos(phase * 1.2f) * rY * 0.25f,
+                anchor.x + rX * 0.35f,
+                anchor.y + rY * 0.75f + sin(phase * 0.9f) * rY * 0.25f,
+                anchor.x + rX * 0.85f,
+                anchor.y - rY * 0.35f + cos(phase) * rY * 0.35f
+            )
+            drawPath(
+                auxPath,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFFE9D5FF).copy(alpha = 0.28f * energyIntensity * pulse),
+                        Color(0xFFC084FC).copy(alpha = 0.36f * energyIntensity * pulse),
+                        Color.Transparent
+                    ),
+                    startX = anchor.x - rX,
+                    endX = anchor.x + rX
+                ),
+                style = Stroke(width = max(1.8f, drawW * 0.008f), cap = StrokeCap.Round),
+                blendMode = BlendMode.Screen
+            )
+        }
+
+        // Delicate drifting lavender motes
+        for (i in 0 until 6) {
+            val phase = (timeSec * (0.24f + (i % 3) * 0.07f) + i * 0.41f) % 1f
+            val env = sin(phase * PI.toFloat()).coerceIn(0f, 1f)
+            val base = if (i % 2 == 0) maneCenter else tailCenter
+            val mx = base.x + sin(i * 1.9f + timeSec * 1.1f) * drawW * 0.16f
+            val my = base.y + drawH * (0.10f - phase * 0.28f)
+            drawCircle(
+                color = Color(0xFFE9D5FF).copy(alpha = env * 0.55f * min(1.2f, energyIntensity)),
+                radius = max(1.2f, drawW * 0.0045f),
+                center = Offset(mx, my),
+                blendMode = BlendMode.Screen
+            )
+        }
+    }
+
+    // Subtle lunar breath shimmer when howling
+    if (howlMix > 0.12f) {
+        val wavePhase = (timeSec * 1.6f) % 1f
+        val ringR = drawW * (0.04f + wavePhase * 0.16f)
+        val ringA = ((1f - wavePhase) * 0.38f * howlMix).coerceIn(0f, 0.42f)
+        drawCircle(
+            color = Color(0xFFE0E7FF).copy(alpha = ringA),
+            radius = ringR,
+            center = Offset(snoutCenter.x + drawW * 0.02f, snoutCenter.y - drawH * 0.05f - wavePhase * drawH * 0.08f),
+            style = Stroke(width = max(1.5f, drawW * 0.006f)),
             blendMode = BlendMode.Screen
         )
     }
