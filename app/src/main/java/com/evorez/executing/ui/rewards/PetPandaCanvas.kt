@@ -55,10 +55,10 @@ private data class PandaStageLayout(
 )
 
 private fun pandaLayoutFor(stage: PetStage): PandaStageLayout = when (stage) {
-    PetStage.BABY -> PandaStageLayout(45f, 36f, 62f, 52f, 20f, 12.2f, 13.4f, 24f, 88f)
-    PetStage.YOUNG -> PandaStageLayout(52f, 48f, 60f, 50f, 22f, 11.4f, 12.6f, 23f, 98f)
-    PetStage.ELITE -> PandaStageLayout(56f, 56f, 58f, 48f, 23f, 10.8f, 12.0f, 22f, 108f)
-    PetStage.LEGENDARY -> PandaStageLayout(60f, 62f, 58f, 48f, 24f, 10.8f, 12.0f, 22f, 116f)
+    PetStage.BABY -> PandaStageLayout(48f, 40f, 47f, 40f, 16f, 8.0f, 6.8f, 18.5f, 88f)
+    PetStage.YOUNG -> PandaStageLayout(55f, 52f, 47f, 40f, 17.5f, 7.6f, 6.4f, 18.0f, 98f)
+    PetStage.ELITE -> PandaStageLayout(60f, 60f, 46.5f, 39.5f, 18.5f, 7.4f, 6.2f, 17.5f, 108f)
+    PetStage.LEGENDARY -> PandaStageLayout(64f, 65f, 47.5f, 40f, 19.5f, 7.4f, 6.2f, 17.8f, 116f)
 }
 
 @Composable
@@ -175,6 +175,20 @@ fun PetPandaCanvas(
                         topLeft = Offset(cx - bw * 1.15f, bcy - bh * 1.12f),
                         size = Size(bw * 2.3f, bh * 0.95f)
                     )
+                    drawFurStrandField(
+                        cx = cx,
+                        cy = bcy,
+                        rx = bw * 0.92f,
+                        ry = bh * 0.90f,
+                        s = s,
+                        highlightColor = PandaColors.cream,
+                        shadowColor = PandaColors.charcoalDeep,
+                        rows = 8,
+                        cols = 10,
+                        flowAngleDeg = 90f,
+                        strandLenDp = 10.5f,
+                        alpha = 0.34f
+                    )
                     // Under-chin cast AO
                     drawOval(
                         brush = Brush.radialGradient(listOf(PandaColors.charcoalDeep.copy(alpha = 0.50f), Color.Transparent)),
@@ -230,8 +244,19 @@ fun PetPandaCanvas(
                         drawRoundRect(
                             brush = Brush.horizontalGradient(listOf(PandaColors.charcoalHi, PandaColors.charcoal, PandaColors.charcoalDeep)),
                             topLeft = Offset(armX - 11f * s, armY),
-                            size = Size(22f * s, 32f * s),
+                            size = Size(22f * s, 30f * s),
                             cornerRadius = CornerRadius(11f * s, 11f * s)
+                        )
+                        drawAnatomicalPaw(
+                            cx = armX,
+                            cy = armY + 29f * s,
+                            rx = 11.2f * s,
+                            ry = 8.0f * s,
+                            s = s,
+                            furLight = PandaColors.charcoalHi,
+                            furMid = PandaColors.charcoal,
+                            furShadow = PandaColors.charcoalDeep,
+                            clawColor = PandaColors.creamMid.copy(alpha = 0.72f)
                         )
                     }
                 }
@@ -332,6 +357,20 @@ fun PetPandaCanvas(
                                 radius = hw * 1.6f
                             )
                         )
+                        drawFurStrandField(
+                            cx = hcx,
+                            cy = hcy,
+                            rx = hw * 0.88f,
+                            ry = hh * 0.88f,
+                            s = s,
+                            highlightColor = PandaColors.cream,
+                            shadowColor = PandaColors.creamShade,
+                            rows = 6,
+                            cols = 8,
+                            flowAngleDeg = 90f,
+                            strandLenDp = 7.5f,
+                            alpha = 0.34f
+                        )
                     }
                     pathB.reset()
                     pathB.moveTo(hcx + hw * 0.26f, hcy - hh * 0.96f)
@@ -355,22 +394,22 @@ fun PetPandaCanvas(
                         drawPath(pathB, Brush.verticalGradient(listOf(Color(0xFFA7F3D0), Color(0xFF10B981))))
                     }
 
-                    // Tilted Panda eye patches + Raytraced warm-amber eyes
-                    val ey = hcy + 1f * s
+                    // Tilted realistic Panda eye patches + natural warm-brown eyes
+                    val ey = hcy - 1f * s
                     val erx = layout.eyeRx * s
                     val ery = layout.eyeRy * s
                     val exOff = layout.eyeX * s
                     for (side in listOf(-1f, 1f)) {
                         val ex = hcx + side * exOff
-                        withTransform({ rotate(degrees = side * 22f, pivot = Offset(ex, ey)) }) {
+                        withTransform({ rotate(degrees = side * 24f, pivot = Offset(ex, ey)) }) {
                             drawOval(
                                 brush = Brush.radialGradient(
                                     colors = listOf(PandaColors.charcoalHi, PandaColors.charcoal, PandaColors.charcoalDeep),
                                     center = Offset(ex - 2f * s, ey - 3f * s),
-                                    radius = erx * 1.8f
+                                    radius = erx * 2.15f
                                 ),
-                                topLeft = Offset(ex - erx * 1.45f, ey - ery * 1.32f),
-                                size = Size(erx * 2.90f, ery * 2.64f)
+                                topLeft = Offset(ex - erx * 1.65f, ey - ery * 1.55f),
+                                size = Size(erx * 3.30f, ery * 3.10f)
                             )
                         }
 
@@ -378,8 +417,8 @@ fun PetPandaCanvas(
                             path = pathB,
                             cx = ex,
                             cy = ey,
-                            rx = erx * 0.92f,
-                            ry = ery * 0.92f,
+                            rx = erx * 0.94f,
+                            ry = ery * 0.94f,
                             s = s,
                             irisTop = PandaColors.irisDark,
                             irisMid = PandaColors.irisMid,
@@ -391,42 +430,40 @@ fun PetPandaCanvas(
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = side,
                             eyelidColor = PandaColors.cream,
-                            pupilScale = controller?.pupilScale ?: 1f
+                            pupilScale = controller?.pupilScale ?: 1f,
+                            almondTiltDeg = side * -5f
                         )
                     }
 
-                    // Soft muzzle cushion + sculpted wet glossy Panda nose + smile
+                    // Anatomical bear muzzle, philtrum, & sculpted glossy black nose
                     val sniff = controller?.sniffPulse ?: 0f
-                    val ny = hcy + hh * 0.34f - sniff * 2.0f * s
-                    drawOval(
-                        brush = Brush.radialGradient(listOf(PandaColors.cream, PandaColors.creamMid)),
-                        topLeft = Offset(hcx - 19f * s, ny - 6f * s),
-                        size = Size(38f * s, 26f * s)
+                    val ny = hcy + hh * 0.33f - sniff * 2.0f * s
+                    val yawn = controller?.yawnOpenness ?: 0f
+                    drawAnatomicalSnoutMuzzle(
+                        path = pathB,
+                        hx = hcx,
+                        ny = ny,
+                        s = s,
+                        bridgeHighlight = PandaColors.cream,
+                        muzzleLight = PandaColors.cream,
+                        muzzleShade = PandaColors.creamShade,
+                        lipColor = PandaColors.charcoal,
+                        yawnOpenness = yawn,
+                        whiskerAlpha = 0.08f,
+                        muzzleWidthDp = 16.5f,
+                        sniffPulse = sniff
                     )
                     drawUE5WetNose(
                         path = pathB,
                         nx = hcx,
                         ny = ny,
-                        halfW = 6.8f * s * (1f + sniff * 0.08f),
-                        height = 6.2f * s,
+                        halfW = 6.2f * s * (1f + sniff * 0.08f),
+                        height = 5.6f * s,
                         s = s,
                         topColor = PandaColors.noseTop,
                         midColor = PandaColors.noseMid,
                         shadowColor = PandaColors.noseShadow
                     )
-
-                    val my = ny + 6f * s
-                    val yawn = controller?.yawnOpenness ?: 0f
-                    if (yawn > 0.15f) {
-                        drawOval(Color(0xFF9F394D), Offset(hcx - 7f * s, my), Size(14f * s, 14f * s * yawn))
-                    } else {
-                        pathB.reset()
-                        pathB.moveTo(hcx - 9f * s, my)
-                        pathB.quadraticTo(hcx - 4.5f * s, my + 6.5f * s, hcx, my + 1.5f * s)
-                        pathB.quadraticTo(hcx + 4.5f * s, my + 6.5f * s, hcx + 9f * s, my)
-                        drawPath(pathB, color = PandaColors.charcoal, style = Stroke(2.0f * s, cap = StrokeCap.Round))
-                        drawOval(PandaColors.padPinkHi, Offset(hcx - 4f * s, my + 3f * s), Size(8f * s, 5.5f * s))
-                    }
                 }
             }
 

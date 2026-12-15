@@ -39,58 +39,58 @@ private data class CatStageLayout(
 
 private fun catStageLayoutFor(stage: PetStage): CatStageLayout = when (stage) {
     PetStage.BABY -> CatStageLayout(
-        bodyWidth = 40f,
-        bodyHeight = 35f,
-        headRx = 64f,
-        headRy = 54f,
-        earHeight = 36f,
-        earSpread = 40f,
-        eyeRx = 14.5f,
-        eyeRy = 16.5f,
-        eyeX = 25f,
-        eyeYOffset = 4f,
-        defaultTiltDeg = -4f,
+        bodyWidth = 42f,
+        bodyHeight = 40f,
+        headRx = 44f,
+        headRy = 38f,
+        earHeight = 29f,
+        earSpread = 29f,
+        eyeRx = 9.8f,
+        eyeRy = 8.4f,
+        eyeX = 17.5f,
+        eyeYOffset = 2.5f,
+        defaultTiltDeg = -3f,
         pedRx = 86f
     )
     PetStage.YOUNG -> CatStageLayout(
-        bodyWidth = 46f,
-        bodyHeight = 50f,
-        headRx = 61f,
-        headRy = 51f,
-        earHeight = 44f,
-        earSpread = 39f,
-        eyeRx = 13.0f,
-        eyeRy = 15.2f,
-        eyeX = 23f,
-        eyeYOffset = 3f,
-        defaultTiltDeg = -2f,
+        bodyWidth = 47f,
+        bodyHeight = 52f,
+        headRx = 43f,
+        headRy = 37f,
+        earHeight = 33f,
+        earSpread = 28f,
+        eyeRx = 9.4f,
+        eyeRy = 7.8f,
+        eyeX = 16.8f,
+        eyeYOffset = 2f,
+        defaultTiltDeg = -1.5f,
         pedRx = 94f
     )
     PetStage.ELITE -> CatStageLayout(
-        bodyWidth = 45f,
-        bodyHeight = 62f,
-        headRx = 58f,
-        headRy = 49f,
-        earHeight = 49f,
-        earSpread = 38f,
-        eyeRx = 12.2f,
-        eyeRy = 14.0f,
-        eyeX = 21.5f,
-        eyeYOffset = 2f,
+        bodyWidth = 49f,
+        bodyHeight = 64f,
+        headRx = 42f,
+        headRy = 36f,
+        earHeight = 36f,
+        earSpread = 28f,
+        eyeRx = 9.0f,
+        eyeRy = 7.2f,
+        eyeX = 16.0f,
+        eyeYOffset = 1.5f,
         defaultTiltDeg = 0f,
         pedRx = 102f
     )
     PetStage.LEGENDARY -> CatStageLayout(
-        bodyWidth = 48f,
-        bodyHeight = 68f,
-        headRx = 58f,
-        headRy = 49f,
-        earHeight = 53f,
-        earSpread = 39f,
-        eyeRx = 12.2f,
-        eyeRy = 14.0f,
-        eyeX = 21.5f,
-        eyeYOffset = 2f,
+        bodyWidth = 52f,
+        bodyHeight = 70f,
+        headRx = 43f,
+        headRy = 36.5f,
+        earHeight = 39f,
+        earSpread = 29f,
+        eyeRx = 9.0f,
+        eyeRy = 7.2f,
+        eyeX = 16.0f,
+        eyeYOffset = 1.5f,
         defaultTiltDeg = 0f,
         pedRx = 112f
     )
@@ -298,9 +298,11 @@ fun PetCatCanvas(
                             sleepyMix = controller?.sleepyMix ?: 0f,
                             curlSleep = curlSleep,
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
-                            lashSide = if (stage == PetStage.ELITE || stage == PetStage.LEGENDARY) side else 0f,
+                            lashSide = side,
+                            slitPupil = true,
                             eyelidColor = Color(0xFF3E1E0B),
-                            pupilScale = controller?.pupilScale ?: 1f
+                            pupilScale = controller?.pupilScale ?: 1f,
+                            almondTiltDeg = side * -9f
                         )
                     }
 
@@ -534,7 +536,7 @@ private fun DrawScope.drawCatBodyLayer(
                 )
             }
         }
-        // Plush cream chest ruff with soft radial blend
+        // Plush cream chest ruff with soft radial blend & layered chest fur texture
         val chestW = bw * (if (stage == PetStage.LEGENDARY) 0.72f else 0.58f)
         drawOval(
             brush = Brush.radialGradient(
@@ -544,6 +546,20 @@ private fun DrawScope.drawCatBodyLayer(
             ),
             topLeft = Offset(bodyCx - chestW, bodyCy - bh * 0.82f),
             size = Size(chestW * 2f, bh * 1.56f)
+        )
+        drawFurStrandField(
+            cx = bodyCx,
+            cy = bodyCy,
+            rx = bw * 0.90f,
+            ry = bh * 0.86f,
+            s = s,
+            highlightColor = CatCoatColors.creamLight,
+            shadowColor = CatCoatColors.deepShade,
+            rows = 7,
+            cols = 9,
+            flowAngleDeg = 90f,
+            strandLenDp = 9.5f,
+            alpha = 0.34f
         )
         // Deep under-chin cast AO shadow
         drawOval(
@@ -653,37 +669,17 @@ private fun DrawScope.drawCatPawsLayer(
         if (silhouette) {
             drawOval(silhouetteColor, Offset(pCx - pawRx, pCy - pawRy), Size(pawRx * 2f, pawRy * 2f))
         } else {
-            // Soft AO shadow above paw knuckle
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF451D06).copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(pCx, pCy - pawRy * 0.65f),
-                    radius = pawRx * 1.1f
-                ),
-                topLeft = Offset(pCx - pawRx, pCy - pawRy * 1.1f),
-                size = Size(pawRx * 2f, pawRy * 0.9f)
+            drawAnatomicalPaw(
+                cx = pCx,
+                cy = pCy,
+                rx = pawRx,
+                ry = pawRy,
+                s = s,
+                furLight = CatCoatColors.creamLight,
+                furMid = CatCoatColors.cream,
+                furShadow = CatCoatColors.creamShadow,
+                clawColor = CatCoatColors.creamShadow.copy(alpha = 0.65f)
             )
-            // 3D volumetric cream paw dome
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(CatCoatColors.creamLight, CatCoatColors.cream, CatCoatColors.creamShadow),
-                    center = Offset(pCx - pawRx * 0.28f, pCy - pawRy * 0.30f),
-                    radius = pawRx * 1.35f
-                ),
-                topLeft = Offset(pCx - pawRx, pCy - pawRy),
-                size = Size(pawRx * 2f, pawRy * 2f)
-            )
-            // Soft toe sculpting shadows (no comic line)
-            for (toe in listOf(-0.35f, 0.35f)) {
-                val tx = pCx + toe * pawRx
-                drawLine(
-                    color = CatCoatColors.deepShade.copy(alpha = 0.36f),
-                    start = Offset(tx, pCy + 1.5f * s),
-                    end = Offset(tx, pCy + pawRy - 1.2f * s),
-                    strokeWidth = 1.4f * s,
-                    cap = StrokeCap.Round
-                )
-            }
             if (stage == PetStage.LEGENDARY) {
                 path.reset()
                 path.moveTo(pCx - 7f * s, pCy - 11f * s)
@@ -904,28 +900,48 @@ private fun DrawScope.drawCatHeadLayer(
             }
         }
 
-        // 3D Plush Muzzle Cushions & Chin (softly blended radial spheres)
+        // Real feline crown & cheek fur strand coat
+        drawFurStrandField(
+            cx = hx,
+            cy = hy,
+            rx = hw * 0.88f,
+            ry = hh * 0.86f,
+            s = s,
+            highlightColor = CatCoatColors.creamLight,
+            shadowColor = CatCoatColors.deepShade,
+            rows = 6,
+            cols = 8,
+            flowAngleDeg = 90f,
+            strandLenDp = 7.5f,
+            alpha = 0.34f
+        )
+
+        // Subtle dark feline eyeliner / tear-line tabby markings from outer eye corners
         for (side in listOf(-1f, 1f)) {
-            val mx = hx + side * 9f * s
-            val my = hy + hh * 0.40f
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(CatCoatColors.creamLight, CatCoatColors.cream, CatCoatColors.cream.copy(alpha = 0f)),
-                    center = Offset(mx - 2f * s, my - 2f * s),
-                    radius = 19f * s
-                ),
-                topLeft = Offset(mx - 19f * s, my - 13f * s),
-                size = Size(38f * s, 26f * s)
+            auxPath.reset()
+            auxPath.moveTo(hx + side * (layout.eyeX + layout.eyeRx * 0.72f) * s, hy + (layout.eyeYOffset + 1f) * s)
+            auxPath.quadraticTo(
+                hx + side * hw * 0.74f,
+                hy + hh * 0.24f,
+                hx + side * hw * 0.86f,
+                hy + hh * 0.38f
+            )
+            drawPath(
+                auxPath,
+                color = CatCoatColors.stripe.copy(alpha = 0.48f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.0f * s, cap = StrokeCap.Round)
             )
         }
+
+        // Sculpted chin & lower cheek fur blend (muzzle pads drawn in drawAnatomicalSnoutMuzzle)
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(CatCoatColors.creamLight.copy(alpha = 0.85f), CatCoatColors.cream.copy(alpha = 0f)),
                 center = Offset(hx, hy + hh * 0.62f),
-                radius = 23f * s
+                radius = 19f * s
             ),
-            topLeft = Offset(hx - 23f * s, hy + hh * 0.40f),
-            size = Size(46f * s, 28f * s)
+            topLeft = Offset(hx - 19f * s, hy + hh * 0.40f),
+            size = Size(38f * s, 24f * s)
         )
     }
 
@@ -975,83 +991,34 @@ private fun DrawScope.drawCatMouthAndWhiskers(
     yawnOpenness: Float,
     sniffPulse: Float = 0f
 ) {
-    val hw = layout.headRx * s
     val hh = layout.headRy * s
+    val ny = hy + hh * 0.29f - sniffPulse * 2.0f * s
 
-    // Soft subsurface warm cheek flush
-    for (side in listOf(-1f, 1f)) {
-        val bx = hx + side * hw * 0.54f
-        val by = hy + hh * 0.38f
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFF7A70).copy(alpha = 0.24f), Color.Transparent),
-                center = Offset(bx, by),
-                radius = 14f * s
-            ),
-            topLeft = Offset(bx - 14f * s, by - 9f * s),
-            size = Size(28f * s, 18f * s)
-        )
-    }
+    drawAnatomicalSnoutMuzzle(
+        path = path,
+        hx = hx,
+        ny = ny,
+        s = s,
+        bridgeHighlight = CatCoatColors.warmHighlight,
+        muzzleLight = CatCoatColors.creamLight,
+        muzzleShade = CatCoatColors.creamShadow,
+        lipColor = Color(0xFF5A2A1D),
+        yawnOpenness = yawnOpenness,
+        whiskerAlpha = 0.82f,
+        muzzleWidthDp = 14.5f,
+        sniffPulse = sniffPulse
+    )
 
-    // Wet sculpted pink nose (micro sniff lifts nostrils slightly)
-    val ny = hy + hh * 0.28f - sniffPulse * 2.2f * s
+    // Wet sculpted pink feline rhinarium (nose) above muzzle cleft
     drawUE5WetNose(
         path = path,
         nx = hx,
         ny = ny,
-        halfW = 5.4f * s * (1f + sniffPulse * 0.08f),
-        height = 6.2f * s,
+        halfW = 4.6f * s * (1f + sniffPulse * 0.08f),
+        height = 5.2f * s,
         s = s,
         topColor = CatCoatColors.noseTop,
         midColor = CatCoatColors.noseMid,
         shadowColor = CatCoatColors.noseShadow
     )
-
-    // Mouth
-    val my = ny + 4.8f * s
-    if (yawnOpenness > 0.15f) {
-        val yawnW = 6.5f * s * (0.6f + 0.4f * yawnOpenness)
-        val yawnH = 7.5f * s * yawnOpenness
-        drawOval(Color(0xFF7D2537), Offset(hx - yawnW, my), Size(yawnW * 2f, yawnH * 2f))
-        drawOval(
-            brush = Brush.radialGradient(listOf(Color(0xFFFFA3B3), Color(0xFFD95B73))),
-            topLeft = Offset(hx - yawnW * 0.55f, my + yawnH * 0.95f),
-            size = Size(yawnW * 1.1f, yawnH * 0.72f)
-        )
-    } else {
-        path.reset()
-        path.moveTo(hx - 8.2f * s, my + 1.5f * s)
-        path.quadraticTo(hx - 4.1f * s, my + 5.8f * s, hx, my + 1.2f * s)
-        path.quadraticTo(hx + 4.1f * s, my + 5.8f * s, hx + 8.2f * s, my + 1.5f * s)
-        drawPath(path, color = Color(0xFF5A2A1D), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.7f * s, cap = StrokeCap.Round))
-    }
-
-    // Fine semi-translucent 3D whiskers with tapered tip opacity + sniff micro-twitch
-    for (side in listOf(-1f, 1f)) {
-        val wx0 = hx + side * hw * 0.34f
-        val wy0 = hy + hh * 0.36f - sniffPulse * 1.4f * s
-        for ((dyStart, dyEnd, len) in listOf(
-            Triple(-4f, -4f - sniffPulse * 3.5f, 36f),
-            Triple(1f, 7f - sniffPulse * 2.5f, 35f),
-            Triple(5f, 14f - sniffPulse * 1.5f, 30f)
-        )) {
-            path.reset()
-            path.moveTo(wx0, wy0 + dyStart * s)
-            path.quadraticTo(
-                wx0 + side * len * 0.56f * s,
-                wy0 + (dyStart + dyEnd) * 0.45f * s,
-                wx0 + side * len * s,
-                wy0 + dyEnd * s
-            )
-            drawPath(
-                path,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(Color(0xFFFFFAF2).copy(alpha = 0.85f), Color(0xFFFFFAF2).copy(alpha = 0.08f)),
-                    startX = if (side > 0f) wx0 else wx0 + side * len * s,
-                    endX = if (side > 0f) wx0 + side * len * s else wx0
-                ),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.25f * s, cap = StrokeCap.Round)
-            )
-        }
-    }
 }

@@ -54,10 +54,10 @@ private data class DragonStageLayout(
 )
 
 private fun dragonLayoutFor(stage: PetStage): DragonStageLayout = when (stage) {
-    PetStage.BABY -> DragonStageLayout(37f, 34f, 52f, 44f, 16f, 22f, 12.0f, 13.4f, 21f, 88f)
-    PetStage.YOUNG -> DragonStageLayout(42f, 44f, 50f, 42f, 24f, 44f, 11.4f, 12.6f, 20f, 98f)
-    PetStage.ELITE -> DragonStageLayout(45f, 54f, 49f, 41f, 32f, 68f, 10.8f, 12.0f, 19f, 108f)
-    PetStage.LEGENDARY -> DragonStageLayout(48f, 60f, 49f, 41f, 40f, 84f, 10.8f, 12.0f, 19f, 116f)
+    PetStage.BABY -> DragonStageLayout(40f, 38f, 38f, 32f, 18f, 28f, 9.0f, 6.6f, 15.5f, 88f)
+    PetStage.YOUNG -> DragonStageLayout(45f, 48f, 37.5f, 31.5f, 26f, 50f, 8.6f, 6.2f, 15.0f, 98f)
+    PetStage.ELITE -> DragonStageLayout(48f, 58f, 37f, 31f, 34f, 74f, 8.4f, 6.0f, 14.8f, 108f)
+    PetStage.LEGENDARY -> DragonStageLayout(51f, 64f, 38f, 31.5f, 42f, 90f, 8.4f, 6.0f, 15.0f, 116f)
 }
 
 @Composable
@@ -144,14 +144,28 @@ fun PetDragonCanvas(
                 if (useSilhouette) {
                     drawPath(pathA, color = silCol)
                 } else {
-                    drawPath(
-                        pathA,
-                        Brush.linearGradient(
-                            colors = listOf(DragonColors.jadeShadow, DragonColors.jadeDark, DragonColors.jadeLight),
-                            start = Offset(cx + bw * 0.54f, bcy + bh * 0.40f),
-                            end = Offset(cx + bw * 1.65f, bcy - bh * 0.58f)
+                    clipPath(pathA) {
+                        drawPath(
+                            pathA,
+                            Brush.linearGradient(
+                                colors = listOf(DragonColors.jadeShadow, DragonColors.jadeDark, DragonColors.jadeLight),
+                                start = Offset(cx + bw * 0.54f, bcy + bh * 0.40f),
+                                end = Offset(cx + bw * 1.65f, bcy - bh * 0.58f)
+                            )
                         )
-                    )
+                        drawDragonScaleField(
+                            path = pathB,
+                            cx = cx + bw * 1.15f,
+                            cy = bcy,
+                            rx = bw * 0.72f,
+                            ry = bh * 0.56f,
+                            s = s,
+                            scaleLight = DragonColors.jadeLight,
+                            scaleShadow = DragonColors.jadeShadow,
+                            rows = 4,
+                            cols = 5
+                        )
+                    }
                     val sx = cx + bw * 1.56f
                     val sy = bcy - bh * 0.62f
                     pathB.reset()
@@ -192,19 +206,40 @@ fun PetDragonCanvas(
                                 radius = wSpan * 0.9f
                             )
                         )
-                        // Wing strut bone
+                        // Wing leading arm bone, thumb claw, & radiating phalange struts + membrane veins
                         drawLine(
                             brush = Brush.linearGradient(listOf(DragonColors.jadeLight, DragonColors.jadeDark)),
                             start = Offset(wx, wy),
                             end = Offset(wx + side * wSpan, wy - 28f * s),
-                            strokeWidth = 3.4f * s,
+                            strokeWidth = 3.2f * s,
                             cap = StrokeCap.Round
                         )
                         drawLine(
-                            color = DragonColors.jadeShadow.copy(alpha = 0.45f),
+                            color = DragonColors.hornIvory,
+                            start = Offset(wx + side * wSpan, wy - 28f * s),
+                            end = Offset(wx + side * (wSpan + 5f * s), wy - 33f * s),
+                            strokeWidth = 1.8f * s,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = DragonColors.jadeShadow.copy(alpha = 0.55f),
                             start = Offset(wx + side * wSpan * 0.38f, wy - 8f * s),
                             end = Offset(wx + side * wSpan * 0.52f, wy + 22f * s),
                             strokeWidth = 1.8f * s,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = DragonColors.jadeShadow.copy(alpha = 0.48f),
+                            start = Offset(wx + side * wSpan * 0.66f, wy - 17f * s),
+                            end = Offset(wx + side * wSpan * 0.78f, wy + 10f * s),
+                            strokeWidth = 1.4f * s,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = DragonColors.wingMembraneSSS.copy(alpha = 0.35f),
+                            start = Offset(wx + side * wSpan * 0.24f, wy - 3f * s),
+                            end = Offset(wx + side * wSpan * 0.26f, wy + 16f * s),
+                            strokeWidth = 1.0f * s,
                             cap = StrokeCap.Round
                         )
                     }
@@ -231,6 +266,18 @@ fun PetDragonCanvas(
                             center = Offset(cx - bw * 0.24f, bcy - bh * 0.22f),
                             radius = maxOf(bw, bh) * 1.68f
                         )
+                    )
+                    drawDragonScaleField(
+                        path = pathB,
+                        cx = cx,
+                        cy = bcy,
+                        rx = bw * 0.92f,
+                        ry = bh * 0.90f,
+                        s = s,
+                        scaleLight = DragonColors.jadeLight,
+                        scaleShadow = DragonColors.jadeShadow,
+                        rows = 7,
+                        cols = 8
                     )
                     drawOval(
                         brush = Brush.radialGradient(
@@ -288,22 +335,17 @@ fun PetDragonCanvas(
                         size = Size(17f * s, (py + liftY - (topY + liftY * 0.45f)).coerceAtLeast(8f * s)),
                         cornerRadius = CornerRadius(8f * s, 8f * s)
                     )
-                    drawOval(
-                        brush = Brush.radialGradient(
-                            colors = listOf(DragonColors.jadeLight, DragonColors.jadeMid, DragonColors.jadeDark),
-                            center = Offset(px - 2f * s, py + liftY - 3f * s),
-                            radius = 12f * s
-                        ),
-                        topLeft = Offset(px - 11.5f * s, py + liftY - 8.5f * s),
-                        size = Size(23f * s, 17f * s)
+                    drawAnatomicalPaw(
+                        cx = px,
+                        cy = py + liftY,
+                        rx = 11.5f * s,
+                        ry = 8.5f * s,
+                        s = s,
+                        furLight = DragonColors.jadeLight,
+                        furMid = DragonColors.jadeMid,
+                        furShadow = DragonColors.jadeShadow,
+                        clawColor = DragonColors.hornIvory
                     )
-                    for (c in listOf(-4f, 0f, 4f)) {
-                        drawCircle(
-                            brush = Brush.radialGradient(listOf(DragonColors.hornIvory, DragonColors.hornGold)),
-                            radius = 2.2f * s,
-                            center = Offset(px + c * s, py + liftY + 6.5f * s)
-                        )
-                    }
                 } else {
                     drawOval(silCol, Offset(px - 11.5f * s, py + liftY - 8.5f * s), Size(23f * s, 17f * s))
                 }
@@ -338,6 +380,19 @@ fun PetDragonCanvas(
                                 end = Offset(hbx, hby + 4f * s)
                             )
                         )
+                        // Keratin horn growth rings
+                        for (ring in 1..3) {
+                            val t = ring / 4.2f
+                            val rx = hbx + (htx - hbx) * t
+                            val ry = hby + (hty - hby) * t
+                            drawLine(
+                                color = DragonColors.hornShadow.copy(alpha = 0.55f),
+                                start = Offset(rx - side * 4f * (1f - t * 0.5f) * s, ry),
+                                end = Offset(rx + side * 4f * (1f - t * 0.5f) * s, ry + 2f * s),
+                                strokeWidth = 1.2f * s,
+                                cap = StrokeCap.Round
+                            )
+                        }
                     }
                 }
 
@@ -355,13 +410,13 @@ fun PetDragonCanvas(
                     )
                 }
 
-                // Head volume
+                // Sculpted angular reptilian skull & tapered snout
                 pathA.reset()
                 pathA.moveTo(hcx, hcy - hh)
-                pathA.cubicTo(hcx + hw * 0.64f, hcy - hh, hcx + hw * 1.02f, hcy - hh * 0.42f, hcx + hw, hcy + hh * 0.16f)
-                pathA.cubicTo(hcx + hw * 0.98f, hcy + hh * 0.72f, hcx + hw * 0.48f, hcy + hh, hcx, hcy + hh * 1.02f)
-                pathA.cubicTo(hcx - hw * 0.48f, hcy + hh, hcx - hw * 0.98f, hcy + hh * 0.72f, hcx - hw, hcy + hh * 0.16f)
-                pathA.cubicTo(hcx - hw * 1.02f, hcy - hh * 0.42f, hcx - hw * 0.64f, hcy - hh, hcx, hcy - hh)
+                pathA.cubicTo(hcx + hw * 0.62f, hcy - hh, hcx + hw * 1.02f, hcy - hh * 0.36f, hcx + hw, hcy + hh * 0.14f)
+                pathA.cubicTo(hcx + hw * 0.88f, hcy + hh * 0.68f, hcx + hw * 0.38f, hcy + hh * 0.98f, hcx, hcy + hh * 1.08f)
+                pathA.cubicTo(hcx - hw * 0.38f, hcy + hh * 0.98f, hcx - hw * 0.88f, hcy + hh * 0.68f, hcx - hw, hcy + hh * 0.14f)
+                pathA.cubicTo(hcx - hw * 1.02f, hcy - hh * 0.36f, hcx - hw * 0.62f, hcy - hh, hcx, hcy - hh)
                 pathA.close()
 
                 if (useSilhouette) {
@@ -376,10 +431,22 @@ fun PetDragonCanvas(
                                 radius = hw * 1.6f
                             )
                         )
+                        drawDragonScaleField(
+                            path = pathB,
+                            cx = hcx,
+                            cy = hcy,
+                            rx = hw * 0.88f,
+                            ry = hh * 0.88f,
+                            s = s,
+                            scaleLight = DragonColors.jadeLight,
+                            scaleShadow = DragonColors.jadeShadow,
+                            rows = 5,
+                            cols = 6
+                        )
                         drawOval(
                             brush = Brush.radialGradient(listOf(DragonColors.bellyCream, DragonColors.bellyShade)),
-                            topLeft = Offset(hcx - hw * 0.72f, hcy + hh * 0.16f),
-                            size = Size(hw * 1.44f, hh * 0.90f)
+                            topLeft = Offset(hcx - hw * 0.62f, hcy + hh * 0.22f),
+                            size = Size(hw * 1.24f, hh * 0.86f)
                         )
                     }
                     pathB.reset()
@@ -405,12 +472,13 @@ fun PetDragonCanvas(
                         drawPath(pathB, Brush.verticalGradient(listOf(Color.White, runeCol)))
                     }
 
-                    // Raytraced Golden Dragon Eyes
-                    val ey = hcy + 1f * s
+                    // Armored Draconic Brow Ridges + Vertical-Slit Amber Dragon Eyes
+                    val ey = hcy - 1f * s
                     for (side in listOf(-1f, 1f)) {
+                        val ex = hcx + side * layout.eyeX * s
                         drawUE5Eye(
                             path = pathB,
-                            cx = hcx + side * layout.eyeX * s,
+                            cx = ex,
                             cy = ey,
                             rx = layout.eyeRx * s,
                             ry = layout.eyeRy * s,
@@ -424,24 +492,50 @@ fun PetDragonCanvas(
                             curlSleep = curlSleep,
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = side,
+                            slitPupil = true,
                             eyelidColor = DragonColors.jadeShadow,
-                            pupilScale = controller?.pupilScale ?: 1f
+                            pupilScale = controller?.pupilScale ?: 1f,
+                            almondTiltDeg = side * -13f
                         )
+                        // Armored supraorbital brow ridge
+                        pathB.reset()
+                        pathB.moveTo(ex - side * layout.eyeRx * 0.90f * s, ey - layout.eyeRy * 0.45f * s)
+                        pathB.quadraticTo(ex, ey - layout.eyeRy * 1.35f * s, ex + side * layout.eyeRx * 1.15f * s, ey - layout.eyeRy * 0.85f * s)
+                        drawPath(pathB, color = DragonColors.jadeLight, style = Stroke(2.4f * s, cap = StrokeCap.Round))
                     }
 
-                    val ny = hcy + hh * 0.32f
-                    drawCircle(DragonColors.jadeShadow, 2.3f * s, Offset(hcx - 5.5f * s, ny))
-                    drawCircle(DragonColors.jadeShadow, 2.3f * s, Offset(hcx + 5.5f * s, ny))
+                    // Sculpted Snout Ridge, Raised Nostrils, & Jawline with Subtle Ivory Fangs
+                    val ny = hcy + hh * 0.34f
+                    drawOval(
+                        brush = Brush.verticalGradient(listOf(DragonColors.jadeLight.copy(alpha = 0.52f), Color.Transparent)),
+                        topLeft = Offset(hcx - 7.5f * s, ny - 16f * s),
+                        size = Size(15f * s, 18f * s)
+                    )
+                    for (side in listOf(-1f, 1f)) {
+                        drawCircle(DragonColors.jadeDark, 2.8f * s, Offset(hcx + side * 5.0f * s, ny))
+                        drawCircle(DragonColors.jadeShadow, 1.5f * s, Offset(hcx + side * 5.0f * s, ny + 0.3f * s))
+                    }
 
-                    val my = ny + 6f * s
+                    val my = ny + 6.5f * s
                     val yawn = controller?.yawnOpenness ?: 0f
                     if (yawn > 0.15f) {
                         drawOval(Color(0xFF9F394D), Offset(hcx - 6f * s, my), Size(12f * s, 12f * s * yawn))
                     } else {
                         pathB.reset()
-                        pathB.moveTo(hcx - 10f * s, my)
-                        pathB.quadraticTo(hcx, my + 7f * s, hcx + 10f * s, my)
-                        drawPath(pathB, color = DragonColors.jadeShadow, style = Stroke(2.0f * s, cap = StrokeCap.Round))
+                        pathB.moveTo(hcx - 11f * s, my)
+                        pathB.quadraticTo(hcx - 5f * s, my + 4.5f * s, hcx, my + 2.5f * s)
+                        pathB.quadraticTo(hcx + 5f * s, my + 4.5f * s, hcx + 11f * s, my)
+                        drawPath(pathB, color = DragonColors.jadeShadow, style = Stroke(1.8f * s, cap = StrokeCap.Round))
+                        // Subtle ivory canine fangs
+                        for (side in listOf(-1f, 1f)) {
+                            val fx = hcx + side * 6.5f * s
+                            pathB.reset()
+                            pathB.moveTo(fx - 1.4f * s, my + 2.4f * s)
+                            pathB.lineTo(fx, my + 5.6f * s)
+                            pathB.lineTo(fx + 1.4f * s, my + 2.4f * s)
+                            pathB.close()
+                            drawPath(pathB, color = DragonColors.hornIvory)
+                        }
                     }
                 }
             }

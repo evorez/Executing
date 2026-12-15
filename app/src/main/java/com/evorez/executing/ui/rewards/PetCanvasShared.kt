@@ -283,8 +283,8 @@ internal fun DrawScope.drawUE5FurTuft(
 }
 
 /**
- * Raytraced UE5-style 3D glossy eye with recessed socket AO, upper eyelid shadow,
- * multi-stop radial iris caustics, radial iris fibers, softbox studio reflection & dual catchlights.
+ * Realistic almond animal eye with recessed orbital socket AO, inner lacrimal canthus,
+ * layered radial iris fibers + collarette ring, slit/round pupil dilation, and natural cornea glint.
  */
 internal fun DrawScope.drawUE5Eye(
     path: Path,
@@ -304,11 +304,11 @@ internal fun DrawScope.drawUE5Eye(
     lashSide: Float = 0f,
     slitPupil: Boolean = false,
     eyelidColor: Color = Color(0xFF281915),
-    pupilScale: Float = 1f
+    pupilScale: Float = 1f,
+    almondTiltDeg: Float = 0f
 ) {
     val closed = curlSleep > 0.65f || eyeOpenness < 0.14f
     if (happyMix > 0.45f) {
-        // Warm shaded happy arch with soft socket shadow
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(eyelidColor.copy(alpha = 0.22f), Color.Transparent),
@@ -320,15 +320,15 @@ internal fun DrawScope.drawUE5Eye(
         )
         path.reset()
         path.moveTo(cx - rx * 0.92f, cy + ry * 0.14f)
-        path.quadraticTo(cx, cy - ry * 0.72f, cx + rx * 0.92f, cy + ry * 0.14f)
-        drawPath(path, eyelidColor, style = Stroke(width = 3.2f * s, cap = StrokeCap.Round))
+        path.quadraticTo(cx, cy - ry * 0.64f, cx + rx * 0.92f, cy + ry * 0.14f)
+        drawPath(path, eyelidColor, style = Stroke(width = 2.6f * s, cap = StrokeCap.Round))
         return
     }
     if (closed) {
         path.reset()
-        path.moveTo(cx - rx * 0.88f, cy + ry * 0.08f)
-        path.quadraticTo(cx, cy + ry * 0.38f, cx + rx * 0.88f, cy + ry * 0.08f)
-        drawPath(path, eyelidColor, style = Stroke(width = 2.8f * s, cap = StrokeCap.Round))
+        path.moveTo(cx - rx * 0.90f, cy + ry * 0.06f)
+        path.quadraticTo(cx, cy + ry * 0.34f, cx + rx * 0.90f, cy + ry * 0.06f)
+        drawPath(path, eyelidColor, style = Stroke(width = 2.3f * s, cap = StrokeCap.Round))
         return
     }
 
@@ -336,157 +336,500 @@ internal fun DrawScope.drawUE5Eye(
     val open = (eyeOpenness * (1f - sleepyMix * 0.45f - lidFollow)).coerceIn(0.20f, 1f)
     val effRy = ry * open
 
-    // 1. Soft recessed orbital socket AO
+    // 1. Recessed orbital socket shadow & brow fold
     drawOval(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF1A0F0A).copy(alpha = 0.34f), Color(0xFF1A0F0A).copy(alpha = 0.10f), Color.Transparent),
-            center = Offset(cx, cy + 1.2f * s),
-            radius = maxOf(rx, effRy) * 1.38f
+            colors = listOf(Color(0xFF140B07).copy(alpha = 0.42f), Color(0xFF140B07).copy(alpha = 0.12f), Color.Transparent),
+            center = Offset(cx, cy + 0.8f * s),
+            radius = maxOf(rx, effRy) * 1.48f
         ),
-        topLeft = Offset(cx - rx * 1.38f, cy - effRy * 1.32f),
-        size = Size(rx * 2.76f, effRy * 2.74f)
+        topLeft = Offset(cx - rx * 1.48f, cy - effRy * 1.38f),
+        size = Size(rx * 2.96f, effRy * 2.84f)
     )
 
-    // 2. Curved 3D Sclera Sphere
-    path.reset()
-    path.addOval(androidx.compose.ui.geometry.Rect(cx - rx, cy - effRy, cx + rx, cy + effRy))
-
-    clipPath(path) {
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFFFFF), Color(0xFFF3F5FA), Color(0xFFC8D0DE)),
-                center = Offset(cx - rx * 0.16f, cy - effRy * 0.14f),
-                radius = maxOf(rx, effRy) * 1.25f
-            ),
-            topLeft = Offset(cx - rx, cy - effRy),
-            size = Size(rx * 2f, effRy * 2f)
+    withTransform({
+        if (almondTiltDeg != 0f) rotate(degrees = almondTiltDeg, pivot = Offset(cx, cy))
+    }) {
+        // 2. Anatomical Almond Aperture (tapered inner & outer canthus, never a giant cartoon circle)
+        val innerDir = if (lashSide < 0f) 1f else if (lashSide > 0f) -1f else 0f
+        path.reset()
+        path.moveTo(cx - rx, cy + effRy * 0.06f)
+        path.cubicTo(
+            cx - rx * 0.56f, cy - effRy * 1.04f,
+            cx + rx * 0.56f, cy - effRy * 1.04f,
+            cx + rx, cy + effRy * 0.06f
         )
-
-        val lx = (lookOffset.x * rx * 0.18f).coerceIn(-rx * 0.24f, rx * 0.24f)
-        val ly = (lookOffset.y * effRy * 0.16f).coerceIn(-effRy * 0.20f, effRy * 0.20f)
-        val ix = cx + lx
-        val iy = cy + ly
-        val irx = rx * 0.82f
-        val iry = effRy * 0.84f
-
-        // 3. Limbal outer shadow ring + Deep Iris Bowl
-        drawOval(
-            color = Color(0xFF0A0708),
-            topLeft = Offset(ix - irx * 1.04f, iy - iry * 1.04f),
-            size = Size(irx * 2.08f, iry * 2.08f)
+        path.cubicTo(
+            cx + rx * 0.56f, cy + effRy * 1.04f,
+            cx - rx * 0.56f, cy + effRy * 1.04f,
+            cx - rx, cy + effRy * 0.06f
         )
-        drawOval(
-            brush = Brush.verticalGradient(
-                colors = listOf(irisTop, irisMid, irisGlow),
-                startY = iy - iry,
-                endY = iy + iry
-            ),
-            topLeft = Offset(ix - irx, iy - iry),
-            size = Size(irx * 2f, iry * 2f)
-        )
+        path.close()
 
-        // Subsurface caustic crescent in lower iris
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(irisGlow.copy(alpha = 0.72f), Color.Transparent),
-                center = Offset(ix + irx * 0.08f, iy + iry * 0.56f),
-                radius = irx * 0.78f
-            ),
-            topLeft = Offset(ix - irx * 0.72f, iy),
-            size = Size(irx * 1.44f, iry * 1.04f)
-        )
-
-        // Fine radial iris fibers
-        val fiberCount = 14
-        for (i in 0 until fiberCount) {
-            val ang = (i / fiberCount.toFloat()) * PI.toFloat() * 2f
-            val rIn = irx * 0.42f
-            val rOut = irx * 0.92f
-            drawLine(
-                color = irisGlow.copy(alpha = if (i % 2 == 0) 0.24f else 0.12f),
-                start = Offset(ix + cos(ang) * rIn, iy + sin(ang) * rIn * (iry / irx)),
-                end = Offset(ix + cos(ang) * rOut, iy + sin(ang) * rOut * (iry / irx)),
-                strokeWidth = 0.75f * s
+        clipPath(path) {
+            // Subtle warm/grey animal sclera edge (minimal white visible)
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFECEFF4), Color(0xFFC5CCD8), Color(0xFF6B6568)),
+                    center = Offset(cx, cy),
+                    radius = maxOf(rx, effRy) * 1.12f
+                ),
+                topLeft = Offset(cx - rx, cy - effRy),
+                size = Size(rx * 2f, effRy * 2f)
             )
-        }
 
-        // 4. Deep Glossy Pupil with natural accommodation dilation
-        val pScale = pupilScale.coerceIn(0.75f, 1.32f)
-        val px = (if (slitPupil) irx * 0.44f else irx * 0.56f) * pScale
-        val py = iry * 0.60f * pScale
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF030305), Color(0xFF100C12)),
-                center = Offset(ix, iy),
-                radius = maxOf(px, py)
-            ),
-            topLeft = Offset(ix - px, iy - py),
-            size = Size(px * 2f, py * 2f)
-        )
+            val lx = (lookOffset.x * rx * 0.16f).coerceIn(-rx * 0.22f, rx * 0.22f)
+            val ly = (lookOffset.y * effRy * 0.14f).coerceIn(-effRy * 0.18f, effRy * 0.18f)
+            val ix = cx + lx
+            val iy = cy + ly
+            val irx = rx * 0.88f
+            val iry = effRy * 0.94f
 
-        // 5. Upper eyelid overhang shadow inside cornea
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF0B070A).copy(alpha = 0.56f), Color.Transparent),
-                startY = cy - effRy,
-                endY = cy - effRy * 0.15f
-            ),
-            topLeft = Offset(cx - rx, cy - effRy),
-            size = Size(rx * 2f, effRy * 0.90f)
-        )
-
-        // 6. Raytraced Cornea Speculars (Softbox reflection + primary + bounce catchlight + tearline)
-        withTransform({
-            rotate(degrees = -24f, pivot = Offset(ix - irx * 0.36f, iy - iry * 0.34f))
-        }) {
+            // 3. Dark Outer Limbal Ring + Multi-zone Iris
             drawOval(
-                color = Color.White.copy(alpha = 0.34f),
-                topLeft = Offset(ix - irx * 0.64f, iy - iry * 0.58f),
-                size = Size(irx * 0.54f, iry * 0.34f)
+                color = Color(0xFF0A0708),
+                topLeft = Offset(ix - irx * 1.04f, iy - iry * 1.04f),
+                size = Size(irx * 2.08f, iry * 2.08f)
+            )
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(irisGlow, irisMid, irisTop),
+                    center = Offset(ix, iy + iry * 0.12f),
+                    radius = maxOf(irx, iry) * 1.02f
+                ),
+                topLeft = Offset(ix - irx, iy - iry),
+                size = Size(irx * 2f, iry * 2f)
+            )
+
+            // 22 fine radial iris crypt fibers
+            val fiberCount = 22
+            for (i in 0 until fiberCount) {
+                val ang = (i / fiberCount.toFloat()) * PI.toFloat() * 2f
+                val rIn = irx * 0.26f
+                val rOut = irx * 0.93f
+                drawLine(
+                    color = if (i % 3 == 0) irisGlow.copy(alpha = 0.34f) else irisTop.copy(alpha = 0.28f),
+                    start = Offset(ix + cos(ang) * rIn, iy + sin(ang) * rIn * (iry / irx)),
+                    end = Offset(ix + cos(ang) * rOut, iy + sin(ang) * rOut * (iry / irx)),
+                    strokeWidth = 0.65f * s
+                )
+            }
+
+            // Inner iris collarette ring around pupil
+            drawOval(
+                color = irisGlow.copy(alpha = 0.32f),
+                topLeft = Offset(ix - irx * 0.56f, iy - iry * 0.56f),
+                size = Size(irx * 1.12f, iry * 1.12f),
+                style = Stroke(width = 1.0f * s)
+            )
+
+            // 4. Anatomical Pupil (feline/reptilian vertical spindle slit OR realistic round pupil)
+            val pScale = pupilScale.coerceIn(0.68f, 1.38f)
+            if (slitPupil) {
+                val pHalfW = (irx * 0.24f * pScale).coerceIn(irx * 0.14f, irx * 0.46f)
+                val pHalfH = (iry * 0.78f).coerceAtLeast(1f)
+                val slitPath = Path().apply {
+                    moveTo(ix, iy - pHalfH)
+                    cubicTo(ix + pHalfW * 1.35f, iy - pHalfH * 0.38f, ix + pHalfW * 1.35f, iy + pHalfH * 0.38f, ix, iy + pHalfH)
+                    cubicTo(ix - pHalfW * 1.35f, iy + pHalfH * 0.38f, ix - pHalfW * 1.35f, iy - pHalfH * 0.38f, ix, iy - pHalfH)
+                    close()
+                }
+                drawPath(slitPath, color = Color(0xFF050507))
+            } else {
+                val px = irx * 0.42f * pScale
+                val py = iry * 0.44f * pScale
+                drawOval(
+                    color = Color(0xFF050507),
+                    topLeft = Offset(ix - px, iy - py),
+                    size = Size(px * 2f, py * 2f)
+                )
+            }
+
+            // 5. Realistic upper eyelid shadow cast onto cornea
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF0B070A).copy(alpha = 0.52f), Color.Transparent),
+                    startY = cy - effRy,
+                    endY = cy - effRy * 0.08f
+                ),
+                topLeft = Offset(cx - rx, cy - effRy),
+                size = Size(rx * 2f, effRy * 0.92f)
+            )
+
+            // 6. Crisp natural corneal catchlight (realistic size, not oversized anime blobs)
+            drawOval(
+                color = Color.White.copy(alpha = 0.26f),
+                topLeft = Offset(ix - irx * 0.56f, iy - iry * 0.60f),
+                size = Size(irx * 0.38f, iry * 0.24f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.92f),
+                radius = minOf(rx, effRy) * 0.14f,
+                center = Offset(ix - irx * 0.36f, iy - iry * 0.36f)
+            )
+            drawCircle(
+                color = Color(0xFFFFF4DC).copy(alpha = 0.45f),
+                radius = minOf(rx, effRy) * 0.07f,
+                center = Offset(ix + irx * 0.30f, iy + iry * 0.34f)
             )
         }
-        drawCircle(
-            color = Color.White.copy(alpha = 0.96f),
-            radius = minOf(rx, effRy) * 0.23f,
-            center = Offset(ix - irx * 0.36f, iy - iry * 0.38f)
+
+        // Eyelid rim contour + inner tear duct shadow
+        drawPath(
+            path = path,
+            color = eyelidColor.copy(alpha = 0.88f),
+            style = Stroke(width = 1.6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-        drawCircle(
-            color = Color(0xFFFFF7E6).copy(alpha = 0.72f),
-            radius = minOf(rx, effRy) * 0.11f,
-            center = Offset(ix + irx * 0.34f, iy + iry * 0.36f)
+        if (innerDir != 0f) {
+            val ductX = cx + innerDir * rx * 0.88f
+            drawCircle(
+                color = Color(0xFF1D1012).copy(alpha = 0.72f),
+                radius = 1.6f * s,
+                center = Offset(ductX, cy + effRy * 0.08f)
+            )
+        }
+    }
+}
+
+/**
+ * Draws layered directional micro-fur hairs across a bounded region to replace flat cartoon fills.
+ */
+internal fun DrawScope.drawFurStrandField(
+    cx: Float,
+    cy: Float,
+    rx: Float,
+    ry: Float,
+    s: Float,
+    highlightColor: Color,
+    shadowColor: Color,
+    rows: Int = 6,
+    cols: Int = 9,
+    flowAngleDeg: Float = 84f,
+    strandLenDp: Float = 9.5f,
+    alpha: Float = 0.42f
+) {
+    val baseRad = flowAngleDeg * PI.toFloat() / 180f
+    val lenPx = strandLenDp * s
+    for (r in 0 until rows) {
+        val v = ((r + 0.5f) / rows) * 2f - 1f
+        for (c in 0 until cols) {
+            val u = ((c + (if (r % 2 == 0) 0.35f else 0.75f)) / cols) * 2f - 1f
+            if (u * u + v * v > 0.92f) continue
+            val px = cx + u * rx * 0.88f
+            val py = cy + v * ry * 0.86f
+            val fanAngle = baseRad + u * 0.36f + ((r + c) % 3 - 1) * 0.08f
+            val dx = cos(fanAngle) * lenPx
+            val dy = sin(fanAngle) * lenPx
+            val isLight = (r + c * 2) % 2 == 0
+            drawLine(
+                color = (if (isLight) highlightColor else shadowColor).copy(alpha = alpha * (0.72f + (r % 2) * 0.28f)),
+                start = Offset(px - dx * 0.35f, py - dy * 0.35f),
+                end = Offset(px + dx * 0.65f, py + dy * 0.65f),
+                strokeWidth = (if (isLight) 1.05f else 1.25f) * s,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+/**
+ * Draws an anatomical mammal muzzle with sculpted nasal bridge, whisker pads,
+ * follicle dots, philtrum cleft, and natural upper lip shadow (never a cartoon ':3' line).
+ */
+internal fun DrawScope.drawAnatomicalSnoutMuzzle(
+    path: Path,
+    hx: Float,
+    ny: Float,
+    s: Float,
+    bridgeHighlight: Color,
+    muzzleLight: Color,
+    muzzleShade: Color,
+    lipColor: Color,
+    yawnOpenness: Float,
+    whiskerAlpha: Float = 0.78f,
+    muzzleWidthDp: Float = 15.5f,
+    sniffPulse: Float = 0f
+) {
+    val mw = muzzleWidthDp * s
+    // 1. Nasal bridge vertical ridge between eyes down to nose
+    drawOval(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, bridgeHighlight.copy(alpha = 0.55f), muzzleLight.copy(alpha = 0.68f)),
+            startY = ny - 22f * s,
+            endY = ny + 2f * s
+        ),
+        topLeft = Offset(hx - mw * 0.42f, ny - 22f * s),
+        size = Size(mw * 0.84f, 24f * s)
+    )
+
+    // 2. Sculpted left & right whisker-pad cushions
+    for (side in listOf(-1f, 1f)) {
+        val px = hx + side * mw * 0.52f
+        val py = ny + 5.6f * s
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(muzzleLight, muzzleShade.copy(alpha = 0.65f), Color.Transparent),
+                center = Offset(px - side * 1.5f * s, py - 1.5f * s),
+                radius = mw * 0.68f
+            ),
+            topLeft = Offset(px - mw * 0.65f, py - mw * 0.44f),
+            size = Size(mw * 1.30f, mw * 0.88f)
         )
-        // Lower tearline moisture glint
-        drawArc(
-            color = Color.White.copy(alpha = 0.32f),
-            startAngle = 25f,
-            sweepAngle = 130f,
-            useCenter = false,
-            topLeft = Offset(cx - rx * 0.78f, cy - effRy * 0.55f),
-            size = Size(rx * 1.56f, effRy * 1.46f),
-            style = Stroke(width = 1.1f * s, cap = StrokeCap.Round)
-        )
+        // Subtle pigmented whisker follicle dots
+        if (whiskerAlpha > 0.05f) {
+            for ((fx, fy) in listOf(0.28f to -0.10f, 0.46f to 0.04f, 0.34f to 0.16f, 0.56f to 0.18f)) {
+                drawCircle(
+                    color = lipColor.copy(alpha = 0.36f),
+                    radius = 0.85f * s,
+                    center = Offset(hx + side * mw * fx, py + mw * fy)
+                )
+            }
+        }
     }
 
-    // Soft upper eyelid crease (no heavy black cartoon circle)
-    drawArc(
-        color = eyelidColor.copy(alpha = 0.86f),
-        startAngle = 195f,
-        sweepAngle = 150f,
-        useCenter = false,
-        topLeft = Offset(cx - rx * 1.03f, cy - effRy * 1.04f),
-        size = Size(rx * 2.06f, effRy * 2.08f),
-        style = Stroke(width = 2.0f * s, cap = StrokeCap.Round)
+    // 3. Natural philtrum cleft + anatomical curved lip + chin shadow
+    val lipY = ny + 5.2f * s
+    drawLine(
+        color = lipColor.copy(alpha = 0.72f),
+        start = Offset(hx, ny + 2.5f * s),
+        end = Offset(hx, lipY + 2.2f * s),
+        strokeWidth = 1.25f * s,
+        cap = StrokeCap.Round
     )
-    if (lashSide != 0f) {
-        val lxEnd = cx + lashSide * rx * 1.16f
-        val lyEnd = cy - effRy * 0.52f
+
+    if (yawnOpenness > 0.15f) {
+        val yawnW = 5.6f * s * (0.65f + 0.35f * yawnOpenness)
+        val yawnH = 6.8f * s * yawnOpenness
+        drawOval(Color(0xFF6B1E2E), Offset(hx - yawnW, lipY + 1.5f * s), Size(yawnW * 2f, yawnH * 1.9f))
+        drawOval(
+            brush = Brush.radialGradient(listOf(Color(0xFFFB98AA), Color(0xFFC94B65))),
+            topLeft = Offset(hx - yawnW * 0.55f, lipY + 1.5f * s + yawnH * 0.85f),
+            size = Size(yawnW * 1.1f, yawnH * 0.75f)
+        )
+    } else {
+        path.reset()
+        path.moveTo(hx - mw * 0.52f, lipY + 2.4f * s)
+        path.cubicTo(
+            hx - mw * 0.24f, lipY + 3.6f * s,
+            hx - mw * 0.10f, lipY + 2.8f * s,
+            hx, lipY + 1.8f * s
+        )
+        path.cubicTo(
+            hx + mw * 0.10f, lipY + 2.8f * s,
+            hx + mw * 0.24f, lipY + 3.6f * s,
+            hx + mw * 0.52f, lipY + 2.4f * s
+        )
+        drawPath(path, color = lipColor.copy(alpha = 0.82f), style = Stroke(width = 1.35f * s, cap = StrokeCap.Round))
+    }
+
+    // Subtle shaded lower chin
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(muzzleShade.copy(alpha = 0.42f), Color.Transparent),
+            center = Offset(hx, lipY + 7.5f * s),
+            radius = mw * 0.65f
+        ),
+        topLeft = Offset(hx - mw * 0.65f, lipY + 3.5f * s),
+        size = Size(mw * 1.3f, 8f * s)
+    )
+
+    // Fine semi-translucent whiskers emerging from follicle pads
+    if (whiskerAlpha > 0.05f) {
+        for (side in listOf(-1f, 1f)) {
+            val wx0 = hx + side * mw * 0.44f
+            val wy0 = ny + 5.6f * s - sniffPulse * 1.1f * s
+            for ((dyStart, dyEnd, len) in listOf(
+                Triple(-2.5f, -4.5f - sniffPulse * 3.0f, 32f),
+                Triple(0.5f, 3.0f - sniffPulse * 2.0f, 35f),
+                Triple(3.2f, 9.5f - sniffPulse * 1.2f, 29f)
+            )) {
+                path.reset()
+                path.moveTo(wx0, wy0 + dyStart * s)
+                path.quadraticTo(
+                    wx0 + side * len * 0.55f * s,
+                    wy0 + (dyStart + dyEnd) * 0.42f * s,
+                    wx0 + side * len * s,
+                    wy0 + dyEnd * s
+                )
+                drawPath(
+                    path,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xFFFFFAF2).copy(alpha = whiskerAlpha),
+                            Color(0xFFFFFAF2).copy(alpha = 0.04f)
+                        ),
+                        startX = if (side > 0f) wx0 else wx0 - len * s,
+                        endX = if (side > 0f) wx0 + len * s else wx0
+                    ),
+                    style = Stroke(width = 0.95f * s, cap = StrokeCap.Round)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Sculpted anatomical animal paw with 4 articulated toes, furred knuckle highlights,
+ * inter-toe depth creases, and subtle claw tips.
+ */
+internal fun DrawScope.drawAnatomicalPaw(
+    cx: Float,
+    cy: Float,
+    rx: Float,
+    ry: Float,
+    s: Float,
+    furLight: Color,
+    furMid: Color,
+    furShadow: Color,
+    clawColor: Color? = null
+) {
+    // Soft ambient shadow at ankle joint
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
+            center = Offset(cx, cy - ry * 0.68f),
+            radius = rx * 1.05f
+        ),
+        topLeft = Offset(cx - rx, cy - ry * 1.15f),
+        size = Size(rx * 2f, ry * 0.92f)
+    )
+    // Main metacarpal paw volume
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(furLight, furMid, furShadow),
+            center = Offset(cx - rx * 0.20f, cy - ry * 0.25f),
+            radius = rx * 1.30f
+        ),
+        topLeft = Offset(cx - rx, cy - ry),
+        size = Size(rx * 2f, ry * 2f)
+    )
+    // 4 sculpted digit lobes with inter-toe shadow creases
+    val toeXs = listOf(-0.56f, -0.19f, 0.19f, 0.56f)
+    val toeScaleY = listOf(0.84f, 1.0f, 1.0f, 0.84f)
+    for (i in toeXs.indices) {
+        val tx = cx + toeXs[i] * rx * 0.88f
+        val ty = cy + ry * 0.36f * toeScaleY[i]
+        val trx = rx * 0.24f
+        val tryy = ry * 0.48f * toeScaleY[i]
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(furLight, furMid, furShadow),
+                center = Offset(tx - trx * 0.2f, ty - tryy * 0.25f),
+                radius = maxOf(trx, tryy) * 1.3f
+            ),
+            topLeft = Offset(tx - trx, ty - tryy),
+            size = Size(trx * 2f, tryy * 2f)
+        )
+        if (clawColor != null) {
+            drawLine(
+                color = clawColor,
+                start = Offset(tx, ty + tryy * 0.65f),
+                end = Offset(tx + toeXs[i] * 1.4f * s, ty + tryy + 2.4f * s),
+                strokeWidth = 1.5f * s,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+    for (creaseX in listOf(-0.37f, 0f, 0.37f)) {
+        val xPos = cx + creaseX * rx * 0.85f
         drawLine(
-            color = eyelidColor.copy(alpha = 0.85f),
-            start = Offset(cx + lashSide * rx * 0.88f, cy - effRy * 0.30f),
-            end = Offset(lxEnd, lyEnd),
-            strokeWidth = 1.9f * s,
+            color = furShadow.copy(alpha = 0.58f),
+            start = Offset(xPos, cy + ry * 0.05f),
+            end = Offset(xPos, cy + ry * 0.90f),
+            strokeWidth = 1.15f * s,
             cap = StrokeCap.Round
         )
+    }
+}
+
+/**
+ * Overlapping realistic feather barbs & quill shafts inside bird plumage regions.
+ */
+internal fun DrawScope.drawFeatherPlumageTexture(
+    cx: Float,
+    cy: Float,
+    rx: Float,
+    ry: Float,
+    s: Float,
+    quillColor: Color,
+    barbHighlight: Color,
+    barbShadow: Color,
+    rows: Int = 5,
+    cols: Int = 6
+) {
+    val fw = (rx * 2f) / cols
+    val fh = (ry * 2f) / rows
+    for (r in 0 until rows) {
+        val y = cy - ry + (r + 0.55f) * fh
+        for (c in 0 until cols) {
+            val x = cx - rx + (c + (if (r % 2 == 0) 0.45f else 0.85f)) * fw
+            val u = (x - cx) / rx.coerceAtLeast(1f)
+            val v = (y - cy) / ry.coerceAtLeast(1f)
+            if (u * u + v * v > 0.90f) continue
+            // Feather vane edge scallop
+            drawArc(
+                color = barbShadow.copy(alpha = 0.44f),
+                startAngle = 15f,
+                sweepAngle = 150f,
+                useCenter = false,
+                topLeft = Offset(x - fw * 0.55f, y - fh * 0.40f),
+                size = Size(fw * 1.10f, fh * 0.95f),
+                style = Stroke(width = 1.1f * s, cap = StrokeCap.Round)
+            )
+            // Subtle golden/cream barb rim & central rachis quill
+            drawLine(
+                color = quillColor.copy(alpha = 0.45f),
+                start = Offset(x, y - fh * 0.32f),
+                end = Offset(x, y + fh * 0.42f),
+                strokeWidth = 0.85f * s,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = barbHighlight.copy(alpha = 0.28f),
+                start = Offset(x - fw * 0.25f, y),
+                end = Offset(x + fw * 0.25f, y + fh * 0.18f),
+                strokeWidth = 0.75f * s,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+/**
+ * Staggered overlapping reptilian osteoderm scales for dragon torso, neck, and tail.
+ */
+internal fun DrawScope.drawDragonScaleField(
+    path: Path,
+    cx: Float,
+    cy: Float,
+    rx: Float,
+    ry: Float,
+    s: Float,
+    scaleLight: Color,
+    scaleShadow: Color,
+    rows: Int = 7,
+    cols: Int = 8
+) {
+    val sw = (rx * 2f) / cols
+    val sh = (ry * 2f) / rows
+    for (r in 0 until rows) {
+        val y = cy - ry + (r + 0.5f) * sh
+        for (c in 0 until cols) {
+            val x = cx - rx + (c + (if (r % 2 == 0) 0.45f else 0.95f)) * sw
+            val u = (x - cx) / rx.coerceAtLeast(1f)
+            val v = (y - cy) / ry.coerceAtLeast(1f)
+            if (u * u + v * v > 0.90f) continue
+            val w2 = sw * 0.48f
+            val h2 = sh * 0.56f
+            path.reset()
+            path.moveTo(x, y - h2)
+            path.lineTo(x + w2, y)
+            path.lineTo(x, y + h2)
+            path.lineTo(x - w2, y)
+            path.close()
+            drawPath(path, color = scaleLight.copy(alpha = 0.22f))
+            drawPath(path, color = scaleShadow.copy(alpha = 0.48f), style = Stroke(width = 0.9f * s))
+        }
     }
 }
 

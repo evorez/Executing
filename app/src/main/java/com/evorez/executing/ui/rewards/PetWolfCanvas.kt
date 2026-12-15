@@ -54,10 +54,10 @@ private data class WolfStageLayout(
 )
 
 private fun wolfLayoutFor(stage: PetStage): WolfStageLayout = when (stage) {
-    PetStage.BABY -> WolfStageLayout(38f, 34f, 56f, 46f, 38f, 34f, 12.2f, 13.6f, 22f, 88f)
-    PetStage.YOUNG -> WolfStageLayout(44f, 46f, 55f, 45f, 44f, 34f, 11.4f, 12.8f, 21f, 98f)
-    PetStage.ELITE -> WolfStageLayout(46f, 56f, 53f, 44f, 49f, 33f, 10.8f, 12.0f, 20f, 108f)
-    PetStage.LEGENDARY -> WolfStageLayout(49f, 62f, 53f, 44f, 52f, 34f, 10.8f, 12.0f, 20f, 116f)
+    PetStage.BABY -> WolfStageLayout(41f, 38f, 43f, 36f, 32f, 26f, 9.2f, 7.2f, 17f, 88f)
+    PetStage.YOUNG -> WolfStageLayout(46f, 50f, 42f, 35f, 36f, 26f, 8.8f, 6.8f, 16.5f, 98f)
+    PetStage.ELITE -> WolfStageLayout(49f, 60f, 41f, 34f, 40f, 25f, 8.6f, 6.5f, 16f, 108f)
+    PetStage.LEGENDARY -> WolfStageLayout(52f, 65f, 42f, 34.5f, 43f, 26f, 8.6f, 6.5f, 16f, 116f)
 }
 
 @Composable
@@ -160,6 +160,20 @@ fun PetWolfCanvas(
                             radius = 18f * s,
                             center = Offset(cx + bw * 1.38f, bcy - bh * 0.74f)
                         )
+                        drawFurStrandField(
+                            cx = cx + bw * 1.28f,
+                            cy = bcy - bh * 0.28f,
+                            rx = bw * 0.56f,
+                            ry = bh * 0.58f,
+                            s = s,
+                            highlightColor = WolfColors.cream,
+                            shadowColor = WolfColors.charcoal,
+                            rows = 5,
+                            cols = 4,
+                            flowAngleDeg = 128f,
+                            strandLenDp = 9f,
+                            alpha = 0.36f
+                        )
                     }
                     drawUE5SoftRim(pathA, rimColor, s, widthDp = 1.8f, alpha = 0.32f)
                 }
@@ -199,7 +213,7 @@ fun PetWolfCanvas(
                             radius = maxOf(bw, bh) * 1.68f
                         )
                     )
-                    // Fluffy cream chest ruff with soft ambient gradient
+                    // Fluffy cream chest ruff with layered wolf hackle fur texture
                     drawOval(
                         brush = Brush.radialGradient(
                             colors = listOf(WolfColors.cream, WolfColors.creamShade),
@@ -208,6 +222,20 @@ fun PetWolfCanvas(
                         ),
                         topLeft = Offset(cx - bw * 0.62f, bcy - bh * 0.80f),
                         size = Size(bw * 1.24f, bh * 1.44f)
+                    )
+                    drawFurStrandField(
+                        cx = cx,
+                        cy = bcy,
+                        rx = bw * 0.90f,
+                        ry = bh * 0.88f,
+                        s = s,
+                        highlightColor = WolfColors.cream,
+                        shadowColor = WolfColors.charcoal,
+                        rows = 7,
+                        cols = 9,
+                        flowAngleDeg = 90f,
+                        strandLenDp = 10.5f,
+                        alpha = 0.38f
                     )
                     // Under-chin cast AO
                     drawOval(
@@ -248,24 +276,17 @@ fun PetWolfCanvas(
                         size = Size(17f * s, (py + liftY - (topY + liftY * 0.45f)).coerceAtLeast(8f * s)),
                         cornerRadius = CornerRadius(8f * s, 8f * s)
                     )
-                    drawOval(
-                        brush = Brush.radialGradient(
-                            colors = listOf(WolfColors.cream, WolfColors.creamShade),
-                            center = Offset(px - 2f * s, py + liftY - 3f * s),
-                            radius = 12f * s
-                        ),
-                        topLeft = Offset(px - 11.5f * s, py + liftY - 8.5f * s),
-                        size = Size(23f * s, 17f * s)
+                    drawAnatomicalPaw(
+                        cx = px,
+                        cy = py + liftY,
+                        rx = 11.5f * s,
+                        ry = 8.5f * s,
+                        s = s,
+                        furLight = WolfColors.cream,
+                        furMid = WolfColors.creamShade,
+                        furShadow = WolfColors.slateDark,
+                        clawColor = WolfColors.charcoal
                     )
-                    for (toe in listOf(-0.32f, 0.32f)) {
-                        drawLine(
-                            color = WolfColors.slateDark.copy(alpha = 0.36f),
-                            start = Offset(px + toe * 10f * s, py + liftY + 1f * s),
-                            end = Offset(px + toe * 10f * s, py + liftY + 7f * s),
-                            strokeWidth = 1.2f * s,
-                            cap = StrokeCap.Round
-                        )
-                    }
                 } else {
                     drawOval(silCol, Offset(px - 11.5f * s, py + liftY - 8.5f * s), Size(23f * s, 17f * s))
                 }
@@ -379,6 +400,20 @@ fun PetWolfCanvas(
                         )
                         drawOval(WolfColors.cream, Offset(hcx - hw * 0.32f, hcy - hh * 0.56f), Size(hw * 0.24f, hh * 0.32f))
                         drawOval(WolfColors.cream, Offset(hcx + hw * 0.08f, hcy - hh * 0.56f), Size(hw * 0.24f, hh * 0.32f))
+                        drawFurStrandField(
+                            cx = hcx,
+                            cy = hcy,
+                            rx = hw * 0.88f,
+                            ry = hh * 0.86f,
+                            s = s,
+                            highlightColor = WolfColors.cream,
+                            shadowColor = WolfColors.charcoal,
+                            rows = 6,
+                            cols = 8,
+                            flowAngleDeg = 90f,
+                            strandLenDp = 7.5f,
+                            alpha = 0.34f
+                        )
                     }
                     pathB.reset()
                     pathB.moveTo(hcx + hw * 0.26f, hcy - hh * 0.96f)
@@ -398,8 +433,8 @@ fun PetWolfCanvas(
                         drawCircle(WolfColors.slateDark, 5.5f * s, Offset(hcx + 2.5f * s, fy - 1.5f * s))
                     }
 
-                    // Raytraced Icy-Blue Wolf Eyes
-                    val ey = hcy + 1f * s
+                    // Raytraced Icy-Blue Almond Wolf Eyes
+                    val ey = hcy - 1f * s
                     for (side in listOf(-1f, 1f)) {
                         drawUE5Eye(
                             path = pathB,
@@ -418,37 +453,40 @@ fun PetWolfCanvas(
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = side,
                             eyelidColor = WolfColors.charcoal,
-                            pupilScale = controller?.pupilScale ?: 1f
+                            pupilScale = controller?.pupilScale ?: 1f,
+                            almondTiltDeg = side * -10f
                         )
                     }
 
-                    // Wet sculpted dark wolf nose (subtle sniff lift) + cheerful open smile
+                    // Sculpted lupine snout, nasal bridge, & wet nose
                     val sniff = controller?.sniffPulse ?: 0f
                     val ny = hcy + hh * 0.34f - sniff * 2.1f * s
+                    val yawn = controller?.yawnOpenness ?: 0f
+                    drawAnatomicalSnoutMuzzle(
+                        path = pathB,
+                        hx = hcx,
+                        ny = ny,
+                        s = s,
+                        bridgeHighlight = WolfColors.silverLight,
+                        muzzleLight = WolfColors.cream,
+                        muzzleShade = WolfColors.silverMid,
+                        lipColor = WolfColors.charcoal,
+                        yawnOpenness = yawn,
+                        whiskerAlpha = 0.25f,
+                        muzzleWidthDp = 15.2f,
+                        sniffPulse = sniff
+                    )
                     drawUE5WetNose(
                         path = pathB,
                         nx = hcx,
                         ny = ny,
-                        halfW = 5.4f * s * (1f + sniff * 0.08f),
-                        height = 6.2f * s,
+                        halfW = 5.0f * s * (1f + sniff * 0.08f),
+                        height = 5.6f * s,
                         s = s,
                         topColor = WolfColors.noseTop,
                         midColor = WolfColors.noseMid,
                         shadowColor = WolfColors.noseShadow
                     )
-
-                    val my = ny + 5.8f * s
-                    val yawn = controller?.yawnOpenness ?: 0f
-                    if (yawn > 0.15f) {
-                        drawOval(Color(0xFF9F394D), Offset(hcx - 6f * s, my), Size(12f * s, 12f * s * yawn))
-                    } else {
-                        pathB.reset()
-                        pathB.moveTo(hcx - 9f * s, my)
-                        pathB.quadraticTo(hcx - 4.5f * s, my + 6f * s, hcx, my + 1.5f * s)
-                        pathB.quadraticTo(hcx + 4.5f * s, my + 6f * s, hcx + 9f * s, my)
-                        drawPath(pathB, color = WolfColors.charcoal, style = Stroke(1.9f * s, cap = StrokeCap.Round))
-                        drawOval(WolfColors.tongue, Offset(hcx - 3.8f * s, my + 3f * s), Size(7.6f * s, 5.2f * s))
-                    }
                 }
             }
 

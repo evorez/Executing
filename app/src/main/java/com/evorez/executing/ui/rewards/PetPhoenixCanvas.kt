@@ -54,10 +54,10 @@ private data class PhoenixStageLayout(
 )
 
 private fun phoenixLayoutFor(stage: PetStage): PhoenixStageLayout = when (stage) {
-    PetStage.BABY -> PhoenixStageLayout(36f, 34f, 48f, 44f, 44f, 0.80f, 12.6f, 13.8f, 20f, 88f)
-    PetStage.YOUNG -> PhoenixStageLayout(40f, 44f, 46f, 42f, 58f, 0.98f, 11.6f, 12.8f, 19f, 98f)
-    PetStage.ELITE -> PhoenixStageLayout(42f, 52f, 45f, 40f, 76f, 1.15f, 11.0f, 12.0f, 18f, 108f)
-    PetStage.LEGENDARY -> PhoenixStageLayout(44f, 58f, 45f, 40f, 92f, 1.32f, 11.0f, 12.0f, 18f, 116f)
+    PetStage.BABY -> PhoenixStageLayout(38f, 38f, 33f, 30f, 50f, 0.85f, 8.2f, 6.0f, 13.5f, 88f)
+    PetStage.YOUNG -> PhoenixStageLayout(43f, 48f, 33f, 29.5f, 66f, 1.02f, 7.8f, 5.6f, 13.5f, 98f)
+    PetStage.ELITE -> PhoenixStageLayout(46f, 56f, 32.5f, 29f, 84f, 1.18f, 7.5f, 5.4f, 13.2f, 108f)
+    PetStage.LEGENDARY -> PhoenixStageLayout(49f, 62f, 33f, 29.5f, 98f, 1.34f, 7.5f, 5.4f, 13.5f, 116f)
 }
 
 @Composable
@@ -156,11 +156,6 @@ fun PetPhoenixCanvas(
                     if (useSilhouette) {
                         drawPath(pathA, color = silCol)
                     } else {
-                        drawCircle(
-                            brush = Brush.radialGradient(listOf(PhoenixColors.flameAmber.copy(alpha = 0.24f), Color.Transparent)),
-                            radius = 22f * s,
-                            center = Offset(tx - len * 0.85f, ty - 34f * s)
-                        )
                         drawPath(
                             pathA,
                             Brush.linearGradient(
@@ -168,6 +163,14 @@ fun PetPhoenixCanvas(
                                 start = Offset(tx, ty),
                                 end = Offset(tx - len, ty - 42f * s)
                             )
+                        )
+                        // Central feather rachis quill + barb striations
+                        drawLine(
+                            color = PhoenixColors.flameWhite.copy(alpha = 0.55f),
+                            start = Offset(tx, ty + 2f * s),
+                            end = Offset(tx - len * 0.94f, ty - 38f * s),
+                            strokeWidth = 1.1f * s,
+                            cap = StrokeCap.Round
                         )
                     }
                 }
@@ -203,17 +206,36 @@ fun PetPhoenixCanvas(
                                     end = Offset(wx + side * wSpan, wy + 30f * s)
                                 )
                             )
-                            // Secondary feather tier highlight
-                            for (f in 1..3) {
-                                val fx = wx + side * wSpan * (0.22f * f)
+                            // Layered primary & covert flight feathers with rachis shafts
+                            for (f in 1..6) {
+                                val fx = wx + side * wSpan * (0.14f * f)
                                 drawLine(
-                                    color = PhoenixColors.flameYellow.copy(alpha = 0.28f),
+                                    color = PhoenixColors.flameYellow.copy(alpha = 0.42f),
                                     start = Offset(fx, wy - 4f * s),
-                                    end = Offset(fx + side * 6f * s, wy + 30f * s),
-                                    strokeWidth = 2.0f * s,
+                                    end = Offset(fx + side * 8f * s, wy + 31f * s),
+                                    strokeWidth = 1.5f * s,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = PhoenixColors.crimsonDeep.copy(alpha = 0.45f),
+                                    start = Offset(fx + side * 2f * s, wy - 3f * s),
+                                    end = Offset(fx + side * 10f * s, wy + 32f * s),
+                                    strokeWidth = 0.9f * s,
                                     cap = StrokeCap.Round
                                 )
                             }
+                            drawFeatherPlumageTexture(
+                                cx = wx + side * wSpan * 0.45f,
+                                cy = wy + 12f * s,
+                                rx = wSpan * 0.42f,
+                                ry = 18f * s,
+                                s = s,
+                                quillColor = PhoenixColors.flameYellow,
+                                barbHighlight = PhoenixColors.flameWhite,
+                                barbShadow = PhoenixColors.crimsonDeep,
+                                rows = 3,
+                                cols = 4
+                            )
                         }
                         drawUE5SoftRim(pathA, PhoenixColors.flameYellow, s, widthDp = 1.6f, alpha = 0.42f)
                     }
@@ -241,7 +263,7 @@ fun PetPhoenixCanvas(
                             radius = maxOf(bw, bh) * 1.62f
                         )
                     )
-                    // Soft sunlit down-feather belly
+                    // Soft sunlit down-feather belly + overlapping scalloped breast plumage
                     drawOval(
                         brush = Brush.radialGradient(
                             colors = listOf(PhoenixColors.bellyCream, PhoenixColors.bellyShade),
@@ -250,6 +272,18 @@ fun PetPhoenixCanvas(
                         ),
                         topLeft = Offset(cx - bw * 0.56f, bcy - bh * 0.42f),
                         size = Size(bw * 1.12f, bh * 1.32f)
+                    )
+                    drawFeatherPlumageTexture(
+                        cx = cx,
+                        cy = bcy,
+                        rx = bw * 0.88f,
+                        ry = bh * 0.86f,
+                        s = s,
+                        quillColor = PhoenixColors.flameYellow,
+                        barbHighlight = PhoenixColors.flameWhite,
+                        barbShadow = PhoenixColors.crimsonDeep,
+                        rows = 6,
+                        cols = 7
                     )
                     // Under-chin AO
                     drawOval(
@@ -264,20 +298,30 @@ fun PetPhoenixCanvas(
                 drawUE5SoftRim(pathB, rimColor, s, widthDp = 2.2f, alpha = 0.45f)
             }
 
-            // Sculpted Gold Bird Talons
+            // Sculpted Gold Raptor Talons with tarsus scales & dark claw tips
             if (!useSilhouette) {
                 for (side in listOf(-1f, 1f)) {
                     val tx = cx + side * 14f * s
                     val ty = baseY - 3f * s
-                    for (ang in listOf(-22f, 0f, 22f)) {
+                    drawLine(
+                        brush = Brush.verticalGradient(listOf(PhoenixColors.beakHighlight, PhoenixColors.beakGold, PhoenixColors.beakShadow)),
+                        start = Offset(tx, ty - 14f * s),
+                        end = Offset(tx, ty - 4f * s),
+                        strokeWidth = 3.8f * s,
+                        cap = StrokeCap.Round
+                    )
+                    for (ang in listOf(-28f, 0f, 28f)) {
                         val rad = ((ang + 90f) * (PI / 180.0)).toFloat()
+                        val endX = tx + cos(rad) * 11.5f * s
+                        val endY = ty + sin(rad) * 4.5f * s
                         drawLine(
                             brush = Brush.verticalGradient(listOf(PhoenixColors.beakHighlight, PhoenixColors.beakGold, PhoenixColors.beakShadow)),
-                            start = Offset(tx, ty - 6f * s),
-                            end = Offset(tx + cos(rad) * 10f * s, ty + sin(rad) * 4f * s),
-                            strokeWidth = 2.8f * s,
+                            start = Offset(tx, ty - 5f * s),
+                            end = Offset(endX, endY),
+                            strokeWidth = 2.6f * s,
                             cap = StrokeCap.Round
                         )
+                        drawCircle(Color(0xFF2D1606), radius = 1.25f * s, center = Offset(endX, endY))
                     }
                 }
             }
@@ -350,18 +394,31 @@ fun PetPhoenixCanvas(
                             topLeft = Offset(hcx - hw * 0.60f, hcy + hh * 0.24f),
                             size = Size(hw * 1.20f, hh * 0.78f)
                         )
+                        drawFeatherPlumageTexture(
+                            cx = hcx,
+                            cy = hcy,
+                            rx = hw * 0.84f,
+                            ry = hh * 0.84f,
+                            s = s,
+                            quillColor = PhoenixColors.flameYellow,
+                            barbHighlight = PhoenixColors.flameWhite,
+                            barbShadow = PhoenixColors.crimsonDeep,
+                            rows = 4,
+                            cols = 5
+                        )
                     }
                     pathB.reset()
                     pathB.moveTo(hcx + hw * 0.28f, hcy - hh * 0.94f)
                     pathB.cubicTo(hcx + hw * 0.90f, hcy - hh * 0.66f, hcx + hw * 1.02f, hcy + hh * 0.06f, hcx + hw * 0.86f, hcy + hh * 0.62f)
                     drawUE5SoftRim(pathB, rimColor, s, widthDp = 2.4f, alpha = 0.45f)
 
-                    // Raytraced Ember Eyes
-                    val ey = hcy + 1f * s
+                    // Fierce Raptor Supraorbital Brow Ridges + Amber Almond Eyes
+                    val ey = hcy - 1f * s
                     for (side in listOf(-1f, 1f)) {
+                        val ex = hcx + side * layout.eyeX * s
                         drawUE5Eye(
                             path = pathB,
-                            cx = hcx + side * layout.eyeX * s,
+                            cx = ex,
                             cy = ey,
                             rx = layout.eyeRx * s,
                             ry = layout.eyeRy * s,
@@ -376,26 +433,51 @@ fun PetPhoenixCanvas(
                             lookOffset = controller?.lookOffset ?: Offset.Zero,
                             lashSide = side,
                             eyelidColor = PhoenixColors.crimsonDeep,
-                            pupilScale = controller?.pupilScale ?: 1f
+                            pupilScale = controller?.pupilScale ?: 1f,
+                            almondTiltDeg = side * -13f
                         )
+                        // Sculpted supraorbital falcon brow ridge
+                        pathB.reset()
+                        pathB.moveTo(ex - side * layout.eyeRx * 0.95f * s, ey - layout.eyeRy * 0.45f * s)
+                        pathB.quadraticTo(ex, ey - layout.eyeRy * 1.25f * s, ex + side * layout.eyeRx * 1.15f * s, ey - layout.eyeRy * 0.85f * s)
+                        drawPath(pathB, color = PhoenixColors.flameOrange, style = Stroke(2.2f * s, cap = StrokeCap.Round))
                     }
 
-                    // Sculpted PBR Golden Beak with crest specular
-                    val by = hcy + hh * 0.30f
+                    // Hooked Raptor Beak with fleshy cere, nostrils, & lower mandible
+                    val by = hcy + hh * 0.24f
+                    // Upper cere (golden-amber base)
+                    drawOval(
+                        brush = Brush.verticalGradient(listOf(PhoenixColors.beakHighlight, PhoenixColors.beakGold)),
+                        topLeft = Offset(hcx - 7.0f * s, by - 4.2f * s),
+                        size = Size(14.0f * s, 5.8f * s)
+                    )
+                    // Lower mandible shadow
                     pathB.reset()
-                    pathB.moveTo(hcx - 8.4f * s, by)
-                    pathB.quadraticTo(hcx, by - 6.2f * s, hcx + 8.4f * s, by)
-                    pathB.lineTo(hcx, by + 11.4f * s)
+                    pathB.moveTo(hcx - 5.2f * s, by + 2.0f * s)
+                    pathB.lineTo(hcx + 5.2f * s, by + 2.0f * s)
+                    pathB.lineTo(hcx, by + 8.8f * s)
+                    pathB.close()
+                    drawPath(pathB, color = PhoenixColors.beakShadow)
+
+                    // Sculpted hooked upper culmen
+                    pathB.reset()
+                    pathB.moveTo(hcx - 6.8f * s, by - 1.2f * s)
+                    pathB.quadraticTo(hcx, by - 5.2f * s, hcx + 6.8f * s, by - 1.2f * s)
+                    pathB.cubicTo(hcx + 5.5f * s, by + 4.8f * s, hcx + 2.2f * s, by + 8.8f * s, hcx, by + 12.4f * s)
+                    pathB.cubicTo(hcx - 2.2f * s, by + 8.8f * s, hcx - 5.5f * s, by + 4.8f * s, hcx - 6.8f * s, by - 1.2f * s)
                     pathB.close()
                     drawPath(
                         pathB,
                         Brush.verticalGradient(
                             colors = listOf(PhoenixColors.beakHighlight, PhoenixColors.beakGold, PhoenixColors.beakShadow),
                             startY = by - 5f * s,
-                            endY = by + 11.4f * s
+                            endY = by + 12.4f * s
                         )
                     )
-                    drawCircle(Color.White.copy(alpha = 0.72f), radius = 1.6f * s, center = Offset(hcx - 1.5f * s, by + 0.5f * s))
+                    // Central culmen ridge & nostrils
+                    drawLine(Color.White.copy(alpha = 0.65f), Offset(hcx, by - 3.5f * s), Offset(hcx, by + 9.5f * s), 1.1f * s, StrokeCap.Round)
+                    drawCircle(PhoenixColors.crimsonDeep.copy(alpha = 0.72f), 0.9f * s, Offset(hcx - 2.6f * s, by - 1.4f * s))
+                    drawCircle(PhoenixColors.crimsonDeep.copy(alpha = 0.72f), 0.9f * s, Offset(hcx + 2.6f * s, by - 1.4f * s))
                 }
             }
 
