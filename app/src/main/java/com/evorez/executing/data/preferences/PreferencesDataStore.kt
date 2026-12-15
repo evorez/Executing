@@ -59,9 +59,6 @@ data class AppSettings(
     val appEdition: AppEdition = AppEdition.CLASSIC,
     val vertexDarkMode: Boolean = true,
     val vertexWidgetStyle: String = "MODERN",
-    val obsidianDarkMode: Boolean = true,
-    val obsidianAmoledBlack: Boolean = true,
-    val obsidianBackdropStyle: String = "VIOLET_MOUNTAINS",
     val neonDarkMode: Boolean = true,
     val luminaDarkMode: Boolean = false,
     val mochiDarkMode: Boolean = false,
@@ -164,9 +161,6 @@ class PreferencesRepository(private val context: Context) {
         val APP_EDITION = stringPreferencesKey("app_edition")
         val VERTEX_DARK_MODE = booleanPreferencesKey("vertex_dark_mode")
         val VERTEX_WIDGET_STYLE = stringPreferencesKey("vertex_widget_style")
-        val OBSIDIAN_DARK_MODE = booleanPreferencesKey("obsidian_dark_mode")
-        val OBSIDIAN_AMOLED_BLACK = booleanPreferencesKey("obsidian_amoled_black")
-        val OBSIDIAN_BACKDROP_STYLE = stringPreferencesKey("obsidian_backdrop_style")
         val NEON_DARK_MODE = booleanPreferencesKey("neon_dark_mode")
         val LUMINA_DARK_MODE = booleanPreferencesKey("lumina_dark_mode")
         val MOCHI_DARK_MODE = booleanPreferencesKey("mochi_dark_mode")
@@ -282,9 +276,6 @@ class PreferencesRepository(private val context: Context) {
             appEdition = migrateAppEdition(p[Keys.APP_EDITION]),
             vertexDarkMode = p[Keys.VERTEX_DARK_MODE] ?: true,
             vertexWidgetStyle = p[Keys.VERTEX_WIDGET_STYLE] ?: "MODERN",
-            obsidianDarkMode = p[Keys.OBSIDIAN_DARK_MODE] ?: true,
-            obsidianAmoledBlack = p[Keys.OBSIDIAN_AMOLED_BLACK] ?: true,
-            obsidianBackdropStyle = p[Keys.OBSIDIAN_BACKDROP_STYLE] ?: "VIOLET_MOUNTAINS",
             neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
             luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
             mochiDarkMode = p[Keys.MOCHI_DARK_MODE] ?: false,
@@ -447,9 +438,6 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.APP_EDITION] = s.appEdition.name
         p[Keys.VERTEX_DARK_MODE] = s.vertexDarkMode
         p[Keys.VERTEX_WIDGET_STYLE] = s.vertexWidgetStyle
-        p[Keys.OBSIDIAN_DARK_MODE] = s.obsidianDarkMode
-        p[Keys.OBSIDIAN_AMOLED_BLACK] = s.obsidianAmoledBlack
-        p[Keys.OBSIDIAN_BACKDROP_STYLE] = s.obsidianBackdropStyle
         p[Keys.NEON_DARK_MODE] = s.neonDarkMode
         p[Keys.LUMINA_DARK_MODE] = s.luminaDarkMode
         p[Keys.MOCHI_DARK_MODE] = s.mochiDarkMode
@@ -551,7 +539,6 @@ fun AppSettings.withUnifiedDarkMode(dark: Boolean): AppSettings {
     return copy(
         baseAppearance = base,
         vertexDarkMode = dark,
-        obsidianDarkMode = dark,
         neonDarkMode = dark,
         luminaDarkMode = dark,
         mochiDarkMode = dark
@@ -568,9 +555,6 @@ fun AppSettings.withResetAppearance(): AppSettings = copy(
     appEdition = AppEdition.CLASSIC,
     vertexDarkMode = true,
     vertexWidgetStyle = "MODERN",
-    obsidianDarkMode = true,
-    obsidianAmoledBlack = true,
-    obsidianBackdropStyle = "VIOLET_MOUNTAINS",
     neonDarkMode = true,
     luminaDarkMode = false,
     mochiDarkMode = false,

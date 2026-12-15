@@ -70,42 +70,6 @@ private fun rememberLongPressMenuTheme(): LongPressMenuTheme {
     val isDark = colors.isDark
     return remember(edition, isDark, colors.accent, colors.surfaceElevated, colors.danger) {
         when (edition) {
-            AppEdition.OBSIDIAN -> if (isDark) {
-                LongPressMenuTheme(
-                    containerBrush = Brush.verticalGradient(
-                        listOf(Color(0xFF191526), Color(0xFF0E0C17), Color(0xFF09070F))
-                    ),
-                    containerShape = RoundedCornerShape(26.dp),
-                    containerBorder = Brush.verticalGradient(
-                        listOf(Color(0xFFF5C451).copy(alpha = 0.50f), Color(0xFF8B5CF6).copy(alpha = 0.45f), Color(0xFF28203D))
-                    ),
-                    optionBg = Color(0xFF1E192E),
-                    optionBorder = Color(0xFF342A52),
-                    dangerBg = Color(0xFF2A1420),
-                    dangerBorder = Color(0xFFFB7185).copy(alpha = 0.40f),
-                    accent = Color(0xFFF5C451),
-                    danger = Color(0xFFFB7185),
-                    inkPrimary = Color(0xFFF9F7FF),
-                    inkSecondary = Color(0xFFA79DC2),
-                    iconBg = Color(0xFF282040)
-                )
-            } else {
-                LongPressMenuTheme(
-                    containerBrush = Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF4EFFC))),
-                    containerShape = RoundedCornerShape(26.dp),
-                    containerBorder = Brush.verticalGradient(listOf(Color(0xFFD97706).copy(alpha = 0.35f), Color(0xFFD5C9EB))),
-                    optionBg = Color(0xFFF3EEFC),
-                    optionBorder = Color(0xFFDDD2F2),
-                    dangerBg = Color(0xFFFEF2F2),
-                    dangerBorder = Color(0xFFFCA5A5),
-                    accent = Color(0xFF7E22CE),
-                    danger = Color(0xFFDC2626),
-                    inkPrimary = Color(0xFF161026),
-                    inkSecondary = Color(0xFF5D5178),
-                    iconBg = Color(0xFFE9E0FA)
-                )
-            }
-
             AppEdition.MOCHI -> LongPressMenuTheme(
                 containerBrush = Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF5EFFF))),
                 containerShape = RoundedCornerShape(30.dp),

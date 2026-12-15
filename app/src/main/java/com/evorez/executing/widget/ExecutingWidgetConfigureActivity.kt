@@ -76,7 +76,6 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                     "FOLLOW_APP" to "Follow App Theme",
                     "CLASSIC" to "Classic",
                     "VERTEX" to "Vertex",
-                    "OBSIDIAN" to "Obsidian",
                     "NEON" to "Neon",
                     "LUMINA" to "Lumina",
                     "MOCHI" to "Mochi (Clay)"

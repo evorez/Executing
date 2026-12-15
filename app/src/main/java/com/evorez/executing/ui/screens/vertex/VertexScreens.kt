@@ -2526,7 +2526,6 @@ private fun VertexDesignEditionScreen(
                     modifier = Modifier.fillMaxSize(),
                     accentOverride = when (previewEdition) {
                         AppEdition.CLASSIC -> Color(0xFF64748B)
-                        AppEdition.OBSIDIAN -> Color(0xFF9333EA)
                         AppEdition.NEON -> Color(0xFF00F0FF)
                         AppEdition.LUMINA -> Color(0xFF7C3AED)
                         AppEdition.MOCHI -> Color(0xFF7B5BF2)
@@ -2544,7 +2543,6 @@ private fun VertexDesignEditionScreen(
                     Text(
                         text = when (previewEdition) {
                             AppEdition.VERTEX -> "Vertex Edition"
-                            AppEdition.OBSIDIAN -> "Obsidian Edition"
                             AppEdition.NEON -> "Neon Edition"
                             AppEdition.LUMINA -> "Lumina Edition"
                             AppEdition.MOCHI -> "Mochi Edition"
@@ -2557,7 +2555,6 @@ private fun VertexDesignEditionScreen(
                     Text(
                         text = when (previewEdition) {
                             AppEdition.VERTEX -> "Performance & Discipline"
-                            AppEdition.OBSIDIAN -> "Dark · Cinematic · Focused"
                             AppEdition.NEON -> "Futuristic & Electric"
                             AppEdition.LUMINA -> "Pastel Sunrise & Clarity"
                             AppEdition.MOCHI -> "Soft 3D Claymorphism"
@@ -2598,7 +2595,6 @@ private fun VertexDesignEditionScreen(
                     val cards = listOf(
                         Triple(AppEdition.CLASSIC, "Basic", listOf(Color(0xFF1F242D), Color(0xFF0A0C10))),
                         Triple(AppEdition.VERTEX, "Vertex", listOf(Color(0xFF2B6018), Color(0xFF070C07))),
-                        Triple(AppEdition.OBSIDIAN, "Obsidian", listOf(Color(0xFF6B21A8), Color(0xFF07040C))),
                         Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658))),
                         Triple(AppEdition.LUMINA, "Lumina", listOf(Color(0xFF8B5CF6), Color(0xFFFFD8C2))),
                         Triple(AppEdition.MOCHI, "Mochi", listOf(Color(0xFF8B5CF6), Color(0xFFF3EEFC))),
@@ -2658,13 +2654,6 @@ private fun VertexDesignEditionScreen(
                             "Customizable Neon Accent",
                             "Live Execution Score Card",
                             "Dedicated Settings & Widgets Suite",
-                            "All 6 Schedule Frequencies"
-                        )
-                        AppEdition.OBSIDIAN -> listOf(
-                            "Pure Black AMOLED Experience",
-                            "Royal Purple Accent System",
-                            "Cinematic Moonlit Mountain Visuals",
-                            "Dedicated Focus Timer & Insights Suite",
                             "All 6 Schedule Frequencies"
                         )
                         AppEdition.NEON -> listOf(

@@ -19,7 +19,6 @@ import com.evorez.executing.ui.theme.buildExecutingColors
 import com.evorez.executing.ui.theme.buildLuminaExecutingColors
 import com.evorez.executing.ui.theme.buildMochiExecutingColors
 import com.evorez.executing.ui.theme.buildNeonExecutingColors
-import com.evorez.executing.ui.theme.buildObsidianExecutingColors
 import com.evorez.executing.ui.theme.buildVertexExecutingColors
 import com.evorez.executing.ui.theme.resolveAppearance
 import org.junit.Assert.assertEquals
@@ -32,7 +31,7 @@ class UnifiedAppearanceTest {
 
     @Test
     fun themeMode_resolvesIndependentlyAcrossAllAppearances() {
-        assertEquals(7, AppEdition.entries.size)
+        assertEquals(6, AppEdition.entries.size)
         AppEdition.entries.forEach { edition ->
             val forcedDark = resolveAppearance(
                 settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.AMOLED),
@@ -131,7 +130,7 @@ class UnifiedAppearanceTest {
             disciplineModeEnabled = true,
             defaultPomodoroWorkMin = 45,
             notificationsEnabled = false,
-            appEdition = AppEdition.OBSIDIAN,
+            appEdition = AppEdition.VERTEX,
             liteMode = true,
             blurIntensity = 0.25f,
             surfaceTransparency = 0.55f,
@@ -140,7 +139,6 @@ class UnifiedAppearanceTest {
 
         val toggledLight = user.withUnifiedDarkMode(false)
         assertEquals(BaseAppearance.WHITE, toggledLight.baseAppearance)
-        assertFalse(toggledLight.obsidianDarkMode)
         assertFalse(toggledLight.vertexDarkMode)
         assertFalse(toggledLight.neonDarkMode)
         assertFalse(toggledLight.luminaDarkMode)
@@ -181,7 +179,6 @@ class UnifiedAppearanceTest {
                         accentIntensity = settings.accentIntensity
                     )
                     AppEdition.VERTEX -> buildVertexExecutingColors(dark)
-                    AppEdition.OBSIDIAN -> buildObsidianExecutingColors(dark, settings.obsidianAmoledBlack)
                     AppEdition.NEON -> buildNeonExecutingColors(dark)
                     AppEdition.LUMINA -> buildLuminaExecutingColors(dark)
                     AppEdition.MOCHI -> buildMochiExecutingColors(dark)
@@ -271,7 +268,7 @@ class UnifiedAppearanceTest {
 
     @Test
     fun neonOverdrive_tokensTabsAndLiteMode_stayConsistent() {
-        assertEquals(7, AppEdition.entries.size)
+        assertEquals(6, AppEdition.entries.size)
         assertEquals(listOf("Home", "Habits", "Plan", "Status", "Profile"), NeonTab.entries.map { it.label })
 
         val darkNeon = neonColorsFor(isDark = true)
@@ -318,7 +315,6 @@ class UnifiedAppearanceTest {
 
         val specialEditions = listOf(
             AppEdition.VERTEX,
-            AppEdition.OBSIDIAN,
             AppEdition.NEON,
             AppEdition.LUMINA,
             AppEdition.MOCHI,
@@ -327,7 +323,6 @@ class UnifiedAppearanceTest {
         for (edition in specialEditions) {
             val baseBuilder = when (edition) {
                 AppEdition.VERTEX -> buildVertexExecutingColors(true)
-                AppEdition.OBSIDIAN -> buildObsidianExecutingColors(true, true)
                 AppEdition.NEON -> buildNeonExecutingColors(true)
                 AppEdition.LUMINA -> buildLuminaExecutingColors(true)
                 AppEdition.MOCHI -> buildMochiExecutingColors(true)

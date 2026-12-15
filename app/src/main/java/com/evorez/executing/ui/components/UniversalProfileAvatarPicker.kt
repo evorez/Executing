@@ -65,7 +65,7 @@ class UniversalProfilePhotoController(
 /**
  * Single authoritative crash-safe profile image action menu + zero-permission
  * `GetContent` picker copied directly to app `filesDir`
- * shared across all 5 themes (Basic, Vertex, Obsidian, Neon, Lumina).
+ * shared across all themes (Basic, Vertex, Neon, Lumina, Mochi, Aura).
  */
 @Composable
 fun rememberUniversalProfilePhotoController(

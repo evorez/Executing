@@ -19,7 +19,6 @@ import com.evorez.executing.ui.screens.mochi.MochiWidgetMode
 import com.evorez.executing.ui.screens.mochi.MochiWidgetSize
 import com.evorez.executing.ui.screens.mochi.buildMochiPalette
 import com.evorez.executing.ui.screens.neon.neonColorsFor
-import com.evorez.executing.ui.screens.obsidian.obsidianColorsFor
 import com.evorez.executing.ui.theme.buildMochiExecutingColors
 import com.evorez.executing.ui.theme.resolveAppearance
 import org.junit.Assert.assertEquals
@@ -155,8 +154,6 @@ class MochiEditionTest {
         assertEquals(1f, buildLuminaPalette(darkMode = true).navBg.alpha, 0.001f)
         assertEquals(1f, neonColorsFor(isDark = false).navBg.alpha, 0.001f)
         assertEquals(1f, neonColorsFor(isDark = true).navBg.alpha, 0.001f)
-        assertEquals(1f, obsidianColorsFor(isDark = false).navBg.alpha, 0.001f)
-        assertEquals(1f, obsidianColorsFor(isDark = true).navBg.alpha, 0.001f)
 
         val hydrationTemplate = BuiltInTemplates.ALL
             .flatMap { it.habits }

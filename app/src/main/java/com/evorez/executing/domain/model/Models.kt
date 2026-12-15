@@ -83,8 +83,7 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
 @Serializable(with = AppEditionSerializer::class)
 enum class AppEdition(val label: String, val subtitle: String) {
     CLASSIC("Basic", "Clean minimal focus · Adaptive dark, light & system surfaces"),
-    VERTEX("Vertex", "Special Edition · Obsidian-emerald glass UI, execution score & discipline suite"),
-    OBSIDIAN("Obsidian", "Special Edition · Pure black AMOLED, royal purple & moonlit mountain visuals"),
+    VERTEX("Vertex", "Special Edition · Emerald glass UI, execution score & discipline suite"),
     NEON("Neon", "Special Edition · Electric cyan-violet glass, summit art & streak calendar"),
     LUMINA("Lumina", "Special Edition · Pastel sunrise horizon, streak calendar & smart insights"),
     MOCHI("Mochi", "Special Edition · Soft 3D claymorphism, pastel lavender & tactile surfaces"),
@@ -93,7 +92,6 @@ enum class AppEdition(val label: String, val subtitle: String) {
 
 fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
     "VERTEX" -> AppEdition.VERTEX
-    "OBSIDIAN" -> AppEdition.OBSIDIAN
     "NEON" -> AppEdition.NEON
     "LUMINA" -> AppEdition.LUMINA
     "MOCHI" -> AppEdition.MOCHI

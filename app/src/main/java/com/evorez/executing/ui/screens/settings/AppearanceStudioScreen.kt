@@ -138,16 +138,6 @@ fun AppearanceStudioScreen(
                 lightInk = false
             ),
             EditionOptionMeta(
-                edition = AppEdition.OBSIDIAN,
-                title = "Obsidian",
-                subtitle = "Cinematic focus · Royal violet glass, insights & focus suite",
-                gradientColors = listOf(Color(0xFF090612), Color(0xFF28104B)),
-                borderColor = Color(0xFFA855F7),
-                badgeBg = Color(0xFFA855F7),
-                badgeText = Color.White,
-                lightInk = false
-            ),
-            EditionOptionMeta(
                 edition = AppEdition.NEON,
                 title = "Neon",
                 subtitle = "Neon: Overdrive · Cyberpunk cyan-magenta AMOLED, missions & telemetry",
@@ -532,7 +522,7 @@ fun AppearanceStudioScreen(
                         }
                     }
 
-                    // 2. SPECIAL EDITIONS — ONE cohesive parent card containing Vertex, Obsidian, Neon, Lumina
+                    // 2. SPECIAL EDITIONS — ONE cohesive parent card containing Vertex, Neon, Lumina, Mochi, Aura
                     ExecutingCard(elevated = true) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -591,7 +581,6 @@ fun AppearanceStudioScreen(
                                         val isSelected = settings.appEdition == option.edition
                                         val shortDesc = when (option.edition) {
                                             AppEdition.VERTEX -> "Obsidian-lime glass"
-                                            AppEdition.OBSIDIAN -> "AMOLED royal violet"
                                             AppEdition.NEON -> "Electric cyan-violet"
                                             AppEdition.LUMINA -> "Pastel sunrise glass"
                                             AppEdition.MOCHI -> "3D pastel claymorphism"

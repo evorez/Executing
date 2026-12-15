@@ -153,7 +153,6 @@ import com.evorez.executing.ui.screens.mochi.MochiEditionRoot
 import com.evorez.executing.ui.screens.mochi.LocalMochiColors
 import com.evorez.executing.ui.screens.mochi.buildMochiPalette
 import com.evorez.executing.ui.screens.neon.NeonEditionRoot
-import com.evorez.executing.ui.screens.obsidian.ObsidianEditionRoot
 import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.screens.vertex.VertexEditionRoot
 import com.evorez.executing.ui.theme.ExecutingMotion
@@ -805,25 +804,6 @@ fun ExecutingAppShell(
                                                 onOpenLicenses = { navController.navigate(Routes.LICENSES) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) }
-                                            )
-
-                                            AppEdition.OBSIDIAN -> ObsidianEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it) },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
                                             )
 
                                             AppEdition.NEON -> NeonEditionRoot(

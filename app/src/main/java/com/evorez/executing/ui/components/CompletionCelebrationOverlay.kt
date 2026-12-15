@@ -175,13 +175,6 @@ fun CompletionCelebrationOverlay(
                     Color(0xFF00F5A0),
                     Color(0xFFEFFFE3)
                 )
-                AppEdition.OBSIDIAN -> listOf(
-                    colors.accent,
-                    Color(0xFFD946EF),
-                    Color(0xFF8B5CF6),
-                    Color(0xFF38BDF8),
-                    Color(0xFFF3E8FF)
-                )
                 AppEdition.NEON -> listOf(
                     colors.accent,
                     Color(0xFF8B5CF6),
@@ -219,7 +212,6 @@ fun CompletionCelebrationOverlay(
         val count = when {
             fireMode -> 108
             edition == AppEdition.NEON || edition == AppEdition.VERTEX -> 96
-            edition == AppEdition.OBSIDIAN -> 88
             edition == AppEdition.MOCHI -> 56
             else -> 84
         }
@@ -263,7 +255,6 @@ fun CompletionCelebrationOverlay(
                 }
                 val speed = when (edition) {
                     AppEdition.VERTEX, AppEdition.NEON -> if (fromCenterBurst) 460f + rng.nextFloat() * 860f else 180f + rng.nextFloat() * 420f
-                    AppEdition.OBSIDIAN -> if (fromCenterBurst) 360f + rng.nextFloat() * 720f else 140f + rng.nextFloat() * 340f
                     AppEdition.LUMINA, AppEdition.MOCHI, AppEdition.AURA -> if (fromCenterBurst) 300f + rng.nextFloat() * 620f else 130f + rng.nextFloat() * 300f
                     AppEdition.CLASSIC -> if (fromCenterBurst) 380f + rng.nextFloat() * 760f else 160f + rng.nextFloat() * 360f
                 }
@@ -271,7 +262,6 @@ fun CompletionCelebrationOverlay(
                 val shapeKind = when (edition) {
                     AppEdition.VERTEX -> if (idx % 3 == 0) 3 else 2
                     AppEdition.NEON -> if (idx % 2 == 0) 3 else 2
-                    AppEdition.OBSIDIAN -> if (idx % 2 == 0) 2 else 0
                     AppEdition.LUMINA, AppEdition.MOCHI, AppEdition.AURA -> when (idx % 3) {
                         0 -> 0
                         1 -> 2
@@ -290,7 +280,6 @@ fun CompletionCelebrationOverlay(
                     vy = if (fromCenterBurst) sin(angle) * speed - 260f else 180f + rng.nextFloat() * 260f,
                     gravity = when (edition) {
                         AppEdition.LUMINA, AppEdition.MOCHI, AppEdition.AURA -> 460f + rng.nextFloat() * 240f
-                        AppEdition.OBSIDIAN -> 540f + rng.nextFloat() * 300f
                         else -> 680f + rng.nextFloat() * 380f
                     },
                     sizeDp = if (shapeKind == 3) 9f + rng.nextFloat() * 9f else 6f + rng.nextFloat() * 7f,
@@ -325,7 +314,6 @@ fun CompletionCelebrationOverlay(
         when (edition) {
             AppEdition.CLASSIC -> Triple(Icons.Outlined.EmojiEvents, "100% Daily Execution!", colors.accent)
             AppEdition.VERTEX -> Triple(Icons.Outlined.Bolt, "TARGET LOCKED · 100%", colors.accent)
-            AppEdition.OBSIDIAN -> Triple(Icons.Outlined.AutoAwesome, "PEAK EXECUTION · 100%", colors.accent)
             AppEdition.NEON -> Triple(Icons.Outlined.Bolt, "OVERDRIVE · 100%", colors.accent)
             AppEdition.LUMINA -> Triple(Icons.Outlined.WbSunny, "Day Complete · 100%", colors.accent)
             AppEdition.MOCHI -> Triple(Icons.Outlined.EmojiEvents, "Great Work!", colors.accent)
@@ -567,7 +555,6 @@ fun CompletionCelebrationOverlay(
                     fireMode && colors.isDark -> Color(0xFF1A0D06).copy(alpha = 0.96f)
                     fireMode -> Color(0xFFFFF8F2).copy(alpha = 0.97f)
                     edition == AppEdition.VERTEX -> Color(0xFF0A140A).copy(alpha = 0.96f)
-                    edition == AppEdition.OBSIDIAN -> Color(0xFF120B21).copy(alpha = 0.96f)
                     edition == AppEdition.NEON -> Color(0xFF08142E).copy(alpha = 0.96f)
                     edition == AppEdition.LUMINA -> Color(0xFFFFFAF7).copy(alpha = 0.97f)
                     edition == AppEdition.MOCHI -> Color(0xFFFAF8FF).copy(alpha = 0.97f)

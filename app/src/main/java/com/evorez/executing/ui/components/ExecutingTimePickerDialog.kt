@@ -110,48 +110,6 @@ private fun rememberClockThemePalette(): ClockThemePalette {
     val isDark = colors.isDark
     return remember(edition, isDark, colors.accent, colors.background, colors.surface) {
         when (edition) {
-            AppEdition.OBSIDIAN -> if (isDark) {
-                ClockThemePalette(
-                    isDark = true,
-                    bgTop = Color(0xFF0A0812),
-                    bgBottom = Color(0xFF040307),
-                    glowPrimary = Color(0xFF9333EA),
-                    glowSecondary = Color(0xFFF5C451),
-                    cardBg = Color(0xFF14111F),
-                    cardSoft = Color(0xFF1E192E),
-                    cardBorder = Color(0xFF33294D),
-                    accent = Color(0xFF9D7BF7),
-                    accentBright = Color(0xFFC4B5FD),
-                    onAccent = Color(0xFF0D0819),
-                    inkPrimary = Color(0xFFF9F7FF),
-                    inkSecondary = Color(0xFFA79DC2),
-                    inkMuted = Color(0xFF6B6285),
-                    iconTileBg = Color(0xFF231B38),
-                    wheelBgTop = Color(0xFF19142B),
-                    wheelBgBottom = Color(0xFF0E0B18)
-                )
-            } else {
-                ClockThemePalette(
-                    isDark = false,
-                    bgTop = Color(0xFFF5F2FB),
-                    bgBottom = Color(0xFFECE6F8),
-                    glowPrimary = Color(0xFF7E22CE),
-                    glowSecondary = Color(0xFFD97706),
-                    cardBg = Color(0xFFFFFFFF),
-                    cardSoft = Color(0xFFF1ECF9),
-                    cardBorder = Color(0xFFD6CBEB),
-                    accent = Color(0xFF7E22CE),
-                    accentBright = Color(0xFFA855F7),
-                    onAccent = Color.White,
-                    inkPrimary = Color(0xFF161026),
-                    inkSecondary = Color(0xFF594D73),
-                    inkMuted = Color(0xFF8A7FA3),
-                    iconTileBg = Color(0xFFE9E0F9),
-                    wheelBgTop = Color(0xFFFFFFFF),
-                    wheelBgBottom = Color(0xFFF4EFFD)
-                )
-            }
-
             AppEdition.NEON -> ClockThemePalette(
                 isDark = isDark,
                 bgTop = if (isDark) Color(0xFF050816) else colors.background,

@@ -72,7 +72,6 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
     val edition = when (prefs.launcherWidgetTheme.uppercase()) {
         "CLASSIC" -> AppEdition.CLASSIC
         "VERTEX" -> AppEdition.VERTEX
-        "OBSIDIAN" -> AppEdition.OBSIDIAN
         "NEON" -> AppEdition.NEON
         "LUMINA" -> AppEdition.LUMINA
         "MOCHI" -> AppEdition.MOCHI
@@ -124,30 +123,6 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
                 brandAccent = ColorProvider(Color(0xFF16A34A)),
                 success = ColorProvider(Color(0xFF16A34A)),
                 editionTag = "VERTEX"
-            )
-        }
-        AppEdition.OBSIDIAN -> if (isDark) {
-            val pureBlack = prefs.obsidianAmoledBlack || prefs.baseAppearance == BaseAppearance.AMOLED
-            GlanceWidgetPalette(
-                bg = ColorProvider(if (pureBlack) Color(0xFF000000) else Color(0xFF0B0714)),
-                surface = ColorProvider(Color(0xFF161026)),
-                textPrimary = ColorProvider(Color(0xFFF5F1FF)),
-                textMuted = ColorProvider(Color(0xFFA095BD)),
-                accent = ColorProvider(Color(0xFFA855F7)),
-                brandAccent = ColorProvider(Color(0xFFD946EF)),
-                success = ColorProvider(Color(0xFF2EE59D)),
-                editionTag = "OBSIDIAN"
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFF7F4FD)),
-                surface = ColorProvider(Color(0xFFECE6FA)),
-                textPrimary = ColorProvider(Color(0xFF140E24)),
-                textMuted = ColorProvider(Color(0xFF554A70)),
-                accent = ColorProvider(Color(0xFF7C3AED)),
-                brandAccent = ColorProvider(Color(0xFF9333EA)),
-                success = ColorProvider(Color(0xFF059669)),
-                editionTag = "OBSIDIAN"
             )
         }
         AppEdition.NEON -> if (isDark) {
