@@ -117,6 +117,7 @@ import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.BuildConfig
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.HabitDayState
@@ -2760,6 +2761,7 @@ private fun NeonProfileTab(
                                 )
                                 .clickable {
                                     haptics.buttonPress()
+                                    neonPhotoController.noteTap()
                                     neonPhotoController.openActionMenu()
                                 }
                         ) {
@@ -2801,6 +2803,13 @@ private fun NeonProfileTab(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
+                            if (BuildConfig.DEBUG && neonPhotoController.debugStatus.isNotBlank()) {
+                                Text(
+                                    text = neonPhotoController.debugStatus,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.cyan
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 NeonBadgeChip(
                                     text = "${currentBestStreak}D STREAK",

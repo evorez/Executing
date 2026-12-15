@@ -142,6 +142,7 @@ import com.evorez.executing.data.preferences.withBaseAppearanceMode
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.BuildConfig
 import com.evorez.executing.domain.engine.HabitStatsSummary
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
@@ -1936,7 +1937,10 @@ private fun VertexMainSettingsTab(
                             .clip(CircleShape)
                             .background(palette.cardSoft)
                             .border(1.5.dp, palette.accent.copy(alpha = 0.65f), CircleShape)
-                            .clickable { vertexPhotoController.openActionMenu() },
+                            .clickable {
+                                vertexPhotoController.noteTap()
+                                vertexPhotoController.openActionMenu()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = avatarBitmap
@@ -1962,6 +1966,13 @@ private fun VertexMainSettingsTab(
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
+                        if (BuildConfig.DEBUG && vertexPhotoController.debugStatus.isNotBlank()) {
+                            Text(
+                                text = vertexPhotoController.debugStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                        }
                     }
 
                     Icon(
@@ -2110,7 +2121,10 @@ private fun VertexMainSettingsTab(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
-                            onClick = { vertexPhotoController.openActionMenu() },
+                            onClick = {
+                                vertexPhotoController.noteTap()
+                                vertexPhotoController.openActionMenu()
+                            },
                             colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent)
                         ) {
                             Text(if (settings.profilePhotoPath.isNotBlank()) "Photo Options" else "Choose Photo")

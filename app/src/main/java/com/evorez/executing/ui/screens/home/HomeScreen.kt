@@ -97,6 +97,7 @@ import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.AnalyticsCalculator
+import com.evorez.executing.BuildConfig
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.formatTime12Hour
@@ -1055,6 +1056,7 @@ fun HomeScreen(
         }
 
         val launchSafePhotoPicker = {
+            profilePhotoController.noteTap()
             if (sheetBitmap != null) {
                 profilePhotoController.openActionMenu()
             } else {
@@ -1127,6 +1129,14 @@ fun HomeScreen(
                             Text("Remove", color = colors.textSecondary)
                         }
                     }
+                }
+
+                if (BuildConfig.DEBUG && profilePhotoController.debugStatus.isNotBlank()) {
+                    Text(
+                        text = profilePhotoController.debugStatus,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
                 }
 
                 photoErrorNote?.let { err ->

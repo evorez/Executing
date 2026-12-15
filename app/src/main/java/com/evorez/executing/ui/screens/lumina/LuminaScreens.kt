@@ -137,6 +137,7 @@ import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.FocusTimerEngine
 import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.BuildConfig
 import com.evorez.executing.domain.engine.StreakCalculator
 import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.model.FocusModeType
@@ -2551,7 +2552,10 @@ private fun LuminaProfileTab(
                             .clip(CircleShape)
                             .background(palette.violetSoft)
                             .border(2.dp, palette.violet.copy(alpha = 0.45f), CircleShape)
-                            .clickable { luminaPhotoController.openActionMenu() },
+                            .clickable {
+                                luminaPhotoController.noteTap()
+                                luminaPhotoController.openActionMenu()
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (avatarBitmap != null) {
@@ -2572,6 +2576,13 @@ private fun LuminaProfileTab(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
+                        if (BuildConfig.DEBUG && luminaPhotoController.debugStatus.isNotBlank()) {
+                            Text(
+                                text = luminaPhotoController.debugStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                        }
                     }
 
                     LuminaCircleIconBtn(Icons.Outlined.Edit) { showNameDialog = true }
