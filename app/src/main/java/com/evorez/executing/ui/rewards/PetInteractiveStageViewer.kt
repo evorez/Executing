@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.evorez.executing.domain.rewards.PetAccessoryId
+import com.evorez.executing.domain.rewards.PetSpeciesId
 import com.evorez.executing.domain.rewards.PetSpeciesSpec
 import com.evorez.executing.domain.rewards.PetStage
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
