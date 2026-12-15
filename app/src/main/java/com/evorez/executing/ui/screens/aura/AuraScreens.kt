@@ -225,7 +225,7 @@ fun AuraEditionRoot(
                 AuraBottomNavBar(
                     currentTab = currentTab,
                     onSelectTab = { tab ->
-                        haptics.navSwitch()
+                        haptics.segmentSwitch()
                         currentTab = tab
                     },
                     useExternalGlassSurface = !resolved.liteMode,
@@ -279,12 +279,12 @@ fun AuraEditionRoot(
                                     if (h.type == HabitType.NUMERICAL) {
                                         onOpenNumericLog(h, today)
                                     } else {
-                                        haptics.habitCheck()
+                                        haptics.habitCheck(true)
                                         onToggleHabitOnDate(h, today)
                                     }
                                 },
                                 onToggleTask = { t ->
-                                    haptics.habitCheck()
+                                    haptics.habitCheck(!t.isCompleted)
                                     onToggleTask(t)
                                 },
                                 onOpenHabitDetail = onOpenHabitDetail,
@@ -312,7 +312,7 @@ fun AuraEditionRoot(
                                     if (h.type == HabitType.NUMERICAL) {
                                         onOpenNumericLog(h, d)
                                     } else {
-                                        haptics.habitCheck()
+                                        haptics.habitCheck(true)
                                         onToggleHabitOnDate(h, d)
                                     }
                                 },
@@ -332,13 +332,13 @@ fun AuraEditionRoot(
                                     if (h.type == HabitType.NUMERICAL) {
                                         onOpenNumericLog(h, d)
                                     } else {
-                                        haptics.habitCheck()
+                                        haptics.habitCheck(true)
                                         onToggleHabitOnDate(h, d)
                                     }
                                 },
                                 onToggleTask = onToggleTask,
                                 onToggleBlockCompleted = { block ->
-                                    haptics.habitCheck()
+                                    haptics.habitCheck(!block.isCompleted)
                                     onSavePlannerBlock(block.copy(isCompleted = !block.isCompleted))
                                 },
                                 onDeleteBlock = { onDeletePlannerBlock(it.id) },
