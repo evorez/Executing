@@ -26,17 +26,20 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private object KitsuneColors {
-    val furWhite = Color(0xFFFFFDFB)
-    val furCream = Color(0xFFF5EFEA)
-    val furWarm = Color(0xFFE5DAD3)
-    val furShade = Color(0xFFB8A59C)
-    val outline = Color(0xFF5C4742)
+    val furWhite = Color(0xFFFFFFFF)
+    val furCream = Color(0xFFF6EFEA)
+    val furWarm = Color(0xFFE3D5CE)
+    val furShade = Color(0xFFB39F97)
     val shrineRed = Color(0xFFB91C1C)
     val shrineBright = Color(0xFFDC2626)
-    val earTip = Color(0xFF5C1216)
-    val earInner = Color(0xFFD99696)
-    val noseDark = Color(0xFF2A1216)
-    val irisDark = Color(0xFF5C0B0E)
+    val shrineDeep = Color(0xFF6B0F14)
+    val earTip = Color(0xFF4B0E13)
+    val earInnerGlow = Color(0xFFF4B6BA)
+    val earInnerShade = Color(0xFFB86B74)
+    val noseTop = Color(0xFF5D2B32)
+    val noseMid = Color(0xFF2E1216)
+    val noseShadow = Color(0xFF140608)
+    val irisDark = Color(0xFF45070A)
     val irisMid = Color(0xFFC81E28)
     val irisGlow = Color(0xFFF59E0B)
 }
@@ -94,13 +97,14 @@ fun PetKitsuneCanvas(
             val timeSec = controller?.timeSec ?: 0f
 
             val accent = colors.accent
-            val rimColor = accent.copy(alpha = if (colors.isDark) 0.85f else 0.70f)
+            val rimColor = accent.copy(alpha = if (colors.isDark) 0.70f else 0.55f)
             val gold = Color(0xFFFFD859)
 
             val evolveP = if (controller?.animState == PetAnimState.EVOLVE) controller.evolveProgress else -1f
             val useSilhouette = silhouetteMode || (evolveP in 0.25f..0.56f)
 
             val hopY = (controller?.hopOffsetDp ?: 0f) * s
+            val hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
             val breath = controller?.breathPhase ?: 0f
             val curlSleep = controller?.curlSleepMix ?: 0f
             val stretch = controller?.stretchMix ?: 0f
@@ -131,7 +135,16 @@ fun PetKitsuneCanvas(
                     s = s,
                     pedRx = layout.pedRx,
                     colors = colors,
-                    petHopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
+                    petHopFraction = hopFraction
+                )
+            } else if (!silhouetteMode) {
+                drawUE5ContactShadow(
+                    cx = cx,
+                    gy = gy + 2f * s,
+                    rx = layout.bodyW * 1.15f * s,
+                    ry = 11f * s,
+                    hopFraction = hopFraction,
+                    intensity = if (colors.isDark) 0.95f else 0.65f
                 )
             }
 
@@ -148,7 +161,6 @@ fun PetKitsuneCanvas(
 
             val silCol = if (colors.isDark) Color(0xFF1D2230) else Color(0xFFCBD5E1)
 
-            // Multi-tail fan (1 -> 3 -> 5 -> 9 tails with rhythmic ripple)
             drawKitsuneTails(
                 path = pathA,
                 auxPath = pathB,
@@ -164,7 +176,6 @@ fun PetKitsuneCanvas(
                 silhouetteColor = silCol
             )
 
-            // Body
             drawKitsuneBody(
                 path = pathA,
                 auxPath = pathB,
@@ -178,11 +189,9 @@ fun PetKitsuneCanvas(
                 stage = stage,
                 rimColor = rimColor,
                 silhouette = useSilhouette,
-                silhouetteColor = silCol,
-                isDark = colors.isDark
+                silhouetteColor = silCol
             )
 
-            // Paws
             drawKitsunePaws(
                 bcx = cx,
                 bcy = bcy,
@@ -197,7 +206,6 @@ fun PetKitsuneCanvas(
                 silhouetteColor = silCol
             )
 
-            // Ears, Head, Eyes, Snout
             withTransform({
                 rotate(degrees = tilt, pivot = Offset(hcx, hcy))
             }) {
@@ -230,34 +238,50 @@ fun PetKitsuneCanvas(
                 )
 
                 if (!useSilhouette) {
-                    drawKitsuneEyesAndNose(
+                    val ey = hcy + 1f * s
+                    for (side in listOf(-1f, 1f)) {
+                        drawUE5Eye(
+                            path = pathA,
+                            cx = hcx + side * layout.eyeX * s,
+                            cy = ey,
+                            rx = layout.eyeRx * s,
+                            ry = layout.eyeRy * s,
+                            s = s,
+                            irisTop = KitsuneColors.irisDark,
+                            irisMid = KitsuneColors.irisMid,
+                            irisGlow = KitsuneColors.irisGlow,
+                            eyeOpenness = controller?.eyeOpenness ?: 1f,
+                            happyMix = controller?.happyEyesMix ?: 0f,
+                            sleepyMix = controller?.sleepyMix ?: 0f,
+                            curlSleep = curlSleep,
+                            lookOffset = controller?.lookOffset ?: Offset.Zero,
+                            lashSide = side,
+                            eyelidColor = Color(0xFF2B0B10)
+                        )
+                    }
+
+                    drawKitsuneSnout(
                         path = pathA,
                         hcx = hcx,
                         hcy = hcy,
                         layout = layout,
                         s = s,
-                        eyeOpenness = controller?.eyeOpenness ?: 1f,
-                        happyMix = controller?.happyEyesMix ?: 0f,
-                        sleepyMix = controller?.sleepyMix ?: 0f,
-                        curlSleep = curlSleep,
-                        yawnOpenness = controller?.yawnOpenness ?: 0f,
-                        lookOffset = controller?.lookOffset ?: Offset.Zero
+                        yawnOpenness = controller?.yawnOpenness ?: 0f
                     )
                 }
             }
 
             if (!useSilhouette) {
                 val neckY = bcy - bh * 0.68f
-                // Twin red shrine tassels on Young collar (matching 1715.gif!)
                 if (stage == PetStage.YOUNG || PetAccessoryId.BELL in activeAccessories) {
                     for (side in listOf(-1f, 1f)) {
                         val tx = cx + side * 11f * s
                         pathA.reset()
                         pathA.moveTo(tx, neckY + 9f * s)
-                        pathA.lineTo(tx - 3.2f * s, neckY + 25f * s)
-                        pathA.lineTo(tx + 3.2f * s, neckY + 25f * s)
+                        pathA.lineTo(tx - 3.4f * s, neckY + 25f * s)
+                        pathA.lineTo(tx + 3.4f * s, neckY + 25f * s)
                         pathA.close()
-                        drawPath(pathA, color = KitsuneColors.shrineRed)
+                        drawPath(pathA, Brush.verticalGradient(listOf(KitsuneColors.shrineRed, KitsuneColors.shrineDeep)))
                     }
                 }
 
@@ -276,27 +300,35 @@ fun PetKitsuneCanvas(
                     activeAccessories = activeAccessories,
                     accent = accent,
                     goldAccent = gold,
-                    hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f),
+                    hopFraction = hopFraction,
                     timeSec = timeSec,
                     customCollarColor = KitsuneColors.shrineRed,
                     haloExtraClearanceDp = 54f
                 )
 
-                // Orbiting Kitsune-bi foxfire wisps on Elite & Legendary
+                // Volumetric Kitsune-bi foxfire orbs on Elite & Legendary
                 if (stage == PetStage.ELITE || stage == PetStage.LEGENDARY) {
                     val wispCount = if (stage == PetStage.LEGENDARY) 3 else 2
                     for (i in 0 until wispCount) {
                         val ang = timeSec * 0.9f + i * (PI.toFloat() * 2f / wispCount)
                         val wx = cx + cos(ang) * (if (i == 2) 96f else 90f) * s
                         val wy = hcy + sin(ang * 1.3f) * 26f * s + (if (i == 2) 48f * s else 0f)
-                        drawCircle(color = accent.copy(alpha = 0.28f), radius = 12f * s, center = Offset(wx, wy))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(rimColor.copy(alpha = 0.42f), accent.copy(alpha = 0.14f), Color.Transparent),
+                                center = Offset(wx, wy),
+                                radius = 16f * s
+                            ),
+                            radius = 16f * s,
+                            center = Offset(wx, wy)
+                        )
                         pathA.reset()
                         pathA.moveTo(wx, wy - 12f * s)
                         pathA.quadraticTo(wx + 9f * s, wy, wx, wy + 8f * s)
                         pathA.quadraticTo(wx - 9f * s, wy, wx, wy - 12f * s)
                         pathA.close()
-                        drawPath(pathA, color = rimColor)
-                        drawCircle(color = Color.White, radius = 3.2f * s, center = Offset(wx, wy + 1.5f * s))
+                        drawPath(pathA, Brush.verticalGradient(listOf(Color.White, rimColor, accent)))
+                        drawCircle(color = Color.White, radius = 3.0f * s, center = Offset(wx, wy + 1.5f * s))
                     }
                 }
             }
@@ -316,7 +348,6 @@ fun PetKitsuneCanvas(
         }
     }
 }
-
 
 private fun DrawScope.drawKitsuneTails(
     path: Path,
@@ -383,22 +414,43 @@ private fun DrawScope.drawKitsuneTails(
         if (silhouette) {
             drawPath(path, color = silhouetteColor)
         } else {
-            val fillCol = if (idx % 2 == 0) KitsuneColors.furWhite else KitsuneColors.furCream
-            drawPath(path, color = fillCol)
-            // Crimson swirl cloud marking on snowy tail
-            val mx = rootX + dx * len * 0.62f + px * (wid * 0.08f * sign)
-            val my = rootY + dy * len * 0.62f + py * (wid * 0.08f * sign)
-            val swTipX = rootX + dx * len * 0.84f
-            val swTipY = rootY + dy * len * 0.84f
-            auxPath.reset()
-            auxPath.moveTo(mx - px * wid * 0.30f, my - py * wid * 0.30f)
-            auxPath.quadraticTo(mx + px * wid * 0.44f * sign, my + py * wid * 0.44f * sign, swTipX, swTipY)
-            auxPath.quadraticTo(mx - px * wid * 0.24f * sign, my - py * wid * 0.24f * sign, mx - px * wid * 0.30f, my - py * wid * 0.30f)
-            auxPath.close()
-            drawPath(auxPath, color = KitsuneColors.shrineRed.copy(alpha = 0.82f))
-            drawCircle(color = fillCol, radius = wid * 0.18f, center = Offset(mx, my))
-            drawPath(path, color = KitsuneColors.outline.copy(alpha = 0.30f), style = Stroke(width = 1.2f * s))
-            drawPath(path, color = rimColor.copy(alpha = 0.32f), style = Stroke(width = 1.4f * s))
+            val depthDark = if (idx % 2 == 0) KitsuneColors.furCream else KitsuneColors.furWarm
+            clipPath(path) {
+                drawPath(
+                    path,
+                    brush = Brush.linearGradient(
+                        colors = listOf(KitsuneColors.furShade, depthDark, KitsuneColors.furWhite),
+                        start = Offset(rootX, rootY),
+                        end = Offset(tipX, tipY)
+                    )
+                )
+                // Softly blended crimson shrine flame crest
+                val mx = rootX + dx * len * 0.62f + px * (wid * 0.08f * sign)
+                val my = rootY + dy * len * 0.62f + py * (wid * 0.08f * sign)
+                val swTipX = rootX + dx * len * 0.84f
+                val swTipY = rootY + dy * len * 0.84f
+                auxPath.reset()
+                auxPath.moveTo(mx - px * wid * 0.30f, my - py * wid * 0.30f)
+                auxPath.quadraticTo(mx + px * wid * 0.44f * sign, my + py * wid * 0.44f * sign, swTipX, swTipY)
+                auxPath.quadraticTo(mx - px * wid * 0.24f * sign, my - py * wid * 0.24f * sign, mx - px * wid * 0.30f, my - py * wid * 0.30f)
+                auxPath.close()
+                drawPath(
+                    auxPath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(KitsuneColors.shrineDeep, KitsuneColors.shrineRed, KitsuneColors.shrineBright),
+                        start = Offset(mx, my),
+                        end = Offset(swTipX, swTipY)
+                    )
+                )
+                drawCircle(color = KitsuneColors.furWhite, radius = wid * 0.18f, center = Offset(mx, my))
+                // Root occlusion behind body
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent)),
+                    radius = wid * 1.4f,
+                    center = Offset(rootX, rootY)
+                )
+            }
+            drawUE5SoftRim(auxPath.apply { set(path) }, rimColor, s, widthDp = 1.6f, alpha = 0.28f)
         }
     }
 }
@@ -416,8 +468,7 @@ private fun DrawScope.drawKitsuneBody(
     stage: PetStage,
     rimColor: Color,
     silhouette: Boolean,
-    silhouetteColor: Color,
-    isDark: Boolean
+    silhouetteColor: Color
 ) {
     path.reset()
     path.moveTo(bcx, bcy - bh)
@@ -432,19 +483,37 @@ private fun DrawScope.drawKitsuneBody(
         return
     }
 
+    for (side in listOf(-1f, 1f)) {
+        drawUE5FurTuft(
+            path = auxPath,
+            baseX = bcx + side * bw * 0.86f,
+            baseY = bcy + bh * 0.26f,
+            tipX = bcx + side * bw * 1.06f,
+            tipY = bcy + bh * 0.16f,
+            width = 10f * s,
+            lightColor = if (side < 0f) KitsuneColors.furWhite else KitsuneColors.furCream,
+            shadowColor = KitsuneColors.furWarm
+        )
+    }
+
     clipPath(path) {
         drawPath(
             path,
             brush = Brush.radialGradient(
-                colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furWarm),
-                center = Offset(bcx - bw * 0.24f, bcy - bh * 0.24f),
-                radius = maxOf(bw, bh) * 1.6f
+                colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furWarm, KitsuneColors.furShade),
+                center = Offset(bcx - bw * 0.26f, bcy - bh * 0.26f),
+                radius = maxOf(bw, bh) * 1.65f
             )
         )
+        // Under-chin cast AO
         drawOval(
-            color = KitsuneColors.furShade.copy(alpha = 0.36f),
-            topLeft = Offset(bcx - bw * 0.65f, hcy + headRy * 0.74f),
-            size = Size(bw * 1.3f, 20f * s)
+            brush = Brush.radialGradient(
+                colors = listOf(KitsuneColors.furShade.copy(alpha = 0.52f), Color.Transparent),
+                center = Offset(bcx, hcy + headRy * 0.82f),
+                radius = bw * 0.78f
+            ),
+            topLeft = Offset(bcx - bw * 0.78f, hcy + headRy * 0.52f),
+            size = Size(bw * 1.56f, 32f * s)
         )
         if (stage == PetStage.ELITE || stage == PetStage.LEGENDARY) {
             auxPath.reset()
@@ -452,24 +521,30 @@ private fun DrawScope.drawKitsuneBody(
             auxPath.quadraticTo(bcx + bw * 0.74f, bcy + bh * 0.14f, bcx + bw * 0.84f, bcy + bh * 0.38f)
             auxPath.quadraticTo(bcx + bw * 0.64f, bcy + bh * 0.36f, bcx + bw * 0.44f, bcy + bh * 0.24f)
             auxPath.close()
-            drawPath(auxPath, color = KitsuneColors.shrineRed.copy(alpha = 0.74f))
+            drawPath(auxPath, color = KitsuneColors.shrineRed.copy(alpha = 0.78f))
         }
-        auxPath.reset()
-        auxPath.moveTo(bcx + bw * 0.44f, bcy - bh * 0.80f)
-        auxPath.cubicTo(bcx + bw * 0.88f, bcy - bh * 0.20f, bcx + bw * 0.90f, bcy + bh * 0.45f, bcx + bw * 0.64f, bcy + bh * 0.88f)
-        drawPath(auxPath, color = rimColor.copy(alpha = if (isDark) 0.58f else 0.40f), style = Stroke(width = 3.2f * s, cap = StrokeCap.Round))
     }
 
-    // Fluffy chest ruff
+    auxPath.reset()
+    auxPath.moveTo(bcx + bw * 0.44f, bcy - bh * 0.80f)
+    auxPath.cubicTo(bcx + bw * 0.88f, bcy - bh * 0.20f, bcx + bw * 0.90f, bcy + bh * 0.45f, bcx + bw * 0.64f, bcy + bh * 0.88f)
+    drawUE5SoftRim(auxPath, rimColor, s, widthDp = 2.2f, alpha = 0.32f)
+
+    // Layered plush volumetric chest ruff
     auxPath.reset()
     auxPath.moveTo(bcx - 24f * s, bcy - bh * 0.58f)
     auxPath.quadraticTo(bcx - 16f * s, bcy - bh * 0.16f, bcx - 7f * s, bcy - bh * 0.25f)
     auxPath.quadraticTo(bcx, bcy - bh * 0.02f, bcx + 7f * s, bcy - bh * 0.25f)
     auxPath.quadraticTo(bcx + 16f * s, bcy - bh * 0.16f, bcx + 24f * s, bcy - bh * 0.58f)
     auxPath.close()
-    drawPath(auxPath, color = KitsuneColors.furWhite)
-    drawPath(auxPath, color = KitsuneColors.outline.copy(alpha = 0.22f), style = Stroke(width = 1.1f * s))
-    drawPath(path, color = KitsuneColors.outline.copy(alpha = 0.28f), style = Stroke(width = 1.2f * s))
+    drawPath(
+        auxPath,
+        brush = Brush.verticalGradient(
+            colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream),
+            startY = bcy - bh * 0.58f,
+            endY = bcy - bh * 0.02f
+        )
+    )
 }
 
 private fun DrawScope.drawKitsunePaws(
@@ -493,8 +568,15 @@ private fun DrawScope.drawKitsunePaws(
         if (silhouette) {
             drawOval(silhouetteColor, Offset(hxP - 9.5f * s, py - 9f * s), Size(19f * s, 14f * s))
         } else {
-            drawOval(KitsuneColors.furWarm, Offset(hxP - 9.5f * s, py - 9f * s), Size(19f * s, 14f * s))
-            drawOval(KitsuneColors.furWhite, Offset(hxP - 6.2f * s, py - 7.5f * s), Size(12.4f * s, 9.2f * s))
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furShade),
+                    center = Offset(hxP - 2f * s, py - 4f * s),
+                    radius = 12f * s
+                ),
+                topLeft = Offset(hxP - 9.5f * s, py - 9f * s),
+                size = Size(19f * s, 14f * s)
+            )
         }
     }
 
@@ -504,13 +586,33 @@ private fun DrawScope.drawKitsunePaws(
         val liftY = if (side > 0f) -pawLickMix * 32f * s else 0f
         if (!silhouette) {
             drawRoundRect(
-                color = KitsuneColors.furCream,
-                topLeft = Offset(px - 7.2f * s, topY + liftY * 0.45f),
-                size = Size(14.4f * s, (py + liftY - (topY + liftY * 0.45f)).coerceAtLeast(8f * s)),
-                cornerRadius = CornerRadius(7f * s, 7f * s)
+                brush = Brush.horizontalGradient(
+                    colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furWarm),
+                    startX = px - 7.5f * s,
+                    endX = px + 7.5f * s
+                ),
+                topLeft = Offset(px - 7.5f * s, topY + liftY * 0.45f),
+                size = Size(15f * s, (py + liftY - (topY + liftY * 0.45f)).coerceAtLeast(8f * s)),
+                cornerRadius = CornerRadius(7.5f * s, 7.5f * s)
             )
-            drawOval(KitsuneColors.furWhite, Offset(px - 10.2f * s, py + liftY - 7.5f * s), Size(20.4f * s, 15f * s))
-            drawOval(KitsuneColors.outline.copy(alpha = 0.26f), Offset(px - 10.2f * s, py + liftY - 7.5f * s), Size(20.4f * s, 15f * s), style = Stroke(1.1f * s))
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furShade),
+                    center = Offset(px - 2f * s, py + liftY - 3f * s),
+                    radius = 12f * s
+                ),
+                topLeft = Offset(px - 10.4f * s, py + liftY - 7.8f * s),
+                size = Size(20.8f * s, 15.6f * s)
+            )
+            for (toe in listOf(-0.32f, 0.32f)) {
+                drawLine(
+                    color = KitsuneColors.furShade.copy(alpha = 0.40f),
+                    start = Offset(px + toe * 10f * s, py + liftY + 1f * s),
+                    end = Offset(px + toe * 10f * s, py + liftY + 6.8f * s),
+                    strokeWidth = 1.2f * s,
+                    cap = StrokeCap.Round
+                )
+            }
         } else {
             drawOval(silhouetteColor, Offset(px - 10.2f * s, py + liftY - 7.5f * s), Size(20.4f * s, 15f * s))
         }
@@ -556,23 +658,35 @@ private fun DrawScope.drawKitsuneEars(
                 drawPath(path, color = silhouetteColor)
             } else {
                 clipPath(path) {
-                    drawPath(path, color = KitsuneColors.furWhite)
-                    // Dark crimson ear tip
+                    drawPath(
+                        path,
+                        brush = Brush.linearGradient(
+                            colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furWarm),
+                            start = Offset(bx, ty),
+                            end = Offset(ox, oy)
+                        )
+                    )
                     auxPath.reset()
                     auxPath.moveTo(hcx + side * es * 0.88f, ty + eh * 0.34f)
                     auxPath.lineTo(tx - side * 10f * s, ty - 4f * s)
                     auxPath.lineTo(tx + side * 10f * s, ty - 4f * s)
                     auxPath.lineTo(hcx + side * hw * 0.92f, ty + eh * 0.38f)
                     auxPath.close()
-                    drawPath(auxPath, color = KitsuneColors.earTip)
-                    if (side > 0f) {
-                        auxPath.reset()
-                        auxPath.moveTo(tx, ty)
-                        auxPath.quadraticTo(hcx + side * hw * 0.94f, ty + eh * 0.50f, ox, oy)
-                        drawPath(auxPath, color = rimColor, style = Stroke(width = 2.8f * s, cap = StrokeCap.Round))
-                    }
+                    drawPath(
+                        auxPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(KitsuneColors.earTip, KitsuneColors.shrineRed.copy(alpha = 0.85f)),
+                            startY = ty,
+                            endY = ty + eh * 0.38f
+                        )
+                    )
                 }
-                drawPath(path, color = KitsuneColors.outline.copy(alpha = 0.28f), style = Stroke(width = 1.2f * s))
+                if (side > 0f) {
+                    auxPath.reset()
+                    auxPath.moveTo(tx, ty)
+                    auxPath.quadraticTo(hcx + side * hw * 0.94f, ty + eh * 0.50f, ox, oy)
+                    drawUE5SoftRim(auxPath, rimColor, s, widthDp = 2.0f, alpha = 0.36f)
+                }
 
                 val ibx = hcx + side * es * 0.54f
                 val iby = hcy - hh * 0.44f
@@ -585,8 +699,24 @@ private fun DrawScope.drawKitsuneEars(
                 auxPath.lineTo(itx, ity)
                 auxPath.lineTo(iox, ioy)
                 auxPath.close()
-                drawPath(auxPath, color = KitsuneColors.earInner)
-                drawOval(KitsuneColors.furWhite, Offset(hcx + side * es * 0.64f - 7.5f * s, hcy - hh * 0.34f - 11f * s), Size(15f * s, 22f * s))
+                drawPath(
+                    auxPath,
+                    brush = Brush.radialGradient(
+                        colors = listOf(KitsuneColors.earInnerGlow, KitsuneColors.earInnerShade),
+                        center = Offset((ibx + iox) * 0.5f, (ity + ioy) * 0.55f),
+                        radius = eh * 0.75f
+                    )
+                )
+                drawUE5FurTuft(
+                    path = auxPath,
+                    baseX = ibx + side * 3f * s,
+                    baseY = iby - 3f * s,
+                    tipX = (ibx + itx) * 0.54f + side * 2f * s,
+                    tipY = (iby + ity) * 0.54f,
+                    width = 9f * s,
+                    lightColor = KitsuneColors.furWhite,
+                    shadowColor = KitsuneColors.furWarm
+                )
             }
         }
     }
@@ -621,23 +751,49 @@ private fun DrawScope.drawKitsuneHead(
         return
     }
 
+    // Cheek fur tufts outside silhouette
+    for (side in listOf(-1f, 1f)) {
+        for ((dy, len) in listOf(0.22f to 11f, 0.38f to 9f)) {
+            drawUE5FurTuft(
+                path = auxPath,
+                baseX = hcx + side * hw * 0.92f,
+                baseY = hcy + hh * dy,
+                tipX = hcx + side * (hw + len * s),
+                tipY = hcy + hh * (dy + 0.06f),
+                width = 10f * s,
+                lightColor = if (side < 0f) KitsuneColors.furWhite else KitsuneColors.furCream,
+                shadowColor = KitsuneColors.furWarm
+            )
+        }
+    }
+
     clipPath(path) {
         drawPath(
             path,
             brush = Brush.radialGradient(
-                colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furWarm),
-                center = Offset(hcx - hw * 0.25f, hcy - hh * 0.30f),
+                colors = listOf(KitsuneColors.furWhite, KitsuneColors.furCream, KitsuneColors.furWarm, KitsuneColors.furShade),
+                center = Offset(hcx - hw * 0.25f, hcy - hh * 0.32f),
                 radius = hw * 1.55f
             )
         )
-        auxPath.reset()
-        auxPath.moveTo(hcx + hw * 0.26f, hcy - hh * 0.96f)
-        auxPath.cubicTo(hcx + hw * 0.92f, hcy - hh * 0.65f, hcx + hw * 1.04f, hcy + hh * 0.08f, hcx + hw * 0.82f, hcy + hh * 0.68f)
-        drawPath(auxPath, color = rimColor, style = Stroke(width = 3.8f * s, cap = StrokeCap.Round))
+        // Soft muzzle highlight cushion
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(KitsuneColors.furWhite, KitsuneColors.furWhite.copy(alpha = 0f)),
+                center = Offset(hcx, hcy + hh * 0.46f),
+                radius = hw * 0.56f
+            ),
+            topLeft = Offset(hcx - hw * 0.56f, hcy + hh * 0.14f),
+            size = Size(hw * 1.12f, hh * 0.72f)
+        )
     }
-    drawPath(path, color = KitsuneColors.outline.copy(alpha = 0.28f), style = Stroke(width = 1.3f * s))
 
-    // Crimson eye-corner cheek swooshes
+    auxPath.reset()
+    auxPath.moveTo(hcx + hw * 0.26f, hcy - hh * 0.96f)
+    auxPath.cubicTo(hcx + hw * 0.92f, hcy - hh * 0.65f, hcx + hw * 1.04f, hcy + hh * 0.08f, hcx + hw * 0.82f, hcy + hh * 0.68f)
+    drawUE5SoftRim(auxPath, rimColor, s, widthDp = 2.4f, alpha = 0.35f)
+
+    // Softly shaded crimson shrine markings
     for (side in listOf(-1f, 1f)) {
         val mx = hcx + side * hw * 0.56f
         val my = hcy + hh * 0.24f
@@ -646,11 +802,21 @@ private fun DrawScope.drawKitsuneHead(
         auxPath.quadraticTo(mx + side * 12f * s, my - 5f * s, mx + side * 17f * s, my + 7f * s)
         auxPath.quadraticTo(mx + side * 5f * s, my + 3.5f * s, mx - side * 6f * s, my)
         auxPath.close()
-        drawPath(auxPath, color = KitsuneColors.shrineRed.copy(alpha = 0.88f))
-        drawOval(KitsuneColors.shrineRed.copy(alpha = 0.68f), Offset(mx + side * 7f * s - 6.5f * s, my + 8.5f * s), Size(13f * s, 4f * s))
+        drawPath(
+            auxPath,
+            brush = Brush.linearGradient(
+                colors = listOf(KitsuneColors.shrineDeep, KitsuneColors.shrineRed, KitsuneColors.shrineBright),
+                start = Offset(mx, my),
+                end = Offset(mx + side * 17f * s, my + 7f * s)
+            )
+        )
+        drawOval(
+            brush = Brush.radialGradient(listOf(KitsuneColors.shrineRed.copy(alpha = 0.62f), Color.Transparent)),
+            topLeft = Offset(mx + side * 7f * s - 7f * s, my + 8f * s),
+            size = Size(14f * s, 5f * s)
+        )
     }
 
-    // Crimson forehead flame rune + Legendary gold crest
     val fy = hcy - hh * 0.50f
     auxPath.reset()
     auxPath.moveTo(hcx, fy - 11f * s)
@@ -658,17 +824,21 @@ private fun DrawScope.drawKitsuneHead(
     auxPath.quadraticTo(hcx, fy + 4f * s, hcx - 4f * s, fy + 9f * s)
     auxPath.quadraticTo(hcx - 7f * s, fy - 2f * s, hcx, fy - 11f * s)
     auxPath.close()
-    drawPath(auxPath, color = KitsuneColors.shrineRed.copy(alpha = 0.86f))
+    drawPath(auxPath, Brush.verticalGradient(listOf(KitsuneColors.shrineBright, KitsuneColors.shrineDeep)))
 
     if (stage == PetStage.LEGENDARY) {
-        drawCircle(gold.copy(alpha = 0.42f), radius = 12.5f * s, center = Offset(hcx, fy))
+        drawCircle(
+            brush = Brush.radialGradient(listOf(gold.copy(alpha = 0.45f), Color.Transparent)),
+            radius = 15f * s,
+            center = Offset(hcx, fy)
+        )
         auxPath.reset()
         auxPath.moveTo(hcx, fy - 10f * s)
         auxPath.lineTo(hcx + 6.5f * s, fy)
         auxPath.lineTo(hcx, fy + 10f * s)
         auxPath.lineTo(hcx - 6.5f * s, fy)
         auxPath.close()
-        drawPath(auxPath, color = gold)
+        drawPath(auxPath, Brush.linearGradient(listOf(Color(0xFFFFF8D6), gold, Color(0xFFB37412))))
         auxPath.reset()
         auxPath.moveTo(hcx, fy - 5.5f * s)
         auxPath.lineTo(hcx + 3.6f * s, fy)
@@ -679,84 +849,35 @@ private fun DrawScope.drawKitsuneHead(
     }
 }
 
-private fun DrawScope.drawKitsuneEyesAndNose(
+private fun DrawScope.drawKitsuneSnout(
     path: Path,
     hcx: Float,
     hcy: Float,
     layout: KitsuneStageLayout,
     s: Float,
-    eyeOpenness: Float,
-    happyMix: Float,
-    sleepyMix: Float,
-    curlSleep: Float,
-    yawnOpenness: Float,
-    lookOffset: Offset
+    yawnOpenness: Float
 ) {
-    val ey = hcy + 1f * s
-    val erx = layout.eyeRx * s
-    val ery = layout.eyeRy * s
-    val exOff = layout.eyeX * s
-
-    for (side in listOf(-1f, 1f)) {
-        val ex = hcx + side * exOff
-        if (eyeOpenness < 0.16f || curlSleep > 0.7f) {
-            path.reset()
-            val dir = if (happyMix > 0.4f) -1f else 0.45f
-            path.moveTo(ex - erx * 0.85f, ey)
-            path.quadraticTo(ex, ey + dir * ery * 0.62f, ex + erx * 0.85f, ey)
-            drawPath(path, color = Color(0xFF2B0B10), style = Stroke(2.6f * s, cap = StrokeCap.Round))
-            continue
-        }
-
-        val curRy = (ery * eyeOpenness).coerceAtLeast(3f * s)
-        val gx = lookOffset.x * erx * 0.24f
-        val gyOff = lookOffset.y * curRy * 0.20f
-
-        drawOval(Color(0xFFF7F4FF), Offset(ex + side * 1.5f * s - erx * 1.04f, ey - curRy * 0.92f), Size(erx * 2.08f, curRy * 1.84f))
-        drawOval(KitsuneColors.irisDark, Offset(ex - erx, ey - curRy), Size(erx * 2f, curRy * 2f))
-        drawOval(
-            brush = Brush.verticalGradient(listOf(KitsuneColors.irisMid, KitsuneColors.irisGlow)),
-            topLeft = Offset(ex - erx * 0.90f, ey - curRy * 0.88f),
-            size = Size(erx * 1.80f, curRy * 1.76f)
-        )
-        drawOval(Color(0xFF18080A), Offset(ex + gx - erx * 0.46f, ey + gyOff - curRy * 0.64f), Size(erx * 0.92f, curRy * 1.28f))
-        drawOval(Color.White, Offset(ex + gx * 0.4f - erx * 0.56f, ey + gyOff * 0.4f - curRy * 0.58f), Size(erx * 0.52f, curRy * 0.46f))
-        drawOval(Color.White.copy(alpha = 0.85f), Offset(ex + gx * 0.4f + erx * 0.14f, ey + gyOff * 0.4f + curRy * 0.16f), Size(erx * 0.24f, curRy * 0.22f))
-
-        if (sleepyMix > 0.1f) {
-            path.reset()
-            path.moveTo(ex - erx, ey - curRy * 0.15f)
-            path.quadraticTo(ex, ey - curRy * (1f - sleepyMix * 0.65f), ex + erx, ey - curRy * 0.15f)
-            path.lineTo(ex + erx, ey - curRy * 1.05f)
-            path.lineTo(ex - erx, ey - curRy * 1.05f)
-            path.close()
-            drawPath(path, color = KitsuneColors.furCream.copy(alpha = sleepyMix * 0.88f))
-        }
-
-        path.reset()
-        path.moveTo(ex - erx, ey - curRy * 0.05f)
-        path.quadraticTo(ex, ey - curRy * 1.12f, ex + erx * 1.14f, ey - curRy * 0.20f)
-        drawPath(path, color = Color(0xFF2B0B10), style = Stroke(2.5f * s, cap = StrokeCap.Round))
-    }
-
     val ny = hcy + layout.headRy * 0.42f * s
-    path.reset()
-    path.moveTo(hcx - 4f * s, ny - 2f * s)
-    path.quadraticTo(hcx, ny - 4f * s, hcx + 4f * s, ny - 2f * s)
-    path.quadraticTo(hcx + 2f * s, ny + 4f * s, hcx, ny + 4f * s)
-    path.quadraticTo(hcx - 2f * s, ny + 4f * s, hcx - 4f * s, ny - 2f * s)
-    path.close()
-    drawPath(path, color = KitsuneColors.noseDark)
-    drawOval(Color.White.copy(alpha = 0.72f), Offset(hcx - 2.3f * s, ny - 2.1f * s), Size(2.4f * s, 1.4f * s))
+    drawUE5WetNose(
+        path = path,
+        nx = hcx,
+        ny = ny,
+        halfW = 4.4f * s,
+        height = 5.2f * s,
+        s = s,
+        topColor = KitsuneColors.noseTop,
+        midColor = KitsuneColors.noseMid,
+        shadowColor = KitsuneColors.noseShadow
+    )
 
     val my = ny + 4.5f * s
     if (yawnOpenness > 0.15f) {
-        drawOval(Color(0xFF9F394D), Offset(hcx - 5.5f * s, my), Size(11f * s, 12f * s * yawnOpenness))
+        drawOval(Color(0xFF83283B), Offset(hcx - 5.5f * s, my), Size(11f * s, 12f * s * yawnOpenness))
     } else {
         path.reset()
         path.moveTo(hcx - 7.2f * s, my + 1f * s)
         path.quadraticTo(hcx - 3.6f * s, my + 5f * s, hcx, my + 1f * s)
         path.quadraticTo(hcx + 3.6f * s, my + 5f * s, hcx + 7.2f * s, my + 1f * s)
-        drawPath(path, color = Color(0xFF4C2430), style = Stroke(1.7f * s, cap = StrokeCap.Round))
+        drawPath(path, color = Color(0xFF4C2430), style = Stroke(1.6f * s, cap = StrokeCap.Round))
     }
 }

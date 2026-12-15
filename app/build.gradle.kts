@@ -14,8 +14,8 @@ android {
         applicationId = "com.evorez.executing"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.0.1"
+        versionCode = 16
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorCredentialsSupport()

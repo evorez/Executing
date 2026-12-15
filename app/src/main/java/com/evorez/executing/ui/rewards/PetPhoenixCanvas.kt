@@ -24,15 +24,20 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private object PhoenixColors {
+    val flameWhite = Color(0xFFFFFBE6)
     val flameYellow = Color(0xFFFEF08A)
-    val flameAmber = Color(0xFFFFA928)
-    val flameOrange = Color(0xFFFF5E1E)
+    val flameAmber = Color(0xFFFFB238)
+    val flameOrange = Color(0xFFFA5C1F)
     val crimson = Color(0xFFB91C1C)
-    val crimsonDark = Color(0xFF7F1D1D)
-    val bellyCream = Color(0xFFFFF1C9)
+    val crimsonDeep = Color(0xFF6B0F12)
+    val bellyCream = Color(0xFFFFF4D6)
+    val bellyShade = Color(0xFFE7BF96)
+    val beakHighlight = Color(0xFFFDE68A)
     val beakGold = Color(0xFFF59E0B)
+    val beakShadow = Color(0xFF92400E)
+    val nestShadow = Color(0xFF3E2212)
     val nestBrown = Color(0xFF6B3E26)
-    val nestLight = Color(0xFF9A5B37)
+    val nestLight = Color(0xFFA46642)
 }
 
 private data class PhoenixStageLayout(
@@ -87,13 +92,14 @@ fun PetPhoenixCanvas(
             val layout = phoenixLayoutFor(stage)
 
             val accent = colors.accent
-            val rimColor = accent.copy(alpha = if (colors.isDark) 0.85f else 0.72f)
+            val rimColor = PhoenixColors.flameYellow.copy(alpha = if (colors.isDark) 0.72f else 0.55f)
             val gold = Color(0xFFFFD859)
 
             val evolveP = if (controller?.animState == PetAnimState.EVOLVE) controller.evolveProgress else -1f
             val useSilhouette = silhouetteMode || (evolveP in 0.25f..0.56f)
 
             val hopY = (controller?.hopOffsetDp ?: 0f) * s
+            val hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
             val breath = controller?.breathPhase ?: 0f
             val curlSleep = controller?.curlSleepMix ?: 0f
             val stretch = controller?.stretchMix ?: 0f
@@ -124,20 +130,38 @@ fun PetPhoenixCanvas(
                     s = s,
                     pedRx = layout.pedRx,
                     colors = colors,
-                    petHopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f)
+                    petHopFraction = hopFraction
                 )
-                // Woven twig nest ring cradling the phoenix on the pedestal (1718.gif!)
+                // Woven 3D twig nest with ambient occlusion
                 drawOval(
-                    color = PhoenixColors.nestBrown,
+                    brush = Brush.radialGradient(
+                        colors = listOf(PhoenixColors.nestShadow.copy(alpha = 0.75f), Color.Transparent),
+                        center = Offset(w * 0.5f, gy - 2f * s),
+                        radius = 56f * s
+                    ),
+                    topLeft = Offset(w * 0.5f - 58f * s, gy - 15f * s),
+                    size = Size(116f * s, 26f * s)
+                )
+                drawOval(
+                    brush = Brush.verticalGradient(listOf(PhoenixColors.nestLight, PhoenixColors.nestBrown, PhoenixColors.nestShadow)),
                     topLeft = Offset(w * 0.5f - 54f * s, gy - 14f * s),
                     size = Size(108f * s, 24f * s),
-                    style = Stroke(width = 7f * s)
+                    style = Stroke(width = 7.5f * s)
                 )
                 drawOval(
-                    color = PhoenixColors.nestLight.copy(alpha = 0.7f),
+                    color = PhoenixColors.nestLight.copy(alpha = 0.65f),
                     topLeft = Offset(w * 0.5f - 50f * s, gy - 12f * s),
-                    size = Size(100f * s, 20f * s),
-                    style = Stroke(width = 2.4f * s)
+                    size = Size(100f * s, 19f * s),
+                    style = Stroke(width = 2.0f * s)
+                )
+            } else if (!silhouetteMode) {
+                drawUE5ContactShadow(
+                    cx = cx,
+                    gy = gy + 2f * s,
+                    rx = layout.bodyW * 1.15f * s,
+                    ry = 11f * s,
+                    hopFraction = hopFraction,
+                    intensity = if (colors.isDark) 0.95f else 0.65f
                 )
             }
 
@@ -152,7 +176,7 @@ fun PetPhoenixCanvas(
             val tilt = (controller?.headLeanDeg ?: 0f) + curlSleep * 10f
             val silCol = if (colors.isDark) Color(0xFF1D2230) else Color(0xFFCBD5E1)
 
-            // Flaming Tail Plumes (grows from fiery tail tuft -> sweeping solar plumes!)
+            // Volumetric Flaming Tail Plumes with luminous solar bloom
             val plumeCount = when (stage) {
                 PetStage.BABY -> 2
                 PetStage.YOUNG -> 3
@@ -162,7 +186,7 @@ fun PetPhoenixCanvas(
             for (i in 0 until plumeCount) {
                 val baseAng = -55f + (i / (plumeCount - 1).coerceAtLeast(1).toFloat()) * 42f
                 val sway = sin(timeSec * 3.5f + i * 0.7f) * 5f + (controller?.tailSwayDeg ?: 0f)
-                val len = (52f + stage.index * 16f) * s
+                val len = (54f + stage.index * 16f) * s
                 withTransform({
                     rotate(degrees = baseAng + sway, pivot = Offset(cx - bw * 0.55f, bcy + bh * 0.25f))
                 }) {
@@ -176,10 +200,15 @@ fun PetPhoenixCanvas(
                     if (useSilhouette) {
                         drawPath(pathA, color = silCol)
                     } else {
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(PhoenixColors.flameAmber.copy(alpha = 0.24f), Color.Transparent)),
+                            radius = 22f * s,
+                            center = Offset(tx - len * 0.85f, ty - 34f * s)
+                        )
                         drawPath(
                             pathA,
                             Brush.linearGradient(
-                                listOf(PhoenixColors.crimson, PhoenixColors.flameOrange, PhoenixColors.flameYellow),
+                                listOf(PhoenixColors.crimsonDeep, PhoenixColors.crimson, PhoenixColors.flameOrange, PhoenixColors.flameYellow),
                                 start = Offset(tx, ty),
                                 end = Offset(tx - len, ty - 42f * s)
                             )
@@ -188,7 +217,7 @@ fun PetPhoenixCanvas(
                 }
             }
 
-            // Flapping Feathered Wings
+            // Layered PBR Feathered Wings
             val flapDeg = when (controller?.animState) {
                 PetAnimState.TAP, PetAnimState.TASK_DONE, PetAnimState.ALL_TASKS_DONE, PetAnimState.REWARD_CLAIM ->
                     sin(timeSec * 18f) * 26f
@@ -209,20 +238,33 @@ fun PetPhoenixCanvas(
                     if (useSilhouette) {
                         drawPath(pathA, color = silCol)
                     } else {
-                        drawPath(
-                            pathA,
-                            Brush.linearGradient(
-                                listOf(PhoenixColors.crimson, PhoenixColors.flameOrange, PhoenixColors.flameAmber),
-                                start = Offset(wx, wy),
-                                end = Offset(wx + side * wSpan, wy + 30f * s)
+                        clipPath(pathA) {
+                            drawPath(
+                                pathA,
+                                Brush.linearGradient(
+                                    listOf(PhoenixColors.crimsonDeep, PhoenixColors.crimson, PhoenixColors.flameOrange, PhoenixColors.flameYellow),
+                                    start = Offset(wx, wy),
+                                    end = Offset(wx + side * wSpan, wy + 30f * s)
+                                )
                             )
-                        )
-                        drawPath(pathA, rimColor.copy(alpha = 0.55f), style = Stroke(1.6f * s))
+                            // Secondary feather tier highlight
+                            for (f in 1..3) {
+                                val fx = wx + side * wSpan * (0.22f * f)
+                                drawLine(
+                                    color = PhoenixColors.flameYellow.copy(alpha = 0.28f),
+                                    start = Offset(fx, wy - 4f * s),
+                                    end = Offset(fx + side * 6f * s, wy + 30f * s),
+                                    strokeWidth = 2.0f * s,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+                        drawUE5SoftRim(pathB.apply { set(pathA) }, PhoenixColors.flameYellow, s, widthDp = 1.6f, alpha = 0.42f)
                     }
                 }
             }
 
-            // Plump Avian Torso
+            // Plump Volumetric Avian Torso
             pathA.reset()
             pathA.moveTo(cx, bcy - bh)
             pathA.cubicTo(cx + bw * 0.75f, bcy - bh, cx + bw * 1.05f, bcy - bh * 0.14f, cx + bw * 0.94f, bcy + bh * 0.58f)
@@ -238,51 +280,59 @@ fun PetPhoenixCanvas(
                     drawPath(
                         pathA,
                         Brush.radialGradient(
-                            colors = listOf(PhoenixColors.flameAmber, PhoenixColors.flameOrange, PhoenixColors.crimson),
-                            center = Offset(cx - bw * 0.20f, bcy - bh * 0.25f),
-                            radius = maxOf(bw, bh) * 1.55f
+                            colors = listOf(PhoenixColors.flameAmber, PhoenixColors.flameOrange, PhoenixColors.crimson, PhoenixColors.crimsonDeep),
+                            center = Offset(cx - bw * 0.22f, bcy - bh * 0.25f),
+                            radius = maxOf(bw, bh) * 1.62f
                         )
                     )
-                    // Soft sunlit belly down feathers
+                    // Soft sunlit down-feather belly
                     drawOval(
-                        color = PhoenixColors.bellyCream,
+                        brush = Brush.radialGradient(
+                            colors = listOf(PhoenixColors.bellyCream, PhoenixColors.bellyShade),
+                            center = Offset(cx - bw * 0.12f, bcy - bh * 0.05f),
+                            radius = bw * 0.85f
+                        ),
                         topLeft = Offset(cx - bw * 0.56f, bcy - bh * 0.42f),
                         size = Size(bw * 1.12f, bh * 1.32f)
                     )
-                    pathB.reset()
-                    pathB.moveTo(cx + bw * 0.48f, bcy - bh * 0.76f)
-                    pathB.cubicTo(cx + bw * 0.92f, bcy - bh * 0.16f, cx + bw * 0.92f, bcy + bh * 0.45f, cx + bw * 0.64f, bcy + bh * 0.88f)
-                    drawPath(pathB, color = rimColor.copy(alpha = 0.6f), style = Stroke(3.2f * s, cap = StrokeCap.Round))
+                    // Under-chin AO
+                    drawOval(
+                        brush = Brush.radialGradient(listOf(PhoenixColors.crimsonDeep.copy(alpha = 0.45f), Color.Transparent)),
+                        topLeft = Offset(cx - bw * 0.65f, bcy - bh * 1.05f),
+                        size = Size(bw * 1.30f, 24f * s)
+                    )
                 }
-                drawPath(pathA, color = PhoenixColors.crimsonDark.copy(alpha = 0.34f), style = Stroke(1.3f * s))
+                pathB.reset()
+                pathB.moveTo(cx + bw * 0.48f, bcy - bh * 0.76f)
+                pathB.cubicTo(cx + bw * 0.92f, bcy - bh * 0.16f, cx + bw * 0.92f, bcy + bh * 0.45f, cx + bw * 0.64f, bcy + bh * 0.88f)
+                drawUE5SoftRim(pathB, rimColor, s, widthDp = 2.2f, alpha = 0.45f)
             }
 
-            // Bird Talons on Nest
+            // Sculpted Gold Bird Talons
             if (!useSilhouette) {
                 for (side in listOf(-1f, 1f)) {
                     val tx = cx + side * 14f * s
                     val ty = baseY - 3f * s
-                    for (ang in listOf(-20f, 0f, 20f)) {
+                    for (ang in listOf(-22f, 0f, 22f)) {
                         val rad = ((ang + 90f) * (PI / 180.0)).toFloat()
                         drawLine(
-                            color = PhoenixColors.beakGold,
+                            brush = Brush.verticalGradient(listOf(PhoenixColors.beakHighlight, PhoenixColors.beakGold, PhoenixColors.beakShadow)),
                             start = Offset(tx, ty - 6f * s),
                             end = Offset(tx + cos(rad) * 10f * s, ty + sin(rad) * 4f * s),
-                            strokeWidth = 2.6f * s,
+                            strokeWidth = 2.8f * s,
                             cap = StrokeCap.Round
                         )
                     }
                 }
             }
 
-            // Head + Flickering Flame Crest + Large Ember Eyes + Golden Beak (1718.gif!)
             withTransform({
                 rotate(degrees = tilt, pivot = Offset(hcx, hcy))
             }) {
                 val hw = layout.headRx * s
                 val hh = layout.headRy * s
 
-                // Flickering Crown Flame Plumes
+                // Flickering Crown Flame Plumes with core hot-white glow
                 val flick = sin(timeSec * 6.5f) * 3.5f * s
                 val cs = layout.crestScale * s
                 pathA.reset()
@@ -294,13 +344,18 @@ fun PetPhoenixCanvas(
                 if (useSilhouette) {
                     drawPath(pathA, color = silCol)
                 } else {
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(PhoenixColors.flameYellow.copy(alpha = 0.28f), Color.Transparent)),
+                        radius = 24f * cs,
+                        center = Offset(hcx, hcy - hh - 14f * cs)
+                    )
                     drawPath(
                         pathA,
-                        Brush.verticalGradient(listOf(PhoenixColors.flameYellow, PhoenixColors.flameOrange, PhoenixColors.crimson))
+                        Brush.verticalGradient(listOf(PhoenixColors.flameWhite, PhoenixColors.flameYellow, PhoenixColors.flameOrange, PhoenixColors.crimson))
                     )
                 }
 
-                // Rounded fiery head
+                // Rounded PBR fiery head
                 pathA.reset()
                 pathA.moveTo(hcx, hcy - hh)
                 pathA.cubicTo(hcx + hw * 0.66f, hcy - hh, hcx + hw * 1.04f, hcy - hh * 0.40f, hcx + hw, hcy + hh * 0.16f)
@@ -312,62 +367,83 @@ fun PetPhoenixCanvas(
                 if (useSilhouette) {
                     drawPath(pathA, color = silCol)
                 } else {
+                    // Cheek feather tufts
+                    for (side in listOf(-1f, 1f)) {
+                        drawUE5FurTuft(
+                            path = pathB,
+                            baseX = hcx + side * hw * 0.92f,
+                            baseY = hcy + hh * 0.18f,
+                            tipX = hcx + side * (hw + 10f * s),
+                            tipY = hcy + hh * 0.08f,
+                            width = 9.5f * s,
+                            lightColor = PhoenixColors.flameAmber,
+                            shadowColor = PhoenixColors.crimson
+                        )
+                    }
+
                     clipPath(pathA) {
                         drawPath(
                             pathA,
                             Brush.radialGradient(
-                                colors = listOf(PhoenixColors.flameAmber, PhoenixColors.flameOrange, PhoenixColors.crimson),
+                                colors = listOf(PhoenixColors.flameAmber, PhoenixColors.flameOrange, PhoenixColors.crimson, PhoenixColors.crimsonDeep),
                                 center = Offset(hcx - hw * 0.25f, hcy - hh * 0.30f),
                                 radius = hw * 1.55f
                             )
                         )
-                        drawOval(PhoenixColors.bellyCream, Offset(hcx - hw * 0.60f, hcy + hh * 0.25f), Size(hw * 1.20f, hh * 0.75f))
-                        pathB.reset()
-                        pathB.moveTo(hcx + hw * 0.28f, hcy - hh * 0.94f)
-                        pathB.cubicTo(hcx + hw * 0.90f, hcy - hh * 0.66f, hcx + hw * 1.02f, hcy + hh * 0.06f, hcx + hw * 0.86f, hcy + hh * 0.62f)
-                        drawPath(pathB, color = rimColor, style = Stroke(3.6f * s, cap = StrokeCap.Round))
+                        drawOval(
+                            brush = Brush.radialGradient(
+                                colors = listOf(PhoenixColors.bellyCream, PhoenixColors.bellyShade.copy(alpha = 0.85f)),
+                                center = Offset(hcx, hcy + hh * 0.55f),
+                                radius = hw * 0.72f
+                            ),
+                            topLeft = Offset(hcx - hw * 0.60f, hcy + hh * 0.24f),
+                            size = Size(hw * 1.20f, hh * 0.78f)
+                        )
                     }
-                    drawPath(pathA, color = PhoenixColors.crimsonDark.copy(alpha = 0.30f), style = Stroke(1.3f * s))
+                    pathB.reset()
+                    pathB.moveTo(hcx + hw * 0.28f, hcy - hh * 0.94f)
+                    pathB.cubicTo(hcx + hw * 0.90f, hcy - hh * 0.66f, hcx + hw * 1.02f, hcy + hh * 0.06f, hcx + hw * 0.86f, hcy + hh * 0.62f)
+                    drawUE5SoftRim(pathB, rimColor, s, widthDp = 2.4f, alpha = 0.45f)
 
-                    // Luminous Ember Eyes (1718.gif!)
+                    // Raytraced Ember Eyes
                     val ey = hcy + 1f * s
-                    val erx = layout.eyeRx * s
-                    val ery = layout.eyeRy * s
-                    val exOff = layout.eyeX * s
                     for (side in listOf(-1f, 1f)) {
-                        val ex = hcx + side * exOff
-                        val openness = controller?.eyeOpenness ?: 1f
-                        if (openness < 0.16f || curlSleep > 0.7f) {
-                            pathB.reset()
-                            val dir = if ((controller?.happyEyesMix ?: 0f) > 0.4f) -1f else 0.45f
-                            pathB.moveTo(ex - erx * 0.82f, ey)
-                            pathB.quadraticTo(ex, ey + dir * ery * 0.58f, ex + erx * 0.82f, ey)
-                            drawPath(pathB, color = PhoenixColors.crimsonDark, style = Stroke(2.5f * s, cap = StrokeCap.Round))
-                        } else {
-                            val curRy = (ery * openness).coerceAtLeast(3f * s)
-                            val gx = (controller?.lookOffset?.x ?: 0f) * erx * 0.22f
-                            val gyOff = (controller?.lookOffset?.y ?: 0f) * curRy * 0.18f
-                            drawOval(Color(0xFF451A03), Offset(ex - erx, ey - curRy), Size(erx * 2f, curRy * 2f))
-                            drawOval(
-                                Brush.verticalGradient(listOf(Color(0xFFD97706), PhoenixColors.flameYellow)),
-                                Offset(ex - erx * 0.88f, ey - curRy * 0.88f),
-                                Size(erx * 1.76f, curRy * 1.76f)
-                            )
-                            drawOval(Color(0xFF1A0905), Offset(ex + gx - erx * 0.58f, ey + gyOff - curRy * 0.62f), Size(erx * 1.16f, curRy * 1.24f))
-                            drawOval(Color.White, Offset(ex + gx * 0.4f - erx * 0.54f, ey + gyOff * 0.4f - curRy * 0.54f), Size(erx * 0.52f, curRy * 0.46f))
-                            drawOval(Color.White.copy(alpha = 0.85f), Offset(ex + gx * 0.4f + erx * 0.14f, ey + gyOff * 0.4f + curRy * 0.18f), Size(erx * 0.22f, curRy * 0.20f))
-                        }
+                        drawUE5Eye(
+                            path = pathB,
+                            cx = hcx + side * layout.eyeX * s,
+                            cy = ey,
+                            rx = layout.eyeRx * s,
+                            ry = layout.eyeRy * s,
+                            s = s,
+                            irisTop = Color(0xFF451A03),
+                            irisMid = Color(0xFFD97706),
+                            irisGlow = PhoenixColors.flameYellow,
+                            eyeOpenness = controller?.eyeOpenness ?: 1f,
+                            happyMix = controller?.happyEyesMix ?: 0f,
+                            sleepyMix = controller?.sleepyMix ?: 0f,
+                            curlSleep = curlSleep,
+                            lookOffset = controller?.lookOffset ?: Offset.Zero,
+                            lashSide = side,
+                            eyelidColor = PhoenixColors.crimsonDeep
+                        )
                     }
 
-                    // Cute Golden Beak
+                    // Sculpted PBR Golden Beak with crest specular
                     val by = hcy + hh * 0.30f
                     pathB.reset()
-                    pathB.moveTo(hcx - 8f * s, by)
-                    pathB.quadraticTo(hcx, by - 6f * s, hcx + 8f * s, by)
-                    pathB.lineTo(hcx, by + 11f * s)
+                    pathB.moveTo(hcx - 8.4f * s, by)
+                    pathB.quadraticTo(hcx, by - 6.2f * s, hcx + 8.4f * s, by)
+                    pathB.lineTo(hcx, by + 11.4f * s)
                     pathB.close()
-                    drawPath(pathB, color = PhoenixColors.beakGold)
-                    drawPath(pathB, color = Color(0xFF78350F).copy(alpha = 0.4f), style = Stroke(1.1f * s))
+                    drawPath(
+                        pathB,
+                        Brush.verticalGradient(
+                            colors = listOf(PhoenixColors.beakHighlight, PhoenixColors.beakGold, PhoenixColors.beakShadow),
+                            startY = by - 5f * s,
+                            endY = by + 11.4f * s
+                        )
+                    )
+                    drawCircle(Color.White.copy(alpha = 0.72f), radius = 1.6f * s, center = Offset(hcx - 1.5f * s, by + 0.5f * s))
                 }
             }
 
@@ -387,7 +463,7 @@ fun PetPhoenixCanvas(
                     activeAccessories = activeAccessories,
                     accent = accent,
                     goldAccent = gold,
-                    hopFraction = (-hopY / (24f * s)).coerceIn(0f, 1f),
+                    hopFraction = hopFraction,
                     timeSec = timeSec,
                     customCollarColor = PhoenixColors.flameYellow,
                     haloExtraClearanceDp = 50f
@@ -409,4 +485,3 @@ fun PetPhoenixCanvas(
         }
     }
 }
-

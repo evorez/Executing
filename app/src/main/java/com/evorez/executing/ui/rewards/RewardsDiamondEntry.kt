@@ -2,14 +2,19 @@ package com.evorez.executing.ui.rewards
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +31,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +46,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
@@ -252,7 +262,8 @@ fun RewardsDiamondEntry(
 
 /**
  * Optional compact mini pet on Home (off by default).
- * Renders ONLY the transparent animated pet with tap interaction and no card, border, shadow box, or label.
+ * Renders ONLY the transparent 3D animated pet with tap interaction & free hand-slide drag placement,
+ * and no card, border, shadow box, or label.
  */
 @Composable
 fun HomeMiniPetChip(
@@ -260,13 +271,16 @@ fun HomeMiniPetChip(
     taskDoneTick: Int,
     allTasksDoneTick: Int,
     onOpenRewards: () -> Unit,
+    onDragStart: () -> Unit = {},
+    onDragDelta: (Offset) -> Unit = {},
+    onDragEnd: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
     val reducedMotion = ExecutingTheme.reduceMotion
+    val haptics = LocalExecutingHaptics.current
     val hour = remember { LocalTime.now().hour }
     val isNight = hour >= 22 || hour < 6
-    val interactionSource = remember { MutableInteractionSource() }
 
     val controller = rememberPetAnimationController(
         isVisibleOnScreen = true,
@@ -274,6 +288,20 @@ fun HomeMiniPetChip(
         isNight = isNight,
         isBrokenStreak = snapshot.isStreakBrokenSleep
     )
+
+    var isDragging by remember { mutableStateOf(false) }
+    val liftScale by animateFloatAsState(
+        targetValue = if (isDragging && !reducedMotion) 1.09f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "miniPetLiftScale"
+    )
+    val currentOnOpenRewards by rememberUpdatedState(onOpenRewards)
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragDelta by rememberUpdatedState(onDragDelta)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
 
     LaunchedEffect(taskDoneTick) {
         if (taskDoneTick > 0) controller.triggerTaskDone()
@@ -284,13 +312,47 @@ fun HomeMiniPetChip(
 
     Box(
         modifier = modifier
-            .size(72.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null
-            ) {
-                controller.triggerTap()
-                onOpenRewards()
+            .size(78.dp)
+            .graphicsLayer {
+                scaleX = liftScale
+                scaleY = liftScale
+            }
+            .pointerInput(controller) {
+                detectTapGestures(
+                    onTap = {
+                        haptics.buttonPress()
+                        controller.triggerTap()
+                        currentOnOpenRewards()
+                    }
+                )
+            }
+            .pointerInput(controller) {
+                detectDragGestures(
+                    onDragStart = {
+                        isDragging = true
+                        haptics.buttonPress()
+                        currentOnDragStart()
+                        controller.beginOrUpdateDrag(Offset.Zero)
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        currentOnDragDelta(dragAmount)
+                        val dirX = (dragAmount.x / 18f).coerceIn(-1f, 1f)
+                        val dirY = (dragAmount.y / 18f).coerceIn(-1f, 1f)
+                        controller.beginOrUpdateDrag(Offset(dirX, dirY))
+                    },
+                    onDragEnd = {
+                        isDragging = false
+                        controller.endPointerInteraction()
+                        haptics.buttonPress()
+                        currentOnDragEnd()
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        controller.endPointerInteraction()
+                        currentOnDragEnd()
+                    }
+                )
             }
             .semantics {
                 contentDescription = "Open Companion"

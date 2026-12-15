@@ -829,7 +829,7 @@ fun RewardsScreen(
                                 )
                             }
                             Text(
-                                text = "Optional compact companion that reacts to task ticks",
+                                text = "Optional compact companion · tap or slide anywhere on Home",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )

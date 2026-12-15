@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
@@ -68,11 +69,14 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -650,10 +654,13 @@ fun ExecutingAppShell(
                                 }
                             )
                         ) {
+                            var overlayBounds by remember { mutableStateOf(IntSize.Zero) }
+
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(liveColors.background)
+                                    .onSizeChanged { overlayBounds = it }
                                     .nestedScroll(navScrollConnection)
                             ) {
                                 fun isTabSwitch(from: String?, to: String?): Boolean =
@@ -1415,6 +1422,52 @@ fun ExecutingAppShell(
                                 liveSettings.onboardingCompleted &&
                                 activeRoute == PrimaryTab.HOME.route
                             ) {
+                                val overlayDensity = LocalDensity.current
+                                val petSizePx = with(overlayDensity) { 78.dp.toPx() }
+                                val edgeMarginPx = with(overlayDensity) { 8.dp.toPx() }
+                                val minX = edgeMarginPx
+                                val maxX = (overlayBounds.width - petSizePx - edgeMarginPx).coerceAtLeast(minX)
+                                val minY = with(overlayDensity) { (liveSafeInsets.top + 8.dp).toPx() }
+                                val maxY = (overlayBounds.height - with(overlayDensity) { (overlayBottomPad + 4.dp).toPx() } - petSizePx)
+                                    .coerceAtLeast(minY)
+                                val spanX = (maxX - minX).coerceAtLeast(1f)
+                                val spanY = (maxY - minY).coerceAtLeast(1f)
+
+                                val savedPosX = if (liveSettings.homePetOffsetX >= 0f) {
+                                    minX + liveSettings.homePetOffsetX.coerceIn(0f, 1f) * spanX
+                                } else {
+                                    (maxX - with(overlayDensity) { 8.dp.toPx() }).coerceAtLeast(minX)
+                                }
+                                val savedPosY = if (liveSettings.homePetOffsetY >= 0f) {
+                                    minY + liveSettings.homePetOffsetY.coerceIn(0f, 1f) * spanY
+                                } else {
+                                    maxY
+                                }
+
+                                var isDraggingPet by remember { mutableStateOf(false) }
+                                var dragPosX by remember { mutableFloatStateOf(savedPosX) }
+                                var dragPosY by remember { mutableFloatStateOf(savedPosY) }
+
+                                LaunchedEffect(savedPosX, savedPosY, isDraggingPet) {
+                                    if (!isDraggingPet) {
+                                        dragPosX = savedPosX
+                                        dragPosY = savedPosY
+                                    }
+                                }
+
+                                val activePosX = (if (isDraggingPet) dragPosX else savedPosX).coerceIn(minX, maxX)
+                                val activePosY = (if (isDraggingPet) dragPosY else savedPosY).coerceIn(minY, maxY)
+
+                                val petPlacementModifier = if (overlayBounds.width > 0 && overlayBounds.height > 0) {
+                                    Modifier
+                                        .align(Alignment.TopStart)
+                                        .offset { IntOffset(activePosX.roundToInt(), activePosY.roundToInt()) }
+                                } else {
+                                    Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 16.dp, bottom = overlayBottomPad + 4.dp)
+                                }
+
                                 HomeMiniPetChip(
                                     snapshot = livePetSnapshot,
                                     taskDoneTick = miniPetTaskDoneTick,
@@ -1424,9 +1477,27 @@ fun ExecutingAppShell(
                                             navController.navigate(Routes.REWARDS)
                                         }
                                     },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 16.dp, bottom = overlayBottomPad + 4.dp)
+                                    onDragStart = {
+                                        dragPosX = activePosX
+                                        dragPosY = activePosY
+                                        isDraggingPet = true
+                                    },
+                                    onDragDelta = { delta ->
+                                        dragPosX = (dragPosX + delta.x).coerceIn(minX, maxX)
+                                        dragPosY = (dragPosY + delta.y).coerceIn(minY, maxY)
+                                    },
+                                    onDragEnd = {
+                                        val normX = ((dragPosX - minX) / spanX).coerceIn(0f, 1f)
+                                        val normY = ((dragPosY - minY) / spanY).coerceIn(0f, 1f)
+                                        isDraggingPet = false
+                                        viewModel.updateSettings {
+                                            it.copy(
+                                                homePetOffsetX = normX,
+                                                homePetOffsetY = normY
+                                            )
+                                        }
+                                    },
+                                    modifier = petPlacementModifier
                                 )
                             }
 

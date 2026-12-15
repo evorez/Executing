@@ -40,13 +40,25 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.executing-ci
-          key: executing-ci-signing-key-v1
+          key: executing-ci-signing-key-v2
+          restore-keys: |
+            executing-ci-signing-key-v1
+
+      - name: Restore persistent debug signing keystore
+        run: |
+          mkdir -p "$HOME/.executing-ci" "$HOME/.android"
+          if [ -f "$HOME/.executing-ci/debug.keystore" ]; then
+            cp "$HOME/.executing-ci/debug.keystore" "$HOME/.android/debug.keystore"
+          fi
 
       - name: Run Unit Tests, Lint & Build Debug + Release APKs
         id: gradle_build
         run: |
           set -o pipefail
           gradle testDebugUnitTest lintDebug assembleDebug assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          if [ ! -f "$HOME/.executing-ci/debug.keystore" ] && [ -f "$HOME/.android/debug.keystore" ]; then
+            cp "$HOME/.android/debug.keystore" "$HOME/.executing-ci/debug.keystore"
+          fi
 
       - name: Report Failure Details to Commit Comment
         if: failure()
@@ -94,15 +106,19 @@ jobs:
           else
             SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
             BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-            keytool -genkeypair -v \
-              -keystore ci-release.jks \
-              -alias executing-ci \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass executing-ci-pass -keypass executing-ci-pass \
-              -dname "CN=EXECUTING CI, OU=Mobile, O=Evorez, L=Srinagar, ST=JK, C=IN"
+            mkdir -p "$HOME/.executing-ci"
+            KEYSTORE_PATH="$HOME/.executing-ci/ci-release.jks"
+            if [ ! -f "$KEYSTORE_PATH" ]; then
+              keytool -genkeypair -v \
+                -keystore "$KEYSTORE_PATH" \
+                -alias executing-ci \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass executing-ci-pass -keypass executing-ci-pass \
+                -dname "CN=EXECUTING CI, OU=Mobile, O=Evorez, L=Srinagar, ST=JK, C=IN"
+            fi
             "$BUILD_TOOLS_DIR/zipalign" -p -f 4 "$RELEASE_UNSIGNED" EXECUTING-release-aligned.apk
             "$BUILD_TOOLS_DIR/apksigner" sign \
-              --ks ci-release.jks \
+              --ks "$KEYSTORE_PATH" \
               --ks-key-alias executing-ci \
               --ks-pass pass:executing-ci-pass \
               --key-pass pass:executing-ci-pass \
