@@ -163,9 +163,9 @@ class MochiEditionTest {
             .first { it.name == "Morning Sunlight & Hydration" }
         assertEquals("water", hydrationTemplate.iconKey)
         assertEquals("water", inferHabitIconKey("Morning Sunlight & Hydration"))
-        assertEquals("reading", inferHabitIconKey("Read 20 pages"))
-        assertEquals("fitness", inferHabitIconKey("Gym Workout"))
-        assertEquals("meditation", inferHabitIconKey("Morning Meditation"))
+        assertEquals("book", inferHabitIconKey("Read 20 pages"))
+        assertEquals("workout", inferHabitIconKey("Gym Workout"))
+        assertEquals("medit", inferHabitIconKey("Morning Meditation"))
         assertEquals("sleep", inferHabitIconKey("Sleep 8 Hours"))
     }
 }
