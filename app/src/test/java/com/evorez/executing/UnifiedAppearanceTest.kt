@@ -14,6 +14,7 @@ import com.evorez.executing.ui.navigation.EditionNavbarLayout
 import com.evorez.executing.ui.screens.neon.NeonTab
 import com.evorez.executing.ui.screens.neon.neonColorsFor
 import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
+import com.evorez.executing.ui.theme.buildAuraExecutingColors
 import com.evorez.executing.ui.theme.buildExecutingColors
 import com.evorez.executing.ui.theme.buildLuminaExecutingColors
 import com.evorez.executing.ui.theme.buildMochiExecutingColors
@@ -31,7 +32,7 @@ class UnifiedAppearanceTest {
 
     @Test
     fun themeMode_resolvesIndependentlyAcrossAllAppearances() {
-        assertEquals(6, AppEdition.entries.size)
+        assertEquals(7, AppEdition.entries.size)
         AppEdition.entries.forEach { edition ->
             val forcedDark = resolveAppearance(
                 settings = AppSettings(appEdition = edition, baseAppearance = BaseAppearance.AMOLED),
@@ -184,6 +185,7 @@ class UnifiedAppearanceTest {
                     AppEdition.NEON -> buildNeonExecutingColors(dark)
                     AppEdition.LUMINA -> buildLuminaExecutingColors(dark)
                     AppEdition.MOCHI -> buildMochiExecutingColors(dark)
+                    AppEdition.AURA -> buildAuraExecutingColors(dark)
                 }
                 val finalColors = applyResolvedAppearanceToColors(raw, resolved)
                 assertEquals(dark, finalColors.isDark)
@@ -269,7 +271,7 @@ class UnifiedAppearanceTest {
 
     @Test
     fun neonOverdrive_tokensTabsAndLiteMode_stayConsistent() {
-        assertEquals(6, AppEdition.entries.size)
+        assertEquals(7, AppEdition.entries.size)
         assertEquals(listOf("Home", "Habits", "Plan", "Status", "Profile"), NeonTab.entries.map { it.label })
 
         val darkNeon = neonColorsFor(isDark = true)
@@ -319,7 +321,8 @@ class UnifiedAppearanceTest {
             AppEdition.OBSIDIAN,
             AppEdition.NEON,
             AppEdition.LUMINA,
-            AppEdition.MOCHI
+            AppEdition.MOCHI,
+            AppEdition.AURA
         )
         for (edition in specialEditions) {
             val baseBuilder = when (edition) {
@@ -328,6 +331,7 @@ class UnifiedAppearanceTest {
                 AppEdition.NEON -> buildNeonExecutingColors(true)
                 AppEdition.LUMINA -> buildLuminaExecutingColors(true)
                 AppEdition.MOCHI -> buildMochiExecutingColors(true)
+                AppEdition.AURA -> buildAuraExecutingColors(true)
                 AppEdition.CLASSIC -> error("Unreachable")
             }
             val withCrimson = applyResolvedAppearanceToColors(
