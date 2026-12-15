@@ -12,6 +12,7 @@ import com.evorez.executing.data.backup.BackupValidationResult
 import com.evorez.executing.data.backup.CsvExporter
 import com.evorez.executing.data.backup.ExecutionReportData
 import com.evorez.executing.data.backup.ReportExporter
+import com.evorez.executing.data.demo.DemoDataSeeder
 import com.evorez.executing.data.db.CustomTemplateEntity
 import com.evorez.executing.data.db.FocusSessionEntity
 import com.evorez.executing.data.db.GoalEntity
@@ -68,8 +69,24 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val prefs = app.preferences
     val repo = app.repository
 
-    val loadedSettings: StateFlow<AppSettings?> = prefs.settingsFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val demoReady = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                runCatching { DemoDataSeeder.seedIfNeeded(db, prefs) }
+            } finally {
+                demoReady.value = true
+            }
+        }
+    }
+
+    val loadedSettings: StateFlow<AppSettings?> = combine(
+        demoReady,
+        prefs.settingsFlow
+    ) { ready, s ->
+        if (ready) s else null
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val settings: StateFlow<AppSettings> = loadedSettings
         .map { it ?: AppSettings() }
