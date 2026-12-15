@@ -717,7 +717,6 @@ fun AboutScreen(
                 val heroVal = heroProgress.value
                 ExecutingCard(
                     elevated = true,
-                    cornerRadius = ExecutingRadii.lg,
                     customPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
                     modifier = Modifier.graphicsLayer {
                         alpha = heroVal.coerceIn(0f, 1f)
@@ -814,7 +813,6 @@ fun AboutScreen(
                 val ideasVal = ideasProgress.value
                 ExecutingCard(
                     elevated = true,
-                    cornerRadius = ExecutingRadii.lg,
                     customPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
                     modifier = Modifier.graphicsLayer {
                         alpha = ideasVal.coerceIn(0f, 1f)
