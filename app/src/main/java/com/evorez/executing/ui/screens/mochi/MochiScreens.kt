@@ -1,0 +1,2242 @@
+package com.evorez.executing.ui.screens.mochi
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Adjust
+import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.evorez.executing.R
+import com.evorez.executing.data.db.FocusSessionEntity
+import com.evorez.executing.data.db.GoalWithMilestones
+import com.evorez.executing.data.db.HabitEntity
+import com.evorez.executing.data.db.HabitLogEntity
+import com.evorez.executing.data.db.PersonalTrackerEntity
+import com.evorez.executing.data.db.TaskEntity
+import com.evorez.executing.data.db.TrackerLogEntity
+import com.evorez.executing.data.preferences.AppSettings
+import com.evorez.executing.data.preferences.withUnifiedDarkMode
+import com.evorez.executing.domain.engine.ExecutionStatsCalculator
+import com.evorez.executing.domain.engine.FocusTimerEngine
+import com.evorez.executing.domain.engine.HabitScheduleEngine
+import com.evorez.executing.domain.engine.StreakCalculator
+import com.evorez.executing.domain.engine.formatTime12Hour
+import com.evorez.executing.domain.engine.rememberCurrentLocalDate
+import com.evorez.executing.domain.model.FocusModeType
+import com.evorez.executing.domain.model.FocusSessionPhase
+import com.evorez.executing.domain.model.BaseAppearance
+import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.HapticIntensity
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.CalendarCompletionStatus
+import com.evorez.executing.ui.components.CalendarDayCellVisual
+import com.evorez.executing.ui.components.LocalDismissSnackbar
+import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.formatFriendlyDateWithDay
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.navigation.EditionFloatingPillShell
+import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.theme.LocalAppSettings
+import com.evorez.executing.ui.theme.LocalExecutingColors
+import com.evorez.executing.ui.theme.LocalResolvedAppearance
+import com.evorez.executing.ui.theme.ThemeAccentCatalog
+import com.evorez.executing.ui.theme.applyResolvedAppearanceToColors
+import com.evorez.executing.ui.theme.buildMochiExecutingColors
+import com.evorez.executing.ui.theme.resolveAccentOnColor
+import android.graphics.Bitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
+import kotlin.math.roundToInt
+
+private enum class MochiStatusPeriod(val label: String, val days: Long) {
+    WEEK("This week", 7L),
+    MONTH("30 days", 30L),
+    QUARTER("90 days", 90L)
+}
+
+@Composable
+fun MochiEditionRoot(
+    settings: AppSettings,
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    goals: List<GoalWithMilestones>,
+    allTasks: List<TaskEntity>,
+    trackers: List<PersonalTrackerEntity>,
+    trackerLogs: List<TrackerLogEntity>,
+    focusSessions: List<FocusSessionEntity>,
+    onToggleHabitOnDate: (HabitEntity, String) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onSaveHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onLogTrackerValue: (Long, String, Double) -> Unit,
+    onStartOrResumeFocus: (FocusModeType, FocusSessionPhase, Int, Long?, String) -> Unit,
+    onPauseFocus: () -> Unit,
+    onFinishFocus: (Boolean, Boolean) -> Unit,
+    onCancelFocus: () -> Unit,
+    onEnsureRemindersEnabled: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onOpenTemplates: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenTrackers: () -> Unit,
+    onOpenWeeklyReview: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenAppearanceStudio: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+) {
+    val resolved = ExecutingTheme.resolved
+    val mochiAccentOverride = remember(resolved.editionAccentId, resolved.accentIntensity) {
+        ThemeAccentCatalog.resolveAccentOverrideOrNull(
+            edition = AppEdition.MOCHI,
+            isDark = false,
+            selectedId = resolved.editionAccentId,
+            accentIntensity = resolved.accentIntensity
+        )
+    }
+    val palette = remember(mochiAccentOverride) {
+        buildMochiPalette(darkMode = false, accentOverride = mochiAccentOverride)
+    }
+    val lightResolved = remember(resolved) {
+        resolved.copy(isDark = false, baseAppearance = BaseAppearance.WHITE)
+    }
+    val lightExecutingColors = remember(lightResolved, mochiAccentOverride) {
+        applyResolvedAppearanceToColors(buildMochiExecutingColors(false, mochiAccentOverride), lightResolved)
+    }
+    var currentTab by rememberSaveable { mutableStateOf(MochiTab.HABITS) }
+    var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var showCreateHabit by rememberSaveable { mutableStateOf(false) }
+    var showFocusScreen by rememberSaveable { mutableStateOf(false) }
+    var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var widgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    var showAchievements by rememberSaveable { mutableStateOf(false) }
+
+    val dismissSnackbar = LocalDismissSnackbar.current
+    LaunchedEffect(currentTab, showCreateHabit, showFocusScreen, showWidgetGallery, showAchievements) {
+        dismissSnackbar()
+    }
+
+    val editingHabit = remember(editingHabitId, activeHabits) {
+        editingHabitId?.let { id -> activeHabits.firstOrNull { it.id == id } }
+    }
+
+    val widgetLayout = remember(settings.mochiWidgetLayoutJson) {
+        MochiWidgetLayoutStore.decode(settings.mochiWidgetLayoutJson)
+    }
+
+    val today = rememberCurrentLocalDate()
+    val todayIso = remember(today) { today.toString() }
+    val bestStreak = remember(activeHabits, allLogs, today) {
+        val byHabit = allLogs.groupBy { it.habitId }
+        activeHabits.maxOfOrNull { h ->
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+        } ?: 0
+    }
+    val hasPendingReminders = remember(activeHabits, allLogs, todayIso) {
+        val logMap = allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
+        activeHabits.any { h ->
+            HabitScheduleEngine.isScheduledOn(h, today) &&
+                HabitScheduleEngine.resolveDayState(h, today, logMap[h.id], today) != HabitDayState.COMPLETED
+        }
+    }
+
+    val showBottomNav = !showCreateHabit && !showFocusScreen
+
+    BackHandler(enabled = showCreateHabit || showFocusScreen || widgetEditMode || currentTab != MochiTab.HABITS) {
+        when {
+            showCreateHabit -> {
+                showCreateHabit = false
+                editingHabitId = null
+            }
+            showFocusScreen -> showFocusScreen = false
+            widgetEditMode -> widgetEditMode = false
+            else -> currentTab = MochiTab.HABITS
+        }
+    }
+
+    val currentSettings = ExecutingTheme.settings
+    val effectiveMochiSettings = remember(currentSettings, currentTab, showCreateHabit, showFocusScreen) {
+        val forcedLight = currentSettings.copy(
+            baseAppearance = BaseAppearance.WHITE,
+            mochiDarkMode = false
+        )
+        if (currentTab == MochiTab.HABITS && !showCreateHabit && !showFocusScreen) {
+            forcedLight.copy(autoHideNavOnScroll = false)
+        } else {
+            forcedLight
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalMochiColors provides palette,
+        LocalResolvedAppearance provides lightResolved,
+        LocalExecutingColors provides lightExecutingColors,
+        LocalAppSettings provides effectiveMochiSettings
+    ) {
+        EditionFloatingPillShell(
+            showNavBar = showBottomNav,
+            litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
+            litePillBorderColor = Color.White,
+            glassTintColor = palette.navBg.copy(alpha = 0.56f),
+            resetKey = Triple(currentTab, showCreateHabit, showFocusScreen),
+            navBarContent = { onInteractionChanged ->
+                MochiBottomNavBar(
+                    currentTab = currentTab,
+                    onSelectTab = { tab ->
+                        widgetEditMode = false
+                        showCreateHabit = false
+                        showFocusScreen = false
+                        editingHabitId = null
+                        currentTab = tab
+                    },
+                    useExternalGlassSurface = true,
+                    onInteractionChanged = onInteractionChanged
+                )
+            }
+        ) { bottomClearance ->
+            CompositionLocalProvider(LocalMochiBottomClearance provides bottomClearance) {
+                MochiBackdrop {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        val headerDateLabel = remember(selectedDateIso) {
+                            val d = runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+                            d.format(DateTimeFormatter.ofPattern("EEEE, d MMM"))
+                        }
+
+                        if (!showFocusScreen && !showCreateHabit && currentTab != MochiTab.PROFILE && currentTab != MochiTab.STATUS) {
+                            MochiTopHeader(
+                                dateSubtitle = headerDateLabel,
+                                streakCount = bestStreak,
+                                profilePhotoPath = settings.profilePhotoPath,
+                                userName = settings.userName,
+                                hasPendingReminders = hasPendingReminders,
+                                onStreakClick = {
+                                    showCreateHabit = false
+                                    currentTab = MochiTab.STATUS
+                                },
+                                onCalendarClick = {
+                                    showCreateHabit = false
+                                    currentTab = MochiTab.PLAN
+                                },
+                                onToggleTheme = {
+                                    onUpdateSettings { it.withUnifiedDarkMode(false) }
+                                },
+                                onLongPressThemeToggle = onOpenAppearanceStudio,
+                                onWidgetsClick = { showWidgetGallery = true },
+                                onAvatarClick = {
+                                    showCreateHabit = false
+                                    currentTab = MochiTab.PROFILE
+                                }
+                            )
+                        }
+
+                        if (showCreateHabit) {
+                            MochiCreateHabitScreen(
+                                initial = editingHabit,
+                                defaultDateIso = selectedDateIso,
+                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                                onBack = {
+                                    showCreateHabit = false
+                                    editingHabitId = null
+                                },
+                                onSave = { entity ->
+                                    onSaveHabit(entity)
+                                    showCreateHabit = false
+                                    editingHabitId = null
+                                }
+                            )
+                        } else if (showFocusScreen) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .executingTopSafePadding()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    MochiClayCard(
+                                        cornerRadius = 14.dp,
+                                        padding = PaddingValues(0.dp),
+                                        onClick = { showFocusScreen = false },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                                contentDescription = "Back",
+                                                tint = palette.inkPrimary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "Focus",
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = palette.inkPrimary
+                                    )
+                                }
+                                MochiFocusTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    focusSessions = focusSessions,
+                                    onStartOrResumeFocus = onStartOrResumeFocus,
+                                    onPauseFocus = onPauseFocus,
+                                    onFinishFocus = onFinishFocus,
+                                    onCancelFocus = onCancelFocus
+                                )
+                            }
+                        } else {
+                            when (currentTab) {
+                                MochiTab.HABITS -> MochiHabitsTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    focusSessions = focusSessions,
+                                    trackers = trackers,
+                                    trackerLogs = trackerLogs,
+                                    widgetLayout = widgetLayout,
+                                    widgetEditMode = widgetEditMode,
+                                    selectedDateIso = selectedDateIso,
+                                    onSelectDate = { selectedDateIso = it },
+                                    onToggleHabit = onToggleHabitOnDate,
+                                    onOpenNumericLog = onOpenNumericLog,
+                                    onOpenHabitDetail = onOpenHabitDetail,
+                                    onEditHabit = { h ->
+                                        editingHabitId = h.id
+                                        showCreateHabit = true
+                                    },
+                                    onDeleteHabit = onDeleteHabit,
+                                    onOpenCreateHabit = {
+                                        editingHabitId = null
+                                        showCreateHabit = true
+                                    },
+                                    onEnterWidgetEdit = { widgetEditMode = true },
+                                    onExitWidgetEdit = { widgetEditMode = false },
+                                    onOpenWidgetGallery = { showWidgetGallery = true },
+                                    onUpdateWidgetLayout = { next ->
+                                        onUpdateSettings { s ->
+                                            s.copy(mochiWidgetLayoutJson = MochiWidgetLayoutStore.encode(next))
+                                        }
+                                    },
+                                    onOpenTab = { currentTab = it },
+                                    onOpenFocus = { showFocusScreen = true },
+                                    onLogHydration = {
+                                        val water = trackers.firstOrNull { it.key == "water" }
+                                        if (water != null) {
+                                            val cur = trackerLogs.firstOrNull {
+                                                it.trackerId == water.id && it.dateIso == todayIso
+                                            }?.value ?: 0.0
+                                            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+                                        } else {
+                                            onOpenTrackers()
+                                        }
+                                    }
+                                )
+
+                                MochiTab.PLAN -> MochiPlanTab(
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    allTasks = allTasks,
+                                    selectedDateIso = selectedDateIso,
+                                    onSelectDate = { selectedDateIso = it },
+                                    onToggleHabit = onToggleHabitOnDate,
+                                    onOpenNumericLog = onOpenNumericLog,
+                                    onOpenHabitDetail = onOpenHabitDetail,
+                                    onEditHabit = { h ->
+                                        editingHabitId = h.id
+                                        showCreateHabit = true
+                                    },
+                                    onDeleteHabit = onDeleteHabit,
+                                    onToggleTask = onToggleTask,
+                                    onOpenRoutines = onOpenRoutines,
+                                    onOpenCreateHabit = {
+                                        editingHabitId = null
+                                        showCreateHabit = true
+                                    }
+                                )
+
+                                MochiTab.STATUS -> MochiStatusTab(
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    focusSessions = focusSessions,
+                                    onOpenHabitDetail = onOpenHabitDetail,
+                                    onOpenWeeklyReview = onOpenWeeklyReview,
+                                    onOpenTrackers = onOpenTrackers,
+                                    onOpenGoals = onOpenGoals
+                                )
+
+                                MochiTab.PROFILE -> MochiProfileTab(
+                                    settings = settings,
+                                    activeHabits = activeHabits,
+                                    allLogs = allLogs,
+                                    goals = goals,
+                                    focusSessions = focusSessions,
+                                    onOpenAchievements = { showAchievements = true },
+                                    onOpenWidgetGallery = { showWidgetGallery = true },
+                                    onOpenGoals = onOpenGoals,
+                                    onOpenRoutines = onOpenRoutines,
+                                    onOpenJournal = onOpenJournal,
+                                    onOpenTrackers = onOpenTrackers,
+                                    onOpenTemplates = onOpenTemplates,
+                                    onOpenNotifications = onOpenNotifications,
+                                    onOpenAppearanceStudio = onOpenAppearanceStudio,
+                                    onOpenBackup = onOpenBackup,
+                                    onOpenSettings = onOpenSettings,
+                                    onUpdateSettings = onUpdateSettings
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showWidgetGallery) {
+        CompositionLocalProvider(LocalMochiColors provides palette) {
+            MochiWidgetGallerySheet(
+                currentLayout = widgetLayout,
+                onAddWidget = { kind ->
+                    val next = MochiWidgetLayoutStore.addWidget(widgetLayout, kind)
+                    onUpdateSettings { s ->
+                        s.copy(
+                            showClayWidgets = true,
+                            mochiWidgetLayoutJson = MochiWidgetLayoutStore.encode(next)
+                        )
+                    }
+                    showWidgetGallery = false
+                },
+                onDismiss = { showWidgetGallery = false }
+            )
+        }
+    }
+
+    if (showAchievements) {
+        CompositionLocalProvider(LocalMochiColors provides palette) {
+            MochiAchievementsSheet(
+                activeHabits = activeHabits,
+                allLogs = allLogs,
+                focusSessions = focusSessions,
+                bestStreak = bestStreak,
+                onDismiss = { showAchievements = false }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MochiHabitsTab(
+    settings: AppSettings,
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    focusSessions: List<FocusSessionEntity>,
+    trackers: List<PersonalTrackerEntity>,
+    trackerLogs: List<TrackerLogEntity>,
+    widgetLayout: List<MochiWidgetInstance>,
+    widgetEditMode: Boolean,
+    selectedDateIso: String,
+    onSelectDate: (String) -> Unit,
+    onToggleHabit: (HabitEntity, String) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit,
+    onOpenCreateHabit: () -> Unit,
+    onEnterWidgetEdit: () -> Unit,
+    onExitWidgetEdit: () -> Unit,
+    onOpenWidgetGallery: () -> Unit,
+    onUpdateWidgetLayout: (List<MochiWidgetInstance>) -> Unit,
+    onOpenTab: (MochiTab) -> Unit,
+    onOpenFocus: () -> Unit,
+    onLogHydration: () -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
+    val today = rememberCurrentLocalDate()
+    val todayIso = remember(today) { today.toString() }
+    val selectedDate = remember(selectedDateIso, today) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+    }
+
+    val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
+    val selectedLogsMap = remember(logsByDate, selectedDateIso) {
+        (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
+    }
+    val scheduledHabits = remember(activeHabits, selectedDate) {
+        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+            .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.sortOrder }.thenBy { it.id })
+    }
+    val completedCount = remember(scheduledHabits, selectedLogsMap, selectedDate, today) {
+        scheduledHabits.count { h ->
+            HabitScheduleEngine.resolveDayState(h, selectedDate, selectedLogsMap[h.id], today) == HabitDayState.COMPLETED
+        }
+    }
+    val completionFraction = if (scheduledHabits.isEmpty()) 0f else completedCount.toFloat() / scheduledHabits.size.toFloat()
+    val canCompleteSelectedDate = remember(selectedDateIso) {
+        HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+    }
+
+    val bestStreak = remember(activeHabits, allLogs, today) {
+        val byHabit = allLogs.groupBy { it.habitId }
+        activeHabits.maxOfOrNull { h ->
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+        } ?: 0
+    }
+    val weekStart = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+    val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
+    val weekFractions = remember(activeHabits, logsByDate, weekDays, today) {
+        weekDays.map { d ->
+            val dIso = d.toString()
+            val dLogs = (logsByDate[dIso] ?: emptyList()).associateBy { it.habitId }
+            val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+            if (dSched.isEmpty()) 0f
+            else dSched.count { h ->
+                HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], today) == HabitDayState.COMPLETED
+            }.toFloat() / dSched.size.toFloat()
+        }
+    }
+    val thisWeekSummary = remember(activeHabits, allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(6), today, today)
+    }
+    val prevWeekSummary = remember(activeHabits, allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(13), today.minusDays(7), today)
+    }
+    val weekDelta = (thisWeekSummary.ratePercent ?: 0) - (prevWeekSummary.ratePercent ?: 0)
+
+    val todayLogsMap = remember(logsByDate, todayIso) {
+        (logsByDate[todayIso] ?: emptyList()).associateBy { it.habitId }
+    }
+    val todaySched = remember(activeHabits, today) {
+        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
+    }
+    val todayDone = remember(todaySched, todayLogsMap, today) {
+        todaySched.count { h ->
+            HabitScheduleEngine.resolveDayState(h, today, todayLogsMap[h.id], today) == HabitDayState.COMPLETED
+        }
+    }
+
+    var completedExpanded by rememberSaveable { mutableStateOf(true) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Clean Borderless 7-Day Clay Pill Strip matching 1576.png
+        item(key = "mochi_calendar_strip") {
+            MochiClayWeekStrip(
+                selectedDate = selectedDate,
+                today = today,
+                dayCompletionRatio = { day ->
+                    val iso = day.toString()
+                    val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
+                    val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                    if (dSched.isEmpty()) null
+                    else dSched.count { h ->
+                        HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
+                    }.toFloat() / dSched.size.toFloat()
+                },
+                onSelectDate = { day ->
+                    onSelectDate(day.toString())
+                }
+            )
+        }
+
+        // 2. Today's Progress Airy Clay Section matching 1576.png
+        item(key = "mochi_today_progress") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (selectedDate == today) "Today's Progress" else "${formatFriendlyDateWithDay(selectedDate, today)} Progress",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "$completedCount / ${scheduledHabits.size}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.clayElevated,
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.clickable {
+                                haptics.buttonPress()
+                                onOpenFocus()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Outlined.Adjust, contentDescription = "Open Focus", tint = palette.purpleBottom, modifier = Modifier.size(14.dp))
+                                Text("Focus", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = palette.purpleBottom,
+                            shadowElevation = 0.dp,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clickable {
+                                    haptics.buttonPress()
+                                    onOpenCreateHabit()
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Add, contentDescription = "Add habit", tint = Color.White, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                MochiClayProgressBar(progress = completionFraction, height = 14.dp)
+            }
+        }
+
+        // 3. Habit Rows OR Floating Clay Empty State (matches 1576.png bottom-right)
+        if (scheduledHabits.isEmpty()) {
+            item(key = "mochi_empty_state") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MochiClayClipboard3D(size = 124.dp)
+                    Text(
+                        text = if (activeHabits.isEmpty()) "No habits yet" else "No habits scheduled",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = if (activeHabits.isEmpty()) {
+                            "Create your first habit and start building consistency."
+                        } else {
+                            "Nothing scheduled for this day. Add a habit or explore another date."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    MochiClayButton(
+                        text = "+ Add Habit",
+                        onClick = onOpenCreateHabit,
+                        modifier = Modifier.fillMaxWidth(0.70f)
+                    )
+                }
+            }
+        } else {
+            val pendingHabits = scheduledHabits.filter { h ->
+                HabitScheduleEngine.resolveDayState(h, selectedDate, selectedLogsMap[h.id], today) != HabitDayState.COMPLETED
+            }
+            val completedHabits = scheduledHabits.filter { h ->
+                HabitScheduleEngine.resolveDayState(h, selectedDate, selectedLogsMap[h.id], today) == HabitDayState.COMPLETED
+            }
+
+            items(pendingHabits, key = { "mochi_pending_${it.id}" }) { habit ->
+                MochiHabitRowCard(
+                    habit = habit,
+                    log = selectedLogsMap[habit.id],
+                    isCompleted = false,
+                    canComplete = canCompleteSelectedDate,
+                    allLogs = allLogs,
+                    onCheckToggle = {
+                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                            onOpenNumericLog(habit, selectedDateIso)
+                        } else {
+                            onToggleHabit(habit, selectedDateIso)
+                        }
+                    },
+                    onOpenDetail = { onOpenHabitDetail(habit.id) },
+                    onEdit = { onEditHabit(habit) },
+                    onDelete = { onDeleteHabit(habit.id) },
+                    showDetails = false
+                )
+            }
+
+            if (completedHabits.isNotEmpty()) {
+                item(key = "mochi_completed_header") {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.clayElevated,
+                        border = BorderStroke(1.dp, palette.divider),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.clickable {
+                            haptics.buttonPress()
+                            completedExpanded = !completedExpanded
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Completed (${completedHabits.size})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkSecondary
+                            )
+                            Icon(
+                                imageVector = if (completedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (completedExpanded) {
+                    items(completedHabits, key = { "mochi_done_${it.id}" }) { habit ->
+                        MochiHabitRowCard(
+                            habit = habit,
+                            log = selectedLogsMap[habit.id],
+                            isCompleted = true,
+                            canComplete = canCompleteSelectedDate,
+                            allLogs = allLogs,
+                            onCheckToggle = {
+                                // Direct uncheck for completed items across all habit types
+                                onToggleHabit(habit, selectedDateIso)
+                            },
+                            onOpenDetail = { onOpenHabitDetail(habit.id) },
+                            onEdit = { onEditHabit(habit) },
+                            onDelete = { onDeleteHabit(habit.id) },
+                            showDetails = false
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Modular MOCHI Clay Widget Board (Opt-in on Home; hidden by default)
+        if (settings.showClayWidgets) {
+            item(key = "mochi_widget_board") {
+                Spacer(modifier = Modifier.height(2.dp))
+                MochiWidgetBoardSection(
+                    layout = widgetLayout,
+                    data = MochiWidgetBoardData(
+                        activeHabits = activeHabits,
+                        allLogs = allLogs,
+                        focusSessions = focusSessions,
+                        trackers = trackers,
+                        trackerLogs = trackerLogs,
+                        todayCompleted = todayDone,
+                        todayTotal = todaySched.size,
+                        bestStreak = bestStreak,
+                        weeklyRatePercent = thisWeekSummary.ratePercent ?: 0,
+                        weekDelta = weekDelta,
+                        weekDayFractions = weekFractions,
+                        activeFocusRunning = settings.activeFocusRunning
+                    ),
+                    editMode = widgetEditMode,
+                    onEnterEditMode = onEnterWidgetEdit,
+                    onExitEditMode = onExitWidgetEdit,
+                    onOpenGallery = onOpenWidgetGallery,
+                    onUpdateLayout = onUpdateWidgetLayout,
+                    onOpenTab = onOpenTab,
+                    onOpenFocus = onOpenFocus,
+                    onToggleHabitToday = { h -> onToggleHabit(h, todayIso) },
+                    onLogHydration = onLogHydration
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MochiHabitRowCard(
+    habit: HabitEntity,
+    log: HabitLogEntity?,
+    isCompleted: Boolean,
+    canComplete: Boolean,
+    allLogs: List<HabitLogEntity>,
+    onCheckToggle: () -> Unit,
+    onOpenDetail: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    showDetails: Boolean = true
+) {
+    val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
+    var showMenu by remember { mutableStateOf(false) }
+
+    val subtitle = remember(habit, log, isCompleted) {
+        when (habit.type) {
+            HabitType.NUMERICAL, HabitType.DURATION -> {
+                val target = HabitScheduleEngine.effectiveTargetValue(habit)
+                val targetInt = if (target % 1.0 == 0.0) target.toInt().toString() else target.toString()
+                val cur = log?.recordedValue ?: if (isCompleted) target else 0.0
+                val curInt = if (cur % 1.0 == 0.0) cur.toInt().toString() else cur.toString()
+                val unitLabel = habit.unit.ifBlank { if (habit.type == HabitType.DURATION) "min" else "times" }
+                "$curInt / $targetInt $unitLabel"
+            }
+            HabitType.AVOIDANCE -> if (isCompleted) "Avoided today" else "Stay clean today"
+            HabitType.BOOLEAN -> {
+                val rem = habit.reminderTimeMinutes?.let { formatTime12Hour(it) }
+                rem ?: habit.category.ifBlank { "Daily habit" }
+            }
+        }
+    }
+
+    val streak = remember(habit.id, allLogs) {
+        StreakCalculator.calculate(
+            habit,
+            allLogs.filter { it.habitId == habit.id },
+            LocalDate.now()
+        ).currentStreak
+    }
+
+    MochiClayCard(
+        cornerRadius = 22.dp,
+        elevated = true,
+        padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onOpenDetail,
+                onLongClick = {
+                    haptics.buttonPress()
+                    showMenu = true
+                }
+            )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            MochiClayIcon3D(
+                iconKey = habit.iconKey,
+                category = habit.category,
+                size = 44.dp,
+                habitName = habit.name
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = habit.name,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                        ),
+                        color = if (isCompleted) palette.inkSecondary else palette.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (showDetails && streak > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.clayWell,
+                            border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.25f)),
+                            shadowElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                MochiClayFlame3D(size = 13.dp, animate = false)
+                                Text(
+                                    text = "${streak}d",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.flameOrange
+                                )
+                            }
+                        }
+                    }
+                }
+                if (showDetails) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = palette.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            MochiClayCheckmark(
+                checked = isCompleted,
+                enabled = canComplete,
+                onClick = onCheckToggle,
+                size = 32.dp
+            )
+        }
+    }
+
+    if (showMenu) {
+        com.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+            habit = habit,
+            onDismiss = { showMenu = false },
+            onEdit = onEdit,
+            onDetails = onOpenDetail,
+            onDelete = onDelete
+        )
+    }
+}
+
+@Composable
+private fun MochiPlanTab(
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity>,
+    selectedDateIso: String,
+    onSelectDate: (String) -> Unit,
+    onToggleHabit: (HabitEntity, String) -> Unit,
+    onOpenNumericLog: (HabitEntity, String) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onEditHabit: (HabitEntity) -> Unit,
+    onDeleteHabit: (Long) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenCreateHabit: () -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val today = rememberCurrentLocalDate()
+    val selectedDate = remember(selectedDateIso, today) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+    }
+    val canCompleteSelectedDate = remember(selectedDate, today) {
+        HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
+    }
+    val calController = rememberUniversalCalendarController(
+        initialSelectedDate = selectedDate,
+        initialExpanded = true
+    )
+    LaunchedEffect(selectedDate) {
+        if (calController.selectedDate != selectedDate) calController.selectDate(selectedDate)
+    }
+
+    val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
+    val selectedLogsMap = remember(logsByDate, selectedDateIso) {
+        (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
+    }
+    val scheduledHabits = remember(activeHabits, selectedDate) {
+        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    }
+    val dayTasks = remember(allTasks, selectedDateIso) {
+        allTasks.filter { it.dateIso == selectedDateIso }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "mochi_plan_cal") {
+            UniversalExpandableCalendar(
+                controller = calController,
+                style = UniversalCalendarStyle(
+                    containerBg = palette.clayElevated,
+                    containerBorder = palette.cardBorder,
+                    containerCornerRadius = 24.dp,
+                    titleColor = palette.inkPrimary,
+                    weekdayColor = palette.inkMuted,
+                    navButtonBg = palette.clayWell,
+                    navButtonIcon = palette.inkPrimary,
+                    accent = palette.purpleBottom,
+                    onAccent = resolveAccentOnColor(palette.purpleBottom),
+                    selectedBg = palette.purpleBottom,
+                    selectedBorder = Color.White.copy(alpha = 0.45f),
+                    selectedText = resolveAccentOnColor(palette.purpleBottom),
+                    todayBorder = palette.purpleTop,
+                    todayText = palette.purpleBottom,
+                    defaultCellBg = palette.clayWell,
+                    defaultCellBorder = Color.Transparent,
+                    defaultCellText = palette.inkPrimary,
+                    futureMutedText = palette.inkMuted,
+                    allDoneBg = palette.mint.copy(alpha = 0.20f),
+                    allDoneText = palette.inkPrimary,
+                    partialBg = palette.purpleSoft,
+                    missedBg = palette.rose.copy(alpha = 0.14f),
+                    plannedBg = palette.gold.copy(alpha = 0.16f),
+                    primaryDotColor = palette.mint,
+                    secondaryDotColor = palette.flameOrange,
+                    tertiaryDotColor = palette.purpleBottom,
+                    cellCornerRadius = 12.dp
+                ),
+                dayVisualFor = { day: LocalDate ->
+                    val iso = day.toString()
+                    val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
+                    val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                    val done = dSched.count { h ->
+                        HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
+                    }
+                    val status = when {
+                        dSched.isEmpty() -> CalendarCompletionStatus.NONE
+                        done == dSched.size -> CalendarCompletionStatus.ALL_DONE
+                        done > 0 -> CalendarCompletionStatus.PARTIAL
+                        day.isBefore(today) -> CalendarCompletionStatus.MISSED
+                        else -> CalendarCompletionStatus.SCHEDULED
+                    }
+                    CalendarDayCellVisual(status = status)
+                },
+                onDateSelected = { onSelectDate(it.toString()) }
+            )
+        }
+
+        item(key = "mochi_plan_actions") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MochiClayButton(
+                    text = "+ New Habit",
+                    onClick = onOpenCreateHabit,
+                    height = 46.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                MochiClayButton(
+                    text = "Routines",
+                    onClick = onOpenRoutines,
+                    secondary = true,
+                    height = 46.dp,
+                    modifier = Modifier.weight(0.78f)
+                )
+            }
+        }
+
+        item(key = "mochi_plan_day_header") {
+            Text(
+                text = formatFriendlyDateWithDay(selectedDate, today),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = palette.inkPrimary
+            )
+        }
+
+        if (scheduledHabits.isEmpty() && dayTasks.isEmpty()) {
+            item(key = "mochi_plan_empty") {
+                MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(20.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MochiClayClipboard3D(size = 84.dp)
+                        Text("Clear schedule", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Text("No habits or tasks scheduled for this date.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                    }
+                }
+            }
+        } else {
+            items(scheduledHabits, key = { "plan_habit_${it.id}" }) { habit ->
+                val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, selectedLogsMap[habit.id], today) == HabitDayState.COMPLETED
+                MochiHabitRowCard(
+                    habit = habit,
+                    log = selectedLogsMap[habit.id],
+                    isCompleted = done,
+                    canComplete = canCompleteSelectedDate,
+                    allLogs = allLogs,
+                    onCheckToggle = {
+                        if (!done && (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)) {
+                            onOpenNumericLog(habit, selectedDateIso)
+                        } else {
+                            onToggleHabit(habit, selectedDateIso)
+                        }
+                    },
+                    onOpenDetail = { onOpenHabitDetail(habit.id) },
+                    onEdit = { onEditHabit(habit) },
+                    onDelete = { onDeleteHabit(habit.id) },
+                    showDetails = true
+                )
+            }
+
+            items(dayTasks, key = { "plan_task_${it.id}" }) { task ->
+                MochiClayCard(cornerRadius = 20.dp, padding = PaddingValues(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = task.title,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                                ),
+                                color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary
+                            )
+                            Text("Task", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        }
+                        MochiClayCheckmark(
+                            checked = task.isCompleted,
+                            enabled = canCompleteSelectedDate,
+                            onClick = { onToggleTask(task) },
+                            size = 30.dp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MochiStatusTab(
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    focusSessions: List<FocusSessionEntity>,
+    onOpenHabitDetail: (Long) -> Unit,
+    onOpenWeeklyReview: () -> Unit,
+    onOpenTrackers: () -> Unit,
+    onOpenGoals: () -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
+    val today = rememberCurrentLocalDate()
+    var period by rememberSaveable { mutableStateOf(MochiStatusPeriod.WEEK) }
+
+    val summary = remember(activeHabits, allLogs, period, today) {
+        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(period.days - 1), today, today)
+    }
+    val prevSummary = remember(activeHabits, allLogs, period, today) {
+        ExecutionStatsCalculator.summarizeRange(
+            activeHabits,
+            allLogs,
+            today.minusDays(period.days * 2 - 1),
+            today.minusDays(period.days),
+            today
+        )
+    }
+    val ratePercent = summary.ratePercent ?: 0
+    val delta = ratePercent - (prevSummary.ratePercent ?: 0)
+    val bestStreak = remember(activeHabits, allLogs, today) {
+        val byHabit = allLogs.groupBy { it.habitId }
+        activeHabits.maxOfOrNull { h ->
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+        } ?: 0
+    }
+
+    val weekStart = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+    val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
+    val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
+    val weekFractions = remember(activeHabits, logsByDate, weekDays, today) {
+        weekDays.map { d ->
+            val dLogs = (logsByDate[d.toString()] ?: emptyList()).associateBy { it.habitId }
+            val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+            if (dSched.isEmpty()) 0f
+            else dSched.count { h ->
+                HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], today) == HabitDayState.COMPLETED
+            }.toFloat() / dSched.size.toFloat()
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = LocalMochiBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "mochi_status_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Status",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = "Your progress overview",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary
+                    )
+                }
+                MochiClayCard(
+                    cornerRadius = 14.dp,
+                    padding = PaddingValues(0.dp),
+                    onClick = {
+                        haptics.buttonPress()
+                        onOpenWeeklyReview()
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Assessment,
+                            contentDescription = "Weekly Review",
+                            tint = palette.inkPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Hero Consistency Clay Card (#DCCBF7 with glossy Fluent Emoji 3D Bullseye)
+        item(key = "mochi_consistency_hero") {
+            val deltaLabel = when {
+                delta > 0 -> "↑ +$delta% this week"
+                delta < 0 -> "↓ $delta% this week"
+                else -> "0% this week"
+            }
+            val deltaColor = when {
+                delta > 0 -> Color(0xFF1EA861)
+                delta < 0 -> palette.flameOrange
+                else -> palette.inkSecondary
+            }
+            MochiClayCard(
+                cornerRadius = 26.dp,
+                tinted = Color(0xFFDCCBF7),
+                padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Consistency",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "$ratePercent%",
+                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = deltaLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = deltaColor
+                        )
+                    }
+                    Image(
+                        painter = painterResource(R.drawable.mochi_fluent_bullseye_3d),
+                        contentDescription = "Consistency target",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(92.dp)
+                    )
+                }
+            }
+        }
+
+        // 3 Compact Centred Clay Stat Tiles with Fluent Emoji 3D Icons
+        item(key = "mochi_stat_trio") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MochiClayCard(
+                    cornerRadius = 22.dp,
+                    padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.mochi_fluent_fire_3d),
+                            contentDescription = "Day Streak",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "$bestStreak",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Day Streak",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                MochiClayCard(
+                    cornerRadius = 22.dp,
+                    padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.mochi_fluent_check_3d),
+                            contentDescription = "Done",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "${summary.completedCount}",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Done",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                MochiClayCard(
+                    cornerRadius = 22.dp,
+                    padding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.mochi_fluent_calendar_3d),
+                            contentDescription = "Total",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = "${summary.scheduledCount}",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = "Total",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+
+        // Weekly Activity Rounded Purple Pill Bar Chart Card
+        item(key = "mochi_weekly_activity") {
+            MochiClayCard(
+                cornerRadius = 26.dp,
+                padding = PaddingValues(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Weekly Activity",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable {
+                                haptics.segmentSwitch()
+                                val entries = MochiStatusPeriod.entries
+                                period = entries[(entries.indexOf(period) + 1) % entries.size]
+                            }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = period.label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkSecondary
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandMore,
+                            contentDescription = "Change period",
+                            tint = palette.inkSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                MochiClayWeeklyChart(dayValues = weekFractions, chartHeight = 136.dp)
+            }
+        }
+
+        // Habit Breakdown + Shortcuts to Weekly Review / Trackers / Goals
+        item(key = "mochi_insights_shortcuts") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MochiClayButton(
+                    text = "Weekly Review",
+                    onClick = onOpenWeeklyReview,
+                    secondary = true,
+                    height = 44.dp,
+                    modifier = Modifier.weight(1f)
+                )
+                MochiClayButton(
+                    text = "Trackers",
+                    onClick = onOpenTrackers,
+                    secondary = true,
+                    height = 44.dp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        items(activeHabits, key = { "mochi_stat_habit_${it.id}" }) { habit ->
+            val hLogs = allLogs.filter { it.habitId == habit.id }
+            val hStreak = StreakCalculator.calculate(habit, hLogs, today).currentStreak
+            val hSummary = ExecutionStatsCalculator.summarizeRange(listOf(habit), allLogs, today.minusDays(29), today, today)
+            MochiClayCard(
+                cornerRadius = 20.dp,
+                padding = PaddingValues(14.dp),
+                onClick = { onOpenHabitDetail(habit.id) }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MochiClayIcon3D(iconKey = habit.iconKey, category = habit.category, size = 38.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(habit.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Text(
+                            text = "${hSummary.ratePercent ?: 0}% · 30-day rate",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.inkSecondary
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.clayWell,
+                        border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.25f)),
+                        shadowElevation = 0.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            MochiClayFlame3D(size = 15.dp, animate = hStreak > 0 && !ExecutingTheme.reduceMotion)
+                            Text(
+                                text = "${hStreak}d",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MochiFocusTab(
+    settings: AppSettings,
+    activeHabits: List<HabitEntity>,
+    focusSessions: List<FocusSessionEntity>,
+    onStartOrResumeFocus: (FocusModeType, FocusSessionPhase, Int, Long?, String) -> Unit,
+    onPauseFocus: () -> Unit,
+    onFinishFocus: (Boolean, Boolean) -> Unit,
+    onCancelFocus: () -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(settings.activeFocusRunning) {
+        while (settings.activeFocusRunning) {
+            nowMs = System.currentTimeMillis()
+            delay(500L)
+        }
+    }
+
+    var selectedPresetMin by rememberSaveable { mutableIntStateOf(settings.defaultPomodoroWorkMin.coerceIn(5, 120)) }
+    var linkedHabitId by rememberSaveable { mutableStateOf(settings.activeFocusLinkedHabitId.takeIf { it > 0L }) }
+
+    val isRunning = settings.activeFocusRunning
+    val plannedSeconds = if (isRunning || settings.activeFocusAccumulatedMs > 0L) {
+        settings.activeFocusPlannedSeconds.coerceAtLeast(60)
+    } else {
+        selectedPresetMin * 60
+    }
+    val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+        isRunning = isRunning,
+        startEpochMs = settings.activeFocusStartEpochMs,
+        accumulatedMs = settings.activeFocusAccumulatedMs,
+        nowEpochMs = nowMs
+    )
+    val remainingSec = FocusTimerEngine.computeRemainingSeconds(
+        mode = FocusModeType.POMODORO,
+        plannedSeconds = plannedSeconds,
+        elapsedMillis = elapsedMs
+    )
+    val progress = (1f - (remainingSec.toFloat() / plannedSeconds.toFloat())).coerceIn(0f, 1f)
+    val today = rememberCurrentLocalDate()
+    val todayIso = remember(today) { today.toString() }
+    val todayFocusMin = remember(focusSessions, todayIso) {
+        focusSessions.filter { it.dateIso == todayIso }.sumOf { it.elapsedSeconds } / 60
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "mochi_focus_presets") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(15, 25, 45, 60).forEach { mins ->
+                    val sel = selectedPresetMin == mins && !isRunning && settings.activeFocusAccumulatedMs == 0L
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (sel) palette.purpleBottom else palette.clayElevated,
+                        border = BorderStroke(1.dp, if (sel) Color.White.copy(alpha = 0.25f) else palette.divider),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !isRunning && settings.activeFocusAccumulatedMs == 0L) {
+                                haptics.segmentSwitch()
+                                selectedPresetMin = mins
+                            }
+                    ) {
+                        Text(
+                            text = "${mins}m",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (sel) Color.White else palette.inkPrimary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "mochi_focus_ring") {
+            MochiClayCard(
+                cornerRadius = 28.dp,
+                padding = PaddingValues(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(196.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val stroke = 16.dp.toPx()
+                            val inset = stroke / 2f + 4.dp.toPx()
+                            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                            val tl = Offset(inset, inset)
+                            drawArc(
+                                color = palette.clayWell,
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = tl,
+                                size = arcSize,
+                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            )
+                            val sweep = 360f * (if (isRunning || settings.activeFocusAccumulatedMs > 0L) progress else 0.78f)
+                            drawArc(
+                                brush = Brush.sweepGradient(listOf(palette.purpleTop, palette.purpleBottom, palette.purpleTop)),
+                                startAngle = -90f,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = tl,
+                                size = arcSize,
+                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = FocusTimerEngine.formatMmSs(remainingSec),
+                                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = if (isRunning) "Focusing now" else "Ready",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.inkSecondary
+                            )
+                        }
+                    }
+
+                    MochiClayButton(
+                        text = if (isRunning) "Pause" else if (settings.activeFocusAccumulatedMs > 0L) "Resume" else "Start Focus",
+                        onClick = {
+                            if (isRunning) {
+                                onPauseFocus()
+                            } else {
+                                val linkedName = activeHabits.firstOrNull { it.id == linkedHabitId }?.name ?: "Focus"
+                                onStartOrResumeFocus(
+                                    FocusModeType.POMODORO,
+                                    FocusSessionPhase.WORK,
+                                    plannedSeconds,
+                                    linkedHabitId,
+                                    linkedName
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (isRunning || settings.activeFocusAccumulatedMs > 0L) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            MochiClayButton(
+                                text = "Finish",
+                                secondary = true,
+                                height = 44.dp,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onFinishFocus(true, true) }
+                            )
+                            MochiClayButton(
+                                text = "Reset",
+                                secondary = true,
+                                height = 44.dp,
+                                modifier = Modifier.weight(1f),
+                                onClick = onCancelFocus
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (activeHabits.isNotEmpty()) {
+            item(key = "mochi_focus_link") {
+                MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(16.dp)) {
+                    Text("Link Habit", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        activeHabits.take(6).forEach { h ->
+                            val sel = linkedHabitId == h.id
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (sel) palette.purpleBottom else palette.clayWell,
+                                shadowElevation = 0.dp,
+                                modifier = Modifier.clickable {
+                                    haptics.segmentSwitch()
+                                    linkedHabitId = if (sel) null else h.id
+                                }
+                            ) {
+                                Text(
+                                    text = h.name,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (sel) Color.White else palette.inkPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "mochi_focus_today") {
+            MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Focused Today", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                    Text("$todayFocusMin min", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = palette.purpleBottom)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MochiProfileTab(
+    settings: AppSettings,
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    goals: List<GoalWithMilestones>,
+    focusSessions: List<FocusSessionEntity>,
+    onOpenAchievements: () -> Unit,
+    onOpenWidgetGallery: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onOpenTrackers: () -> Unit,
+    onOpenTemplates: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenAppearanceStudio: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
+    val today = rememberCurrentLocalDate()
+    val bestStreak = remember(activeHabits, allLogs, today) {
+        val byHabit = allLogs.groupBy { it.habitId }
+        activeHabits.maxOfOrNull { h ->
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+        } ?: 0
+    }
+    val totalDone = remember(allLogs) {
+        allLogs.count { it.state == HabitDayState.COMPLETED }
+    }
+    val overallSuccess = remember(activeHabits, allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(29), today, today).ratePercent ?: 0
+    }
+
+    var showNameDialog by remember { mutableStateOf(false) }
+    var nameDraft by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var avatarBitmap by remember(settings.profilePhotoPath) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(settings.profilePhotoPath) {
+        avatarBitmap = if (settings.profilePhotoPath.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                AvatarImageHelper.decodeSampledAvatarBitmap(settings.profilePhotoPath)
+            }
+        } else null
+    }
+    val photoController = rememberUniversalProfilePhotoController(
+        currentPhotoPath = settings.profilePhotoPath,
+        avatarBitmap = avatarBitmap,
+        onPhotoUpdated = { path ->
+            onUpdateSettings { it.copy(profilePhotoPath = path) }
+        }
+    )
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = LocalMochiBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Centered 3D Clay Profile Avatar + Name (airier clay layout matching 1576.png + no top header 2!)
+        item(key = "mochi_profile_hero") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    MochiClayAvatarFrame(
+                        profilePhotoPath = settings.profilePhotoPath,
+                        userName = settings.userName,
+                        size = 92.dp,
+                        onClick = { photoController.openActionMenu() },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.clayElevated,
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(38.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                onOpenSettings()
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = palette.inkPrimary, modifier = Modifier.size(19.dp))
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.clickable {
+                        nameDraft = settings.userName
+                        showNameDialog = true
+                    }
+                ) {
+                    Text(
+                        text = settings.userName.ifBlank { "Builder" },
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
+                    )
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.inkMuted, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+
+        // 2. 3-tile Clay Lifetime Row (Streak / Done / Success matching 1576.png)
+        item(key = "mochi_profile_stats") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
+                    MochiClayFlame3D(size = 24.dp, animate = bestStreak > 0)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("$bestStreak", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
+                    Text("Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                }
+                MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
+                    MochiClayIcon3D(iconKey = "done_green", size = 24.dp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("$totalDone", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
+                    Text("Done", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                }
+                MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
+                    MochiClayIcon3D(iconKey = "target", size = 24.dp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("$overallSuccess%", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
+                    Text("Success", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                }
+            }
+        }
+
+        // 3. Primary Navigation List
+        item(key = "mochi_profile_menu_main") {
+            MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
+                MochiNavListRow(Icons.Outlined.EmojiEvents, "Achievements", "View unlocked milestones", onOpenAchievements)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.Widgets, "Widget Gallery", "Add or customize dashboard widgets", onOpenWidgetGallery)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.Backup, "Data & Backup", "Back up and restore your data", onOpenBackup)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.Settings, "Settings", "Manage app preferences", onOpenSettings)
+            }
+        }
+
+        // 4. Full Productivity Suite Access
+        item(key = "mochi_profile_suite") {
+            MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
+                MochiNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.Repeat, "Routines", "Manage daily routines", onOpenRoutines)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.TrendingUp, "Personal Trackers", "Track health & personal metrics", onOpenTrackers)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse habit starter packs", onOpenTemplates)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                MochiNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Customize theme & visual style", onOpenAppearanceStudio)
+            }
+        }
+
+        // 5. Inline Toggles: Clay Widgets, Dark Mode, Sound Effects, Haptics, Lite Mode
+        item(key = "mochi_profile_toggles") {
+            MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                MochiToggleRow(
+                    icon = Icons.Outlined.Widgets,
+                    title = "Clay Widgets",
+                    subtitle = "Show modular widgets on Home",
+                    checked = settings.showClayWidgets,
+                    onCheckedChange = { enabled ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showClayWidgets = enabled) }
+                    }
+                )
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
+                MochiToggleRow(
+                    icon = if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+                    title = "Dark Mode",
+                    subtitle = "Switch app light or dark theme",
+                    checked = palette.isDark,
+                    onCheckedChange = { dark ->
+                        haptics.segmentSwitch()
+                        onUpdateSettings { it.withUnifiedDarkMode(dark) }
+                    }
+                )
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
+                MochiToggleRow(
+                    icon = Icons.Outlined.VolumeUp,
+                    title = "Sound Effects",
+                    subtitle = "Play sound on completion",
+                    checked = settings.focusSoundEnabled,
+                    onCheckedChange = { enabled ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
+                    }
+                )
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
+                MochiToggleRow(
+                    icon = Icons.Outlined.Vibration,
+                    title = "Haptic Feedback",
+                    subtitle = "Vibration feedback on taps",
+                    checked = settings.hapticsEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings {
+                            it.copy(
+                                hapticsEnabled = enabled,
+                                hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                            )
+                        }
+                    }
+                )
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
+                MochiToggleRow(
+                    icon = Icons.Outlined.Bolt,
+                    title = "Lite Mode",
+                    subtitle = "Simplify surfaces for speed",
+                    checked = settings.liteMode,
+                    onCheckedChange = { enabled ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(liteMode = enabled) }
+                    }
+                )
+            }
+        }
+    }
+
+    if (showNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showNameDialog = false },
+            containerColor = palette.clayElevated,
+            title = { Text("Your Name", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = { nameDraft = it },
+                    singleLine = true,
+                    label = { Text("Display name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onUpdateSettings { it.copy(userName = nameDraft.trim()) }
+                    showNameDialog = false
+                }) { Text("Save", color = palette.purpleBottom, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameDialog = false }) { Text("Cancel", color = palette.inkSecondary) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MochiNavListRow(
+    icon: ImageVector,
+    title: String,
+    @Suppress("UNUSED_PARAMETER") subtitle: String,
+    onClick: () -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val haptics = LocalExecutingHaptics.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                haptics.buttonPress()
+                onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(palette.purpleSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = palette.purpleBottom, modifier = Modifier.size(18.dp))
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+            color = palette.inkPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun MochiToggleRow(
+    icon: ImageVector,
+    title: String,
+    @Suppress("UNUSED_PARAMETER") subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val palette = LocalMochiColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(palette.purpleSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = palette.purpleBottom, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = resolveAccentOnColor(palette.purpleBottom),
+                checkedTrackColor = palette.purpleBottom
+            )
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MochiAchievementsSheet(
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    focusSessions: List<FocusSessionEntity>,
+    bestStreak: Int,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalMochiColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val totalCompleted = remember(allLogs) { allLogs.count { it.state == HabitDayState.COMPLETED } }
+    val totalFocusMin = remember(focusSessions) { focusSessions.sumOf { it.elapsedSeconds } / 60 }
+
+    val milestones = listOf(
+        Triple("First Step", "Complete 1 habit", totalCompleted >= 1),
+        Triple("7-Day Rhythm", "Reach a 7-day active streak", bestStreak >= 7),
+        Triple("Consistency Builder", "Complete 25 habits total", totalCompleted >= 25),
+        Triple("Deep Focus", "Log 60 minutes of focus time", totalFocusMin >= 60),
+        Triple("Habit Architect", "Maintain 3+ active habits", activeHabits.size >= 3)
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = palette.claySurface,
+        contentColor = palette.inkPrimary,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            MochiClayTrophy3D(size = 96.dp, animate = true)
+            Text(
+                text = "Achievements",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = palette.inkPrimary
+            )
+            Text(
+                text = "${milestones.count { it.third }} of ${milestones.size} real milestones unlocked",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkSecondary
+            )
+
+            milestones.forEach { (title, desc, unlocked) ->
+                MochiClayCard(
+                    cornerRadius = 20.dp,
+                    selectedBorder = unlocked,
+                    padding = PaddingValues(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(desc, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (unlocked) palette.mintSoft else palette.clayWell,
+                            shadowElevation = 0.dp
+                        ) {
+                            Text(
+                                text = if (unlocked) "Unlocked" else "In progress",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (unlocked) palette.mint else palette.inkMuted,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+    }
+}

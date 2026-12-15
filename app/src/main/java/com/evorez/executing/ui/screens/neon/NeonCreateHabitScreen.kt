@@ -1,0 +1,849 @@
+package com.evorez.executing.ui.screens.neon
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.evorez.executing.data.db.HabitEntity
+import com.evorez.executing.domain.engine.formatTime12Hour
+import com.evorez.executing.domain.model.HabitType
+import com.evorez.executing.domain.model.ReminderMode
+import com.evorez.executing.domain.model.ScheduleType
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTimePickerDialog
+import com.evorez.executing.ui.components.executingTopSafePadding
+import com.evorez.executing.ui.components.fluentHabitIconRes
+import com.evorez.executing.ui.components.inferHabitIconKey
+import com.evorez.executing.ui.components.rememberNotificationPermissionController
+import com.evorez.executing.ui.theme.resolveAccentOnColor
+import java.time.LocalDate
+
+private enum class NeonScheduleChoice(val label: String, val type: ScheduleType) {
+    HOURLY("Hourly", ScheduleType.HOURLY),
+    TODAY("Today", ScheduleType.ONCE),
+    DAILY("Daily", ScheduleType.DAILY),
+    WEEKLY("Weekly", ScheduleType.WEEKLY_FREQUENCY),
+    MONTHLY("Monthly", ScheduleType.MONTHLY_FREQUENCY),
+    YEARLY("Yearly", ScheduleType.YEARLY)
+}
+
+private enum class NeonGoalType(val label: String) {
+    DURATION("Duration"),
+    COUNT("Count"),
+    NONE("None")
+}
+
+private val NeonIconChoices = listOf(
+    "laptop", "reading", "fitness", "mindfulness", "water", "sleep", "coding", "journal"
+)
+
+private val NeonCategories = listOf(
+    "Productivity", "Fitness", "Learning", "Mindfulness", "Hydration", "Sleep", "Work", "Discipline"
+)
+
+private val NeonSwatches = listOf(
+    "cyan" to Color(0xFF00F5D4),
+    "magenta" to Color(0xFFFF00B8),
+    "lime" to Color(0xFFB5FF00),
+    "violet" to Color(0xFF8B35FF),
+    "sapphire" to Color(0xFF00E5FF)
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NeonCreateHabitScreen(
+    initial: HabitEntity? = null,
+    defaultDateIso: String = LocalDate.now().toString(),
+    bottomClearance: Dp = 104.dp,
+    onCancelEdit: (() -> Unit)? = null,
+    onEnsureRemindersEnabled: (() -> Unit)? = null,
+    onSave: (HabitEntity) -> Unit
+) {
+    val palette = LocalNeonColors.current
+    val haptics = LocalExecutingHaptics.current
+    var showTimePicker by remember { mutableStateOf(false) }
+    val notifController = rememberNotificationPermissionController { transform ->
+        val updated = transform(com.evorez.executing.data.preferences.AppSettings())
+        if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
+    }
+
+    var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
+    var iconKey by remember(initial) {
+        mutableStateOf(initial?.iconKey?.takeIf { it in NeonIconChoices } ?: "laptop")
+    }
+    var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
+    var showAllIcons by remember { mutableStateOf(false) }
+    var scheduleChoice by remember(initial) {
+        mutableStateOf(
+            when (initial?.scheduleType) {
+                ScheduleType.HOURLY -> NeonScheduleChoice.HOURLY
+                ScheduleType.ONCE -> NeonScheduleChoice.TODAY
+                ScheduleType.WEEKLY_FREQUENCY, ScheduleType.SELECTED_WEEKDAYS -> NeonScheduleChoice.WEEKLY
+                ScheduleType.MONTHLY_FREQUENCY -> NeonScheduleChoice.MONTHLY
+                ScheduleType.YEARLY -> NeonScheduleChoice.YEARLY
+                else -> NeonScheduleChoice.DAILY
+            }
+        )
+    }
+    var showAllSchedules by remember { mutableStateOf(false) }
+    var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
+    var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: true) }
+    var reminderMode by remember(initial) {
+        mutableStateOf(
+            when {
+                initial == null -> ReminderMode.NOTIFICATION
+                initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
+                initial.reminderEnabled -> ReminderMode.NOTIFICATION
+                else -> ReminderMode.NOTIFICATION
+            }
+        )
+    }
+    var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (10 * 60)) }
+    var goalType by remember(initial) {
+        mutableStateOf(
+            when (initial?.type) {
+                HabitType.NUMERICAL -> NeonGoalType.COUNT
+                HabitType.BOOLEAN -> NeonGoalType.NONE
+                else -> NeonGoalType.DURATION
+            }
+        )
+    }
+    var targetValue by remember(initial) {
+        mutableIntStateOf((initial?.targetValue?.toInt() ?: 60).coerceAtLeast(1))
+    }
+    var selectedCategory by remember(initial) {
+        mutableStateOf(initial?.category?.takeIf { it in NeonCategories } ?: "Productivity")
+    }
+    var showCategories by remember { mutableStateOf(false) }
+    var selectedColorKey by remember(initial) {
+        mutableStateOf(initial?.colorKey?.takeIf { k -> NeonSwatches.any { it.first == k } } ?: "cyan")
+    }
+
+    val activeSwatch = NeonSwatches.firstOrNull { it.first == selectedColorKey }?.second ?: palette.cyan
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .executingTopSafePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = if (initial == null) "Create Habit" else "Edit Habit",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = "Set up a new routine.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary
+                    )
+                }
+                if (onCancelEdit != null) {
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.cyan,
+                        modifier = Modifier.clickable(onClick = onCancelEdit).padding(6.dp)
+                    )
+                }
+            }
+        }
+
+        // Hero Preview Card (Cyberpunk Mission Preview)
+        item {
+            NeonGlassCard(
+                cornerRadius = 20.dp,
+                borderBrush = Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.65f), palette.magenta.copy(alpha = 0.7f)))
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    NeonCyberCityHeaderArt(
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        val badgeShape = CyberChamferShape(cutDp = 8.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(badgeShape)
+                                .background(activeSwatch.copy(alpha = 0.16f))
+                                .border(1.4.dp, activeSwatch, badgeShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val previewIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title, selectedCategory, "")
+                            Image(
+                                painter = painterResource(id = fluentHabitIconRes(previewIconKey, selectedCategory, title)),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = title.trim().ifEmpty { "Deep Work" },
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.cardSoft,
+                                    border = BorderStroke(1.dp, palette.violet.copy(alpha = 0.7f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(13.dp))
+                                        Text("0-day streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkPrimary)
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "$selectedCategory · ${scheduleChoice.label}" +
+                                    when (goalType) {
+                                        NeonGoalType.DURATION -> " · ${targetValue} min"
+                                        NeonGoalType.COUNT -> " · ${targetValue}x"
+                                        NeonGoalType.NONE -> ""
+                                    },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Habit Name row
+        item {
+            NeonSettingRowCard(
+                icon = Icons.Outlined.Edit,
+                title = "Habit Name",
+                subtitle = "What do you want to build?"
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(155.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.cardSoft)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    BasicTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.inkPrimary, fontWeight = FontWeight.SemiBold),
+                        cursorBrush = SolidColor(palette.cyan),
+                        decorationBox = { inner ->
+                            if (title.isEmpty()) {
+                                Text("Deep Work", style = MaterialTheme.typography.bodyMedium, color = palette.inkMuted)
+                            }
+                            inner()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // Icon row
+        item {
+            NeonGlassCard(cornerRadius = 16.dp) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        NeonRowLeadIcon(Icons.Outlined.GridView)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Icon", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text("Choose an icon", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            NeonIconChoices.take(4).forEach { key ->
+                                val selected = iconKey == key
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) palette.cyan.copy(alpha = 0.18f) else palette.cardSoft)
+                                        .border(1.2.dp, if (selected) palette.cyan else palette.cardBorder, CircleShape)
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            iconKey = key
+                                            iconManuallyPicked = true
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = fluentHabitIconRes(key)),
+                                        contentDescription = key,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.cardSoft)
+                                    .border(1.dp, palette.cardBorder, CircleShape)
+                                    .clickable { showAllIcons = !showAllIcons },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.MoreHoriz, contentDescription = "More icons", tint = palette.inkSecondary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                    AnimatedVisibility(visible = showAllIcons) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NeonIconChoices.drop(4).forEach { key ->
+                                val selected = iconKey == key
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (selected) palette.cyan else palette.cardBorder),
+                                    modifier = Modifier.clickable {
+                                        haptics.buttonPress()
+                                        iconKey = key
+                                        iconManuallyPicked = true
+                                    }
+                                ) {
+                                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Image(
+                                            painter = painterResource(id = fluentHabitIconRes(key)),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(key.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, color = palette.inkPrimary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Frequency row (All 6 schedules!)
+        item {
+            NeonGlassCard(cornerRadius = 16.dp) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        NeonRowLeadIcon(Icons.Outlined.CalendarToday)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Frequency", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text("How often do you do it?", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.cardSoft,
+                            border = BorderStroke(1.dp, palette.cardBorder),
+                            modifier = Modifier.clickable { showAllSchedules = !showAllSchedules }
+                        ) {
+                            Text(
+                                text = if (showAllSchedules) "Less" else "More",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.cyan,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val visibleChoices = if (showAllSchedules) NeonScheduleChoice.entries
+                        else listOf(NeonScheduleChoice.DAILY, NeonScheduleChoice.WEEKLY, NeonScheduleChoice.TODAY, NeonScheduleChoice.HOURLY)
+                        visibleChoices.forEach { choice ->
+                            val selected = scheduleChoice == choice
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, if (selected) palette.cyan else palette.cardBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .then(
+                                        if (selected) Modifier.background(Brush.horizontalGradient(listOf(palette.cyan, palette.violet)))
+                                        else Modifier.background(palette.cardSoft)
+                                    )
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        scheduleChoice = choice
+                                    }
+                            ) {
+                                Text(
+                                    text = choice.label,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                                    color = if (selected) Color.White else palette.inkSecondary,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (scheduleChoice == NeonScheduleChoice.HOURLY) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Interval:", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            listOf(1, 2, 3, 4, 6).forEach { hrs ->
+                                val active = hourlyInterval == hrs
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (active) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
+                                    modifier = Modifier.clickable { hourlyInterval = hrs }
+                                ) {
+                                    Text("${hrs}h", style = MaterialTheme.typography.labelSmall, color = if (active) palette.cyan else palette.inkPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Reminder Time (12h AM/PM)
+        item {
+            NeonSettingRowCard(
+                icon = Icons.Outlined.NotificationsActive,
+                title = "Reminder Time",
+                subtitle = "Get a reminder to stay on track."
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.cardSoft,
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        modifier = Modifier.clickable { showTimePicker = true }
+                    ) {
+                        Text(
+                            text = formatTime12Hour(reminderMinutes),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                    Switch(
+                        checked = reminderEnabled,
+                        onCheckedChange = { enable ->
+                            haptics.buttonPress()
+                            reminderEnabled = enable
+                            if (enable) {
+                                notifController.requestEnable()
+                                onEnsureRemindersEnabled?.invoke()
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = resolveAccentOnColor(palette.cyan),
+                            checkedTrackColor = palette.cyan,
+                            uncheckedThumbColor = palette.inkSecondary,
+                            uncheckedTrackColor = palette.cardSoft
+                        )
+                    )
+                }
+            }
+        }
+
+        // Goal Type
+        item {
+            NeonSettingRowCard(
+                icon = Icons.Outlined.TrackChanges,
+                title = "Goal Type",
+                subtitle = "What are you tracking?"
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(NeonGoalType.COUNT, NeonGoalType.DURATION, NeonGoalType.NONE).forEach { gt ->
+                        val selected = goalType == gt
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .then(
+                                    if (selected) Modifier.background(Brush.horizontalGradient(listOf(palette.cyan, palette.violet)))
+                                    else Modifier.background(palette.cardSoft).border(1.dp, palette.cardBorder, RoundedCornerShape(999.dp))
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    goalType = gt
+                                    if (gt == NeonGoalType.COUNT && targetValue <= 1) targetValue = 2
+                                    if (gt == NeonGoalType.DURATION && targetValue < 10) targetValue = 30
+                                    if (gt == NeonGoalType.NONE) targetValue = 1
+                                }
+                                .padding(horizontal = 11.dp, vertical = 7.dp)
+                        ) {
+                            Text(gt.label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (selected) Color.White else palette.inkSecondary)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Duration or Count stepper
+        if (goalType != NeonGoalType.NONE) {
+            item {
+                NeonSettingRowCard(
+                    icon = Icons.Outlined.HourglassEmpty,
+                    title = if (goalType == NeonGoalType.DURATION) "Duration" else "Target Count",
+                    subtitle = "How much each time?"
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NeonCircleIconButton(
+                            icon = Icons.Outlined.Remove,
+                            contentDescription = "Decrease",
+                            onClick = {
+                                haptics.buttonPress()
+                                val step = if (goalType == NeonGoalType.DURATION) 5 else 1
+                                targetValue = (targetValue - step).coerceAtLeast(1)
+                            },
+                            size = 30.dp
+                        )
+                        Text(
+                            text = if (goalType == NeonGoalType.DURATION) "$targetValue min" else "$targetValue",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = palette.inkPrimary
+                        )
+                        NeonCircleIconButton(
+                            icon = Icons.Outlined.Add,
+                            contentDescription = "Increase",
+                            onClick = {
+                                haptics.buttonPress()
+                                val step = if (goalType == NeonGoalType.DURATION) 5 else 1
+                                targetValue = (targetValue + step).coerceAtMost(360)
+                            },
+                            size = 30.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Category row
+        item {
+            NeonGlassCard(cornerRadius = 16.dp, onClick = { showCategories = !showCategories }) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        NeonRowLeadIcon(Icons.Outlined.Layers)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Category", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text("Group your habit.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.cardSoft,
+                            border = BorderStroke(1.dp, palette.cardBorder)
+                        ) {
+                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.WorkOutline, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(14.dp))
+                                Text(selectedCategory, style = MaterialTheme.typography.labelMedium, color = palette.inkPrimary)
+                            }
+                        }
+                    }
+                    AnimatedVisibility(visible = showCategories) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NeonCategories.forEach { cat ->
+                                val active = selectedCategory == cat
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (active) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
+                                    modifier = Modifier.clickable {
+                                        haptics.buttonPress()
+                                        selectedCategory = cat
+                                        showCategories = false
+                                    }
+                                ) {
+                                    Text(cat, style = MaterialTheme.typography.labelSmall, color = if (active) palette.cyan else palette.inkPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Color swatches
+        item {
+            NeonSettingRowCard(
+                icon = Icons.Outlined.Palette,
+                title = "Color",
+                subtitle = "Choose an accent color."
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonSwatches.forEach { (key, col) ->
+                        val selected = selectedColorKey == key
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(col)
+                                .then(
+                                    if (selected) Modifier.border(2.5.dp, Color.White, CircleShape)
+                                    else Modifier
+                                )
+                                .clickable {
+                                    haptics.buttonPress()
+                                    selectedColorKey = key
+                                }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Gradient CTA button (+ Create Habit)
+        item {
+            val enabled = title.trim().isNotEmpty()
+            val ctaShape = CyberChamferShape(cutDp = 11.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(ctaShape)
+                    .background(
+                        if (enabled) Brush.horizontalGradient(listOf(palette.lime, palette.cyan, palette.magenta))
+                        else Brush.horizontalGradient(listOf(palette.cardSoft, palette.cardSoft))
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (enabled) Color.White.copy(alpha = 0.35f) else palette.cardBorder,
+                        shape = ctaShape
+                    )
+                    .clickable(enabled = enabled) {
+                        haptics.saveSuccess()
+                        val trimmed = title.trim()
+                        val mappedType = when (goalType) {
+                            NeonGoalType.COUNT -> if (targetValue > 1) HabitType.NUMERICAL else HabitType.BOOLEAN
+                            NeonGoalType.DURATION -> HabitType.DURATION
+                            NeonGoalType.NONE -> HabitType.BOOLEAN
+                        }
+                        val resolvedIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(trimmed, selectedCategory, "")
+                        val base = initial ?: HabitEntity(
+                            name = trimmed,
+                            category = selectedCategory,
+                            iconKey = resolvedIconKey,
+                            colorKey = selectedColorKey,
+                            type = mappedType,
+                            targetValue = if (goalType == NeonGoalType.NONE) 1.0 else targetValue.toDouble(),
+                            unit = if (goalType == NeonGoalType.DURATION) "min" else "",
+                            scheduleType = scheduleChoice.type,
+                            startDateIso = defaultDateIso,
+                            startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                            reminderEnabled = reminderEnabled,
+                            reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
+                        )
+                        if (reminderEnabled) onEnsureRemindersEnabled?.invoke()
+                        onSave(
+                            base.copy(
+                                name = trimmed,
+                                category = selectedCategory,
+                                iconKey = resolvedIconKey,
+                                colorKey = selectedColorKey,
+                                type = mappedType,
+                                targetValue = if (goalType == NeonGoalType.NONE) 1.0 else targetValue.toDouble(),
+                                unit = if (goalType == NeonGoalType.DURATION) "min" else "",
+                                scheduleType = scheduleChoice.type,
+                                intervalDays = if (scheduleChoice == NeonScheduleChoice.HOURLY) hourlyInterval else base.intervalDays,
+                                frequencyTarget = when (scheduleChoice) {
+                                    NeonScheduleChoice.WEEKLY -> 3
+                                    NeonScheduleChoice.MONTHLY -> 12
+                                    else -> base.frequencyTarget
+                                },
+                                startDateIso = if (scheduleChoice == NeonScheduleChoice.TODAY || scheduleChoice == NeonScheduleChoice.YEARLY || initial == null) defaultDateIso else base.startDateIso,
+                                startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
+                                reminderEnabled = reminderEnabled,
+                                reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                                reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
+                            )
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, tint = if (enabled) Color(0xFF050814) else palette.inkMuted, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = if (initial == null) "CREATE MISSION" else "SAVE MISSION",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp),
+                        color = if (enabled) Color(0xFF050814) else palette.inkMuted
+                    )
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(14.dp)) }
+    }
+
+    if (showTimePicker) {
+        ExecutingTimePickerDialog(
+            initialMinutes = reminderMinutes,
+            title = if (reminderMode == ReminderMode.ALARM) "Set Alarm Time" else "Set Reminder Time",
+            taskTitle = title.trim().ifBlank { "New Mission" },
+            taskSubtitle = "${scheduleChoice.label} mission",
+            taskIconKey = iconKey,
+            taskCategory = selectedCategory,
+            repeatLabel = when (scheduleChoice) {
+                NeonScheduleChoice.DAILY -> "Every day"
+                NeonScheduleChoice.TODAY -> "Today only"
+                NeonScheduleChoice.HOURLY -> "Every ${hourlyInterval}h"
+                NeonScheduleChoice.WEEKLY -> "Weekly"
+                NeonScheduleChoice.MONTHLY -> "Monthly"
+                NeonScheduleChoice.YEARLY -> "Yearly"
+            },
+            showReminderToggle = true,
+            initialReminderEnabled = reminderEnabled,
+            initialReminderMode = reminderMode,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { h, m ->
+                reminderMinutes = h * 60 + m
+                reminderEnabled = true
+                notifController.requestEnable()
+                onEnsureRemindersEnabled?.invoke()
+                showTimePicker = false
+            },
+            onConfirmWithOptions = { h, m, enabled, mode ->
+                reminderMinutes = h * 60 + m
+                reminderEnabled = enabled
+                reminderMode = if (enabled) mode else ReminderMode.NOTIFICATION
+                if (enabled) {
+                    notifController.requestEnable()
+                    onEnsureRemindersEnabled?.invoke()
+                }
+                showTimePicker = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun NeonRowLeadIcon(icon: ImageVector) {
+    val palette = LocalNeonColors.current
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.violet.copy(alpha = 0.16f))
+            .border(1.dp, palette.violet.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = palette.violet, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
+private fun NeonSettingRowCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    trailing: @Composable () -> Unit
+) {
+    val palette = LocalNeonColors.current
+    NeonGlassCard(cornerRadius = 16.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            NeonRowLeadIcon(icon)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            trailing()
+        }
+    }
+}
