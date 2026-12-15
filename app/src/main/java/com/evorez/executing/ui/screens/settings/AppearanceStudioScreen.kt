@@ -595,6 +595,7 @@ fun AppearanceStudioScreen(
                                             AppEdition.NEON -> "Electric cyan-violet"
                                             AppEdition.LUMINA -> "Pastel sunrise glass"
                                             AppEdition.MOCHI -> "3D pastel claymorphism"
+                                            AppEdition.AURA -> "Alabaster lavender frost"
                                             AppEdition.CLASSIC -> ""
                                         }
                                         val tileShape = RoundedCornerShape(ExecutingRadii.md)

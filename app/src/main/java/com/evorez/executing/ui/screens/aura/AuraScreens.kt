@@ -98,9 +98,10 @@ import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.StreakCalculator
-import com.evorez.executing.domain.model.BaseAppearance
 import com.evorez.executing.domain.model.HabitDayState
+import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
@@ -110,9 +111,7 @@ import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.defaultBasicCalendarStyle
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
-import com.evorez.executing.ui.navigation.EditionNavbarLayout
 import com.evorez.executing.ui.theme.ExecutingTheme
-import com.evorez.executing.ui.theme.LocalExecutingHaptics
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -162,15 +161,9 @@ fun AuraEditionRoot(
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
-    val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
-    val isDark = when (settings.baseAppearance) {
-        BaseAppearance.DARK, BaseAppearance.AMOLED -> true
-        BaseAppearance.LIGHT -> false
-        BaseAppearance.SYSTEM -> colors.isDark
-    }
-    val palette = remember(isDark) { buildAuraPalette(isDark) }
+    val palette = remember(resolved.isDark) { buildAuraPalette(resolved.isDark) }
 
     var currentTab by rememberSaveable { mutableStateOf(AuraTab.TODAY) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -207,171 +200,162 @@ fun AuraEditionRoot(
 
     CompositionLocalProvider(LocalAuraColors provides palette) {
         EditionFloatingPillShell(
-            backdropIsDark = palette.isDark,
-            blurEnabled = resolved.blurEnabled,
-            glassEnabled = resolved.glassEnabled,
-            blurRadiusDp = resolved.effectiveBlurDp,
+            showNavBar = !searchOpen,
+            litePillBackgroundColor = palette.navBg,
+            litePillBorderColor = palette.cardBorder,
             glassTintColor = Color.Transparent,
-            liteMode = resolved.liteMode,
-            navBarContent = { pillModifier, hostedInExternalPill, onInteractionChanged ->
-                Box(modifier = pillModifier) {
-                    AuraBottomNavBar(
-                        currentTab = currentTab,
-                        onSelectTab = { tab ->
-                            haptics.navSwitch()
-                            currentTab = tab
-                        },
-                        useExternalGlassSurface = hostedInExternalPill,
-                        onInteractionChanged = onInteractionChanged
-                    )
-                }
-            }
-        ) {
-            AuraWaveBackdrop {
-                Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        AuraTopBrandBar(
-                            showAvatar = currentTab == AuraTab.TODAY,
-                            userInitials = userInitials,
-                            onSearchClick = {
-                                haptics.buttonPress()
-                                searchOpen = !searchOpen
-                            },
-                            onAvatarOrProfileClick = onOpenSettings,
-                            onOpenSettings = onOpenSettings,
-                            onOpenAppearanceStudio = onOpenAppearanceStudio,
-                            onOpenFocus = onOpenFocus,
-                            onOpenGoals = onOpenGoals,
-                            onOpenRoutines = onOpenRoutines,
-                            onOpenBackup = onOpenBackup
-                        )
-
-                        if (searchOpen) {
-                            AuraSearchPanel(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                activeHabits = activeHabits,
-                                onClose = {
-                                    searchOpen = false
-                                    searchQuery = ""
-                                },
-                                onSelectHabit = { habit ->
-                                    searchOpen = false
-                                    searchQuery = ""
-                                    onOpenHabitDetail(habit.id)
-                                }
-                            )
-                        } else {
-                            when (currentTab) {
-                                AuraTab.TODAY -> AuraHomeTab(
-                                    settings = settings,
-                                    activeHabits = activeHabits,
-                                    allLogs = allLogs,
-                                    allTasks = allTasks,
-                                    onToggleHabit = { h ->
-                                        val today = LocalDate.now()
-                                        if (h.targetType.name == "NUMERIC") {
-                                            onOpenNumericLog(h, today)
-                                        } else {
-                                            haptics.habitCheck()
-                                            onToggleHabitOnDate(h, today)
-                                        }
-                                    },
-                                    onToggleTask = { t ->
-                                        haptics.habitCheck()
-                                        onToggleTask(t)
-                                    },
-                                    onOpenHabitDetail = onOpenHabitDetail,
-                                    onLongPressHabit = { longPressedHabit = it },
-                                    onAddPriority = {
-                                        editingHabit = null
-                                        editorDefaultTopThree = true
-                                        showHabitEditor = true
-                                    },
-                                    onShowScoreInfo = { showScoreInfoDialog = true },
-                                    onOpenFocus = onOpenFocus,
-                                    onToggleDiscipline = {
-                                        haptics.buttonPress()
-                                        onUpdateSettings { it.copy(strictLockIn = !it.strictLockIn) }
-                                    }
-                                )
-
-                                AuraTab.HABITS -> AuraHabitsTab(
-                                    selectedDate = selectedDate,
-                                    onSelectDate = { selectedDateIso = it.toString() },
-                                    activeHabits = activeHabits,
-                                    allLogs = allLogs,
-                                    onToggleHabitOnDate = { h, d ->
-                                        if (h.targetType.name == "NUMERIC") {
-                                            onOpenNumericLog(h, d)
-                                        } else {
-                                            haptics.habitCheck()
-                                            onToggleHabitOnDate(h, d)
-                                        }
-                                    },
-                                    onOpenHabitDetail = onOpenHabitDetail,
-                                    onLongPressHabit = { longPressedHabit = it }
-                                )
-
-                                AuraTab.PLANNER -> AuraPlannerTab(
-                                    selectedDate = selectedDate,
-                                    onSelectDate = { selectedDateIso = it.toString() },
-                                    activeHabits = activeHabits,
-                                    allLogs = allLogs,
-                                    allTasks = allTasks,
-                                    allBlocks = allBlocks,
-                                    onToggleHabitOnDate = { h, d ->
-                                        if (h.targetType.name == "NUMERIC") {
-                                            onOpenNumericLog(h, d)
-                                        } else {
-                                            haptics.habitCheck()
-                                            onToggleHabitOnDate(h, d)
-                                        }
-                                    },
-                                    onToggleTask = onToggleTask,
-                                    onToggleBlockCompleted = { block ->
-                                        haptics.habitCheck()
-                                        onSavePlannerBlock(block.copy(isCompleted = !block.isCompleted))
-                                    },
-                                    onDeleteBlock = { onDeletePlannerBlock(it.id) },
-                                    onOpenFocus = onOpenFocus,
-                                    onOpenHabitDetail = onOpenHabitDetail
-                                )
-
-                                AuraTab.INSIGHTS -> AuraInsightsTab(
-                                    settings = settings,
-                                    activeHabits = activeHabits,
-                                    allLogs = allLogs,
-                                    focusSessions = focusSessions,
-                                    onShowScoreInfo = { showScoreInfoDialog = true },
-                                    onOpenHabitDetail = onOpenHabitDetail
-                                )
+            resetKey = currentTab,
+            floatingActionContent = if (!searchOpen && (currentTab == AuraTab.HABITS || currentTab == AuraTab.PLANNER)) {
+                {
+                    AuraGradientFab(
+                        onClick = {
+                            haptics.buttonPress()
+                            if (currentTab == AuraTab.HABITS) {
+                                editingHabit = null
+                                editorDefaultTopThree = false
+                                showHabitEditor = true
+                            } else {
+                                showPlannerCreator = true
                             }
                         }
-                    }
+                    )
+                }
+            } else null,
+            navBarContent = { onInteractionChanged ->
+                AuraBottomNavBar(
+                    currentTab = currentTab,
+                    onSelectTab = { tab ->
+                        haptics.navSwitch()
+                        currentTab = tab
+                    },
+                    useExternalGlassSurface = !resolved.liteMode,
+                    onInteractionChanged = onInteractionChanged
+                )
+            }
+        ) { bottomClearance ->
+            AuraWaveBackdrop {
+                Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                    AuraTopBrandBar(
+                        showAvatar = currentTab == AuraTab.TODAY,
+                        userInitials = userInitials,
+                        onSearchClick = {
+                            haptics.buttonPress()
+                            searchOpen = !searchOpen
+                        },
+                        onAvatarOrProfileClick = onOpenSettings,
+                        onOpenSettings = onOpenSettings,
+                        onOpenAppearanceStudio = onOpenAppearanceStudio,
+                        onOpenFocus = onOpenFocus,
+                        onOpenGoals = onOpenGoals,
+                        onOpenRoutines = onOpenRoutines,
+                        onOpenBackup = onOpenBackup
+                    )
 
-                    // Gradient FAB anchored above frosted pill navbar on Habits & Planner tabs (matching Image 2)
-                    if (!searchOpen && (currentTab == AuraTab.HABITS || currentTab == AuraTab.PLANNER)) {
-                        val navInsetDp = with(LocalDensity.current) {
-                            WindowInsets.navigationBars.getBottom(this).toDp()
-                        }
-                        val fabBottomPadding = EditionNavbarLayout.pillHeightDp(settings.showNavLabels).dp +
-                            EditionNavbarLayout.PillBottomMarginDp + navInsetDp + 16.dp
-                        AuraGradientFab(
-                            onClick = {
-                                haptics.buttonPress()
-                                if (currentTab == AuraTab.HABITS) {
-                                    editingHabit = null
-                                    editorDefaultTopThree = false
-                                    showHabitEditor = true
-                                } else {
-                                    showPlannerCreator = true
-                                }
+                    if (searchOpen) {
+                        AuraSearchPanel(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            activeHabits = activeHabits,
+                            onClose = {
+                                searchOpen = false
+                                searchQuery = ""
                             },
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 22.dp, bottom = fabBottomPadding)
+                            onSelectHabit = { habit ->
+                                searchOpen = false
+                                searchQuery = ""
+                                onOpenHabitDetail(habit.id)
+                            }
                         )
+                    } else {
+                        when (currentTab) {
+                            AuraTab.TODAY -> AuraHomeTab(
+                                settings = settings,
+                                activeHabits = activeHabits,
+                                allLogs = allLogs,
+                                allTasks = allTasks,
+                                bottomClearance = bottomClearance,
+                                onToggleHabit = { h ->
+                                    val today = LocalDate.now()
+                                    if (h.type == HabitType.NUMERICAL) {
+                                        onOpenNumericLog(h, today)
+                                    } else {
+                                        haptics.habitCheck()
+                                        onToggleHabitOnDate(h, today)
+                                    }
+                                },
+                                onToggleTask = { t ->
+                                    haptics.habitCheck()
+                                    onToggleTask(t)
+                                },
+                                onOpenHabitDetail = onOpenHabitDetail,
+                                onLongPressHabit = { longPressedHabit = it },
+                                onAddPriority = {
+                                    editingHabit = null
+                                    editorDefaultTopThree = true
+                                    showHabitEditor = true
+                                },
+                                onShowScoreInfo = { showScoreInfoDialog = true },
+                                onOpenFocus = onOpenFocus,
+                                onToggleDiscipline = {
+                                    haptics.buttonPress()
+                                    onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+                                }
+                            )
+
+                            AuraTab.HABITS -> AuraHabitsTab(
+                                selectedDate = selectedDate,
+                                onSelectDate = { selectedDateIso = it.toString() },
+                                activeHabits = activeHabits,
+                                allLogs = allLogs,
+                                bottomClearance = bottomClearance,
+                                onToggleHabitOnDate = { h, d ->
+                                    if (h.type == HabitType.NUMERICAL) {
+                                        onOpenNumericLog(h, d)
+                                    } else {
+                                        haptics.habitCheck()
+                                        onToggleHabitOnDate(h, d)
+                                    }
+                                },
+                                onOpenHabitDetail = onOpenHabitDetail,
+                                onLongPressHabit = { longPressedHabit = it }
+                            )
+
+                            AuraTab.PLANNER -> AuraPlannerTab(
+                                selectedDate = selectedDate,
+                                onSelectDate = { selectedDateIso = it.toString() },
+                                activeHabits = activeHabits,
+                                allLogs = allLogs,
+                                allTasks = allTasks,
+                                allBlocks = allBlocks,
+                                bottomClearance = bottomClearance,
+                                onToggleHabitOnDate = { h, d ->
+                                    if (h.type == HabitType.NUMERICAL) {
+                                        onOpenNumericLog(h, d)
+                                    } else {
+                                        haptics.habitCheck()
+                                        onToggleHabitOnDate(h, d)
+                                    }
+                                },
+                                onToggleTask = onToggleTask,
+                                onToggleBlockCompleted = { block ->
+                                    haptics.habitCheck()
+                                    onSavePlannerBlock(block.copy(isCompleted = !block.isCompleted))
+                                },
+                                onDeleteBlock = { onDeletePlannerBlock(it.id) },
+                                onOpenFocus = onOpenFocus,
+                                onOpenHabitDetail = onOpenHabitDetail
+                            )
+
+                            AuraTab.INSIGHTS -> AuraInsightsTab(
+                                settings = settings,
+                                activeHabits = activeHabits,
+                                allLogs = allLogs,
+                                focusSessions = focusSessions,
+                                bottomClearance = bottomClearance,
+                                onShowScoreInfo = { showScoreInfoDialog = true },
+                                onOpenHabitDetail = onOpenHabitDetail
+                            )
+                        }
                     }
                 }
             }
@@ -479,17 +463,23 @@ fun AuraEditionRoot(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun auraBottomClearance(showLabels: Boolean): androidx.compose.ui.unit.Dp {
-    val navInsetDp = with(LocalDensity.current) {
-        WindowInsets.navigationBars.getBottom(this).toDp()
-    }
-    return EditionNavbarLayout.pillHeightDp(showLabels).dp +
-        EditionNavbarLayout.PillBottomMarginDp + navInsetDp + 34.dp
-}
-
-@Composable
-private fun AuraSearchPanel(
+private fun AuraHomeTab(
+    settings: AppSettings,
+    activeHabits: List<HabitEntity>,
+    allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity>,
+    bottomClearance: androidx.compose.ui.unit.Dp,
+    onToggleHabit: (HabitEntity) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onLongPressHabit: (HabitEntity) -> Unit,
+    onAddPriority: () -> Unit,
+    onShowScoreInfo: () -> Unit,
+    onOpenFocus: () -> Unit,
+    onToggleDiscipline: () -> Unit
+) {
     query: String,
     onQueryChange: (String) -> Unit,
     activeHabits: List<HabitEntity>,
@@ -567,22 +557,8 @@ private fun AuraSearchPanel(
 // =========================================================================
 // SCREEN 1 — TODAY (Copy-paste of Image 2 Screen 1)
 // =========================================================================
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AuraHomeTab(
-    settings: AppSettings,
-    activeHabits: List<HabitEntity>,
-    allLogs: List<HabitLogEntity>,
-    allTasks: List<TaskEntity>,
-    onToggleHabit: (HabitEntity) -> Unit,
-    onToggleTask: (TaskEntity) -> Unit,
-    onOpenHabitDetail: (Long) -> Unit,
-    onLongPressHabit: (HabitEntity) -> Unit,
-    onAddPriority: () -> Unit,
-    onShowScoreInfo: () -> Unit,
-    onOpenFocus: () -> Unit,
-    onToggleDiscipline: () -> Unit
-) {
+private fun AuraSearchPanel(
     val palette = LocalAuraColors.current
     val today = remember { LocalDate.now() }
     val todayIso = remember(today) { today.toString() }
@@ -647,11 +623,11 @@ private fun AuraHomeTab(
         pool.take(3)
     }
 
-    val bottomClearance = auraBottomClearance(settings.showNavLabels)
+    val bottomClearancePad = bottomClearance
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomClearance),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomClearancePad),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Greeting block
@@ -1070,7 +1046,7 @@ private fun AuraHomeTab(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = if (settings.strictLockIn) "Strict" else "On",
+                                text = if (settings.disciplineModeEnabled) "Strict" else "On",
                                 color = palette.inkPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
@@ -1155,6 +1131,7 @@ private fun AuraHabitsTab(
     onSelectDate: (LocalDate) -> Unit,
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
+    bottomClearance: androidx.compose.ui.unit.Dp,
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onLongPressHabit: (HabitEntity) -> Unit
@@ -1183,8 +1160,6 @@ private fun AuraHabitsTab(
         if (selectedCategory == "All") activeHabits
         else activeHabits.filter { it.category.equals(selectedCategory, ignoreCase = true) }
     }
-
-    val bottomClearance = auraBottomClearance(ExecutingTheme.settings.showNavLabels) + 72.dp
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1320,11 +1295,11 @@ private fun AuraHabitsTab(
                 val subtitle = remember(habit, selectedLog) {
                     val sched = when (habit.scheduleType) {
                         ScheduleType.DAILY -> "Daily"
-                        ScheduleType.WEEKDAYS -> "Weekdays"
-                        ScheduleType.CUSTOM_DAYS -> "Custom"
+                        ScheduleType.SELECTED_WEEKDAYS -> "Weekdays"
+                        ScheduleType.CUSTOM -> "Custom"
                         else -> "Scheduled"
                     }
-                    if (habit.targetType.name == "NUMERIC" && habit.targetValue > 0) {
+                    if (habit.type == HabitType.NUMERICAL && habit.targetValue > 0) {
                         val valStr = (selectedLog?.recordedValue ?: 0.0).let {
                             if (it % 1.0 == 0.0) it.toInt().toString() else String.format(Locale.US, "%.1f", it)
                         }
@@ -1470,6 +1445,7 @@ private fun AuraPlannerTab(
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     allBlocks: List<PlannerBlockEntity>,
+    bottomClearance: androidx.compose.ui.unit.Dp,
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onToggleBlockCompleted: (PlannerBlockEntity) -> Unit,
@@ -1522,8 +1498,6 @@ private fun AuraPlannerTab(
     val dayTasks = remember(allTasks, selectedIso) {
         allTasks.filter { it.dateIso == selectedIso }
     }
-
-    val bottomClearance = auraBottomClearance(ExecutingTheme.settings.showNavLabels) + 72.dp
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2015,6 +1989,7 @@ private fun AuraInsightsTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     focusSessions: List<FocusSessionEntity>,
+    bottomClearance: androidx.compose.ui.unit.Dp,
     onShowScoreInfo: () -> Unit,
     onOpenHabitDetail: (Long) -> Unit
 ) {
@@ -2098,8 +2073,6 @@ private fun AuraInsightsTab(
             }
         }
     }
-
-    val bottomClearance = auraBottomClearance(ExecutingTheme.settings.showNavLabels)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
