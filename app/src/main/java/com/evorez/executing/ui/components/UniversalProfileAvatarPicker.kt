@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.evorez.executing.BuildConfig
 import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
@@ -60,9 +59,7 @@ import kotlinx.coroutines.withContext
 class UniversalProfilePhotoController(
     val launchPicker: () -> Unit,
     val launchFilePicker: () -> Unit,
-    val openActionMenu: () -> Unit,
-    val noteTap: () -> Unit = {},
-    val debugStatus: String = ""
+    val openActionMenu: () -> Unit
 )
 
 /**
@@ -85,21 +82,12 @@ fun rememberUniversalProfilePhotoController(
     var showFullViewer by rememberSaveable { mutableStateOf(false) }
     var processing by remember { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var debugTrace by rememberSaveable { mutableStateOf("") }
-
-    fun appendDebug(step: String) {
-        if (!BuildConfig.DEBUG) return
-        debugTrace = if (debugTrace.isBlank()) step else "$debugTrace -> $step"
-    }
 
     val latestOnPhotoUpdated by rememberUpdatedState(onPhotoUpdated)
     val latestOnError by rememberUpdatedState(onError)
 
     val handlePickedUri: (Uri?) -> Unit = { uri ->
-        if (uri == null) {
-            appendDebug("result: null")
-        } else {
-            appendDebug("result: $uri")
+        if (uri != null) {
             processing = true
             errorMessage = null
             scope.launch {
@@ -109,12 +97,10 @@ fun rememberUniversalProfilePhotoController(
                 processing = false
                 when (res) {
                     is AvatarSaveResult.Success -> {
-                        appendDebug("saved: ${res.path}")
                         latestOnPhotoUpdated(res.path)
                         Toast.makeText(context, "Profile photo updated", Toast.LENGTH_SHORT).show()
                     }
                     is AvatarSaveResult.Failure -> {
-                        appendDebug("save failed: ${res.reason}")
                         errorMessage = res.reason
                         latestOnError?.invoke(res.reason)
                         Toast.makeText(context, res.reason, Toast.LENGTH_LONG).show()
@@ -144,29 +130,15 @@ fun rememberUniversalProfilePhotoController(
         val launched = if (preferPhotoPicker) {
             runCatching {
                 pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                appendDebug("launched")
             }.isSuccess ||
-                runCatching {
-                    getContentPicker.launch("image/*")
-                    appendDebug("launched")
-                }.isSuccess ||
-                runCatching {
-                    openDocumentPicker.launch(arrayOf("image/*"))
-                    appendDebug("launched")
-                }.isSuccess
+                runCatching { getContentPicker.launch("image/*") }.isSuccess ||
+                runCatching { openDocumentPicker.launch(arrayOf("image/*")) }.isSuccess
         } else {
-            runCatching {
-                getContentPicker.launch("image/*")
-                appendDebug("launched")
-            }.isSuccess ||
+            runCatching { getContentPicker.launch("image/*") }.isSuccess ||
                 runCatching {
                     pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    appendDebug("launched")
                 }.isSuccess ||
-                runCatching {
-                    openDocumentPicker.launch(arrayOf("image/*"))
-                    appendDebug("launched")
-                }.isSuccess
+                runCatching { openDocumentPicker.launch(arrayOf("image/*")) }.isSuccess
         }
 
         if (!launched) {
@@ -179,17 +151,10 @@ fun rememberUniversalProfilePhotoController(
 
     val launchFilePicker: () -> Unit = {
         AppLockManager.suppressNextRelockForSystemActivity()
-        val launched = runCatching {
-            openDocumentPicker.launch(arrayOf("image/*"))
-            appendDebug("launched")
-        }.isSuccess ||
-            runCatching {
-                getContentPicker.launch("image/*")
-                appendDebug("launched")
-            }.isSuccess ||
+        val launched = runCatching { openDocumentPicker.launch(arrayOf("image/*")) }.isSuccess ||
+            runCatching { getContentPicker.launch("image/*") }.isSuccess ||
             runCatching {
                 pickVisualMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                appendDebug("launched")
             }.isSuccess
         if (!launched) {
             val msg = "Unable to open file picker."
@@ -323,13 +288,11 @@ fun rememberUniversalProfilePhotoController(
         }
     }
 
-    return remember(launchSafePicker, launchFilePicker, debugTrace) {
+    return remember(launchSafePicker, launchFilePicker) {
         UniversalProfilePhotoController(
             launchPicker = launchSafePicker,
             launchFilePicker = launchFilePicker,
-            openActionMenu = { showActionMenu = true },
-            noteTap = { if (BuildConfig.DEBUG) debugTrace = "tap" },
-            debugStatus = if (BuildConfig.DEBUG) debugTrace else ""
+            openActionMenu = { showActionMenu = true }
         )
     }
 }

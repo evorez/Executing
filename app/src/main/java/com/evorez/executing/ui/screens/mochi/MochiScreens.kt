@@ -1888,10 +1888,7 @@ private fun MochiProfileTab(
                         profilePhotoPath = settings.profilePhotoPath,
                         userName = settings.userName,
                         size = 92.dp,
-                        onClick = {
-                            photoController.noteTap()
-                            photoController.openActionMenu()
-                        },
+                        onClick = { photoController.openActionMenu() },
                         modifier = Modifier.align(Alignment.Center)
                     )
                     Surface(
@@ -1926,13 +1923,6 @@ private fun MochiProfileTab(
                         color = palette.inkPrimary
                     )
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.inkMuted, modifier = Modifier.size(16.dp))
-                }
-                if (BuildConfig.DEBUG && photoController.debugStatus.isNotBlank()) {
-                    Text(
-                        text = photoController.debugStatus,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.inkSecondary
-                    )
                 }
             }
         }
