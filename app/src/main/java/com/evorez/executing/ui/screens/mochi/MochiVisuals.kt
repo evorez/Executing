@@ -631,9 +631,9 @@ fun MochiClayCheckmark(
                                     Color.Transparent
                                 ),
                                 startY = 0f,
-                                endY = size.height * 0.52f
+                                endY = this.size.height * 0.52f
                             ),
-                            cornerRadius = CornerRadius(size.width / 2f, size.height / 2f)
+                            cornerRadius = CornerRadius(this.size.width / 2f, this.size.height / 2f)
                         )
                     }
                 } else Modifier
@@ -848,6 +848,95 @@ fun MochiClayIcon3D(
             contentScale = ContentScale.Fit,
             modifier = Modifier.size(size * 0.68f)
         )
+    }
+}
+
+/**
+ * 3D Clay Checkmark Logo from the Launch screen in the reference.
+ */
+@Composable
+fun MochiClayLogo3D(
+    size: Dp = 104.dp,
+    animateOnMount: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalMochiColors.current
+    val reduced = ExecutingTheme.reduceMotion
+    val scaleX = remember { Animatable(if (animateOnMount && !reduced) 0.78f else 1f) }
+    val scaleY = remember { Animatable(if (animateOnMount && !reduced) 1.18f else 1f) }
+
+    LaunchedEffect(animateOnMount, reduced) {
+        if (animateOnMount && !reduced) {
+            scaleX.animateTo(1.10f, spring(dampingRatio = 0.52f, stiffness = 420f))
+            scaleX.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 360f))
+        }
+    }
+    LaunchedEffect(animateOnMount, reduced) {
+        if (animateOnMount && !reduced) {
+            scaleY.animateTo(0.88f, spring(dampingRatio = 0.52f, stiffness = 420f))
+            scaleY.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 360f))
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                this.scaleX = scaleX.value
+                this.scaleY = scaleY.value
+            }
+    ) {
+        val w = this.size.width
+        val h = this.size.height
+        // Soft ambient purple floor shadow
+        drawOval(
+            color = palette.purpleBottom.copy(alpha = 0.22f),
+            topLeft = Offset(w * 0.16f, h * 0.84f),
+            size = Size(w * 0.68f, h * 0.12f)
+        )
+        // Plump clay squircle badge
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFB59DFF), palette.purpleBottom, Color(0xFF5D3FD3)),
+                start = Offset(0f, 0f),
+                end = Offset(w, h)
+            ),
+            topLeft = Offset(w * 0.14f, h * 0.16f),
+            size = Size(w * 0.72f, h * 0.70f),
+            cornerRadius = CornerRadius(w * 0.22f, w * 0.22f)
+        )
+        // Top glossy highlight
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.Transparent)),
+            topLeft = Offset(w * 0.20f, h * 0.20f),
+            size = Size(w * 0.60f, h * 0.22f),
+            cornerRadius = CornerRadius(w * 0.16f, w * 0.16f)
+        )
+        // Embossed white checkmark
+        val check = Path().apply {
+            moveTo(w * 0.34f, h * 0.51f)
+            lineTo(w * 0.46f, h * 0.64f)
+            lineTo(w * 0.68f, h * 0.38f)
+        }
+        drawPath(
+            path = check,
+            color = Color.White,
+            style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        // 3 playful clay splash ticks (top-right)
+        listOf(
+            Offset(w * 0.77f, h * 0.12f) to Offset(w * 0.83f, h * 0.04f),
+            Offset(w * 0.86f, h * 0.19f) to Offset(w * 0.95f, h * 0.14f),
+            Offset(w * 0.89f, h * 0.29f) to Offset(w * 0.96f, h * 0.29f)
+        ).forEach { (p0, p1) ->
+            drawLine(
+                color = palette.purpleBottom.copy(alpha = 0.85f),
+                start = p0,
+                end = p1,
+                strokeWidth = w * 0.045f,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 
