@@ -749,11 +749,6 @@ private data class AboutLinkItem(
 
 private val aboutLinks = listOf(
     AboutLinkItem(
-        iconRes = R.drawable.ic_brand_github,
-        contentDescription = "GitHub",
-        url = "https://github.com/evorez"
-    ),
-    AboutLinkItem(
         iconRes = R.drawable.ic_brand_telegram,
         contentDescription = "Telegram",
         url = "https://t.me/evorezlabs"

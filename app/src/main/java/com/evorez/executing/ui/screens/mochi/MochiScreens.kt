@@ -799,7 +799,10 @@ private fun MochiHabitsTab(
         allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
     val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
-    val mochiTimelineStartIndex = if (settings.showClayWidgets) 2 else 1
+    val showMochiTopWidgets = settings.showClayWidgets ||
+        settings.widgetCustomizationEnabled ||
+        UniversalWidgetLayoutStore.hasUserSetWidgetsForEdition(settings, AppEdition.MOCHI)
+    val mochiTimelineStartIndex = if (showMochiTopWidgets) 1 else 0
     val mochiTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = listState,
@@ -807,50 +810,53 @@ private fun MochiHabitsTab(
         active = showTimelineView
     )
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
-        verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
-    ) {
-        if (settings.showClayWidgets) {
-            item(key = "mochi_home_top_widgets") {
-                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
-                    MochiWidgetSlot(
-                        ctx = widgetCtx,
-                        placement = UniversalWidgetPlacement.HOME_TOP,
-                        sectionTitle = "Pinned Top",
-                        lazyListState = listState,
-                        showHeaderWhenEmpty = false
-                    )
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            UniversalTimelineModeToggle(
+                showTimeline = showTimelineView,
+                listLabel = "All Habits",
+                style = mochiTimelineStyle,
+                onSelectTimeline = { showTimelineView = it },
+                trailingContent = {
+                    UniversalJournalPillChip(style = mochiTimelineStyle, onClick = onOpenJournal)
                 }
-            }
-        }
-
-        item(key = "mochi_habits_mode_toggle") {
-            Column(
-                modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                UniversalTimelineModeToggle(
-                    showTimeline = showTimelineView,
-                    listLabel = "All Habits",
-                    style = mochiTimelineStyle,
-                    onSelectTimeline = { showTimelineView = it },
-                    trailingContent = {
-                        UniversalJournalPillChip(style = mochiTimelineStyle, onClick = onOpenJournal)
-                    }
+            )
+            if (showTimelineView) {
+                UniversalCompactTimelineJumpBar(
+                    state = mochiTimelineState,
+                    style = mochiTimelineStyle
                 )
-                if (showTimelineView) {
-                    UniversalCompactTimelineJumpBar(
-                        state = mochiTimelineState,
-                        style = mochiTimelineStyle
-                    )
-                }
             }
         }
 
-        if (showTimelineView) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
+        ) {
+            if (showMochiTopWidgets) {
+                item(key = "mochi_home_top_widgets") {
+                    Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                        MochiWidgetSlot(
+                            ctx = widgetCtx,
+                            placement = UniversalWidgetPlacement.HOME_TOP,
+                            sectionTitle = "Pinned Top",
+                            lazyListState = listState,
+                            showHeaderWhenEmpty = false
+                        )
+                    }
+                }
+            }
+
+            if (showTimelineView) {
             universalCompactTimelineItems(
                 state = mochiTimelineState,
                 style = mochiTimelineStyle,
@@ -958,7 +964,7 @@ private fun MochiHabitsTab(
             }
         }
 
-        if (settings.showClayWidgets) {
+        if (showMochiTopWidgets) {
             item(key = "mochi_home_middle_widgets") {
                 MochiWidgetSlot(
                     ctx = widgetCtx,
@@ -1087,10 +1093,10 @@ private fun MochiHabitsTab(
             }
         }
 
-        // 4. Universal Modular Widget Board (shows full board when enabled, or compact Gallery launcher)
-        item(key = "mochi_widget_board") {
-            Spacer(modifier = Modifier.height(2.dp))
-            if (settings.showClayWidgets) {
+        // 4. Universal Modular Widget Board (shows full board when enabled, or compact Gallery launcher when customization is on)
+        if (showMochiTopWidgets) {
+            item(key = "mochi_widget_board") {
+                Spacer(modifier = Modifier.height(2.dp))
                 MochiWidgetSlot(
                     ctx = widgetCtx,
                     placement = UniversalWidgetPlacement.HOME_BOTTOM,
@@ -1098,7 +1104,10 @@ private fun MochiHabitsTab(
                     lazyListState = listState,
                     showHeaderWhenEmpty = true
                 )
-            } else {
+            }
+        } else if (settings.widgetCustomizationEnabled) {
+            item(key = "mochi_widget_board") {
+                Spacer(modifier = Modifier.height(2.dp))
                 MochiClayCard(
                     cornerRadius = 22.dp,
                     padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -1138,6 +1147,7 @@ private fun MochiHabitsTab(
             }
         }
         }
+    }
     }
 }
 
@@ -2315,6 +2325,22 @@ private fun MochiProfileTab(
                     onCheckedChange = { enabled ->
                         haptics.buttonPress()
                         onUpdateSettings { it.copy(showClayWidgets = enabled) }
+                    }
+                )
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))
+                MochiToggleRow(
+                    icon = Icons.Outlined.Widgets,
+                    title = "Widget Customization",
+                    subtitle = "Show widget gallery & slot controls",
+                    checked = settings.widgetCustomizationEnabled,
+                    onCheckedChange = { enabled ->
+                        haptics.buttonPress()
+                        onUpdateSettings {
+                            it.copy(
+                                widgetCustomizationEnabled = enabled,
+                                showClayWidgets = if (enabled) true else it.showClayWidgets
+                            )
+                        }
                     }
                 )
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(vertical = 8.dp))

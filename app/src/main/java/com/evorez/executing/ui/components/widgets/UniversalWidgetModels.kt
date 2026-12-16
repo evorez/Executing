@@ -309,6 +309,17 @@ object UniversalWidgetLayoutStore {
         return defaultLayoutFor(edition)
     }
 
+    fun hasUserSetWidgetsForEdition(settings: AppSettings, edition: AppEdition): Boolean {
+        val map = decodeAllMap(settings.universalWidgetLayoutsJson)
+        if (map.containsKey(edition.name)) {
+            return map[edition.name].orEmpty().isNotEmpty()
+        }
+        if (edition == AppEdition.MOCHI && settings.mochiWidgetLayoutJson.isNotBlank()) {
+            return MochiWidgetLayoutStore.decode(settings.mochiWidgetLayoutJson).isNotEmpty()
+        }
+        return false
+    }
+
     fun encodeForEdition(
         settings: AppSettings,
         edition: AppEdition,

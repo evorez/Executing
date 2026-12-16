@@ -152,6 +152,7 @@ data class AppSettings(
     val launcherWidgetTheme: String = "FOLLOW_APP",
     // Mochi Clay Widgets
     val showClayWidgets: Boolean = false,
+    val widgetCustomizationEnabled: Boolean = false,
     // Project Legacy Phase 01: Streak Engine & disabled Streak Rescue extension point
     val streakRescuedDateIsos: Set<String> = emptySet(),
     val streakHighestObservedDateIso: String = "",
@@ -262,6 +263,7 @@ class PreferencesRepository(private val context: Context) {
         val AF_LABEL = stringPreferencesKey("af_label")
         val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
         val SHOW_CLAY_WIDGETS = booleanPreferencesKey("show_clay_widgets")
+        val WIDGET_CUSTOMIZATION_ENABLED = booleanPreferencesKey("widget_customization_enabled")
         val STREAK_RESCUED_DATES = stringPreferencesKey("streak_rescued_dates")
         val STREAK_HIGHEST_DATE = stringPreferencesKey("streak_highest_observed_date")
         val STREAK_RESCUE_ENABLED = booleanPreferencesKey("streak_rescue_enabled")
@@ -401,6 +403,7 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLabel = p[Keys.AF_LABEL] ?: "",
             launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
             showClayWidgets = p[Keys.SHOW_CLAY_WIDGETS] ?: false,
+            widgetCustomizationEnabled = p[Keys.WIDGET_CUSTOMIZATION_ENABLED] ?: false,
             streakRescuedDateIsos = parseIsoDateSet(p[Keys.STREAK_RESCUED_DATES]),
             streakHighestObservedDateIso = p[Keys.STREAK_HIGHEST_DATE] ?: "",
             streakRescueEnabled = false, // Disabled in Phase 01 (future rewarded-ad extension point)
@@ -566,6 +569,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_LABEL] = s.activeFocusLabel
         p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
         p[Keys.SHOW_CLAY_WIDGETS] = s.showClayWidgets
+        p[Keys.WIDGET_CUSTOMIZATION_ENABLED] = s.widgetCustomizationEnabled
         p[Keys.STREAK_RESCUED_DATES] = s.streakRescuedDateIsos.sorted().joinToString(",")
         p[Keys.STREAK_HIGHEST_DATE] = s.streakHighestObservedDateIso
         p[Keys.STREAK_RESCUE_ENABLED] = false

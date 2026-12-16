@@ -574,9 +574,11 @@ fun LuminaTopHeader(
                 pillContainerColor = palette.violetSoft,
                 pillBorderColor = palette.cardBorder,
                 pillTextColor = palette.violet,
-                iconSize = 24.dp,
-                fontSize = 11.5.sp,
-                letterSpacing = 0.35.sp
+                iconSize = 44.dp,
+                fontSize = 20.sp,
+                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                stackEditionPillBelow = true
             )
         },
         centerBadge = {

@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingHeaderAvatarButton
 import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
@@ -235,6 +236,8 @@ fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
 @Composable
 fun NeonTopBrandBar(
     isDark: Boolean,
+    profilePhotoPath: String = "",
+    userName: String = "",
     onToggleTheme: () -> Unit,
     onLongPressThemeToggle: () -> Unit = {},
     onOpenNotifications: () -> Unit,
@@ -246,6 +249,7 @@ fun NeonTopBrandBar(
     onOpenRanksAndRewards: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
+    val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
     ExecutingHeaderBarRow(
         modifier = modifier.executingTopSafePadding(),
@@ -258,9 +262,11 @@ fun NeonTopBrandBar(
                 pillContainerColor = palette.cardSoft,
                 pillBorderColor = palette.cyan.copy(alpha = 0.55f),
                 pillTextColor = palette.cyan,
-                iconSize = 24.dp,
-                fontSize = 11.5.sp,
-                letterSpacing = 0.35.sp
+                iconSize = 44.dp,
+                fontSize = 20.sp,
+                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                stackEditionPillBelow = true
             )
         },
         centerBadge = if (showRankBadge) {
@@ -302,10 +308,19 @@ fun NeonTopBrandBar(
                             .align(Alignment.TopEnd)
                     )
                 }
-                NeonCircleIconButton(
-                    icon = Icons.Outlined.Settings,
-                    contentDescription = "Settings",
-                    onClick = onOpenSettings
+                ExecutingHeaderAvatarButton(
+                    profilePhotoPath = profilePhotoPath,
+                    userName = userName,
+                    size = 35.dp,
+                    containerColor = if (resolved.liteMode) palette.cardSoft else palette.cardSoft.copy(alpha = 0.85f),
+                    borderColor = palette.cyan.copy(alpha = 0.55f),
+                    borderWidth = 1.dp,
+                    tint = palette.cyan,
+                    contentDescription = "Profile & Settings",
+                    onClick = {
+                        haptics.buttonPress()
+                        onOpenSettings()
+                    }
                 )
             }
         }

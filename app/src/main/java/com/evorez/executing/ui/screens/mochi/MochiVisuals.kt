@@ -107,6 +107,7 @@ import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.ExecutingHeaderAvatarButton
 import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
@@ -1633,12 +1634,12 @@ fun MochiTopHeader(
     streakCount: Int,
     profilePhotoPath: String,
     userName: String,
-    hasPendingReminders: Boolean,
+    @Suppress("UNUSED_PARAMETER") hasPendingReminders: Boolean,
     onStreakClick: () -> Unit,
-    onCalendarClick: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onCalendarClick: () -> Unit,
     onToggleTheme: () -> Unit,
     onLongPressThemeToggle: () -> Unit,
-    onWidgetsClick: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onWidgetsClick: () -> Unit,
     onAvatarClick: () -> Unit,
     showRankBadge: Boolean = false,
     rankingState: DisciplineRankingState = DisciplineRankingState(),
@@ -1658,9 +1659,11 @@ fun MochiTopHeader(
                 pillContainerColor = palette.purpleSoft,
                 pillBorderColor = palette.cardBorder,
                 pillTextColor = palette.purpleBottom,
-                iconSize = 24.dp,
-                fontSize = 11.5.sp,
-                letterSpacing = 0.35.sp
+                iconSize = 44.dp,
+                fontSize = 20.sp,
+                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                stackEditionPillBelow = true
             )
         },
         centerBadge = if (showRankBadge) {
@@ -1680,7 +1683,6 @@ fun MochiTopHeader(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val themeToggleInteraction = remember { MutableInteractionSource() }
-                val calendarInteraction = remember { MutableInteractionSource() }
                 val streakInteraction = remember { MutableInteractionSource() }
                 // Dark/Light clay toggle sits immediately right of the centered badge
                 Box(
@@ -1707,36 +1709,6 @@ fun MochiTopHeader(
                     Icon(
                         imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                         contentDescription = "Toggle Light or Dark mode",
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-
-                // Calendar clay circle (long-press opens Widgets)
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
-                        .clip(CircleShape)
-                        .background(palette.clayElevated)
-                        .border(1.25.dp, palette.cardBorder, CircleShape)
-                        .combinedClickable(
-                            interactionSource = calendarInteraction,
-                            indication = ripple(bounded = true, radius = 17.dp),
-                            onClick = {
-                                haptics.buttonPress()
-                                onCalendarClick()
-                            },
-                            onLongClick = {
-                                haptics.buttonPress()
-                                onWidgetsClick()
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarToday,
-                        contentDescription = "Calendar",
                         tint = palette.inkPrimary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1771,6 +1743,23 @@ fun MochiTopHeader(
                         )
                     }
                 }
+
+                // Profile Photo Clay Circle
+                ExecutingHeaderAvatarButton(
+                    profilePhotoPath = profilePhotoPath,
+                    userName = userName,
+                    size = 34.dp,
+                    containerColor = palette.purpleSoft,
+                    borderColor = palette.cardBorder,
+                    borderWidth = 1.25.dp,
+                    tint = palette.purpleBottom,
+                    contentDescription = "Profile & Settings",
+                    onClick = {
+                        haptics.buttonPress()
+                        onAvatarClick()
+                    },
+                    modifier = Modifier.outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
+                )
             }
         }
     )

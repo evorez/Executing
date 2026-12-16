@@ -1478,76 +1478,73 @@ private fun LuminaCalendarTab(
     val luminaTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = calListState,
-        timelineStartIndex = 3,
+        timelineStartIndex = 1,
         active = showTimelineView
     )
 
-    LazyColumn(
-        state = calListState,
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .executingTopSafePadding(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
-        verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
+            .executingTopSafePadding()
     ) {
-        item {
-            Column(
-                modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Tasks",
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
-                        color = palette.inkPrimary
-                    )
-                    UniversalJournalPillChip(style = luminaTimelineStyle, onClick = onOpenJournal)
-                }
                 Text(
-                    text = "Build consistency and grow your streaks over time.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkSecondary
+                    text = "Tasks",
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
+                    color = palette.inkPrimary
+                )
+                UniversalJournalPillChip(style = luminaTimelineStyle, onClick = onOpenJournal)
+            }
+            Text(
+                text = "Build consistency and grow your streaks over time.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkSecondary
+            )
+            UniversalTimelineModeToggle(
+                showTimeline = showTimelineView,
+                listLabel = "All Tasks",
+                style = luminaTimelineStyle,
+                onSelectTimeline = { showTimelineView = it }
+            )
+            if (showTimelineView) {
+                UniversalCompactTimelineJumpBar(
+                    state = luminaTimelineState,
+                    style = luminaTimelineStyle
                 )
             }
         }
 
-        item(key = "lumina_habits_widgets") {
-            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
-                LuminaWidgetSlot(
-                    ctx = widgetCtx,
-                    placement = UniversalWidgetPlacement.HABITS_TOP,
-                    sectionTitle = "Tasks Widgets",
-                    lazyListState = calListState,
-                    showHeaderWhenEmpty = false
-                )
-            }
-        }
-
-        item(key = "lumina_tasks_mode_toggle") {
-            Column(
-                modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                UniversalTimelineModeToggle(
-                    showTimeline = showTimelineView,
-                    listLabel = "All Tasks",
-                    style = luminaTimelineStyle,
-                    onSelectTimeline = { showTimelineView = it }
-                )
-                if (showTimelineView) {
-                    UniversalCompactTimelineJumpBar(
-                        state = luminaTimelineState,
-                        style = luminaTimelineStyle
+        LazyColumn(
+            state = calListState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = LocalLuminaBottomClearance.current),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "lumina_habits_widgets") {
+                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                    LuminaWidgetSlot(
+                        ctx = widgetCtx,
+                        placement = UniversalWidgetPlacement.HABITS_TOP,
+                        sectionTitle = "Tasks Widgets",
+                        lazyListState = calListState,
+                        showHeaderWhenEmpty = false
                     )
                 }
             }
-        }
 
-        if (showTimelineView) {
+            if (showTimelineView) {
             universalCompactTimelineItems(
                 state = luminaTimelineState,
                 style = luminaTimelineStyle,
@@ -1986,6 +1983,7 @@ private fun LuminaCalendarTab(
             }
         }
         }
+    }
     }
 
     longPressedDate?.let { targetDate ->
@@ -3015,6 +3013,54 @@ private fun LuminaProfileTab(
                                     haptics.updateConfig(true, HapticIntensity.STANDARD)
                                     haptics.buttonPress()
                                 }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
+                        )
+                    }
+
+                    HorizontalDivider(color = palette.divider)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.violet)
+                            Column {
+                                Text("Lite Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text("Simplify surfaces for speed", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.liteMode,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { s -> s.copy(liteMode = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
+                        )
+                    }
+
+                    HorizontalDivider(color = palette.divider)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.violet)
+                            Column {
+                                Text("Widget Customization", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text("Show widget gallery & slot controls", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.widgetCustomizationEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { s -> s.copy(widgetCustomizationEnabled = enabled) }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
                         )

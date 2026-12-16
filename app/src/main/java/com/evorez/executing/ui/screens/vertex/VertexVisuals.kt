@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
+import com.evorez.executing.ui.components.ExecutingHeaderAvatarButton
 import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
@@ -319,6 +320,8 @@ fun VertexSlantedBarsLogo(
 fun VertexTopBrandBar(
     isDark: Boolean,
     hasNotificationAlert: Boolean,
+    profilePhotoPath: String = "",
+    userName: String = "",
     onToggleDarkMode: () -> Unit,
     onLongPressThemeToggle: () -> Unit = {},
     onNotificationsClick: () -> Unit,
@@ -342,9 +345,11 @@ fun VertexTopBrandBar(
                 pillContainerColor = palette.accent.copy(alpha = if (palette.isDark) 0.18f else 0.12f),
                 pillBorderColor = palette.accent.copy(alpha = 0.42f),
                 pillTextColor = palette.accent,
-                iconSize = 24.dp,
-                fontSize = 11.5.sp,
-                letterSpacing = 0.35.sp
+                iconSize = 44.dp,
+                fontSize = 20.sp,
+                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                stackEditionPillBelow = true
             )
         },
         centerBadge = if (showRankBadge) {
@@ -423,22 +428,17 @@ fun VertexTopBrandBar(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
-                        .border(1.dp, palette.cardBorder, CircleShape)
-                        .clickable(onClick = onSettingsClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = "Design Edition",
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                ExecutingHeaderAvatarButton(
+                    profilePhotoPath = profilePhotoPath,
+                    userName = userName,
+                    size = 36.dp,
+                    containerColor = palette.accentSoft,
+                    borderColor = palette.cardBorder,
+                    borderWidth = 1.dp,
+                    tint = palette.accent,
+                    contentDescription = "Profile & Settings",
+                    onClick = onSettingsClick
+                )
             }
         }
     )

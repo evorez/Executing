@@ -96,6 +96,7 @@ class UniversalCompactTimelineState(
 ) {
     var loadedDayCount by mutableIntStateOf(initialDayCount)
     var initialJumpDone by mutableStateOf(false)
+    val expandedDays = mutableStateMapOf<String, Boolean>()
     val expandedCompletedDays = mutableStateMapOf<String, Boolean>()
 
     val visibleYear by derivedStateOf {
@@ -440,6 +441,8 @@ fun LazyListScope.universalCompactTimelineItems(
         val doneTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter { it.isCompleted }
         val activeTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter { !it.isCompleted }
         val completedCount = doneHabits.size + doneTasks.size
+        val activeCount = activeHabits.size + activeTasks.size
+        val dayExpanded = state.expandedDays[iso] == true
         val completedExpanded = state.expandedCompletedDays[iso] == true
 
         val dateLabel = day.format(TimelineDateFmt)
@@ -567,13 +570,21 @@ fun LazyListScope.universalCompactTimelineItems(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = if (totalCount == 0) 34.dp else 32.dp),
+                            .heightIn(min = if (totalCount == 0) 34.dp else 32.dp)
+                            .then(
+                                if (totalCount > 0) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { state.expandedDays[iso] = !dayExpanded }
+                                } else Modifier
+                            ),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = dateLabel,
@@ -591,19 +602,46 @@ fun LazyListScope.universalCompactTimelineItems(
                                 fontWeight = FontWeight.Medium,
                                 color = style.inkMuted
                             )
+                            if (totalCount > 0 && !dayExpanded) {
+                                Text(
+                                    text = if (activeCount > 0) "$activeCount active" else "All done",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (activeCount > 0) style.accent else style.inkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             if (totalCount > 0) {
-                                Text(
-                                    text = "$completedCount/$totalCount",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.inkSecondary
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(style.chipBg)
+                                        .border(1.dp, style.cardBorder, RoundedCornerShape(999.dp))
+                                        .clickable { state.expandedDays[iso] = !dayExpanded }
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = "$completedCount/$totalCount",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.inkSecondary
+                                    )
+                                    Icon(
+                                        imageVector = if (dayExpanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
+                                        contentDescription = if (dayExpanded) "Collapse tasks" else "Expand tasks",
+                                        tint = style.accent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
                             }
                             Box(
                                 modifier = Modifier
@@ -629,7 +667,7 @@ fun LazyListScope.universalCompactTimelineItems(
                         }
                     }
 
-                    if (activeHabits.isNotEmpty() || activeTasks.isNotEmpty()) {
+                    if (dayExpanded && (activeHabits.isNotEmpty() || activeTasks.isNotEmpty())) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -719,7 +757,7 @@ fun LazyListScope.universalCompactTimelineItems(
                         }
                     }
 
-                    if (completedCount > 0) {
+                    if (dayExpanded && completedCount > 0) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
@@ -832,7 +870,7 @@ fun LazyListScope.universalCompactTimelineItems(
                         }
                     }
 
-                    if (totalCount > 0 || isToday) {
+                    if (dayExpanded && (totalCount > 0 || isToday)) {
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))

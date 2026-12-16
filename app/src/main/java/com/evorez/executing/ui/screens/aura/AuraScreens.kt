@@ -927,52 +927,43 @@ private fun AuraHabitsTab(
     val timelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = habitsListState,
-        timelineStartIndex = 4,
+        timelineStartIndex = 1,
         active = showTimelineView
     )
 
-    LazyColumn(
-        state = habitsListState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
-        verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Column(
-                modifier = Modifier.padding(top = 4.dp, bottom = if (showTimelineView) 8.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Tasks & Habits",
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 26.sp
-                        ),
-                        color = palette.inkPrimary
-                    )
-                    UniversalJournalPillChip(style = timelineStyle, onClick = onOpenJournal)
-                }
-
-                UniversalTimelineModeToggle(
-                    showTimeline = showTimelineView,
-                    listLabel = "All Habits",
-                    style = timelineStyle,
-                    onSelectTimeline = { showTimelineView = it }
+                Text(
+                    text = "Tasks & Habits",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp
+                    ),
+                    color = palette.inkPrimary
                 )
+                UniversalJournalPillChip(style = timelineStyle, onClick = onOpenJournal)
             }
-        }
 
-        // Category pills
-        item {
+            UniversalTimelineModeToggle(
+                showTimeline = showTimelineView,
+                listLabel = "All Habits",
+                style = timelineStyle,
+                onSelectTimeline = { showTimelineView = it }
+            )
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = if (showTimelineView) 6.dp else 0.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1001,30 +992,37 @@ private fun AuraHabitsTab(
                     }
                 }
             }
-        }
 
-        item(key = "aura_habits_widgets") {
-            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp)) {
-                AuraWidgetSlot(
-                    ctx = widgetCtx,
-                    placement = UniversalWidgetPlacement.HABITS_TOP,
-                    sectionTitle = "Habits Widgets",
-                    lazyListState = habitsListState,
-                    showHeaderWhenEmpty = false
-                )
-            }
-        }
-
-        if (showTimelineView) {
-            item(key = "aura_year_timeline_nav") {
+            if (showTimelineView) {
                 UniversalCompactTimelineJumpBar(
                     state = timelineState,
-                    style = timelineStyle,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    style = timelineStyle
                 )
             }
+        }
 
-            universalCompactTimelineItems(
+        LazyColumn(
+            state = habitsListState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = bottomClearance),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "aura_habits_widgets") {
+                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp)) {
+                    AuraWidgetSlot(
+                        ctx = widgetCtx,
+                        placement = UniversalWidgetPlacement.HABITS_TOP,
+                        sectionTitle = "Habits Widgets",
+                        lazyListState = habitsListState,
+                        showHeaderWhenEmpty = false
+                    )
+                }
+            }
+
+            if (showTimelineView) {
+                universalCompactTimelineItems(
                 state = timelineState,
                 style = timelineStyle,
                 habits = filteredHabits,
@@ -1272,6 +1270,7 @@ private fun AuraHabitsTab(
                     }
                 }
             }
+        }
         }
     }
 }

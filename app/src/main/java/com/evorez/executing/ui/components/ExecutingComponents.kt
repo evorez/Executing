@@ -1,5 +1,6 @@
 package com.evorez.executing.ui.components
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -44,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -69,8 +72,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,17 +88,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.evorez.executing.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -1033,44 +1043,60 @@ fun ExecutingHeaderBarRow(
     centerBadge: (@Composable () -> Unit)? = null,
     rightContent: @Composable () -> Unit
 ) {
-    BoxWithConstraints(
+    val density = LocalDensity.current
+    SubcomposeLayout(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
-    ) {
-        val leftMaxWidth = if (centerBadge != null) {
-            ((maxWidth / 2f) - horizontalPadding - 24.dp).coerceAtLeast(88.dp)
+    ) { constraints ->
+        val totalWidth = constraints.maxWidth
+        val gapPx = with(density) { 6.dp.roundToPx() }
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val rightPlaceables = subcompose("right", rightContent).map { it.measure(looseConstraints) }
+        val rightWidth = rightPlaceables.maxOfOrNull { it.width } ?: 0
+        val rightHeight = rightPlaceables.maxOfOrNull { it.height } ?: 0
+
+        val centerPlaceables = if (centerBadge != null) {
+            subcompose("center", centerBadge).map { it.measure(looseConstraints) }
         } else {
-            (maxWidth - horizontalPadding * 2 - 120.dp).coerceAtLeast(110.dp)
+            emptyList()
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .widthIn(max = leftMaxWidth),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            leftContent(leftMaxWidth)
-        }
-        if (centerBadge != null) {
-            Box(
-                modifier = Modifier.align(Alignment.Center),
-                contentAlignment = Alignment.Center
-            ) {
-                centerBadge()
+        val centerWidth = centerPlaceables.maxOfOrNull { it.width } ?: 0
+        val centerHeight = centerPlaceables.maxOfOrNull { it.height } ?: 0
+
+        val leftMaxPx = (totalWidth - rightWidth - centerWidth - if (centerWidth > 0) gapPx * 2 else gapPx)
+            .coerceAtLeast(with(density) { 100.dp.roundToPx() })
+        val leftMaxDp = with(density) { leftMaxPx.toDp() }
+        val leftConstraints = looseConstraints.copy(maxWidth = leftMaxPx)
+        val leftPlaceables = subcompose("left") { leftContent(leftMaxDp) }.map { it.measure(leftConstraints) }
+        val leftWidth = leftPlaceables.maxOfOrNull { it.width } ?: 0
+        val leftHeight = leftPlaceables.maxOfOrNull { it.height } ?: 0
+
+        val layoutHeight = maxOf(leftHeight, centerHeight, rightHeight, constraints.minHeight)
+
+        layout(totalWidth, layoutHeight) {
+            leftPlaceables.forEach { placeable ->
+                placeable.placeRelative(0, (layoutHeight - placeable.height) / 2)
             }
-        }
-        Box(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            rightContent()
+            rightPlaceables.forEach { placeable ->
+                placeable.placeRelative(totalWidth - placeable.width, (layoutHeight - placeable.height) / 2)
+            }
+            if (centerPlaceables.isNotEmpty()) {
+                val minCenterX = leftWidth + gapPx
+                val maxCenterX = (totalWidth - rightWidth - centerWidth - gapPx).coerceAtLeast(minCenterX)
+                val centerX = ((totalWidth - centerWidth) / 2).coerceIn(minCenterX, maxCenterX)
+                centerPlaceables.forEach { placeable ->
+                    placeable.placeRelative(centerX, (layoutHeight - placeable.height) / 2)
+                }
+            }
         }
     }
 }
 
 /**
  * Shared top-left brand lockup across all themes:
- * Executing's default icon + "EXECUTING [Edition]" wordmark with red 'X'.
+ * Executing's circular app logo + "EXECUTING [Edition]" wordmark with red 'X'.
  */
 @Composable
 fun ExecutingTopLeftBrand(
@@ -1084,17 +1110,18 @@ fun ExecutingTopLeftBrand(
     fontSize: TextUnit = if (editionSuffix.isNullOrBlank()) 15.sp else 14.sp,
     letterSpacing: TextUnit = if (editionSuffix.isNullOrBlank()) 2.2.sp else 0.7.sp,
     fontWeight: FontWeight = if (editionSuffix.isNullOrBlank()) FontWeight.Medium else FontWeight.Bold,
+    stackEditionPillBelow: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(iconSize)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(CircleShape)
                 .background(Color(0xFF000000)),
             contentAlignment = Alignment.Center
         ) {
@@ -1102,40 +1129,148 @@ fun ExecutingTopLeftBrand(
                 painter = painterResource(R.drawable.executing_logo),
                 contentDescription = "EXECUTING logo",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(iconSize * 0.82f)
+                modifier = Modifier
+                    .size(iconSize * 0.78f)
+                    .clip(CircleShape)
             )
         }
-        Text(
-            text = executingWordmark("EXECUTING", redColor = redColor),
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = fontSize,
-                letterSpacing = letterSpacing,
-                fontWeight = fontWeight
-            ),
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        if (!editionSuffix.isNullOrBlank()) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = pillContainerColor,
-                border = BorderStroke(1.dp, pillBorderColor)
+        if (stackEditionPillBelow && !editionSuffix.isNullOrBlank()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalAlignment = Alignment.Start
             ) {
                 Text(
-                    text = editionSuffix,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = (fontSize.value - 1.5f).coerceAtLeast(9.5f).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.35.sp
+                    text = executingWordmark("EXECUTING", redColor = redColor),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = fontSize,
+                        letterSpacing = letterSpacing,
+                        fontWeight = fontWeight
                     ),
-                    color = pillTextColor,
+                    color = textColor,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = pillContainerColor,
+                    border = BorderStroke(1.dp, pillBorderColor)
+                ) {
+                    Text(
+                        text = editionSuffix,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.35.sp
+                        ),
+                        color = pillTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
+                    )
+                }
             }
+        } else {
+            Text(
+                text = executingWordmark("EXECUTING", redColor = redColor),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = fontSize,
+                    letterSpacing = letterSpacing,
+                    fontWeight = fontWeight
+                ),
+                color = textColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (!editionSuffix.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = pillContainerColor,
+                    border = BorderStroke(1.dp, pillBorderColor)
+                ) {
+                    Text(
+                        text = editionSuffix,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = (fontSize.value - 1.5f).coerceAtLeast(9.5f).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.35.sp
+                        ),
+                        color = pillTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shared circular Profile Photo avatar button for top headers across themes.
+ */
+@Composable
+fun ExecutingHeaderAvatarButton(
+    profilePhotoPath: String,
+    userName: String = "",
+    size: Dp = 36.dp,
+    containerColor: Color,
+    borderColor: Color,
+    borderWidth: Dp = 1.dp,
+    tint: Color,
+    contentDescription: String = "Profile",
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var avatarBitmap by remember(profilePhotoPath) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(profilePhotoPath) {
+        avatarBitmap = if (profilePhotoPath.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                AvatarImageHelper.decodeSampledAvatarBitmap(profilePhotoPath)
+            }
+        } else {
+            null
+        }
+    }
+    val initial = remember(userName) {
+        userName.trim().firstOrNull()?.uppercase() ?: ""
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(borderWidth, borderColor, CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center
+    ) {
+        val bmp = avatarBitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (initial.isNotEmpty()) {
+            Text(
+                text = initial,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (size.value * 0.38f).sp
+                ),
+                color = tint
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.AccountCircle,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(size * 0.58f)
+            )
         }
     }
 }

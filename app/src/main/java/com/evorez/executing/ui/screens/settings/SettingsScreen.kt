@@ -136,6 +136,14 @@ fun SettingsScreen(
                     }
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(
+                        title = "Widget Customization",
+                        checked = settings.widgetCustomizationEnabled
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(widgetCustomizationEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
                         title = "Tab Labels",
                         checked = settings.showNavLabels
                     ) { v ->

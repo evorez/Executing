@@ -450,7 +450,7 @@ fun auraGlassChipFill(selected: Boolean = false): Brush {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AuraTopBrandBar(
-    showAvatar: Boolean,
+    @Suppress("UNUSED_PARAMETER") showAvatar: Boolean,
     userInitials: String,
     avatarBitmap: Bitmap? = null,
     onToggleTheme: () -> Unit = {},
@@ -486,9 +486,11 @@ fun AuraTopBrandBar(
                 pillContainerColor = palette.accentSoft,
                 pillBorderColor = palette.cardBorder,
                 pillTextColor = palette.accent,
-                iconSize = 24.dp,
-                fontSize = 11.5.sp,
-                letterSpacing = 0.35.sp
+                iconSize = 44.dp,
+                fontSize = 20.sp,
+                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                stackEditionPillBelow = true
             )
         },
         centerBadge = if (showRankBadge) {
@@ -557,55 +559,41 @@ fun AuraTopBrandBar(
                 }
 
                 Box {
-                    if (showAvatar) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(palette.accentMid, palette.accentDeep)
-                                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(palette.accentMid, palette.accentDeep)
                                 )
-                                .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
-                                .clickable { menuExpanded = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (avatarBitmap != null) {
-                                Image(
-                                    bitmap = avatarBitmap.asImageBitmap(),
-                                    contentDescription = "Profile photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else if (userInitials.isNotBlank()) {
-                                Text(
-                                    text = userInitials.take(2),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp
-                                    ),
-                                    color = Color.White
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.AccountCircle,
-                                    contentDescription = "Account",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        IconButton(
-                            onClick = { menuExpanded = true },
-                            modifier = Modifier.size(34.dp)
-                        ) {
+                            )
+                            .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                            .clickable { menuExpanded = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap.asImageBitmap(),
+                                contentDescription = "Profile photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else if (userInitials.isNotBlank()) {
+                            Text(
+                                text = userInitials.take(2),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                ),
+                                color = Color.White
+                            )
+                        } else {
                             Icon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = "More options",
-                                tint = palette.inkSecondary,
-                                modifier = Modifier.size(19.dp)
+                                imageVector = Icons.Outlined.AccountCircle,
+                                contentDescription = "Profile & Settings",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }

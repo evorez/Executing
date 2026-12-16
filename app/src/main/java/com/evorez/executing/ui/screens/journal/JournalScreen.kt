@@ -1,8 +1,11 @@
 package com.evorez.executing.ui.screens.journal
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,8 +17,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -37,9 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.db.JournalEntryEntity
 import com.evorez.executing.domain.model.JournalFontStyle
 import com.evorez.executing.domain.model.JournalStyle
@@ -57,6 +66,11 @@ import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val JOURNAL_SHORT_DATE_FMT = DateTimeFormatter.ofPattern("MMM d", Locale.US)
+private val JOURNAL_DOW_FMT = DateTimeFormatter.ofPattern("EEE", Locale.US)
 
 @Composable
 fun JournalScreen(
@@ -75,12 +89,20 @@ fun JournalScreen(
         ExecutingFonts.resolveJournal(settings.journalFont, settings.fontChoice)
     }
 
+    val today = remember { LocalDate.now() }
+    val yesterday = remember(today) { today.minusDays(1) }
+    val todayIso = remember(today) { today.toString() }
+    val yesterdayIso = remember(yesterday) { yesterday.toString() }
+
     var editingEntry by remember { mutableStateOf<JournalEntryEntity?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var selectedDateFilter by remember { mutableStateOf<String?>(null) }
 
     if (editingEntry != null) {
         JournalEditorView(
             initial = editingEntry!!,
+            todayIso = todayIso,
+            yesterdayIso = yesterdayIso,
             journalFont = settings.journalFont,
             onSelectJournalFont = onUpdateJournalFont,
             onSaveImmediate = onSaveEntryImmediate,
@@ -89,13 +111,37 @@ fun JournalScreen(
         return
     }
 
-    val filtered = remember(entries, searchQuery) {
+    val entriesByDate = remember(entries) { entries.groupBy { it.dateIso } }
+    val timelineDates = remember(entries, today) {
+        val recentRange = (21L downTo 0L).map { today.minusDays(it) }
+        val entryDates = entries.mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+        (recentRange + entryDates).distinct().sorted()
+    }
+    val timelineRowState = rememberLazyListState()
+    LaunchedEffect(timelineDates.size) {
+        if (timelineDates.isNotEmpty()) {
+            timelineRowState.scrollToItem((timelineDates.size - 1).coerceAtLeast(0))
+        }
+    }
+
+    val openForDate: (String) -> Unit = { dateIso ->
+        val existing = entries.firstOrNull { it.dateIso == dateIso }
+        editingEntry = existing ?: JournalEntryEntity(
+            dateIso = dateIso,
+            content = "",
+            style = JournalStyle.FREE_WRITING
+        )
+    }
+
+    val filtered = remember(entries, searchQuery, selectedDateFilter) {
         val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) entries
-        else entries.filter {
-            it.title.lowercase().contains(q) ||
-                it.content.lowercase().contains(q) ||
-                it.tagsCsv.lowercase().contains(q)
+        entries.filter { entry ->
+            val dateMatch = selectedDateFilter == null || entry.dateIso == selectedDateFilter
+            val queryMatch = q.isEmpty() ||
+                entry.title.lowercase().contains(q) ||
+                entry.content.lowercase().contains(q) ||
+                entry.tagsCsv.lowercase().contains(q)
+            dateMatch && queryMatch
         }
     }
 
@@ -111,7 +157,7 @@ fun JournalScreen(
                 IconButton(
                     onClick = {
                         editingEntry = JournalEntryEntity(
-                            dateIso = LocalDate.now().toString(),
+                            dateIso = selectedDateFilter ?: todayIso,
                             content = "",
                             style = JournalStyle.FREE_WRITING
                         )
@@ -122,6 +168,143 @@ fun JournalScreen(
                 }
             }
         )
+
+        // Horizontal timeline date strip
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp, bottom = 6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.border)
+            )
+            LazyRow(
+                state = timelineRowState,
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                item(key = "journal_tl_all") {
+                    val isSelected = selectedDateFilter == null
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isSelected) colors.accent else colors.cardElevated)
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) colors.accent else colors.border,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable { selectedDateFilter = null }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "All",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) colors.onAccent else colors.textPrimary
+                        )
+                        Text(
+                            text = "${entries.size}",
+                            fontSize = 10.sp,
+                            color = if (isSelected) colors.onAccent.copy(alpha = 0.85f) else colors.textTertiary
+                        )
+                    }
+                }
+                items(timelineDates, key = { it.toString() }) { date ->
+                    val iso = date.toString()
+                    val count = entriesByDate[iso]?.size ?: 0
+                    val isSelected = selectedDateFilter == iso
+                    val isWritable = iso == todayIso || iso == yesterdayIso
+                    val topLabel = when (iso) {
+                        todayIso -> "Today"
+                        yesterdayIso -> "Yesterday"
+                        else -> date.format(JOURNAL_SHORT_DATE_FMT)
+                    }
+                    val subLabel = date.format(JOURNAL_DOW_FMT)
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                when {
+                                    isSelected -> colors.accent
+                                    isWritable -> colors.accentSoft
+                                    else -> colors.cardElevated
+                                }
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = when {
+                                    isSelected -> colors.accent
+                                    isWritable -> colors.accentBorder
+                                    else -> colors.border
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                selectedDateFilter = if (selectedDateFilter == iso) null else iso
+                            }
+                            .padding(horizontal = 11.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = topLabel,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isWritable || isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) colors.onAccent else if (isWritable) colors.accent else colors.textPrimary
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = subLabel,
+                                fontSize = 10.sp,
+                                color = if (isSelected) colors.onAccent.copy(alpha = 0.85f) else colors.textTertiary
+                            )
+                            if (count > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) colors.onAccent else colors.accent)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Write for Yesterday & Today quick pills
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val yesterdayHasEntry = entriesByDate[yesterdayIso]?.isNotEmpty() == true
+            val todayHasEntry = entriesByDate[todayIso]?.isNotEmpty() == true
+            ExecutingPillChip(
+                label = if (yesterdayHasEntry) "Edit Yesterday" else "+ Yesterday",
+                selected = selectedDateFilter == yesterdayIso,
+                onClick = { openForDate(yesterdayIso) },
+                modifier = Modifier.weight(1f)
+            )
+            ExecutingPillChip(
+                label = if (todayHasEntry) "Edit Today" else "+ Today",
+                selected = selectedDateFilter == todayIso,
+                onClick = { openForDate(todayIso) },
+                modifier = Modifier.weight(1f)
+            )
+        }
 
         OutlinedTextField(
             value = searchQuery,
@@ -160,14 +343,15 @@ fun JournalScreen(
         ) {
             if (filtered.isEmpty()) {
                 item {
+                    val emptyTargetIso = selectedDateFilter ?: todayIso
                     ExecutingEmptyState(
                         icon = Icons.Outlined.EditNote,
-                        title = "A fresh page",
-                        message = "All entries stay strictly on your device. Capture reflections, gratitude, or learning notes.",
-                        actionLabel = "Write Entry",
+                        title = if (selectedDateFilter != null) "No entry for ${formatFriendlyDateIso(emptyTargetIso)}" else "A fresh page",
+                        message = "All entries stay strictly on your device. Capture reflections for today or yesterday anytime.",
+                        actionLabel = if (emptyTargetIso == yesterdayIso) "Write Yesterday" else "Write Entry",
                         onAction = {
                             editingEntry = JournalEntryEntity(
-                                dateIso = LocalDate.now().toString(),
+                                dateIso = emptyTargetIso,
                                 content = "",
                                 style = JournalStyle.FREE_WRITING
                             )
@@ -233,6 +417,8 @@ fun JournalScreen(
 @Composable
 private fun JournalEditorView(
     initial: JournalEntryEntity,
+    todayIso: String,
+    yesterdayIso: String,
     journalFont: JournalFontStyle,
     onSelectJournalFont: (JournalFontStyle) -> Unit,
     onSaveImmediate: suspend (JournalEntryEntity) -> Long,
@@ -241,6 +427,7 @@ private fun JournalEditorView(
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
     var entryId by remember { mutableLongStateOf(initial.id) }
+    var dateIso by remember { mutableStateOf(initial.dateIso) }
     var title by remember { mutableStateOf(initial.title) }
     var content by remember { mutableStateOf(initial.content) }
     var style by remember { mutableStateOf(initial.style) }
@@ -249,7 +436,7 @@ private fun JournalEditorView(
     var saveStatus by remember { mutableStateOf("Saved locally") }
 
     // Reliable debounced autosave (never silently discards user input)
-    LaunchedEffect(title, content, style, tags, moodLevel) {
+    LaunchedEffect(dateIso, title, content, style, tags, moodLevel) {
         if (content.isBlank() && title.isBlank()) return@LaunchedEffect
         saveStatus = "Saving..."
         delay(550L)
@@ -257,6 +444,7 @@ private fun JournalEditorView(
             val savedId = onSaveImmediate(
                 initial.copy(
                     id = entryId,
+                    dateIso = dateIso,
                     title = title.trim(),
                     content = content,
                     style = style,
@@ -297,9 +485,31 @@ private fun JournalEditorView(
     ) {
         ExecutingTopBar(
             title = "Notebook",
-            subtitle = "${formatFriendlyDateIso(initial.dateIso)} · $saveStatus",
+            subtitle = "${formatFriendlyDateIso(dateIso)} · $saveStatus",
             onBack = onClose
         )
+
+        if (dateIso == todayIso || dateIso == yesterdayIso) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Date", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                ExecutingPillChip(
+                    label = "Yesterday",
+                    selected = dateIso == yesterdayIso,
+                    onClick = { dateIso = yesterdayIso }
+                )
+                ExecutingPillChip(
+                    label = "Today",
+                    selected = dateIso == todayIso,
+                    onClick = { dateIso = todayIso }
+                )
+            }
+        }
 
         Row(
             modifier = Modifier

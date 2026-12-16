@@ -305,9 +305,10 @@ fun HomeScreen(
                 ExecutingTopLeftBrand(
                     editionSuffix = null,
                     textColor = colors.textPrimary,
-                    iconSize = 28.dp,
-                    fontSize = 13.sp,
-                    letterSpacing = 1.4.sp
+                    iconSize = 46.dp,
+                    fontSize = 23.sp,
+                    letterSpacing = 0.9.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             },
             centerBadge = {
@@ -370,7 +371,7 @@ fun HomeScreen(
                                 haptics.buttonPress()
                                 showProfileSheet = true
                             }
-                            .semantics { contentDescription = "Open Profile" },
+                            .semantics { contentDescription = "Open Profile & Settings" },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = avatarBitmap
@@ -395,25 +396,6 @@ fun HomeScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                    }
-
-                    IconButton(
-                        onClick = {
-                            haptics.buttonPress()
-                            onOpenSettings()
-                        },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(colors.surfaceElevated)
-                            .border(ExecutingBorders.hairline, colors.borderSubtle, CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Tune,
-                            contentDescription = "Settings",
-                            tint = colors.textPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
                     }
                 }
             }
@@ -1358,6 +1340,47 @@ fun HomeScreen(
                                 text = "₹49 first mo · ₹499/yr · ₹799 lifetime",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.accent
+                            )
+                        }
+                    }
+                }
+
+                ExecutingCard(
+                    onClick = {
+                        haptics.buttonPress()
+                        showProfileSheet = false
+                        onOpenSettings()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surfaceRecessed),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = null,
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Settings",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Appearance, Lite Mode, Backup & Preferences",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
                             )
                         }
                     }

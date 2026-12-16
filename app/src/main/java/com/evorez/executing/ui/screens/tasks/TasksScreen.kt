@@ -265,7 +265,7 @@ fun TasksScreen(
     val classicTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = listState,
-        timelineStartIndex = 2,
+        timelineStartIndex = 1,
         active = showTimelineView
     )
     val tasksWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
@@ -597,10 +597,32 @@ fun TasksScreen(
             }
         }
 
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            UniversalTimelineModeToggle(
+                showTimeline = showTimelineView,
+                listLabel = "All Tasks",
+                style = classicTimelineStyle,
+                onSelectTimeline = { showTimelineView = it }
+            )
+            if (showTimelineView) {
+                UniversalCompactTimelineJumpBar(
+                    state = classicTimelineState,
+                    style = classicTimelineStyle
+                )
+            }
+        }
+
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
             verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(10.dp)
         ) {
             item(key = "classic_tasks_top_widgets") {
@@ -632,26 +654,6 @@ fun TasksScreen(
                         onOpenHabits = {},
                         onOpenGoals = onOpenGoals
                     )
-                }
-            }
-
-            item(key = "classic_tasks_mode_toggle") {
-                Column(
-                    modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    UniversalTimelineModeToggle(
-                        showTimeline = showTimelineView,
-                        listLabel = "All Tasks",
-                        style = classicTimelineStyle,
-                        onSelectTimeline = { showTimelineView = it }
-                    )
-                    if (showTimelineView) {
-                        UniversalCompactTimelineJumpBar(
-                            state = classicTimelineState,
-                            style = classicTimelineStyle
-                        )
-                    }
                 }
             }
 

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -468,7 +470,22 @@ fun UniversalWidgetBoardSection(
     val slotItems = remember(layout, placement) {
         UniversalWidgetLayoutStore.forPlacement(layout, placement)
     }
-    if (slotItems.isEmpty() && !editMode && !showHeaderWhenEmpty) {
+    val customizationEnabled = data.settings.widgetCustomizationEnabled
+    val hasUserSetWidgets = remember(
+        data.settings.universalWidgetLayoutsJson,
+        data.settings.mochiWidgetLayoutJson,
+        hostEdition
+    ) {
+        UniversalWidgetLayoutStore.hasUserSetWidgetsForEdition(data.settings, hostEdition)
+    }
+    val isAuraCoreHome = hostEdition == AppEdition.AURA && placement == UniversalWidgetPlacement.HOME_BOTTOM
+    val effectiveEditMode = editMode && customizationEnabled
+
+    if (!customizationEnabled) {
+        if (!((hasUserSetWidgets || isAuraCoreHome) && slotItems.isNotEmpty())) {
+            return
+        }
+    } else if (slotItems.isEmpty() && !effectiveEditMode && !showHeaderWhenEmpty) {
         return
     }
 
@@ -481,6 +498,7 @@ fun UniversalWidgetBoardSection(
 
     val slotBounds = remember { mutableStateMapOf<String, Rect>() }
     var boardOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    var boardSizePx by remember { mutableStateOf(IntSize.Zero) }
 
     var draggingId by remember { mutableStateOf<String?>(null) }
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
@@ -572,86 +590,96 @@ fun UniversalWidgetBoardSection(
             .graphicsLayer { clip = false },
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Section header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = sectionTitle,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = hostTokens.inkPrimary
-                )
-                Text(
-                    text = if (editMode) {
-                        "${placement.label} · Drag, replace, or move slots"
-                    } else {
-                        "Long-press & drag any widget anywhere"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = hostTokens.inkMuted
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (editMode) {
-                    WidgetActionPill(
-                        label = "+ Add",
-                        bg = hostTokens.accentSoft,
-                        ink = hostTokens.accent,
-                        borderColor = hostTokens.accent.copy(alpha = 0.3f),
-                        onClick = {
-                            haptics.buttonPress()
-                            openGalleryHere()
-                        }
+        // Section header (hidden unless Widget Customization is enabled by the user)
+        if (customizationEnabled) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(
+                        text = sectionTitle,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = hostTokens.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (placement == UniversalWidgetPlacement.HOME_BOTTOM) {
+                    Text(
+                        text = if (effectiveEditMode) {
+                            "${placement.label} · Drag, replace, or move slots"
+                        } else {
+                            "Long-press & drag any widget anywhere"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = hostTokens.inkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (effectiveEditMode) {
                         WidgetActionPill(
-                            label = "Reset",
+                            label = "+ Add",
+                            bg = hostTokens.accentSoft,
+                            ink = hostTokens.accent,
+                            borderColor = hostTokens.accent.copy(alpha = 0.3f),
+                            onClick = {
+                                haptics.buttonPress()
+                                openGalleryHere()
+                            }
+                        )
+                        if (placement == UniversalWidgetPlacement.HOME_BOTTOM) {
+                            WidgetActionPill(
+                                label = "Reset",
+                                bg = hostTokens.trackBg,
+                                ink = hostTokens.inkPrimary,
+                                borderColor = hostTokens.inkMuted.copy(alpha = 0.25f),
+                                onClick = {
+                                    haptics.buttonPress()
+                                    onUpdateLayout(UniversalWidgetLayoutStore.defaultLayoutFor(hostEdition))
+                                }
+                            )
+                        }
+                        WidgetActionPill(
+                            label = "Done",
+                            bg = hostTokens.accent,
+                            ink = Color.White,
+                            borderColor = Color.White.copy(alpha = 0.25f),
+                            onClick = {
+                                haptics.buttonPress()
+                                onExitEditMode()
+                            }
+                        )
+                    } else {
+                        WidgetActionPill(
+                            label = "Edit",
                             bg = hostTokens.trackBg,
                             ink = hostTokens.inkPrimary,
                             borderColor = hostTokens.inkMuted.copy(alpha = 0.25f),
                             onClick = {
                                 haptics.buttonPress()
-                                onUpdateLayout(UniversalWidgetLayoutStore.defaultLayoutFor(hostEdition))
+                                onEnterEditMode()
+                            }
+                        )
+                        WidgetActionPill(
+                            label = "+ Gallery",
+                            bg = hostTokens.accent,
+                            ink = Color.White,
+                            borderColor = Color.White.copy(alpha = 0.25f),
+                            onClick = {
+                                haptics.buttonPress()
+                                openGalleryHere()
                             }
                         )
                     }
-                    WidgetActionPill(
-                        label = "Done",
-                        bg = hostTokens.accent,
-                        ink = Color.White,
-                        borderColor = Color.White.copy(alpha = 0.25f),
-                        onClick = {
-                            haptics.buttonPress()
-                            onExitEditMode()
-                        }
-                    )
-                } else {
-                    WidgetActionPill(
-                        label = "Edit",
-                        bg = hostTokens.trackBg,
-                        ink = hostTokens.inkPrimary,
-                        borderColor = hostTokens.inkMuted.copy(alpha = 0.25f),
-                        onClick = {
-                            haptics.buttonPress()
-                            onEnterEditMode()
-                        }
-                    )
-                    WidgetActionPill(
-                        label = "+ Gallery",
-                        bg = hostTokens.accent,
-                        ink = Color.White,
-                        borderColor = Color.White.copy(alpha = 0.25f),
-                        onClick = {
-                            haptics.buttonPress()
-                            openGalleryHere()
-                        }
-                    )
                 }
             }
         }
@@ -660,7 +688,7 @@ fun UniversalWidgetBoardSection(
             UniversalWidgetCardHost(
                 renderEdition = hostEdition,
                 cornerRadiusDp = 22,
-                selectedBorder = editMode,
+                selectedBorder = effectiveEditMode,
                 onClick = openGalleryHere
             ) {
                 Row(
@@ -670,7 +698,7 @@ fun UniversalWidgetBoardSection(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = if (editMode) "Add widget to ${placement.label}" else "No widgets pinned",
+                            text = if (effectiveEditMode) "Add widget to ${placement.label}" else "No widgets pinned",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = hostTokens.inkPrimary
                         )
@@ -721,7 +749,10 @@ fun UniversalWidgetBoardSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { clip = false }
-                .onGloballyPositioned { boardOriginInRoot = it.positionInRoot() }
+                .onGloballyPositioned {
+                    boardOriginInRoot = it.positionInRoot()
+                    boardSizePx = it.size
+                }
         ) {
             Column(
                 modifier = Modifier.graphicsLayer { clip = false },
@@ -740,7 +771,7 @@ fun UniversalWidgetBoardSection(
                             val renderEdition = if (widget.useOriginStyle) widget.kind.origin.edition else hostEdition
                             val cardTokens = resolveThemeSurfaceTokens(renderEdition)
 
-                            val jiggleDeg = if (editMode && !isBeingDragged && !resolved.reducedMotion && !resolved.liteMode) {
+                            val jiggleDeg = if (effectiveEditMode && !isBeingDragged && !resolved.reducedMotion && !resolved.liteMode) {
                                 val inf = rememberInfiniteTransition(label = "uw_jiggle_${widget.id}")
                                 inf.animateFloat(
                                     initialValue = if (flatIndex % 2 == 0) -0.9f else 0.9f,
@@ -769,16 +800,15 @@ fun UniversalWidgetBoardSection(
                                         alpha = if (isBeingDragged) 0.28f else 1f
                                         clip = false
                                     }
-                                    .pointerInput(widget.id, editMode, slotItems.size) {
-                                        if (editMode) {
+                                    .pointerInput(widget.id, customizationEnabled, effectiveEditMode, slotItems.size) {
+                                        if (!customizationEnabled) return@pointerInput
+                                        if (effectiveEditMode) {
                                             detectDragGestures(
                                                 onDragStart = { startOffset ->
                                                     val bounds = slotBounds[widget.id]
                                                     draggingId = widget.id
                                                     dragTouchOffsetInCard = startOffset
-                                                    draggedCardSizePx = bounds?.let {
-                                                        IntSize(it.width.roundToInt(), it.height.roundToInt())
-                                                    } ?: size
+                                                    draggedCardSizePx = size
                                                     dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
                                                     haptics.buttonPress()
                                                 },
@@ -801,9 +831,7 @@ fun UniversalWidgetBoardSection(
                                                     onEnterEditMode()
                                                     draggingId = widget.id
                                                     dragTouchOffsetInCard = startOffset
-                                                    draggedCardSizePx = bounds?.let {
-                                                        IntSize(it.width.roundToInt(), it.height.roundToInt())
-                                                    } ?: size
+                                                    draggedCardSizePx = size
                                                     dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
                                                     haptics.buttonPress()
                                                 },
@@ -825,11 +853,11 @@ fun UniversalWidgetBoardSection(
                                 UniversalWidgetCardHost(
                                     renderEdition = renderEdition,
                                     cornerRadiusDp = 22,
-                                    selectedBorder = editMode || isBeingDragged,
+                                    selectedBorder = effectiveEditMode || isBeingDragged,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = effectiveHeight),
-                                    onClick = if (!editMode) {
+                                    onClick = if (!effectiveEditMode) {
                                         {
                                             when (widget.kind) {
                                                 UniversalWidgetKind.MOCHI_QUICK_FOCUS,
@@ -871,7 +899,7 @@ fun UniversalWidgetBoardSection(
                                             onOpenGoals = onOpenGoals
                                         )
 
-                                        AnimatedVisibility(visible = editMode) {
+                                        AnimatedVisibility(visible = effectiveEditMode) {
                                             var showSlotMenu by remember(widget.id) { mutableStateOf(false) }
                                             Column(
                                                 modifier = Modifier.padding(top = 10.dp),
@@ -1119,14 +1147,16 @@ fun UniversalWidgetBoardSection(
                 }
             }
 
-            // Floating lifted card overlay — follows pointer freely with zero clipping or blocked areas
+            // Floating lifted card overlay — matches exact slot width and stays cleanly within board bounds
             val activeDragWidget = draggingId?.let { id -> layout.firstOrNull { it.id == id } }
             if (activeDragWidget != null && draggedCardSizePx.width > 0) {
                 val relOffset = dragPointerRoot - boardOriginInRoot - dragTouchOffsetInCard
+                val maxRelX = (boardSizePx.width - draggedCardSizePx.width).coerceAtLeast(0).toFloat()
+                val clampedX = relOffset.x.coerceIn(0f, maxRelX)
                 val dragEdition = if (activeDragWidget.useOriginStyle) activeDragWidget.kind.origin.edition else hostEdition
                 val dragTokens = resolveThemeSurfaceTokens(dragEdition)
                 val liftScale by animateFloatAsState(
-                    targetValue = if (resolved.reducedMotion) 1f else 1.04f,
+                    targetValue = if (resolved.reducedMotion) 1f else 1.03f,
                     animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
                     label = "floatingWidgetLift"
                 )
@@ -1135,8 +1165,8 @@ fun UniversalWidgetBoardSection(
                 Box(
                     modifier = Modifier
                         .zIndex(100f)
-                        .offset { IntOffset(relOffset.x.roundToInt(), relOffset.y.roundToInt()) }
-                        .width(widthDp)
+                        .offset { IntOffset(clampedX.roundToInt(), relOffset.y.roundToInt()) }
+                        .requiredWidth(widthDp)
                         .graphicsLayer {
                             scaleX = liftScale
                             scaleY = liftScale
@@ -2370,13 +2400,17 @@ private fun WidgetActionPill(
         color = bg,
         border = BorderStroke(1.dp, borderColor),
         shadowElevation = 0.dp,
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier
+            .defaultMinSize(minWidth = 46.dp)
+            .clickable(onClick = onClick)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = ink,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
         )
     }
 }

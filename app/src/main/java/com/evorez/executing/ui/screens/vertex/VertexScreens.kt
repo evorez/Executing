@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
@@ -512,6 +513,8 @@ fun VertexEditionRoot(
                             VertexTopBrandBar(
                                 isDark = palette.isDark,
                                 hasNotificationAlert = !notificationsGranted,
+                                profilePhotoPath = settings.profilePhotoPath,
+                                userName = settings.userName,
                                 onToggleDarkMode = {
                                     haptics.segmentSwitch()
                                     onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) }
@@ -529,7 +532,7 @@ fun VertexEditionRoot(
                                 onSettingsClick = {
                                     haptics.buttonPress()
                                     selectedTab = VertexTab.SETTINGS
-                                    activeSubScreen = VertexSettingsSubScreen.DESIGN_EDITION
+                                    activeSubScreen = VertexSettingsSubScreen.NONE
                                 },
                                 showRankBadge = selectedTab == VertexTab.HOME,
                                 rankingState = rankingState,
@@ -1409,64 +1412,67 @@ private fun VertexCalendarTab(
     val vertexTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = calListState,
-        timelineStartIndex = 3,
+        timelineStartIndex = 2,
         active = showTimelineView
     )
 
-    LazyColumn(
-        state = calListState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(14.dp)
-    ) {
-        item(key = "vertex_cal_habits_widgets") {
-            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
-                VertexWidgetSlot(
-                    ctx = widgetCtx,
-                    placement = UniversalWidgetPlacement.HABITS_TOP,
-                    sectionTitle = "Habits Widgets",
-                    lazyListState = calListState,
-                    showHeaderWhenEmpty = false
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            UniversalTimelineModeToggle(
+                showTimeline = showTimelineView,
+                listLabel = "All Tasks",
+                style = vertexTimelineStyle,
+                onSelectTimeline = { showTimelineView = it },
+                trailingContent = {
+                    UniversalJournalPillChip(style = vertexTimelineStyle, onClick = onOpenJournal)
+                }
+            )
+            if (showTimelineView) {
+                UniversalCompactTimelineJumpBar(
+                    state = vertexTimelineState,
+                    style = vertexTimelineStyle
                 )
             }
         }
 
-        item(key = "vertex_cal_planner_widgets") {
-            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
-                VertexWidgetSlot(
-                    ctx = widgetCtx,
-                    placement = UniversalWidgetPlacement.PLANNER_TOP,
-                    sectionTitle = "Planner Widgets",
-                    lazyListState = calListState,
-                    showHeaderWhenEmpty = false
-                )
-            }
-        }
-
-        item(key = "vertex_cal_mode_toggle") {
-            Column(
-                modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                UniversalTimelineModeToggle(
-                    showTimeline = showTimelineView,
-                    listLabel = "All Tasks",
-                    style = vertexTimelineStyle,
-                    onSelectTimeline = { showTimelineView = it },
-                    trailingContent = {
-                        UniversalJournalPillChip(style = vertexTimelineStyle, onClick = onOpenJournal)
-                    }
-                )
-                if (showTimelineView) {
-                    UniversalCompactTimelineJumpBar(
-                        state = vertexTimelineState,
-                        style = vertexTimelineStyle
+        LazyColumn(
+            state = calListState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(14.dp)
+        ) {
+            item(key = "vertex_cal_habits_widgets") {
+                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                    VertexWidgetSlot(
+                        ctx = widgetCtx,
+                        placement = UniversalWidgetPlacement.HABITS_TOP,
+                        sectionTitle = "Habits Widgets",
+                        lazyListState = calListState,
+                        showHeaderWhenEmpty = false
                     )
                 }
             }
-        }
 
-        if (showTimelineView) {
+            item(key = "vertex_cal_planner_widgets") {
+                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                    VertexWidgetSlot(
+                        ctx = widgetCtx,
+                        placement = UniversalWidgetPlacement.PLANNER_TOP,
+                        sectionTitle = "Planner Widgets",
+                        lazyListState = calListState,
+                        showHeaderWhenEmpty = false
+                    )
+                }
+            }
+
+            if (showTimelineView) {
             universalCompactTimelineItems(
                 state = vertexTimelineState,
                 style = vertexTimelineStyle,
@@ -1801,6 +1807,7 @@ private fun VertexCalendarTab(
             Spacer(Modifier.height(4.dp))
         }
         }
+    }
     }
 
     longPressedDate?.let { targetDate ->
@@ -2353,7 +2360,7 @@ private fun VertexMainSettingsTab(
             )
         }
 
-        // Sound Effects & Haptic Feedback card
+        // Sound Effects, Haptic Feedback & Lite Mode card
         item {
             VertexGlassCard {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -2389,6 +2396,36 @@ private fun VertexMainSettingsTab(
                                 haptics.updateConfig(true, HapticIntensity.STANDARD)
                                 haptics.buttonPress()
                             }
+                        }
+                    )
+                    HorizontalDivider(
+                        color = palette.cardBorder.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.Bolt,
+                        tint = palette.accent,
+                        title = "Lite Mode",
+                        subtitle = "Simplify glass & motion for speed",
+                        checked = settings.liteMode,
+                        onCheckedChange = { enabled ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(liteMode = enabled) }
+                        }
+                    )
+                    HorizontalDivider(
+                        color = palette.cardBorder.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.Widgets,
+                        tint = palette.accent,
+                        title = "Widget Customization",
+                        subtitle = "Show widget gallery & slot controls",
+                        checked = settings.widgetCustomizationEnabled,
+                        onCheckedChange = { enabled ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
                         }
                     )
                 }
@@ -3741,17 +3778,6 @@ private fun VertexAboutScreen(
                         title = "Developer",
                         subtitle = "EVOREZ LABS"
                     ) {}
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
-                    VertexActionRow(
-                        icon = Icons.Outlined.Code,
-                        tint = Color(0xFF3B82F6),
-                        title = "GitHub",
-                        subtitle = "evorez/Executing"
-                    ) {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/evorez/Executing")))
-                        }
-                    }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
                     VertexActionRow(
                         icon = Icons.Outlined.Gavel,

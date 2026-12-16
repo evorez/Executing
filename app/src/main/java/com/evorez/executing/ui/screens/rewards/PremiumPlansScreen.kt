@@ -185,12 +185,6 @@ fun PremiumPlansScreen(
                             }
                         }
 
-                        Text(
-                            text = "Monthly ₹49 first month, then ₹99/month · Annual ₹499/year · Lifetime ₹799 one-time.",
-                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
-                            color = Color.White.copy(alpha = 0.88f)
-                        )
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -282,11 +276,6 @@ fun PremiumPlansScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textPrimary
                                 )
-                                Text(
-                                    text = selectedPlan.headlineSummary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
                             }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
@@ -367,12 +356,11 @@ fun PremiumPlansScreen(
                             Icons.Outlined.CloudSync,
                             Icons.Outlined.Verified
                         )
-                        PremiumPlanCatalog.includedFeatures.forEachIndexed { idx, (title, detail) ->
+                        PremiumPlanCatalog.includedFeatures.forEachIndexed { idx, (title, _) ->
                             if (idx > 0) ExecutingHairlineDivider()
                             FeatureRow(
                                 icon = icons.getOrElse(idx) { Icons.Outlined.Check },
-                                title = title,
-                                detail = detail
+                                title = title
                             )
                         }
                     }
@@ -560,17 +548,6 @@ private fun PremiumPlanOptionCard(
                     )
                 }
             }
-
-            Text(
-                text = plan.headlineSummary,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textPrimary
-            )
-            Text(
-                text = plan.billingDetail,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary
-            )
         }
     }
 }
@@ -578,8 +555,7 @@ private fun PremiumPlanOptionCard(
 @Composable
 private fun FeatureRow(
     icon: ImageVector,
-    title: String,
-    detail: String
+    title: String
 ) {
     val colors = ExecutingTheme.colors
     Row(
@@ -606,11 +582,6 @@ private fun FeatureRow(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
-            )
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary
             )
         }
     }

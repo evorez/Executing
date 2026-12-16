@@ -62,6 +62,7 @@ import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -356,6 +357,8 @@ fun NeonEditionRoot(
                     if (!showCreateHabit && (selectedTab == NeonTab.HOME || selectedTab == NeonTab.HABITS)) {
                         NeonTopBrandBar(
                             isDark = palette.isDark,
+                            profilePhotoPath = settings.profilePhotoPath,
+                            userName = settings.userName,
                             onToggleTheme = { onUpdateSettings { it.withUnifiedDarkMode(!palette.isDark) } },
                             onLongPressThemeToggle = onOpenAppearanceStudio,
                             onOpenNotifications = onOpenNotifications,
@@ -1419,34 +1422,19 @@ private fun NeonHabitsTab(
     val neonTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = habitsListState,
-        timelineStartIndex = 4,
+        timelineStartIndex = 1,
         active = showTimelineView
     )
 
-    LazyColumn(
-        state = habitsListState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomClearance),
-        verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
-    ) {
-        item(key = "neon_habits_widgets") {
-            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
-                NeonWidgetSlot(
-                    ctx = widgetCtx,
-                    placement = UniversalWidgetPlacement.HABITS_TOP,
-                    sectionTitle = "HABITS WIDGETS",
-                    lazyListState = habitsListState,
-                    showHeaderWhenEmpty = false
-                )
-            }
-        }
-
-        // Compact Action Controls + Journal Pill
-        item(key = "neon_habits_header") {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = if (showTimelineView) 8.dp else 0.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1485,35 +1473,17 @@ private fun NeonHabitsTab(
                     }
                 }
             }
-        }
 
-        // Timeline | All Habits Mode Toggle
-        item(key = "neon_habits_mode_toggle") {
-            Column(
-                modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                UniversalTimelineModeToggle(
-                    showTimeline = showTimelineView,
-                    listLabel = "All Habits",
-                    style = neonTimelineStyle,
-                    onSelectTimeline = { showTimelineView = it }
-                )
-                if (showTimelineView) {
-                    UniversalCompactTimelineJumpBar(
-                        state = neonTimelineState,
-                        style = neonTimelineStyle
-                    )
-                }
-            }
-        }
+            UniversalTimelineModeToggle(
+                showTimeline = showTimelineView,
+                listLabel = "All Habits",
+                style = neonTimelineStyle,
+                onSelectTimeline = { showTimelineView = it }
+            )
 
-        // Category Filter Pills
-        item(key = "neon_habits_categories") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = if (showTimelineView) 6.dp else 0.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1557,9 +1527,36 @@ private fun NeonHabitsTab(
                     }
                 }
             }
+
+            if (showTimelineView) {
+                UniversalCompactTimelineJumpBar(
+                    state = neonTimelineState,
+                    style = neonTimelineStyle
+                )
+            }
         }
 
-        if (showTimelineView) {
+        LazyColumn(
+            state = habitsListState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = bottomClearance),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "neon_habits_widgets") {
+                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                    NeonWidgetSlot(
+                        ctx = widgetCtx,
+                        placement = UniversalWidgetPlacement.HABITS_TOP,
+                        sectionTitle = "HABITS WIDGETS",
+                        lazyListState = habitsListState,
+                        showHeaderWhenEmpty = false
+                    )
+                }
+            }
+
+            if (showTimelineView) {
             universalCompactTimelineItems(
                 state = neonTimelineState,
                 style = neonTimelineStyle,
@@ -2377,6 +2374,7 @@ private fun NeonPlanTab(
                 }
             }
         }
+    }
     }
 
     longPressedDate?.let { targetDate ->
@@ -3303,6 +3301,50 @@ private fun NeonProfileTab(
                                 }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.violet)
+                        )
+                    }
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.cyan)
+                            Column {
+                                Text("Lite Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("Simplify glow & glass for speed", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.liteMode,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(liteMode = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
+                        )
+                    }
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.cyan)
+                            Column {
+                                Text("Widget Customization", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("Show widget gallery & slot controls", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.widgetCustomizationEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
                         )
                     }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
