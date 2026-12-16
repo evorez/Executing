@@ -1,0 +1,390 @@
+package in.evorez.executing.data.db
+
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Junction
+import androidx.room.PrimaryKey
+import androidx.room.Relation
+import in.evorez.executing.domain.model.AccessTier
+import in.evorez.executing.domain.model.FocusModeType
+import in.evorez.executing.domain.model.FocusSessionPhase
+import in.evorez.executing.domain.model.GoalHorizon
+import in.evorez.executing.domain.model.HabitDayState
+import in.evorez.executing.domain.model.HabitType
+import in.evorez.executing.domain.model.JournalStyle
+import in.evorez.executing.domain.model.ReminderMode
+import in.evorez.executing.domain.model.RewardLifecycleStatus
+import in.evorez.executing.domain.model.RewardType
+import in.evorez.executing.domain.model.RewardVerificationStatus
+import in.evorez.executing.domain.model.ScheduleType
+import kotlinx.serialization.Serializable
+
+@Serializable
+@Entity(
+    tableName = "goals",
+    indices = [Index("isCompleted"), Index("isArchived")]
+)
+data class GoalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val description: String = "",
+    val horizon: GoalHorizon = GoalHorizon.MONTHLY,
+    val targetDateIso: String? = null,
+    val targetValue: Double? = null,
+    val currentValue: Double = 0.0,
+    val unit: String = "",
+    val notes: String = "",
+    val isCompleted: Boolean = false,
+    val completedAtMillis: Long? = null,
+    val isArchived: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "milestones",
+    foreignKeys = [
+        ForeignKey(
+            entity = GoalEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["goalId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("goalId")]
+)
+data class MilestoneEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val goalId: Long,
+    val title: String,
+    val isCompleted: Boolean = false,
+    val sortOrder: Int = 0
+)
+
+@Serializable
+@Entity(
+    tableName = "habits",
+    foreignKeys = [
+        ForeignKey(
+            entity = GoalEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["linkedGoalId"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ],
+    indices = [Index("linkedGoalId"), Index("isArchived"), Index("sortOrder")]
+)
+data class HabitEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String = "",
+    val category: String = "Discipline",
+    val iconKey: String = "check",
+    val colorKey: String = "ACCENT",
+    val type: HabitType = HabitType.BOOLEAN,
+    val targetValue: Double = 1.0,
+    val unit: String = "",
+    val scheduleType: ScheduleType = ScheduleType.DAILY,
+    val scheduleDaysMask: Int = 0b1111111, // Mon=1 .. Sun=64
+    val restDaysMask: Int = 0,
+    val frequencyTarget: Int = 1,
+    val intervalDays: Int = 2,
+    val customDatesCsv: String = "",
+    val startDateIso: String,
+    val endDateIso: String? = null,
+    val startTimeMinutes: Int? = null, // nullable 0..1439; null = untimed
+    val durationMinutes: Int = 30,
+    val reminderEnabled: Boolean = false,
+    val reminderTimeMinutes: Int? = null, // minutes since midnight 0..1439
+    val reminderMode: ReminderMode = ReminderMode.NONE,
+    val isTopThree: Boolean = false,
+    val notes: String = "",
+    val linkedGoalId: Long? = null,
+    val sortOrder: Int = 0,
+    val isArchived: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "habit_logs",
+    foreignKeys = [
+        ForeignKey(
+            entity = HabitEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["habitId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["habitId", "dateIso"], unique = true),
+        Index(value = ["dateIso"])
+    ]
+)
+data class HabitLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitId: Long,
+    val dateIso: String,
+    val state: HabitDayState,
+    val recordedValue: Double = 0.0,
+    val note: String = "",
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(tableName = "routines")
+data class RoutineEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String = "",
+    val scheduleDaysMask: Int = 0b1111111,
+    val preferredTimeMinutes: Int? = null,
+    val sequentialExecution: Boolean = true,
+    val sortOrder: Int = 0,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "routine_habit_cross_ref",
+    primaryKeys = ["routineId", "habitId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = RoutineEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["routineId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = HabitEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["habitId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("habitId")]
+)
+data class RoutineHabitCrossRef(
+    val routineId: Long,
+    val habitId: Long,
+    val orderIndex: Int = 0
+)
+
+data class RoutineWithHabits(
+    @Embedded val routine: RoutineEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "id",
+        associateBy = Junction(
+            value = RoutineHabitCrossRef::class,
+            parentColumn = "routineId",
+            entityColumn = "habitId"
+        )
+    )
+    val habits: List<HabitEntity>
+)
+
+data class GoalWithMilestones(
+    @Embedded val goal: GoalEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "goalId"
+    )
+    val milestones: List<MilestoneEntity>
+)
+
+@Serializable
+@Entity(
+    tableName = "tasks",
+    foreignKeys = [
+        ForeignKey(
+            entity = HabitEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["linkedHabitId"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = GoalEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["linkedGoalId"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ],
+    indices = [Index("dateIso"), Index("isTopThree"), Index("linkedHabitId"), Index("linkedGoalId")]
+)
+data class TaskEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val notes: String = "",
+    val dateIso: String,
+    val isTopThree: Boolean = false,
+    val priorityOrder: Int = 0,
+    val deadlineIso: String? = null,
+    val isCompleted: Boolean = false,
+    val completedAtMillis: Long? = null,
+    val linkedHabitId: Long? = null,
+    val linkedGoalId: Long? = null,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "planner_blocks",
+    indices = [Index("dateIso"), Index("startMinutes")]
+)
+data class PlannerBlockEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val category: String = "Deep Work",
+    val notes: String = "",
+    val dateIso: String,
+    val startMinutes: Int, // 0..1439
+    val endMinutes: Int,   // 1..1440
+    val reminderEnabled: Boolean = false,
+    val reminderOffsetMinutes: Int = 10,
+    val recurrenceMask: Int = 0, // 0 = one-off; otherwise weekday bitmask
+    val linkedHabitId: Long? = null,
+    val linkedTaskId: Long? = null,
+    val linkedGoalId: Long? = null,
+    val isCompleted: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "journal_entries",
+    indices = [Index("dateIso"), Index("isDailyDebrief")]
+)
+data class JournalEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dateIso: String,
+    val title: String = "",
+    val content: String,
+    val style: JournalStyle = JournalStyle.FREE_WRITING,
+    val tagsCsv: String = "",
+    val moodLevel: Int? = null, // 1..5 optional
+    val promptUsed: String? = null,
+    val isDailyDebrief: Boolean = false,
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "personal_trackers",
+    indices = [Index("key", unique = true)]
+)
+data class PersonalTrackerEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val key: String, // "mood", "sleep", "water", "energy", "screen_time", or custom slug
+    val name: String,
+    val unit: String,
+    val dailyTarget: Double?,
+    val minScale: Double = 0.0,
+    val maxScale: Double = 10.0,
+    val step: Double = 1.0,
+    val isBuiltIn: Boolean = false,
+    val isEnabled: Boolean = true,
+    val sortOrder: Int = 0
+)
+
+@Serializable
+@Entity(
+    tableName = "tracker_logs",
+    foreignKeys = [
+        ForeignKey(
+            entity = PersonalTrackerEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["trackerId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["trackerId", "dateIso"], unique = true),
+        Index(value = ["dateIso"])
+    ]
+)
+data class TrackerLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val trackerId: Long,
+    val dateIso: String,
+    val value: Double,
+    val note: String = "",
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "focus_sessions",
+    indices = [Index("dateIso"), Index("linkedHabitId"), Index("linkedGoalId")]
+)
+data class FocusSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dateIso: String,
+    val mode: FocusModeType,
+    val phase: FocusSessionPhase = FocusSessionPhase.WORK,
+    val plannedSeconds: Int,
+    val elapsedSeconds: Int,
+    val startedAtMillis: Long,
+    val endedAtMillis: Long,
+    val completed: Boolean,
+    val linkedHabitId: Long? = null,
+    val linkedTaskId: Long? = null,
+    val linkedGoalId: Long? = null,
+    val linkedBlockId: Long? = null,
+    val label: String = ""
+)
+
+@Serializable
+@Entity(tableName = "custom_templates")
+data class CustomTemplateEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val description: String,
+    val category: String,
+    val payloadJson: String,
+    val isBuiltInOverride: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "review_records",
+    indices = [Index(value = ["periodKey", "reviewType"], unique = true)]
+)
+data class ReviewRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val periodKey: String, // e.g., "2026-W50" or "2026-12"
+    val reviewType: String, // "WEEKLY" or "MONTHLY"
+    val summaryJson: String,
+    val reflectionText: String = "",
+    val nextPrioritiesText: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "reward_records",
+    indices = [
+        Index(value = ["milestoneId"]),
+        Index(value = ["status"])
+    ]
+)
+data class RewardRecordEntity(
+    @PrimaryKey val rewardId: String,
+    val milestoneId: String,
+    val rewardType: RewardType,
+    val entitlementTier: AccessTier? = null,
+    val durationDays: Int = 0,
+    val status: RewardLifecycleStatus = RewardLifecycleStatus.LOCKED,
+    val earnedAtMillis: Long? = null,
+    val claimedAtMillis: Long? = null,
+    val activatedAtMillis: Long? = null,
+    val expiresAtMillis: Long? = null,
+    val verificationStatus: RewardVerificationStatus = RewardVerificationStatus.UNVERIFIED,
+    val verificationProofId: String? = null,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)

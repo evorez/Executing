@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">EXECUTING</string>
+    <string name="app_name">Executing</string>
     <string name="brand_name">EVOREZ LABS</string>
     <string name="brand_philosophy">Less intention. More execution.</string>
     <string name="brand_tagline">Evolving &amp; Rising</string>
 
-    <string name="widget_habit_checklist_name">EXECUTING · Today\'s Habits</string>
+    <string name="widget_habit_checklist_name">Executing · Today\'s Habits</string>
     <string name="widget_habit_checklist_desc">Check off today\'s habits directly from your home screen.</string>
-    <string name="widget_daily_progress_name">EXECUTING · Daily Progress</string>
+    <string name="widget_daily_progress_name">Executing · Daily Progress</string>
     <string name="widget_daily_progress_desc">Daily completion summary and active streak.</string>
-    <string name="widget_top_priorities_name">EXECUTING · Top 3 Priorities</string>
+    <string name="widget_top_priorities_name">Executing · Top 3 Priorities</string>
     <string name="widget_top_priorities_desc">Your top three priorities and next scheduled block.</string>
-    <string name="widget_quick_focus_name">EXECUTING · Quick Focus</string>
+    <string name="widget_quick_focus_name">Executing · Quick Focus</string>
     <string name="widget_quick_focus_desc">Launch a distraction-free focus session immediately.</string>
 </resources>
