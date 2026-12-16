@@ -1,7 +1,17 @@
 package com.evorez.executing.ui.screens.rewards
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,20 +21,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +63,7 @@ import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.DisciplineBadgePalette
 import com.evorez.executing.ui.components.DisciplineRankBadge
 import com.evorez.executing.ui.components.ExecutingCard
+import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.SectionHeader
@@ -66,6 +90,14 @@ fun RanksAndRewardsScreen(
     val currentRank = rankingState.highestEarnedRank
     val badgeColors = DisciplineBadgePalette.colorsFor(currentRank)
     val hasMaxAura = rewardsSnapshot.hasMaxAuraHolderCosmetic
+
+    var milestoneRewardsExpanded by rememberSaveable { mutableStateOf(false) }
+    var allRanksExpanded by rememberSaveable { mutableStateOf(false) }
+
+    val unlockedRewardsCount = rewardsSnapshot.items.count {
+        it.record.status != RewardLifecycleStatus.LOCKED
+    }
+    val unlockedRanksCount = rankingState.milestoneHistory.count { it.isUnlocked }
 
     val historyItems = rewardsSnapshot.items.filter { item ->
         item.record.status in setOf(
@@ -296,75 +328,107 @@ fun RanksAndRewardsScreen(
                 }
             }
 
-            // 3. Available Rewards & Claim Actions
+            // 3. Compact Collapsible Milestone Rewards Section
             item(key = "available_rewards") {
-                SectionHeader("Milestone Rewards")
-            }
-            rewardsSnapshot.items.forEach { item ->
-                item(key = "reward_${item.definition.rewardId}") {
-                    RewardItemCard(
-                        item = item,
-                        onClaim = {
-                            haptics.buttonPress()
-                            onClaimReward(item.definition.rewardId)
+                val rewardsSubtitle = buildString {
+                    if (rewardsSnapshot.claimableRewardsCount > 0) {
+                        append("${rewardsSnapshot.claimableRewardsCount} claimable · ")
+                    }
+                    append("$unlockedRewardsCount/${rewardsSnapshot.items.size} unlocked")
+                }
+                CollapsibleSectionCard(
+                    title = "Milestone Rewards",
+                    subtitle = rewardsSubtitle,
+                    expanded = milestoneRewardsExpanded,
+                    reduceMotion = reduceMotion,
+                    hasIndicatorDot = rewardsSnapshot.claimableRewardsCount > 0,
+                    onToggle = {
+                        haptics.buttonPress()
+                        milestoneRewardsExpanded = !milestoneRewardsExpanded
+                    }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rewardsSnapshot.items.forEachIndexed { index, item ->
+                            if (index > 0) {
+                                ExecutingHairlineDivider()
+                            }
+                            CompactRewardRow(
+                                item = item,
+                                onClaim = {
+                                    haptics.buttonPress()
+                                    onClaimReward(item.definition.rewardId)
+                                }
+                            )
                         }
-                    )
+                    }
                 }
             }
 
-            // 4. All 8 Official Ranks (Locked & Unlocked States)
-            item(key = "all_ranks_header") {
-                SectionHeader("All Eight Discipline Ranks")
-            }
-            rankingState.milestoneHistory.forEach { entry ->
-                item(key = "rank_row_${entry.rank.id}") {
-                    val rankColors = DisciplineBadgePalette.colorsFor(entry.rank)
-                    ExecutingCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            DisciplineRankBadge(
-                                rank = entry.rank,
-                                size = 46.dp,
-                                unlocked = entry.isUnlocked,
-                                liteMode = resolved.liteMode,
-                                reduceMotion = reduceMotion
-                            )
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "${entry.rank.romanNumeral} · ${entry.rank.title}",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = "${entry.requiredDays}-day streak · ${entry.rank.badgeTitle}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
+            // 4. Compact Collapsible All 8 Official Ranks Section
+            item(key = "all_ranks_section") {
+                CollapsibleSectionCard(
+                    title = "All Eight Discipline Ranks",
+                    subtitle = "$unlockedRanksCount/${rankingState.milestoneHistory.size} ranks unlocked",
+                    expanded = allRanksExpanded,
+                    reduceMotion = reduceMotion,
+                    hasIndicatorDot = false,
+                    onToggle = {
+                        haptics.buttonPress()
+                        allRanksExpanded = !allRanksExpanded
+                    }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rankingState.milestoneHistory.forEachIndexed { index, entry ->
+                            if (index > 0) {
+                                ExecutingHairlineDivider()
                             }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (entry.isUnlocked) rankColors.secondary else colors.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (entry.isUnlocked) rankColors.primary else colors.borderSubtle
-                                )
+                            val rankColors = DisciplineBadgePalette.colorsFor(entry.rank)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = if (entry.isUnlocked) {
-                                        entry.unlockDateIso ?: "Unlocked"
-                                    } else {
-                                        "${entry.daysRemaining}d left"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (entry.isUnlocked) rankColors.primary else colors.textSecondary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                DisciplineRankBadge(
+                                    rank = entry.rank,
+                                    size = 38.dp,
+                                    unlocked = entry.isUnlocked,
+                                    liteMode = resolved.liteMode,
+                                    reduceMotion = reduceMotion
                                 )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                ) {
+                                    Text(
+                                        text = "${entry.rank.romanNumeral} · ${entry.rank.title}",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "${entry.requiredDays}d · ${entry.rank.badgeTitle}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (entry.isUnlocked) rankColors.secondary else colors.surface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (entry.isUnlocked) rankColors.primary else colors.borderSubtle
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (entry.isUnlocked) {
+                                            entry.unlockDateIso ?: "Unlocked"
+                                        } else {
+                                            "${entry.daysRemaining}d left"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (entry.isUnlocked) rankColors.primary else colors.textSecondary,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -463,7 +527,106 @@ private fun StatTile(
 }
 
 @Composable
-private fun RewardItemCard(
+private fun CollapsibleSectionCard(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    reduceMotion: Boolean,
+    hasIndicatorDot: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 200),
+        label = "chevronRotation"
+    )
+
+    ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .semantics {
+                        contentDescription = if (expanded) {
+                            "Collapse $title"
+                        } else {
+                            "Expand $title"
+                        }
+                    }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textPrimary
+                        )
+                        if (hasIndicatorDot) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFF59E0B))
+                            )
+                        }
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(colors.surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        tint = colors.textPrimary,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(chevronRotation)
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = if (reduceMotion) EnterTransition.None else expandVertically(tween(200)) + fadeIn(tween(180)),
+                exit = if (reduceMotion) ExitTransition.None else shrinkVertically(tween(180)) + fadeOut(tween(140))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactRewardRow(
     item: ResolvedRewardItem,
     onClaim: () -> Unit
 ) {
@@ -472,60 +635,58 @@ private fun RewardItemCard(
     val statusLabel = statusDisplayLabel(status)
     val rankColors = item.definition.relatedRank?.let { DisciplineBadgePalette.colorsFor(it) }
 
-    ExecutingCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = item.definition.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = item.definition.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary
-                )
-                Text(
-                    text = "${item.definition.requiredDays}D Milestone · $statusLabel",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = rankColors?.primary ?: colors.textSecondary
-                )
-            }
+            Text(
+                text = item.definition.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = colors.textPrimary
+            )
+            Text(
+                text = item.definition.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            Text(
+                text = "${item.definition.requiredDays}D Milestone · $statusLabel",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = rankColors?.primary ?: colors.textSecondary
+            )
+        }
 
-            if (item.definition.rewardType == RewardType.TEMPORARY_PREMIUM &&
-                status == RewardLifecycleStatus.CLAIMABLE
+        if (item.definition.rewardType == RewardType.TEMPORARY_PREMIUM &&
+            status == RewardLifecycleStatus.CLAIMABLE
+        ) {
+            Button(
+                onClick = onClaim,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = rankColors?.primary ?: colors.accent,
+                    contentColor = Color(0xFF0A0C10)
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Button(
-                    onClick = onClaim,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = rankColors?.primary ?: colors.accent,
-                        contentColor = Color(0xFF0A0C10)
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text("Claim", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                }
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = colors.surface,
-                    border = BorderStroke(1.dp, colors.borderSubtle)
-                ) {
-                    Text(
-                        text = statusLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
+                Text("Claim", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.borderSubtle)
+            ) {
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
             }
         }
     }
