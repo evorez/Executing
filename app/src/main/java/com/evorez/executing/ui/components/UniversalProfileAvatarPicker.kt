@@ -1,11 +1,7 @@
 package com.evorez.executing.ui.components
 
 import android.graphics.Bitmap
-import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +30,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,11 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.evorez.executing.platform.security.AppLockManager
 import com.evorez.executing.ui.theme.ExecutingTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Stable
 class UniversalProfilePhotoController(
@@ -61,78 +52,27 @@ class UniversalProfilePhotoController(
 )
 
 /**
- * Single authoritative crash-safe profile image action menu using the default
- * Android system framework Photo Picker (`ActivityResultContracts.PickVisualMedia`),
- * copied directly to app `filesDir` with zero storage/media permissions,
- * shared across all themes (Classic, Vertex, Neon, Lumina, Mochi, Aura).
+ * Shared profile image controller across all 6 editions (Classic, Vertex, Neon, Lumina, Mochi, Aura),
+ * backed by [rememberPhotoPicker] (`OpenDocument` with `GetContent` fallback).
  */
 @Composable
 fun rememberUniversalProfilePhotoController(
     currentPhotoPath: String,
     avatarBitmap: Bitmap?,
     onPhotoUpdated: (String) -> Unit,
-    onError: ((String) -> Unit)? = null
+    @Suppress("UNUSED_PARAMETER") onError: ((String) -> Unit)? = null
 ): UniversalProfilePhotoController {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val colors = ExecutingTheme.colors
 
     var showActionMenu by rememberSaveable { mutableStateOf(false) }
     var showFullViewer by rememberSaveable { mutableStateOf(false) }
-    var processing by remember { mutableStateOf(false) }
-    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     val latestOnPhotoUpdated by rememberUpdatedState(onPhotoUpdated)
-    val latestOnError by rememberUpdatedState(onError)
 
-    val handlePickedUri: (Uri?) -> Unit = { uri ->
-        if (uri != null) {
-            processing = true
-            errorMessage = null
-            scope.launch {
-                val res = withContext(Dispatchers.IO) {
-                    AvatarImageHelper.saveDownsampledAvatarDetailed(context, uri)
-                }
-                processing = false
-                when (res) {
-                    is AvatarSaveResult.Success -> {
-                        latestOnPhotoUpdated(res.path)
-                        Toast.makeText(context, "Profile photo updated", Toast.LENGTH_SHORT).show()
-                    }
-                    is AvatarSaveResult.Failure -> {
-                        errorMessage = res.reason
-                        latestOnError?.invoke(res.reason)
-                        Toast.makeText(context, res.reason, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
-
-    val pickVisualMedia = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri -> handlePickedUri(uri) }
-
-    val openDocumentFallback = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> handlePickedUri(uri) }
-
-    val launchSafePicker: () -> Unit = {
-        AppLockManager.suppressNextRelockForSystemActivity()
-        val launched = runCatching {
-            pickVisualMedia.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        }.isSuccess || runCatching {
-            openDocumentFallback.launch(arrayOf("image/*"))
-        }.isSuccess
-
-        if (!launched) {
-            val msg = "Unable to open Photos picker."
-            errorMessage = msg
-            latestOnError?.invoke(msg)
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-        }
+    val pickPhoto = rememberPhotoPicker { savedPath ->
+        latestOnPhotoUpdated(savedPath)
+        Toast.makeText(context, "Profile photo updated", Toast.LENGTH_SHORT).show()
     }
 
     if (showActionMenu) {
@@ -149,20 +89,6 @@ fun rememberUniversalProfilePhotoController(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (processing) {
-                        Text(
-                            text = "Processing photo...",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.accent
-                        )
-                    }
-                    errorMessage?.let { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.danger
-                        )
-                    }
                     ProfileMenuActionRow(
                         icon = Icons.Outlined.PhotoCamera,
                         label = if (hasPhoto) "Replace Photo" else "Choose from Photos",
@@ -171,7 +97,7 @@ fun rememberUniversalProfilePhotoController(
                         bgColor = colors.surfaceRecessed,
                         onClick = {
                             showActionMenu = false
-                            launchSafePicker()
+                            pickPhoto()
                         }
                     )
                     if (hasPhoto) {
@@ -195,7 +121,7 @@ fun rememberUniversalProfilePhotoController(
                             onClick = {
                                 showActionMenu = false
                                 AvatarImageHelper.deleteStoredAvatars(context, currentPhotoPath)
-                                onPhotoUpdated("")
+                                latestOnPhotoUpdated("")
                             }
                         )
                     }
@@ -235,7 +161,7 @@ fun rememberUniversalProfilePhotoController(
                     ) {
                         TextButton(onClick = {
                             showFullViewer = false
-                            launchSafePicker()
+                            pickPhoto()
                         }) {
                             Text("Replace", color = colors.accent)
                         }
@@ -248,11 +174,17 @@ fun rememberUniversalProfilePhotoController(
         }
     }
 
-    return remember(launchSafePicker) {
+    return remember(pickPhoto, currentPhotoPath, avatarBitmap) {
         UniversalProfilePhotoController(
-            launchPicker = launchSafePicker,
-            launchFilePicker = launchSafePicker,
-            openActionMenu = { showActionMenu = true }
+            launchPicker = pickPhoto,
+            launchFilePicker = pickPhoto,
+            openActionMenu = {
+                if (currentPhotoPath.isNotBlank() && avatarBitmap != null) {
+                    showActionMenu = true
+                } else {
+                    pickPhoto()
+                }
+            }
         )
     }
 }
