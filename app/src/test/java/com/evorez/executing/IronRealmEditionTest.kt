@@ -112,9 +112,9 @@ class IronRealmEditionTest {
 
     @Test
     fun ironRealmMedievalSoundSynthesis_producesNonEmptyAudioFrames() {
-        val anvil = ExecutingSoundEngine.buildMedievalAnvilPcm()
-        val scroll = ExecutingSoundEngine.buildMedievalScrollPcm()
-        val horn = ExecutingSoundEngine.buildMedievalHornPcm()
+        val anvil = ExecutingSoundEngine.buildMedievalAnvilImpactPcm()
+        val scroll = ExecutingSoundEngine.buildMedievalScrollTurnPcm()
+        val horn = ExecutingSoundEngine.buildMedievalHornFanfarePcm()
         assertTrue(anvil.isNotEmpty())
         assertTrue(scroll.isNotEmpty())
         assertTrue(horn.isNotEmpty())

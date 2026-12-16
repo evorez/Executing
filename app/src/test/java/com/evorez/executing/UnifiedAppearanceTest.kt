@@ -209,6 +209,8 @@ class UnifiedAppearanceTest {
                     AppEdition.LUMINA -> buildLuminaExecutingColors(dark)
                     AppEdition.MOCHI -> buildMochiExecutingColors(dark)
                     AppEdition.AURA -> buildAuraExecutingColors(dark)
+                    AppEdition.VANGUARD -> buildVanguardExecutingColors(dark)
+                    AppEdition.IRON_REALM -> buildIronRealmExecutingColors(dark)
                 }
                 val finalColors = applyResolvedAppearanceToColors(raw, resolved)
                 assertEquals(dark, finalColors.isDark)
@@ -294,7 +296,7 @@ class UnifiedAppearanceTest {
 
     @Test
     fun neonOverdrive_tokensTabsAndLiteMode_stayConsistent() {
-        assertEquals(7, AppEdition.entries.size)
+        assertEquals(8, AppEdition.entries.size)
         assertEquals(listOf("Home", "Habits", "Plan", "Status", "Profile"), NeonTab.entries.map { it.label })
 
         val darkNeon = neonColorsFor(isDark = true)
