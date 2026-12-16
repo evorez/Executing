@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.settings
+package `in`.evorez.executing.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,15 +43,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.HapticIntensity
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingCard
-import in.evorez.executing.ui.components.ExecutingHairlineDivider
-import in.evorez.executing.ui.components.ExecutingTopBar
-import in.evorez.executing.ui.components.LocalExecutingBottomClearance
-import in.evorez.executing.ui.components.pressScale
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.pressScale
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
 
 @Composable

@@ -1,7 +1,7 @@
-package in.evorez.executing
+package `in`.evorez.executing
 
-import in.evorez.executing.ui.screens.lumina.LuminaTab
-import in.evorez.executing.ui.screens.lumina.buildLuminaPalette
+import `in`.evorez.executing.ui.screens.lumina.LuminaTab
+import `in`.evorez.executing.ui.screens.lumina.buildLuminaPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.theme
+package `in`.evorez.executing.ui.theme
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth

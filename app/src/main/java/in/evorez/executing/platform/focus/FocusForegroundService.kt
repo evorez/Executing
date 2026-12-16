@@ -1,4 +1,4 @@
-package in.evorez.executing.platform.focus
+package `in`.evorez.executing.platform.focus
 
 import android.app.PendingIntent
 import android.app.Service
@@ -7,12 +7,12 @@ import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import in.evorez.executing.MainActivity
-import in.evorez.executing.R
-import in.evorez.executing.data.preferences.PreferencesRepository
-import in.evorez.executing.domain.engine.FocusTimerEngine
-import in.evorez.executing.domain.model.FocusModeType
-import in.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.MainActivity
+import `in`.evorez.executing.R
+import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.platform.notifications.NotificationChannels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

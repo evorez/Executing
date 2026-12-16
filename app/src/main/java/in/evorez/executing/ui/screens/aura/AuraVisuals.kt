@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.aura
+package `in`.evorez.executing.ui.screens.aura
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
@@ -69,17 +69,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.domain.engine.DisciplineRankingState
-import in.evorez.executing.domain.engine.RewardsEngineSnapshot
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingHeaderBarRow
-import in.evorez.executing.ui.components.ExecutingTopLeftBrand
-import in.evorez.executing.ui.components.HomeRankHeaderBadge
-import in.evorez.executing.ui.components.outwardGlassShadow
-import in.evorez.executing.ui.navigation.EditionNavItem
-import in.evorez.executing.ui.navigation.EditionSlidingNavBar
-import in.evorez.executing.ui.navigation.ExecutingNavbarIcons
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
+import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
+import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
+import `in`.evorez.executing.ui.components.outwardGlassShadow
+import `in`.evorez.executing.ui.navigation.EditionNavItem
+import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 @Immutable
 data class AuraPalette(

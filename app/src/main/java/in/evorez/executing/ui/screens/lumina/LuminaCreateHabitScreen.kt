@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.lumina
+package `in`.evorez.executing.ui.screens.lumina
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -70,19 +70,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.domain.engine.HabitScheduleEngine
-import in.evorez.executing.domain.engine.formatTime12Hour
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.ReminderMode
-import in.evorez.executing.domain.model.ScheduleType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingTimePickerDialog
-import in.evorez.executing.ui.components.executingTopSafePadding
-import in.evorez.executing.ui.components.fluentHabitIconRes
-import in.evorez.executing.ui.components.inferHabitIconKey
-import in.evorez.executing.ui.components.rememberNotificationPermissionController
-import in.evorez.executing.ui.theme.resolveAccentOnColor
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.ui.components.inferHabitIconKey
+import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -179,7 +179,7 @@ fun LuminaCreateHabitScreen(
     }
     var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (11 * 60)) }
     val notifController = rememberNotificationPermissionController { transform ->
-        val updated = transform(in.evorez.executing.data.preferences.AppSettings())
+        val updated = transform(`in`.evorez.executing.data.preferences.AppSettings())
         if (updated.notificationsEnabled) {
             reminderEnabled = true
             onEnsureRemindersEnabled()

@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -42,11 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.screens.neon.CyberChamferShape
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.screens.neon.CyberChamferShape
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 private data class LongPressMenuTheme(
     val containerBrush: Brush,

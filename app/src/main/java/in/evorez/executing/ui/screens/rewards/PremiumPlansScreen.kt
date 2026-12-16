@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.rewards
+package `in`.evorez.executing.ui.screens.rewards
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -55,16 +55,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.domain.engine.EntitlementState
-import in.evorez.executing.domain.engine.PremiumPlanCatalog
-import in.evorez.executing.domain.engine.PremiumPlanId
-import in.evorez.executing.domain.engine.PremiumPlanOption
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingCard
-import in.evorez.executing.ui.components.ExecutingHairlineDivider
-import in.evorez.executing.ui.components.ExecutingTopBar
-import in.evorez.executing.ui.components.LocalExecutingBottomClearance
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.domain.engine.EntitlementState
+import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
+import `in`.evorez.executing.domain.engine.PremiumPlanId
+import `in`.evorez.executing.domain.engine.PremiumPlanOption
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 @Composable
 fun PremiumPlansScreen(

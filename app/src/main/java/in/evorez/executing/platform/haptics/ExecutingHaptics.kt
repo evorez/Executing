@@ -1,4 +1,4 @@
-package in.evorez.executing.platform.haptics
+package `in`.evorez.executing.platform.haptics
 
 import android.content.Context
 import android.os.Build
@@ -13,7 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
-import in.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.HapticIntensity
 
 /**
  * Centralized haptic feedback controller.

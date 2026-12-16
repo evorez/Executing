@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.mochi
+package `in`.evorez.executing.ui.screens.mochi
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString

@@ -1,10 +1,10 @@
-package in.evorez.executing.platform.haptics
+package `in`.evorez.executing.platform.haptics
 
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.SystemClock
-import in.evorez.executing.R
+import `in`.evorez.executing.R
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer

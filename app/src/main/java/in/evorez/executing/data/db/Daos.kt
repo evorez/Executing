@@ -1,4 +1,4 @@
-package in.evorez.executing.data.db
+package `in`.evorez.executing.data.db
 
 import androidx.room.Dao
 import androidx.room.Delete

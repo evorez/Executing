@@ -1,4 +1,4 @@
-package in.evorez.executing.platform.notifications
+package `in`.evorez.executing.platform.notifications
 
 import android.app.KeyguardManager
 import android.content.Context
@@ -47,21 +47,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.ExecutingApplication
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.ui.screens.mochi.LocalMochiColors
-import in.evorez.executing.ui.screens.mochi.MochiBackdrop
-import in.evorez.executing.ui.screens.mochi.MochiClayAlarmClock3D
-import in.evorez.executing.ui.screens.mochi.MochiClayButton
-import in.evorez.executing.ui.screens.mochi.MochiClayCard
-import in.evorez.executing.ui.screens.mochi.MochiClayIcon3D
-import in.evorez.executing.ui.screens.mochi.buildMochiPalette
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingTheme
-import in.evorez.executing.ui.theme.ThemeAccentCatalog
-import in.evorez.executing.ui.theme.selectedAccentIdFor
-import in.evorez.executing.ui.theme.vibrancyFor
+import `in`.evorez.executing.ExecutingApplication
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.ui.screens.mochi.LocalMochiColors
+import `in`.evorez.executing.ui.screens.mochi.MochiBackdrop
+import `in`.evorez.executing.ui.screens.mochi.MochiClayAlarmClock3D
+import `in`.evorez.executing.ui.screens.mochi.MochiClayButton
+import `in`.evorez.executing.ui.screens.mochi.MochiClayCard
+import `in`.evorez.executing.ui.screens.mochi.MochiClayIcon3D
+import `in`.evorez.executing.ui.screens.mochi.buildMochiPalette
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
+import `in`.evorez.executing.ui.theme.selectedAccentIdFor
+import `in`.evorez.executing.ui.theme.vibrancyFor
 import java.time.LocalDate
 
 class AlarmActivity : ComponentActivity() {

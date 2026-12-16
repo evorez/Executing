@@ -1,7 +1,7 @@
-package in.evorez.executing.data.templates
+package `in`.evorez.executing.data.templates
 
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 
 @Serializable

@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import android.content.Context
 import android.net.Uri
@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
-import in.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.platform.security.AppLockManager
 import java.io.File
 
 @Composable

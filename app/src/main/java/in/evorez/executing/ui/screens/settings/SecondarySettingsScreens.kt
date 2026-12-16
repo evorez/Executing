@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.settings
+package `in`.evorez.executing.ui.screens.settings
 
 import android.Manifest
 import android.app.Activity
@@ -50,7 +50,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import in.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,26 +80,26 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import in.evorez.executing.BuildConfig
-import in.evorez.executing.R
-import in.evorez.executing.data.backup.BackupPreview
-import in.evorez.executing.data.backup.BackupValidationResult
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.platform.notifications.NotificationChannels
-import in.evorez.executing.platform.security.AppLockManager
-import in.evorez.executing.ui.components.ExecutingCard
-import in.evorez.executing.ui.components.ExecutingConfirmDialog
-import in.evorez.executing.ui.components.ExecutingHairlineDivider
-import in.evorez.executing.ui.components.ExecutingTopBar
-import in.evorez.executing.ui.components.LocalExecutingBottomClearance
-import in.evorez.executing.ui.components.executingWordmark
-import in.evorez.executing.ui.components.outwardGlassShadow
-import in.evorez.executing.ui.theme.ExecutingBorders
-import in.evorez.executing.ui.theme.ExecutingMotion
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingSpacing
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.BuildConfig
+import `in`.evorez.executing.R
+import `in`.evorez.executing.data.backup.BackupPreview
+import `in`.evorez.executing.data.backup.BackupValidationResult
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.executingWordmark
+import `in`.evorez.executing.ui.components.outwardGlassShadow
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingMotion
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingSpacing
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,7 +116,7 @@ fun NotificationsSettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val notifController = in.evorez.executing.ui.components.rememberNotificationPermissionController(onUpdateSettings)
+    val notifController = `in`.evorez.executing.ui.components.rememberNotificationPermissionController(onUpdateSettings)
     val hasSystemPermission = notifController.hasSystemPermission
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {

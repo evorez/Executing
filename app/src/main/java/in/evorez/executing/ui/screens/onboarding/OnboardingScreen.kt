@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.onboarding
+package `in`.evorez.executing.ui.screens.onboarding
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -101,8 +101,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import in.evorez.executing.R
-import in.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.R
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -110,16 +110,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import in.evorez.executing.domain.model.AccentPalette
-import in.evorez.executing.domain.model.BaseAppearance
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.platform.notifications.NotificationChannels
-import in.evorez.executing.platform.security.AppLockManager
-import in.evorez.executing.ui.components.executingTextFieldColors
-import in.evorez.executing.ui.components.executingTopSafePadding
-import in.evorez.executing.ui.components.executingWordmark
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.components.executingWordmark
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -797,7 +797,7 @@ private fun StepThemeAndIdentityFirst(
                                 rowAccents.forEach { accent ->
                                     val swatch = Color(android.graphics.Color.parseColor(accent.hexPreview))
                                     val active = selectedAccent == accent
-                                    val checkTint = in.evorez.executing.ui.theme.resolveAccentOnColor(swatch)
+                                    val checkTint = `in`.evorez.executing.ui.theme.resolveAccentOnColor(swatch)
                                     Box(
                                         modifier = Modifier
                                             .size(36.dp)

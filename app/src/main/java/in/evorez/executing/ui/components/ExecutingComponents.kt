@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -100,7 +100,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import in.evorez.executing.R
+import `in`.evorez.executing.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.contentDescription
@@ -115,13 +115,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.CardDensity
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.theme.ExecutingBorders
-import in.evorez.executing.ui.theme.ExecutingMotion
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.CardDensity
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingMotion
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.cos

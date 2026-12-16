@@ -1,4 +1,4 @@
-package in.evorez.executing.data.preferences
+package `in`.evorez.executing.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -10,18 +10,18 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import in.evorez.executing.domain.model.AccentPalette
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.BaseAppearance
-import in.evorez.executing.domain.model.migrateAppEdition
-import in.evorez.executing.domain.model.CardDensity
-import in.evorez.executing.domain.model.ExecutionScoreWeights
-import in.evorez.executing.domain.model.FontChoice
-import in.evorez.executing.domain.model.GraphicsQuality
-import in.evorez.executing.domain.model.HapticIntensity
-import in.evorez.executing.domain.model.JournalFontStyle
-import in.evorez.executing.domain.model.NavStyle
-import in.evorez.executing.domain.model.migrateBaseAppearance
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.migrateAppEdition
+import `in`.evorez.executing.domain.model.CardDensity
+import `in`.evorez.executing.domain.model.ExecutionScoreWeights
+import `in`.evorez.executing.domain.model.FontChoice
+import `in`.evorez.executing.domain.model.GraphicsQuality
+import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.JournalFontStyle
+import `in`.evorez.executing.domain.model.NavStyle
+import `in`.evorez.executing.domain.model.migrateBaseAppearance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map

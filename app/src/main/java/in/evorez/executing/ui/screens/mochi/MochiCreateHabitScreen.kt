@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.mochi
+package `in`.evorez.executing.ui.screens.mochi
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -54,19 +54,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.domain.engine.HabitScheduleEngine
-import in.evorez.executing.domain.engine.formatTime12Hour
-import in.evorez.executing.domain.model.HabitScheduleSpec
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.ReminderMode
-import in.evorez.executing.domain.model.ScheduleType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingTimePickerDialog
-import in.evorez.executing.ui.components.executingTopSafePadding
-import in.evorez.executing.ui.components.rememberNotificationPermissionController
-import in.evorez.executing.ui.theme.ExecutingTheme
-import in.evorez.executing.ui.theme.resolveAccentOnColor
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.model.HabitScheduleSpec
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -169,7 +169,7 @@ fun MochiCreateHabitScreen(
     var showTimePicker by remember { mutableStateOf(false) }
 
     val notifPerm = rememberNotificationPermissionController { updater ->
-        if (updater(in.evorez.executing.data.preferences.AppSettings()).notificationsEnabled) {
+        if (updater(`in`.evorez.executing.data.preferences.AppSettings()).notificationsEnabled) {
             onEnsureRemindersEnabled()
         }
     }
@@ -691,7 +691,7 @@ fun MochiCreateHabitScreen(
                         iconKey = if (iconManuallyPicked) {
                             iconKey
                         } else {
-                            in.evorez.executing.ui.components.inferHabitIconKey(name.trim(), category, "")
+                            `in`.evorez.executing.ui.components.inferHabitIconKey(name.trim(), category, "")
                         }
                     )
                     onSave(entity)

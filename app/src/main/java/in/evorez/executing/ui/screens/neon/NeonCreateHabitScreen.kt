@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.neon
+package `in`.evorez.executing.ui.screens.neon
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -65,18 +65,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.domain.engine.formatTime12Hour
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.ReminderMode
-import in.evorez.executing.domain.model.ScheduleType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingTimePickerDialog
-import in.evorez.executing.ui.components.executingTopSafePadding
-import in.evorez.executing.ui.components.fluentHabitIconRes
-import in.evorez.executing.ui.components.inferHabitIconKey
-import in.evorez.executing.ui.components.rememberNotificationPermissionController
-import in.evorez.executing.ui.theme.resolveAccentOnColor
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.ui.components.inferHabitIconKey
+import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import java.time.LocalDate
 
 private enum class NeonScheduleChoice(val label: String, val type: ScheduleType) {
@@ -124,7 +124,7 @@ fun NeonCreateHabitScreen(
     val haptics = LocalExecutingHaptics.current
     var showTimePicker by remember { mutableStateOf(false) }
     val notifController = rememberNotificationPermissionController { transform ->
-        val updated = transform(in.evorez.executing.data.preferences.AppSettings())
+        val updated = transform(`in`.evorez.executing.data.preferences.AppSettings())
         if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
     }
 

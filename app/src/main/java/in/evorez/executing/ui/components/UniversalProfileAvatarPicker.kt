@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -42,7 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 @Stable
 class UniversalProfilePhotoController(

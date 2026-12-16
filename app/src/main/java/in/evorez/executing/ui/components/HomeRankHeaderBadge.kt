@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
@@ -21,11 +21,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import in.evorez.executing.domain.engine.DisciplineRank
-import in.evorez.executing.domain.engine.DisciplineRankingState
-import in.evorez.executing.domain.engine.RewardsEngineSnapshot
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.domain.engine.DisciplineRank
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 data class RankHeaderDisplayModel(
     val rank: DisciplineRank,

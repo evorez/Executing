@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.navigation
+package `in`.evorez.executing.ui.navigation
 
 import android.view.View
 import androidx.compose.animation.core.Animatable
@@ -71,10 +71,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.theme.ExecutingMotion
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.theme.ExecutingMotion
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 

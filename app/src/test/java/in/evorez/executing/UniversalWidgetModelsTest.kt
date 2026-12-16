@@ -1,13 +1,13 @@
-package in.evorez.executing
+package `in`.evorez.executing
 
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.ui.components.widgets.UniversalWidgetKind
-import in.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
-import in.evorez.executing.ui.components.widgets.UniversalWidgetMode
-import in.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
-import in.evorez.executing.ui.components.widgets.UniversalWidgetSize
-import in.evorez.executing.ui.components.widgets.WidgetOriginTheme
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetMode
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetSize
+import `in`.evorez.executing.ui.components.widgets.WidgetOriginTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

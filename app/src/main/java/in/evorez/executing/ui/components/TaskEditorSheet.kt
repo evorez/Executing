@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import android.Manifest
 import android.os.Build
@@ -43,7 +43,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import in.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -61,15 +61,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import in.evorez.executing.data.db.GoalWithMilestones
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.ReminderMode
-import in.evorez.executing.domain.model.ScheduleType
-import in.evorez.executing.platform.notifications.NotificationChannels
-import in.evorez.executing.platform.security.AppLockManager
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -136,7 +136,7 @@ fun TaskEditorSheet(
     var showTimePicker by remember { mutableStateOf(false) }
 
     val notifController = rememberNotificationPermissionController { transform ->
-        val updated = transform(in.evorez.executing.data.preferences.AppSettings())
+        val updated = transform(`in`.evorez.executing.data.preferences.AppSettings())
         if (updated.notificationsEnabled) {
             onEnsureRemindersEnabled?.invoke()
         }
@@ -564,7 +564,7 @@ fun TaskEditorSheet(
                             onEnsureRemindersEnabled?.invoke()
                         }
                         val base = initial ?: HabitEntity(name = name.trim(), startDateIso = startDateIso)
-                        val resolvedIconKey = in.evorez.executing.ui.components.inferHabitIconKey(
+                        val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
                             name = name.trim(),
                             category = category,
                             currentKey = initial?.iconKey ?: ""

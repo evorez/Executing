@@ -1,13 +1,13 @@
-package in.evorez.executing
+package `in`.evorez.executing
 
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AccentPalette
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.BaseAppearance
-import in.evorez.executing.domain.model.HapticIntensity
-import in.evorez.executing.domain.model.migrateAppEdition
-import in.evorez.executing.domain.model.migrateBaseAppearance
-import in.evorez.executing.ui.theme.buildExecutingColors
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.migrateAppEdition
+import `in`.evorez.executing.domain.model.migrateBaseAppearance
+import `in`.evorez.executing.ui.theme.buildExecutingColors
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.settings
+package `in`.evorez.executing.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,16 +32,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.FontChoice
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingCard
-import in.evorez.executing.ui.components.ExecutingTopBar
-import in.evorez.executing.ui.theme.ExecutingBorders
-import in.evorez.executing.ui.theme.ExecutingFonts
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingSpacing
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.FontChoice
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingFonts
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingSpacing
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
 
 @Composable

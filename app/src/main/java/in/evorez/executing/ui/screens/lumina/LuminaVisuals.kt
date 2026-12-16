@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.lumina
+package `in`.evorez.executing.ui.screens.lumina
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
@@ -49,15 +49,15 @@ import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import in.evorez.executing.domain.engine.DisciplineRankingState
-import in.evorez.executing.domain.engine.RewardsEngineSnapshot
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingHeaderBarRow
-import in.evorez.executing.ui.components.ExecutingTopLeftBrand
-import in.evorez.executing.ui.components.HomeRankHeaderBadge
-import in.evorez.executing.ui.components.executingTopSafePadding
-import in.evorez.executing.ui.components.outwardGlassShadow
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
+import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
+import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.components.outwardGlassShadow
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -91,10 +91,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.ui.components.AvatarImageHelper
-import in.evorez.executing.ui.navigation.EditionNavItem
-import in.evorez.executing.ui.navigation.EditionSlidingNavBar
-import in.evorez.executing.ui.navigation.ExecutingNavbarIcons
+import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.navigation.EditionNavItem
+import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

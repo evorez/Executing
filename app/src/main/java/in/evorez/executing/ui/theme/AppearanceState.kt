@@ -1,13 +1,13 @@
-package in.evorez.executing.ui.theme
+package `in`.evorez.executing.ui.theme
 
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AccentPalette
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.BaseAppearance
-import in.evorez.executing.domain.model.GraphicsQuality
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.GraphicsQuality
 
 @Immutable
 data class ResolvedAppearance(

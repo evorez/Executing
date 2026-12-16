@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.vertex
+package `in`.evorez.executing.ui.screens.vertex
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -55,15 +55,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.domain.engine.formatTime12Hour
-import in.evorez.executing.domain.engine.rememberCurrentLocalDate
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.ReminderMode
-import in.evorez.executing.domain.model.ScheduleType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.ExecutingTimePickerDialog
-import in.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -124,7 +124,7 @@ fun VertexTaskCreatorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showTimePicker by remember { mutableStateOf(false) }
     val notifController = rememberNotificationPermissionController { transform ->
-        val updated = transform(in.evorez.executing.data.preferences.AppSettings())
+        val updated = transform(`in`.evorez.executing.data.preferences.AppSettings())
         if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
     }
 
@@ -732,7 +732,7 @@ fun VertexTaskCreatorSheet(
                             VertexGoalKind.DURATION -> HabitType.DURATION
                             VertexGoalKind.NONE -> HabitType.BOOLEAN
                         }
-                        val resolvedIconKey = in.evorez.executing.ui.components.inferHabitIconKey(
+                        val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
                             name = trimmed,
                             category = selectedCategory.name,
                             currentKey = selectedCategory.iconKey

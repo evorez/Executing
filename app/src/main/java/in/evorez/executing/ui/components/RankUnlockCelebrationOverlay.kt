@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -34,11 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.domain.engine.DisciplineRank
-import in.evorez.executing.domain.engine.MilestoneRewardDefinition
-import in.evorez.executing.domain.engine.RewardRegistry
-import in.evorez.executing.domain.model.RewardType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.domain.engine.DisciplineRank
+import `in`.evorez.executing.domain.engine.MilestoneRewardDefinition
+import `in`.evorez.executing.domain.engine.RewardRegistry
+import `in`.evorez.executing.domain.model.RewardType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 
 data class RankCelebrationDisplayModel(
     val rank: DisciplineRank,
@@ -66,10 +66,10 @@ fun RankUnlockCelebrationOverlay(
     onContinue: () -> Unit,
     onViewReward: () -> Unit
 ) {
-    val activeEdition = in.evorez.executing.ui.theme.ExecutingTheme.settings.appEdition
-    val isVanguard = activeEdition == in.evorez.executing.domain.model.AppEdition.VANGUARD
-    val isIronRealm = activeEdition == in.evorez.executing.domain.model.AppEdition.IRON_REALM
-    val isDarkTheme = in.evorez.executing.ui.theme.ExecutingTheme.colors.isDark
+    val activeEdition = `in`.evorez.executing.ui.theme.ExecutingTheme.settings.appEdition
+    val isVanguard = activeEdition == `in`.evorez.executing.domain.model.AppEdition.VANGUARD
+    val isIronRealm = activeEdition == `in`.evorez.executing.domain.model.AppEdition.IRON_REALM
+    val isDarkTheme = `in`.evorez.executing.ui.theme.ExecutingTheme.colors.isDark
     val haptics = LocalExecutingHaptics.current
     LaunchedEffect(unlockedRank) {
         if (unlockedRank != null) {

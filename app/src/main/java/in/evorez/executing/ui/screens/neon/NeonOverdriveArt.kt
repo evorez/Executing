@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.neon
+package `in`.evorez.executing.ui.screens.neon
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
-import in.evorez.executing.ui.theme.ExecutingFonts
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.ExecutingFonts
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 /**
  * Angular chamfered cyberpunk silhouette shape (cut top-left and bottom-right or all 4 corners).

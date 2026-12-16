@@ -1,4 +1,4 @@
-package in.evorez.executing
+package `in`.evorez.executing
 
 import android.graphics.Color
 import android.os.Build
@@ -33,12 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import in.evorez.executing.platform.security.AppLockManager
-import in.evorez.executing.ui.ExecutingViewModel
-import in.evorez.executing.ui.components.executingWordmark
-import in.evorez.executing.ui.navigation.ExecutingAppShell
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.ExecutingViewModel
+import `in`.evorez.executing.ui.components.executingWordmark
+import `in`.evorez.executing.ui.navigation.ExecutingAppShell
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 class MainActivity : FragmentActivity() {
 

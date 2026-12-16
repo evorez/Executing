@@ -1,18 +1,18 @@
-package in.evorez.executing.data.db
+package `in`.evorez.executing.data.db
 
 import androidx.room.TypeConverter
-import in.evorez.executing.domain.model.AccessTier
-import in.evorez.executing.domain.model.FocusModeType
-import in.evorez.executing.domain.model.FocusSessionPhase
-import in.evorez.executing.domain.model.GoalHorizon
-import in.evorez.executing.domain.model.HabitDayState
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.JournalStyle
-import in.evorez.executing.domain.model.ReminderMode
-import in.evorez.executing.domain.model.RewardLifecycleStatus
-import in.evorez.executing.domain.model.RewardType
-import in.evorez.executing.domain.model.RewardVerificationStatus
-import in.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.domain.model.AccessTier
+import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusSessionPhase
+import `in`.evorez.executing.domain.model.GoalHorizon
+import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.JournalStyle
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.RewardLifecycleStatus
+import `in`.evorez.executing.domain.model.RewardType
+import `in`.evorez.executing.domain.model.RewardVerificationStatus
+import `in`.evorez.executing.domain.model.ScheduleType
 
 class ExecutingTypeConverters {
     @TypeConverter fun fromHabitType(v: HabitType): String = v.name

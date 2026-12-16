@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.navigation
+package `in`.evorez.executing.ui.navigation
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 data class EditionNavItem(
     val label: String,

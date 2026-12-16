@@ -1,4 +1,4 @@
-package in.evorez.executing.widget
+package `in`.evorez.executing.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
@@ -38,7 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import in.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.data.preferences.PreferencesRepository
 import kotlinx.coroutines.launch
 
 /**

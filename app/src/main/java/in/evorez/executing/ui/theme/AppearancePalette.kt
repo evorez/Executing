@@ -1,13 +1,13 @@
-package in.evorez.executing.ui.theme
+package `in`.evorez.executing.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AccentPalette
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
 
 @Immutable
 data class ExecutingColors(

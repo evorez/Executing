@@ -1,10 +1,10 @@
-package in.evorez.executing.ui.theme
+package `in`.evorez.executing.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AccentPalette
-import in.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
 
 const val THEME_DEFAULT_ACCENT_ID = "THEME_DEFAULT"
 

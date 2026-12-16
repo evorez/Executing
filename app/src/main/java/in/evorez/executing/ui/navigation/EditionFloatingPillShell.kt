@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.navigation
+package `in`.evorez.executing.ui.navigation
 
 import android.view.Gravity
 import android.view.View
@@ -33,8 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import in.evorez.executing.ui.components.LocalExecutingSafeInsets
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.components.LocalExecutingSafeInsets
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

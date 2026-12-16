@@ -1,4 +1,4 @@
-package in.evorez.executing.widget
+package `in`.evorez.executing.widget
 
 import android.content.Context
 import android.content.Intent
@@ -34,24 +34,24 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import in.evorez.executing.MainActivity
-import in.evorez.executing.data.db.ExecutingDatabase
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.data.preferences.PreferencesRepository
-import in.evorez.executing.data.repository.ExecutingRepository
-import in.evorez.executing.domain.engine.AnalyticsCalculator
-import in.evorez.executing.domain.engine.HabitScheduleEngine
-import in.evorez.executing.domain.engine.StreakCalculator
-import in.evorez.executing.domain.engine.formatTime12Hour
-import in.evorez.executing.domain.model.AccentPalette
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.BaseAppearance
-import in.evorez.executing.domain.model.HabitDayState
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.ui.theme.ThemeAccentCatalog
-import in.evorez.executing.ui.theme.selectedAccentIdFor
-import in.evorez.executing.ui.theme.vibrancyFor
+import `in`.evorez.executing.MainActivity
+import `in`.evorez.executing.data.db.ExecutingDatabase
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.data.repository.ExecutingRepository
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
+import `in`.evorez.executing.ui.theme.selectedAccentIdFor
+import `in`.evorez.executing.ui.theme.vibrancyFor
 import java.time.LocalDate
 
 private data class GlanceWidgetPalette(

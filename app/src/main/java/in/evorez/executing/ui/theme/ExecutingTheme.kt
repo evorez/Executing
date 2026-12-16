@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.theme
+package `in`.evorez.executing.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,11 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.HapticIntensity
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.platform.haptics.rememberExecutingHaptics
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.platform.haptics.rememberExecutingHaptics
 
 val LocalExecutingColors = staticCompositionLocalOf<ExecutingColors> {
     error("ExecutingColors not provided")

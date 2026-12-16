@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,12 +54,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.data.db.HabitLogEntity
-import in.evorez.executing.data.db.TaskEntity
-import in.evorez.executing.domain.model.HabitDayState
-import in.evorez.executing.domain.engine.HabitScheduleEngine
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

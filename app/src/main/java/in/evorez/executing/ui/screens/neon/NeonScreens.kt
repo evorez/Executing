@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.neon
+package `in`.evorez.executing.ui.screens.neon
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -104,63 +104,63 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.data.db.FocusSessionEntity
-import in.evorez.executing.data.db.GoalWithMilestones
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.data.db.HabitLogEntity
-import in.evorez.executing.data.db.JournalEntryEntity
-import in.evorez.executing.data.db.PersonalTrackerEntity
-import in.evorez.executing.data.db.PlannerBlockEntity
-import in.evorez.executing.data.db.RoutineWithHabits
-import in.evorez.executing.data.db.TaskEntity
-import in.evorez.executing.data.db.TrackerLogEntity
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.data.preferences.withUnifiedDarkMode
-import in.evorez.executing.domain.engine.DisciplineRankingState
-import in.evorez.executing.domain.engine.ExecutionScoreCalculator
-import in.evorez.executing.domain.engine.ExecutionStatsCalculator
-import in.evorez.executing.domain.engine.HabitScheduleEngine
-import in.evorez.executing.domain.engine.RewardsEngineSnapshot
-import in.evorez.executing.domain.engine.StreakCalculator
-import in.evorez.executing.domain.engine.formatTime12Hour
-import in.evorez.executing.domain.engine.rememberCurrentLocalDate
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.HabitDayState
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.HapticIntensity
-import in.evorez.executing.domain.model.ScheduleType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.AvatarImageHelper
-import in.evorez.executing.ui.components.CalendarCompletionStatus
-import in.evorez.executing.ui.components.CalendarDayCellVisual
-import in.evorez.executing.ui.components.HabitRhythmPulsePill
-import in.evorez.executing.ui.components.LocalDismissSnackbar
-import in.evorez.executing.ui.components.UniversalCalendarStyle
-import in.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
-import in.evorez.executing.ui.components.fluentHabitIconRes
-import in.evorez.executing.ui.components.UniversalExpandableCalendar
-import in.evorez.executing.ui.components.UniversalJournalPillChip
-import in.evorez.executing.ui.components.UniversalTimelineModeToggle
-import in.evorez.executing.ui.components.UniversalTimelineStyle
-import in.evorez.executing.ui.components.executingTopSafePadding
-import in.evorez.executing.ui.components.formatFriendlyDateWithDay
-import in.evorez.executing.ui.components.rememberNotificationPermissionController
-import in.evorez.executing.ui.components.rememberUniversalCalendarController
-import in.evorez.executing.ui.components.rememberUniversalCompactTimelineState
-import in.evorez.executing.ui.components.rememberUniversalProfilePhotoController
-import in.evorez.executing.ui.components.universalCompactTimelineItems
-import in.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
-import in.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
-import in.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
-import in.evorez.executing.ui.components.widgets.UniversalWidgetInstance
-import in.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
-import in.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
-import in.evorez.executing.ui.navigation.EditionFloatingPillShell
-import in.evorez.executing.ui.theme.ExecutingFonts
-import in.evorez.executing.ui.theme.ExecutingTheme
-import in.evorez.executing.ui.theme.LocalAppSettings
-import in.evorez.executing.ui.theme.ThemeAccentCatalog
-import in.evorez.executing.ui.theme.resolveAccentOnColor
+import `in`.evorez.executing.data.db.FocusSessionEntity
+import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.RoutineWithHabits
+import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.preferences.withUnifiedDarkMode
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
+import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.CalendarCompletionStatus
+import `in`.evorez.executing.ui.components.CalendarDayCellVisual
+import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
+import `in`.evorez.executing.ui.components.LocalDismissSnackbar
+import `in`.evorez.executing.ui.components.UniversalCalendarStyle
+import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
+import `in`.evorez.executing.ui.components.UniversalJournalPillChip
+import `in`.evorez.executing.ui.components.UniversalTimelineModeToggle
+import `in`.evorez.executing.ui.components.UniversalTimelineStyle
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.components.formatFriendlyDateWithDay
+import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
+import `in`.evorez.executing.ui.components.rememberUniversalCompactTimelineState
+import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import `in`.evorez.executing.ui.components.universalCompactTimelineItems
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetInstance
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
+import `in`.evorez.executing.ui.navigation.EditionFloatingPillShell
+import `in`.evorez.executing.ui.theme.ExecutingFonts
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.LocalAppSettings
+import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
+import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -1357,7 +1357,7 @@ private fun NeonHabitsTab(
     var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
     longPressedHabit?.let { targetHabit ->
-        in.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+        `in`.evorez.executing.ui.components.TaskLongPressOptionsDialog(
             habit = targetHabit,
             onDismiss = { longPressedHabit = null },
             onEdit = { onEditHabit(targetHabit) },
@@ -1864,7 +1864,7 @@ private fun NeonPlanTab(
     var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
     longPressedHabit?.let { targetHabit ->
-        in.evorez.executing.ui.components.TaskLongPressOptionsDialog(
+        `in`.evorez.executing.ui.components.TaskLongPressOptionsDialog(
             habit = targetHabit,
             onDismiss = { longPressedHabit = null },
             onEdit = { onEditHabit(targetHabit) },

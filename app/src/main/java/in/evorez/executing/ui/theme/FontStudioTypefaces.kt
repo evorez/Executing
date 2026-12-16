@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.theme
+package `in`.evorez.executing.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -9,9 +9,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.R
-import in.evorez.executing.domain.model.FontChoice
-import in.evorez.executing.domain.model.JournalFontStyle
+import `in`.evorez.executing.R
+import `in`.evorez.executing.domain.model.FontChoice
+import `in`.evorez.executing.domain.model.JournalFontStyle
 
 @OptIn(ExperimentalTextApi::class)
 object ExecutingFonts {

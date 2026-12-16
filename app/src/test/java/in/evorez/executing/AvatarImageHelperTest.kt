@@ -1,6 +1,6 @@
-package in.evorez.executing
+package `in`.evorez.executing
 
-import in.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.AvatarImageHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

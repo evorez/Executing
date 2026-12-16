@@ -1,12 +1,12 @@
-package in.evorez.executing.ui.components.widgets
+package `in`.evorez.executing.ui.components.widgets
 
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.ui.screens.mochi.MochiWidgetInstance
-import in.evorez.executing.ui.screens.mochi.MochiWidgetKind
-import in.evorez.executing.ui.screens.mochi.MochiWidgetLayoutStore
-import in.evorez.executing.ui.screens.mochi.MochiWidgetMode
-import in.evorez.executing.ui.screens.mochi.MochiWidgetSize
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.ui.screens.mochi.MochiWidgetInstance
+import `in`.evorez.executing.ui.screens.mochi.MochiWidgetKind
+import `in`.evorez.executing.ui.screens.mochi.MochiWidgetLayoutStore
+import `in`.evorez.executing.ui.screens.mochi.MochiWidgetMode
+import `in`.evorez.executing.ui.screens.mochi.MochiWidgetSize
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json

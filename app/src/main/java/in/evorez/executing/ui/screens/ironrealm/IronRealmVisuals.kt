@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.ironrealm
+package `in`.evorez.executing.ui.screens.ironrealm
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
@@ -92,17 +92,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.domain.engine.DisciplineRankingState
-import in.evorez.executing.domain.engine.RewardsEngineSnapshot
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.DisciplineRankBadge
-import in.evorez.executing.ui.components.ExecutingHeaderBarRow
-import in.evorez.executing.ui.components.fluentHabitIconRes
-import in.evorez.executing.ui.navigation.EditionNavItem
-import in.evorez.executing.ui.navigation.EditionSlidingNavBar
-import in.evorez.executing.ui.theme.ExecutingFonts
-import in.evorez.executing.ui.theme.ExecutingTheme
-import in.evorez.executing.ui.theme.resolveAccentOnColor
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.DisciplineRankBadge
+import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.ui.navigation.EditionNavItem
+import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.theme.ExecutingFonts
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin

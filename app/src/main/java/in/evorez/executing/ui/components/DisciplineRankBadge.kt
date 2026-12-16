@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
@@ -29,9 +29,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import in.evorez.executing.R
-import in.evorez.executing.domain.engine.DisciplineRank
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.R
+import `in`.evorez.executing.domain.engine.DisciplineRank
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 /**
  * Fixed material color tokens for all discipline rank badges.

@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.vertex
+package `in`.evorez.executing.ui.screens.vertex
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,9 +15,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ripple
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.fluentHabitIconRes
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
@@ -77,9 +77,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import in.evorez.executing.ui.navigation.EditionNavItem
-import in.evorez.executing.ui.navigation.EditionSlidingNavBar
-import in.evorez.executing.ui.navigation.ExecutingNavbarIcons
+import `in`.evorez.executing.ui.navigation.EditionNavItem
+import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -91,15 +91,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import in.evorez.executing.domain.engine.DisciplineRankingState
-import in.evorez.executing.domain.engine.RewardsEngineSnapshot
-import in.evorez.executing.ui.components.ExecutingHeaderAvatarButton
-import in.evorez.executing.ui.components.ExecutingHeaderBarRow
-import in.evorez.executing.ui.components.ExecutingTopLeftBrand
-import in.evorez.executing.ui.components.HomeRankHeaderBadge
-import in.evorez.executing.ui.components.executingTopSafePadding
-import in.evorez.executing.ui.components.outwardGlassShadow
-import in.evorez.executing.ui.theme.resolveAccentOnColor
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.ui.components.ExecutingHeaderAvatarButton
+import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
+import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
+import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.components.outwardGlassShadow
+import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 
 @Immutable
 data class VertexColors(

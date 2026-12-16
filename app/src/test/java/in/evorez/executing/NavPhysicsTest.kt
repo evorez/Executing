@@ -1,7 +1,7 @@
-package in.evorez.executing
+package `in`.evorez.executing
 
 import com.google.common.truth.Truth.assertThat
-import in.evorez.executing.ui.navigation.NavPhysics
+import `in`.evorez.executing.ui.navigation.NavPhysics
 import org.junit.Test
 
 class NavPhysicsTest {

@@ -1,24 +1,24 @@
-package in.evorez.executing
+package `in`.evorez.executing
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.data.preferences.withResetAppearance
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.BaseAppearance
-import in.evorez.executing.ui.screens.aura.buildAuraPalette
-import in.evorez.executing.ui.screens.lumina.buildLuminaPalette
-import in.evorez.executing.ui.screens.mochi.buildMochiPalette
-import in.evorez.executing.ui.screens.neon.neonColorsFor
-import in.evorez.executing.ui.screens.vertex.vertexColorsFor
-import in.evorez.executing.ui.theme.ColorVibrancyEngine
-import in.evorez.executing.ui.theme.ThemeAccentCatalog
-import in.evorez.executing.ui.theme.applyResolvedAppearanceToColors
-import in.evorez.executing.ui.theme.buildExecutingColors
-import in.evorez.executing.ui.theme.isDefaultVibrancy
-import in.evorez.executing.ui.theme.resolveAppearance
-import in.evorez.executing.ui.theme.vibrancyFor
-import in.evorez.executing.ui.theme.withEditionVibrancy
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.preferences.withResetAppearance
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.ui.screens.aura.buildAuraPalette
+import `in`.evorez.executing.ui.screens.lumina.buildLuminaPalette
+import `in`.evorez.executing.ui.screens.mochi.buildMochiPalette
+import `in`.evorez.executing.ui.screens.neon.neonColorsFor
+import `in`.evorez.executing.ui.screens.vertex.vertexColorsFor
+import `in`.evorez.executing.ui.theme.ColorVibrancyEngine
+import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
+import `in`.evorez.executing.ui.theme.applyResolvedAppearanceToColors
+import `in`.evorez.executing.ui.theme.buildExecutingColors
+import `in`.evorez.executing.ui.theme.isDefaultVibrancy
+import `in`.evorez.executing.ui.theme.resolveAppearance
+import `in`.evorez.executing.ui.theme.vibrancyFor
+import `in`.evorez.executing.ui.theme.withEditionVibrancy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -94,13 +94,13 @@ class ColorVibrancyEngineTest {
     fun vibrancyDoesNotAlterBaseBackgroundsTextOrSemanticColors() {
         val base100 = buildExecutingColors(
             baseAppearance = BaseAppearance.AMOLED,
-            accentPalette = in.evorez.executing.domain.model.AccentPalette.CRIMSON,
+            accentPalette = `in`.evorez.executing.domain.model.AccentPalette.CRIMSON,
             systemIsDark = true,
             accentIntensity = 1.0f
         )
         val base200 = buildExecutingColors(
             baseAppearance = BaseAppearance.AMOLED,
-            accentPalette = in.evorez.executing.domain.model.AccentPalette.CRIMSON,
+            accentPalette = `in`.evorez.executing.domain.model.AccentPalette.CRIMSON,
             systemIsDark = true,
             accentIntensity = 2.0f
         )

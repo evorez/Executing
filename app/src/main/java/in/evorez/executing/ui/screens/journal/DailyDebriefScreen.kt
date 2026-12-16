@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.journal
+package `in`.evorez.executing.ui.screens.journal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,22 +25,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.data.db.HabitLogEntity
-import in.evorez.executing.data.db.JournalEntryEntity
-import in.evorez.executing.domain.engine.AnalyticsCalculator
-import in.evorez.executing.domain.engine.HabitScheduleEngine
-import in.evorez.executing.domain.engine.rememberCurrentLocalDate
-import in.evorez.executing.domain.model.HabitDayState
-import in.evorez.executing.ui.components.ExecutingCard
-import in.evorez.executing.ui.components.ExecutingPillChip
-import in.evorez.executing.ui.components.ExecutingTopBar
-import in.evorez.executing.ui.components.LocalExecutingBottomClearance
-import in.evorez.executing.ui.components.SectionHeader
-import in.evorez.executing.ui.components.executingTextFieldColors
-import in.evorez.executing.ui.components.formatFriendlyDateWithDay
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
+import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.formatFriendlyDateWithDay
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 
 @Composable

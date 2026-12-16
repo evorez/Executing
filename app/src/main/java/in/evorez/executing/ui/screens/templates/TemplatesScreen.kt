@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.templates
+package `in`.evorez.executing.ui.screens.templates
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,26 +38,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import in.evorez.executing.domain.engine.formatTimeRange12Hour
+import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import in.evorez.executing.data.db.CustomTemplateEntity
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.data.templates.BuiltInTemplates
-import in.evorez.executing.data.templates.StarterTemplate
-import in.evorez.executing.data.templates.TemplateHabitItem
-import in.evorez.executing.ui.components.ExecutingCard
-import in.evorez.executing.ui.components.ExecutingHairlineDivider
-import in.evorez.executing.ui.components.ExecutingTopBar
-import in.evorez.executing.ui.components.LocalExecutingBottomClearance
-import in.evorez.executing.ui.components.SectionHeader
-import in.evorez.executing.ui.components.executingTextFieldColors
-import in.evorez.executing.ui.theme.ExecutingMotion
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.data.db.CustomTemplateEntity
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.templates.BuiltInTemplates
+import `in`.evorez.executing.data.templates.StarterTemplate
+import `in`.evorez.executing.data.templates.TemplateHabitItem
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.theme.ExecutingMotion
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 

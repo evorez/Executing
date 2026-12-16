@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.screens.planner
+package `in`.evorez.executing.ui.screens.planner
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -48,7 +48,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import in.evorez.executing.domain.engine.formatTimeRange12Hour
+import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -69,51 +69,51 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import in.evorez.executing.data.db.FocusSessionEntity
-import in.evorez.executing.data.db.GoalWithMilestones
-import in.evorez.executing.data.db.HabitEntity
-import in.evorez.executing.data.db.HabitLogEntity
-import in.evorez.executing.data.db.JournalEntryEntity
-import in.evorez.executing.data.db.PersonalTrackerEntity
-import in.evorez.executing.data.db.PlannerBlockEntity
-import in.evorez.executing.data.db.TaskEntity
-import in.evorez.executing.data.db.TrackerLogEntity
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.domain.engine.AnalyticsCalculator
-import in.evorez.executing.domain.engine.ExecutionScoreCalculator
-import in.evorez.executing.domain.engine.HabitScheduleEngine
-import in.evorez.executing.domain.engine.rememberCurrentLocalDate
-import in.evorez.executing.domain.model.AppEdition
-import in.evorez.executing.domain.model.ExecutionScoreBreakdown
-import in.evorez.executing.domain.model.ExecutionScoreWeights
-import in.evorez.executing.domain.model.HabitDayState
-import in.evorez.executing.domain.model.HabitType
-import in.evorez.executing.domain.model.ScheduleType
-import in.evorez.executing.platform.haptics.LocalExecutingHaptics
-import in.evorez.executing.ui.components.CalendarCompletionStatus
-import in.evorez.executing.ui.components.CalendarDayCellVisual
-import in.evorez.executing.ui.components.ExecutingCard
-import in.evorez.executing.ui.components.ExecutingHairlineDivider
-import in.evorez.executing.ui.components.ExecutingTopBar
-import in.evorez.executing.ui.components.TaskEditorSheet
-import in.evorez.executing.ui.components.UniversalExpandableCalendar
-import in.evorez.executing.ui.components.UniversalJournalPillChip
-import in.evorez.executing.ui.components.UniversalTimelineStyle
-import in.evorez.executing.ui.components.defaultBasicCalendarStyle
-import in.evorez.executing.ui.components.executingTextFieldColors
-import in.evorez.executing.ui.components.formatFriendlyDate
-import in.evorez.executing.ui.components.formatFriendlyDateWithDay
-import in.evorez.executing.ui.components.rememberUniversalCalendarController
-import in.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
-import in.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
-import in.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
-import in.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
-import in.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
-import in.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
-import in.evorez.executing.ui.theme.ExecutingBorders
-import in.evorez.executing.ui.theme.ExecutingRadii
-import in.evorez.executing.ui.theme.ExecutingSpacing
-import in.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.data.db.FocusSessionEntity
+import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
+import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.ExecutionScoreBreakdown
+import `in`.evorez.executing.domain.model.ExecutionScoreWeights
+import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.CalendarCompletionStatus
+import `in`.evorez.executing.ui.components.CalendarDayCellVisual
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.TaskEditorSheet
+import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
+import `in`.evorez.executing.ui.components.UniversalJournalPillChip
+import `in`.evorez.executing.ui.components.UniversalTimelineStyle
+import `in`.evorez.executing.ui.components.defaultBasicCalendarStyle
+import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.formatFriendlyDate
+import `in`.evorez.executing.ui.components.formatFriendlyDateWithDay
+import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
+import `in`.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
+import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingSpacing
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -593,7 +593,7 @@ fun CalendarScreen(
         LazyColumn(
             state = calListState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = in.evorez.executing.ui.components.LocalExecutingBottomClearance.current),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = `in`.evorez.executing.ui.components.LocalExecutingBottomClearance.current),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "classic_planner_top_widgets") {

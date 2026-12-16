@@ -1,4 +1,4 @@
-package in.evorez.executing.platform.notifications
+package `in`.evorez.executing.platform.notifications
 
 import android.Manifest
 import android.app.AlarmManager
@@ -14,7 +14,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import in.evorez.executing.R
+import `in`.evorez.executing.R
 
 object NotificationChannels {
     const val HABITS_CHANNEL_ID = "executing_habits_v2"

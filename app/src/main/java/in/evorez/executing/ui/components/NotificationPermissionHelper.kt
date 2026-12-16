@@ -1,4 +1,4 @@
-package in.evorez.executing.ui.components
+package `in`.evorez.executing.ui.components
 
 import android.Manifest
 import android.app.Activity
@@ -23,9 +23,9 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import in.evorez.executing.data.preferences.AppSettings
-import in.evorez.executing.platform.notifications.NotificationChannels
-import in.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.platform.security.AppLockManager
 
 @Stable
 class NotificationPermissionController internal constructor(
