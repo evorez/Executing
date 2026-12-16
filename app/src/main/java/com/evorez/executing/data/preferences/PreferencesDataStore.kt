@@ -161,7 +161,11 @@ data class AppSettings(
     // Project Legacy Phase 03: Anti-replay consumed temporary reward claims (never grants Premium authorization)
     val consumedRewardClaims: Set<String> = emptySet(),
     // Project Legacy Phase 04: Rank unlock celebration deduplication across restarts
-    val celebratedRankIds: Set<String> = emptySet()
+    val celebratedRankIds: Set<String> = emptySet(),
+    // Google Drive Cloud Sync
+    val cloudSyncEnabled: Boolean = true,
+    val cloudSyncUri: String = "",
+    val lastCloudSyncAtMillis: Long = 0L
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -402,7 +406,10 @@ class PreferencesRepository(private val context: Context) {
             streakRescueEnabled = false, // Disabled in Phase 01 (future rewarded-ad extension point)
             rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS]),
             consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
-            celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS])
+            celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS]),
+            cloudSyncEnabled = p[Keys.CLOUD_SYNC_ENABLED] ?: true,
+            cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
+            lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L
         )
     }
 

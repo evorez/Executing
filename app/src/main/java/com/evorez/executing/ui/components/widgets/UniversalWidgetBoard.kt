@@ -386,8 +386,8 @@ private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens 
                 accentDeep = p.magenta,
                 accentSoft = p.cyan.copy(alpha = 0.16f),
                 trackBg = p.cardSoft,
-                mint = p.emerald,
-                mintSoft = p.emerald.copy(alpha = 0.16f),
+                mint = p.lime,
+                mintSoft = p.lime.copy(alpha = 0.16f),
                 flame = p.flameOrange,
                 flameSoft = p.amber.copy(alpha = 0.16f),
                 sky = p.cyan,
@@ -797,27 +797,28 @@ fun UniversalWidgetBoardSection(
                                         }
                                     } else null
                                 ) {
-                                    UniversalWidgetContent(
-                                        widget = widget,
-                                        renderEdition = renderEdition,
-                                        tokens = cardTokens,
-                                        data = data,
-                                        metrics = metrics,
-                                        onToggleHabitToday = onToggleHabitToday,
-                                        onToggleTask = onToggleTask,
-                                        onOpenHabitDetail = onOpenHabitDetail,
-                                        onOpenFocus = onOpenFocus,
-                                        onLogHydration = onLogHydration,
-                                        onToggleDiscipline = onToggleDiscipline,
-                                        onOpenHabits = onOpenHabits,
-                                        onOpenGoals = onOpenGoals
-                                    )
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        UniversalWidgetContent(
+                                            widget = widget,
+                                            renderEdition = renderEdition,
+                                            tokens = cardTokens,
+                                            data = data,
+                                            metrics = metrics,
+                                            onToggleHabitToday = onToggleHabitToday,
+                                            onToggleTask = onToggleTask,
+                                            onOpenHabitDetail = onOpenHabitDetail,
+                                            onOpenFocus = onOpenFocus,
+                                            onLogHydration = onLogHydration,
+                                            onToggleDiscipline = onToggleDiscipline,
+                                            onOpenHabits = onOpenHabits,
+                                            onOpenGoals = onOpenGoals
+                                        )
 
-                                    AnimatedVisibility(visible = editMode) {
-                                        Column(
-                                            modifier = Modifier.padding(top = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
+                                        AnimatedVisibility(visible = editMode) {
+                                            Column(
+                                                modifier = Modifier.padding(top = 10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -959,6 +960,7 @@ fun UniversalWidgetBoardSection(
                                                 }
                                             }
                                         }
+                                    }
                                     }
                                 }
                             }
