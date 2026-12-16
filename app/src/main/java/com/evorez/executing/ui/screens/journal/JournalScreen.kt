@@ -193,7 +193,7 @@ fun JournalScreen(
                     Column(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) colors.accent else colors.cardElevated)
+                            .background(if (isSelected) colors.accent else colors.surfaceElevated)
                             .border(
                                 width = 1.dp,
                                 color = if (isSelected) colors.accent else colors.border,
@@ -234,7 +234,7 @@ fun JournalScreen(
                                 when {
                                     isSelected -> colors.accent
                                     isWritable -> colors.accentSoft
-                                    else -> colors.cardElevated
+                                    else -> colors.surfaceElevated
                                 }
                             )
                             .border(

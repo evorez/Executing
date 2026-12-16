@@ -1812,6 +1812,7 @@ private fun NeonHabitsTab(
         }
         }
     }
+    }
 }
 
 // =============================================================================
@@ -2374,7 +2375,6 @@ private fun NeonPlanTab(
                 }
             }
         }
-    }
     }
 
     longPressedDate?.let { targetDate ->
