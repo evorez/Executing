@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -141,6 +142,11 @@ import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetInstance
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingFonts
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -202,9 +208,11 @@ fun NeonEditionRoot(
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onLogTrackerValue: (Long, String, Double) -> Unit = { _, _, _ -> },
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val palette = remember(resolved.isDark, resolved.editionAccentId, resolved.accentIntensity) {
@@ -219,6 +227,24 @@ fun NeonEditionRoot(
     var selectedTab by rememberSaveable { mutableStateOf(NeonTab.HOME) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
+    var widgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
+
+    val neonWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.NEON)
+    }
+    val neonBoardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = activeHabits,
+            allLogs = allLogs,
+            allTasks = allTasks,
+            allBlocks = allBlocks,
+            focusSessions = focusSessions,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
+    }
     val dismissSnackbar = LocalDismissSnackbar.current
     LaunchedEffect(selectedTab, showCreateHabit) {
         dismissSnackbar()
@@ -321,6 +347,31 @@ fun NeonEditionRoot(
                                     trackerLogs = trackerLogs,
                                     selectedDateIso = selectedDateIso,
                                     bottomClearance = bottomClearance,
+                                    widgetLayout = neonWidgetLayout,
+                                    boardData = neonBoardData,
+                                    widgetEditMode = widgetEditMode,
+                                    onEnterWidgetEdit = { widgetEditMode = true },
+                                    onExitWidgetEdit = { widgetEditMode = false },
+                                    onOpenWidgetGallery = { showWidgetGallery = true },
+                                    onUpdateWidgetLayout = { next ->
+                                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.NEON, next) }
+                                    },
+                                    onOpenHabits = { selectedTab = NeonTab.HABITS },
+                                    onOpenInsights = { selectedTab = NeonTab.STATUS },
+                                    onOpenGoals = onOpenGoals,
+                                    onLogHydration = {
+                                        val todayIso = LocalDate.now().toString()
+                                        val water = trackers.firstOrNull {
+                                            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+                                        } ?: trackers.firstOrNull()
+                                        if (water != null) {
+                                            val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
+                                            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+                                        }
+                                    },
+                                    onToggleDiscipline = {
+                                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+                                    },
                                     onSelectDateIso = { selectedDateIso = it },
                                     onToggleHabitOnDate = onToggleHabitOnDate,
                                     onToggleTask = onToggleTask,
@@ -420,7 +471,8 @@ fun NeonEditionRoot(
                                     onOpenBackup = onOpenBackup,
                                     onOpenSettings = onOpenSettings,
                                     onUpdateSettings = onUpdateSettings,
-                                    onOpenRanksAndRewards = onOpenRanksAndRewards
+                                    onOpenRanksAndRewards = onOpenRanksAndRewards,
+                                    onOpenPremiumPlans = onOpenPremiumPlans
                                 )
                             }
                         }
@@ -428,6 +480,19 @@ fun NeonEditionRoot(
                 }
             }
         }
+    }
+
+    if (showWidgetGallery) {
+        UniversalWidgetGallerySheet(
+            hostEdition = AppEdition.NEON,
+            currentLayout = neonWidgetLayout,
+            data = neonBoardData,
+            onAddWidget = { kind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.addWidget(neonWidgetLayout, kind, useOriginStyle)
+                onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.NEON, next) }
+            },
+            onDismiss = { showWidgetGallery = false }
+        )
     }
 }
 
@@ -445,6 +510,18 @@ private fun NeonHomeTab(
     trackerLogs: List<TrackerLogEntity>,
     selectedDateIso: String,
     bottomClearance: Dp = 104.dp,
+    widgetLayout: List<UniversalWidgetInstance>,
+    boardData: UniversalWidgetBoardData,
+    widgetEditMode: Boolean,
+    onEnterWidgetEdit: () -> Unit,
+    onExitWidgetEdit: () -> Unit,
+    onOpenWidgetGallery: () -> Unit,
+    onUpdateWidgetLayout: (List<UniversalWidgetInstance>) -> Unit,
+    onOpenHabits: () -> Unit,
+    onOpenInsights: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onLogHydration: () -> Unit,
+    onToggleDiscipline: () -> Unit,
     onSelectDateIso: (String) -> Unit,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -518,8 +595,10 @@ private fun NeonHomeTab(
     }
 
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -904,6 +983,30 @@ private fun NeonHomeTab(
                 }
             )
         }
+
+        item(key = "neon_universal_widgets") {
+            UniversalWidgetBoardSection(
+                hostEdition = AppEdition.NEON,
+                layout = widgetLayout,
+                data = boardData,
+                editMode = widgetEditMode,
+                sectionTitle = "NEON WIDGETS",
+                lazyListState = listState,
+                onEnterEditMode = onEnterWidgetEdit,
+                onExitEditMode = onExitWidgetEdit,
+                onOpenGallery = onOpenWidgetGallery,
+                onUpdateLayout = onUpdateWidgetLayout,
+                onToggleHabitToday = { h -> onToggleHabitOnDate(h, today.toString()) },
+                onToggleTask = onToggleTask,
+                onOpenHabitDetail = onOpenHabitDetail,
+                onOpenFocus = onOpenFocus,
+                onOpenHabits = onOpenHabits,
+                onOpenInsights = onOpenInsights,
+                onOpenGoals = onOpenGoals,
+                onLogHydration = onLogHydration,
+                onToggleDiscipline = onToggleDiscipline
+            )
+        }
     }
 }
 
@@ -987,6 +1090,7 @@ private fun NeonMissionCheckbox(
     enabled: Boolean = true,
     onToggle: () -> Unit
 ) {
+    if (!enabled) return
     val palette = LocalNeonColors.current
     val shape = RoundedCornerShape(7.dp)
     Box(
@@ -2689,7 +2793,8 @@ private fun NeonProfileTab(
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
@@ -2842,6 +2947,14 @@ private fun NeonProfileTab(
         item(key = "neon_profile_controls") {
             NeonGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonProfileNavRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        accent = palette.lime,
+                        title = "Premium Plans",
+                        trailingText = "From ₹24.92/mo",
+                        onClick = onOpenPremiumPlans
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     NeonProfileNavRow(
                         icon = Icons.Outlined.EmojiEvents,
                         accent = palette.cyan,

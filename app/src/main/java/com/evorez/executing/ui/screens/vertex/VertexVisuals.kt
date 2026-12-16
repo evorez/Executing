@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
+import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
@@ -332,29 +333,20 @@ fun VertexTopBrandBar(
             .fillMaxWidth()
             .executingTopSafePadding()
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp)
-        ) {
-        Row(
-            modifier = Modifier.align(Alignment.CenterStart),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            VertexSlantedBarsLogo()
-            Text(
-                text = "Vertex",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
-                ),
-                color = palette.inkPrimary
-            )
-        }
+        ExecutingTopLeftBrand(
+            editionSuffix = "Vertex",
+            textColor = palette.inkPrimary,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
 
         Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(

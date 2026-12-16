@@ -106,6 +106,7 @@ import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.fluentHabitIconRes
@@ -1625,7 +1626,7 @@ fun MochiClayWeekStrip(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MochiTopHeader(
-    dateSubtitle: String,
+    @Suppress("UNUSED_PARAMETER") dateSubtitle: String,
     streakCount: Int,
     profilePhotoPath: String,
     userName: String,
@@ -1655,23 +1656,11 @@ fun MochiTopHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Executing",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.5).sp
-                ),
-                color = palette.inkPrimary,
-                maxLines = 1
-            )
-            Text(
-                text = dateSubtitle,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = palette.inkSecondary,
-                maxLines = 1
-            )
-        }
+        ExecutingTopLeftBrand(
+            editionSuffix = "Mochi",
+            textColor = palette.inkPrimary,
+            modifier = Modifier.weight(1f)
+        )
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),

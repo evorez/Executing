@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.FontDownload
@@ -65,7 +66,8 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenTemplates: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -89,6 +91,15 @@ fun SettingsScreen(
         ) {
             item(key = "appearance_and_interface") {
                 ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = "Premium Plans",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenPremiumPlans()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
                     SettingsNavRow(
                         icon = Icons.Outlined.EmojiEvents,
                         title = "Ranks & Rewards",

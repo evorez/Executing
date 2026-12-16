@@ -269,7 +269,39 @@ fun CompletionCelebrationOverlay(
     val badgeText = if (streakCount > 0) "$streakCount Day Streak" else "$completedCount Habits Done"
     val buttonLabel = if (fireMode) "Keep Blazing" else "Awesome"
 
+    val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
+    val glassNorm = resolved.effectiveGlassIntensity.coerceIn(0f, 1f)
+    val transparencyBoost = (1f - resolved.effectiveTransparency).coerceIn(0f, 0.65f)
+    val glassScrimStrength = (0.34f + 0.38f * blurNorm + 0.24f * glassNorm + 0.42f * transparencyBoost)
+        .coerceIn(0.24f, 1f)
+    val backdropScrimColor = when {
+        resolved.liteMode || !resolved.glassEnabled ->
+            Color.Black.copy(alpha = if (colors.isDark) 0.56f else 0.34f)
+        colors.isDark ->
+            Color(0xFF0A0D16).copy(alpha = (0.38f + 0.34f * glassScrimStrength).coerceIn(0.32f, 0.72f))
+        else ->
+            colors.background.copy(alpha = (0.28f + 0.30f * glassScrimStrength).coerceIn(0.22f, 0.58f))
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(200)),
+            exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(220)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(backdropScrimColor)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
+        }
+
         AnimatedVisibility(
             visible = visible,
             enter = if (reducedMotion) fadeIn() else fadeIn(tween(220)) +
@@ -554,6 +586,11 @@ fun CompletionCelebrationOverlay(
                         buildLuminaPalette(darkMode = colors.isDark, accentOverride = accentOverride)
                     }
                     CompositionLocalProvider(LocalLuminaColors provides luminaPalette) {
+                        val luminaFrostAlpha = if (resolved.liteMode || !resolved.glassEnabled) {
+                            1f
+                        } else {
+                            (0.68f + 0.24f * resolved.effectiveTransparency.coerceIn(0.35f, 1f)).coerceIn(0.72f, 0.96f)
+                        }
                         LuminaGlassCard(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = 28.dp,
@@ -563,6 +600,13 @@ fun CompletionCelebrationOverlay(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .background(
+                                        if (!luminaPalette.isDark) {
+                                            Color.White.copy(alpha = luminaFrostAlpha)
+                                        } else {
+                                            Color(0xFF16122B).copy(alpha = luminaFrostAlpha)
+                                        }
+                                    )
                                     .padding(horizontal = 24.dp, vertical = 22.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)

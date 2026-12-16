@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,7 +81,8 @@ fun RanksAndRewardsScreen(
     rewardsSnapshot: RewardsEngineSnapshot,
     entitlementState: EntitlementState,
     onBack: () -> Unit,
-    onClaimReward: (String) -> Unit
+    onClaimReward: (String) -> Unit,
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -323,6 +326,51 @@ fun RanksAndRewardsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
+                        }
+                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = colors.accentSoft,
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    haptics.buttonPress()
+                                    onOpenPremiumPlans()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "View Premium Plans",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "₹49 first mo · ₹299/year · ₹499 lifetime",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.accent
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Open Premium Plans",
+                                    tint = colors.accent
+                                )
+                            }
                         }
                     }
                 }

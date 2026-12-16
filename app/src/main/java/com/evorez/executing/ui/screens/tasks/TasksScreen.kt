@@ -1616,7 +1616,7 @@ fun NumericHabitLogDialog(
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.End
                 ) {
                     Surface(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
@@ -2073,7 +2073,7 @@ private fun TasksScreenHabitRowInner(
             }
         }
 
-        if (!showArchived) {
+        if (!showArchived && canCompleteDate) {
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
@@ -2096,8 +2096,7 @@ private fun TasksScreenHabitRowInner(
                         },
                         shape = CircleShape
                     )
-                    .alpha(if (!canCompleteDate) 0.42f else 1f)
-                    .clickable(enabled = canCompleteDate) {
+                    .clickable {
                         if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
                             haptics.buttonPress()
                             onOpenNumeric()

@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
@@ -248,29 +249,20 @@ fun NeonTopBrandBar(
             .fillMaxWidth()
             .executingTopSafePadding()
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp)
-        ) {
-        Row(
-            modifier = Modifier.align(Alignment.CenterStart),
+                .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            NeonCyberMonogramBadge(size = 30.dp)
-            Text(
-                text = "EXECUTING",
-                fontFamily = ExecutingFonts.ManropeFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
-                letterSpacing = 1.2.sp,
-                color = palette.inkPrimary
-            )
-        }
+        ExecutingTopLeftBrand(
+            editionSuffix = "Neon",
+            textColor = palette.inkPrimary,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
 
         Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

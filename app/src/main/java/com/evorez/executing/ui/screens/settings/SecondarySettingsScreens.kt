@@ -105,6 +105,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun NotificationsSettingsScreen(
@@ -128,12 +131,7 @@ fun NotificationsSettingsScreen(
                 ExecutingCard(elevated = true) {
                     SettingsSwitchRow(
                         title = "Enable Reminders",
-                        checked = notifController.isChecked(settings),
-                        subtitle = if (!hasSystemPermission) {
-                            "Android notification permission required"
-                        } else {
-                            "Receive scheduled task and review reminders"
-                        }
+                        checked = notifController.isChecked(settings)
                     ) { enable ->
                         notifController.setEnabled(enable)
                     }
@@ -223,12 +221,6 @@ fun NotificationsSettingsScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Notifications honor Quiet Hours. Alarms ring at their scheduled time and reschedule automatically after reboot or timezone changes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
                 }
             }
         }
@@ -245,7 +237,9 @@ fun BackupRestoreScreen(
     onCreateCsv: suspend () -> String,
     onValidateBackup: (String) -> BackupValidationResult,
     onRestoreBackup: suspend (String) -> Result<BackupPreview>,
-    onClearAllData: () -> Unit
+    onClearAllData: () -> Unit,
+    settings: AppSettings = AppSettings(),
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val context = LocalContext.current
@@ -257,6 +251,82 @@ fun BackupRestoreScreen(
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var pendingPreview by remember { mutableStateOf<BackupPreview?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
+
+    val cloudSyncSaver = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isWorking = true
+            runCatching {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                }
+                val jsonStr = onCreateBackupJson()
+                withContext(Dispatchers.IO) {
+                    val out = context.contentResolver.openOutputStream(uri, "wt")
+                        ?: context.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Unable to open output stream for Google Drive sync destination.")
+                    out.use { stream ->
+                        stream.write(jsonStr.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    }
+                }
+                val nowMs = System.currentTimeMillis()
+                onUpdateSettings {
+                    it.copy(
+                        cloudSyncEnabled = true,
+                        cloudSyncUri = uri.toString(),
+                        lastCloudSyncAtMillis = nowMs
+                    )
+                }
+            }.onSuccess {
+                statusIsError = false
+                statusMsg = "Google Drive cloud sync linked & synced successfully."
+            }.onFailure { err ->
+                statusIsError = true
+                statusMsg = "Google Drive sync failed: ${err.readableMessage()}"
+            }
+            isWorking = false
+        }
+    }
+
+    val syncLinkedCloudNow: () -> Unit = {
+        val uriStr = settings.cloudSyncUri
+        if (uriStr.isBlank()) {
+            AppLockManager.suppressNextRelockForSystemActivity()
+            cloudSyncSaver.launch("executing_gdrive_sync.json")
+        } else {
+            scope.launch {
+                isWorking = true
+                runCatching {
+                    val uri = Uri.parse(uriStr)
+                    val jsonStr = onCreateBackupJson()
+                    withContext(Dispatchers.IO) {
+                        val out = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: context.contentResolver.openOutputStream(uri)
+                            ?: throw IOException("Permission to Google Drive file expired. Please link again.")
+                        out.use { stream ->
+                            stream.write(jsonStr.toByteArray(Charsets.UTF_8))
+                            stream.flush()
+                        }
+                    }
+                    val nowMs = System.currentTimeMillis()
+                    onUpdateSettings { it.copy(cloudSyncEnabled = true, lastCloudSyncAtMillis = nowMs) }
+                }.onSuccess {
+                    statusIsError = false
+                    statusMsg = "Synced to Google Drive successfully."
+                }.onFailure { err ->
+                    statusIsError = true
+                    statusMsg = "Sync failed: ${err.readableMessage()}"
+                }
+                isWorking = false
+            }
+        }
+    }
 
     val backupSaver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -379,6 +449,80 @@ fun BackupRestoreScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (statusIsError) colors.danger else colors.success
                         )
+                    }
+                }
+            }
+
+            item {
+                ExecutingCard(elevated = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "GOOGLE DRIVE CLOUD SYNC",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                            color = colors.accent
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = if (settings.cloudSyncEnabled) colors.success.copy(alpha = 0.14f) else colors.surfaceMuted
+                        ) {
+                            Text(
+                                text = if (settings.cloudSyncEnabled) "ON" else "OFF",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (settings.cloudSyncEnabled) colors.success else colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SettingsSwitchRow(
+                        title = "Cloud Sync to Google Drive",
+                        checked = settings.cloudSyncEnabled
+                    ) { enabled ->
+                        onUpdateSettings { it.copy(cloudSyncEnabled = enabled) }
+                    }
+                    if (settings.lastCloudSyncAtMillis > 0L) {
+                        val fmt = remember(settings.lastCloudSyncAtMillis) {
+                            SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault())
+                                .format(Date(settings.lastCloudSyncAtMillis))
+                        }
+                        Text(
+                            text = "Last synced: $fmt",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    } else {
+                        Text(
+                            text = "Android Auto Backup to Google Drive is enabled. Link a Drive file below for manual/instant JSON sync.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    Button(
+                        onClick = { syncLinkedCloudNow() },
+                        enabled = !isWorking,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    ) {
+                        Text(if (settings.cloudSyncUri.isBlank()) "Link Google Drive & Sync" else "Sync to Google Drive Now")
+                    }
+                    if (settings.cloudSyncUri.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                AppLockManager.suppressNextRelockForSystemActivity()
+                                cloudSyncSaver.launch("executing_gdrive_sync.json")
+                            },
+                            enabled = !isWorking,
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                        ) { Text("Change Google Drive Destination", color = colors.textPrimary) }
                     }
                 }
             }
@@ -540,7 +684,7 @@ fun PrivacySecurityScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "• No INTERNET permission requested.\n• No accounts, ads, telemetry, or analytics SDKs.\n• Journal entries never appear in notifications.\n• Cloud auto-backup is disabled so your data stays strictly on-device.",
+                        text = "• No accounts, ads, third-party telemetry, or analytics SDKs.\n• Journal entries never appear in notifications.\n• Google Drive cloud backup is user-controlled in Backup & Restore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -551,8 +695,7 @@ fun PrivacySecurityScreen(
                 ExecutingCard {
                     SettingsSwitchRow(
                         title = "Require Device Lock on Launch",
-                        checked = settings.appLockEnabled,
-                        subtitle = "Uses Android BiometricPrompt / device PIN to protect app access"
+                        checked = settings.appLockEnabled
                     ) { enable ->
                         if (!enable) {
                             lockStatusMessage = null

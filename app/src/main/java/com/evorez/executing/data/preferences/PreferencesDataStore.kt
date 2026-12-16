@@ -63,6 +63,7 @@ data class AppSettings(
     val luminaDarkMode: Boolean = false,
     val mochiDarkMode: Boolean = false,
     val mochiWidgetLayoutJson: String = "",
+    val universalWidgetLayoutsJson: String = "",
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val editionAccentIds: Map<String, String> = emptyMap(),
@@ -173,6 +174,7 @@ class PreferencesRepository(private val context: Context) {
         val LUMINA_DARK_MODE = booleanPreferencesKey("lumina_dark_mode")
         val MOCHI_DARK_MODE = booleanPreferencesKey("mochi_dark_mode")
         val MOCHI_WIDGET_LAYOUT = stringPreferencesKey("mochi_widget_layout_json")
+        val UNIVERSAL_WIDGET_LAYOUTS = stringPreferencesKey("universal_widget_layouts_json")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val EDITION_ACCENTS = stringPreferencesKey("edition_accents")
@@ -262,6 +264,9 @@ class PreferencesRepository(private val context: Context) {
         val RANK_UNLOCK_RECORDS = stringPreferencesKey("rank_unlock_records")
         val CONSUMED_REWARD_CLAIMS = stringPreferencesKey("consumed_reward_claims")
         val CELEBRATED_RANK_IDS = stringPreferencesKey("celebrated_rank_ids")
+        val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
+        val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
+        val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -292,6 +297,7 @@ class PreferencesRepository(private val context: Context) {
             luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
             mochiDarkMode = p[Keys.MOCHI_DARK_MODE] ?: false,
             mochiWidgetLayoutJson = p[Keys.MOCHI_WIDGET_LAYOUT] ?: "",
+            universalWidgetLayoutsJson = p[Keys.UNIVERSAL_WIDGET_LAYOUTS] ?: "",
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
@@ -469,6 +475,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.LUMINA_DARK_MODE] = s.luminaDarkMode
         p[Keys.MOCHI_DARK_MODE] = s.mochiDarkMode
         p[Keys.MOCHI_WIDGET_LAYOUT] = s.mochiWidgetLayoutJson
+        p[Keys.UNIVERSAL_WIDGET_LAYOUTS] = s.universalWidgetLayoutsJson
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
         p[Keys.EDITION_ACCENTS] = encodeEditionAccents(s.editionAccentIds)
@@ -558,6 +565,9 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.RANK_UNLOCK_RECORDS] = encodeRankUnlockRecords(s.rankUnlockRecords)
         p[Keys.CONSUMED_REWARD_CLAIMS] = s.consumedRewardClaims.sorted().joinToString(",")
         p[Keys.CELEBRATED_RANK_IDS] = s.celebratedRankIds.sorted().joinToString(",")
+        p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
+        p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
+        p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis
     }
 
     suspend fun markRanksCelebrated(rankIds: Set<String>) {

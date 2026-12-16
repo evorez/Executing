@@ -851,27 +851,28 @@ fun CalendarScreen(
                                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                                 )
                                             }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (displayState == HabitDayState.COMPLETED) colors.success else colors.surfaceElevated)
-                                                    .border(ExecutingBorders.hairline, stateColor, CircleShape)
-                                                    .alpha(if (canCompleteSelectedDate) 1f else 0.42f)
-                                                    .clickable(enabled = canCompleteSelectedDate) {
-                                                        if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) && displayState != HabitDayState.COMPLETED) {
-                                                            haptics.buttonPress()
-                                                            numericHabitEdit = h
-                                                        } else {
-                                                            haptics.habitCheck(displayState != HabitDayState.COMPLETED)
-                                                            onToggleHabitOnDate(h, selIso)
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (displayState == HabitDayState.COMPLETED) {
-                                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
+                                            if (canCompleteSelectedDate) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(24.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (displayState == HabitDayState.COMPLETED) colors.success else colors.surfaceElevated)
+                                                        .border(ExecutingBorders.hairline, stateColor, CircleShape)
+                                                        .clickable {
+                                                            if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) && displayState != HabitDayState.COMPLETED) {
+                                                                haptics.buttonPress()
+                                                                numericHabitEdit = h
+                                                            } else {
+                                                                haptics.habitCheck(displayState != HabitDayState.COMPLETED)
+                                                                onToggleHabitOnDate(h, selIso)
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (displayState == HabitDayState.COMPLETED) {
+                                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
+                                                    }
                                                 }
                                             }
                                         }
@@ -934,19 +935,21 @@ fun CalendarScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable(enabled = !isFutureDate) {
+                                            .clickable(enabled = canCompleteSelectedDate) {
                                                 haptics.habitCheck(!t.isCompleted)
                                                 onToggleTask(t)
                                             }
                                             .padding(vertical = 3.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = if (t.isCompleted) "✓" else "○",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = if (t.isCompleted) colors.success else colors.accent
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        if (canCompleteSelectedDate) {
+                                            Text(
+                                                text = if (t.isCompleted) "✓" else "○",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = if (t.isCompleted) colors.success else colors.accent
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
                                         Text(
                                             text = t.title,
                                             style = MaterialTheme.typography.bodyMedium.copy(
@@ -964,19 +967,21 @@ fun CalendarScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable(enabled = !isFutureDate) {
+                                            .clickable(enabled = canCompleteSelectedDate) {
                                                 haptics.habitCheck(!t.isCompleted)
                                                 onToggleTask(t)
                                             }
                                             .padding(vertical = 3.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = if (t.isCompleted) "✓" else "○",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (t.isCompleted) colors.success else colors.textTertiary
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        if (canCompleteSelectedDate) {
+                                            Text(
+                                                text = if (t.isCompleted) "✓" else "○",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (t.isCompleted) colors.success else colors.textTertiary
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
                                         Text(
                                             text = t.title,
                                             style = MaterialTheme.typography.bodySmall.copy(

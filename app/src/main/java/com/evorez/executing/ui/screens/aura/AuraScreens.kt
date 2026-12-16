@@ -1,5 +1,6 @@
 package com.evorez.executing.ui.screens.aura
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -23,14 +24,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -43,8 +45,11 @@ import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.TrackChanges
@@ -62,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +83,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -91,8 +98,10 @@ import com.evorez.executing.data.db.FocusSessionEntity
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
+import com.evorez.executing.data.db.PersonalTrackerEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.TaskEntity
+import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
@@ -100,12 +109,14 @@ import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.domain.engine.StreakCalculator
+import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
 import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.AvatarImageHelper
 import com.evorez.executing.ui.components.CalendarCompletionStatus
 import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.ExecutingTimePickerDialog
@@ -113,16 +124,26 @@ import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.TaskLongPressOptionsDialog
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
 import com.evorez.executing.ui.components.defaultBasicCalendarStyle
+import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetInstance
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.ThemeAccentCatalog
 import com.evorez.executing.ui.theme.resolveAccentOnColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
+import java.time.LocalTime
 import java.util.Locale
 
 private enum class AuraInsightsRange(val label: String, val days: Long) {
@@ -148,6 +169,9 @@ fun AuraEditionRoot(
     allTasks: List<TaskEntity>,
     allBlocks: List<PlannerBlockEntity>,
     focusSessions: List<FocusSessionEntity>,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    onLogTrackerValue: (Long, String, Double) -> Unit = { _, _, _ -> },
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit,
     onOpenNumericLog: (HabitEntity, LocalDate) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
@@ -168,7 +192,8 @@ fun AuraEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
@@ -196,13 +221,61 @@ fun AuraEditionRoot(
 
     var showPlannerCreator by remember { mutableStateOf(false) }
     var showScoreInfoDialog by remember { mutableStateOf(false) }
+    var widgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = searchOpen || currentTab != AuraTab.TODAY) {
-        if (searchOpen) {
-            searchOpen = false
-            searchQuery = ""
-        } else {
-            currentTab = AuraTab.TODAY
+    var avatarBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(settings.profilePhotoPath) {
+        avatarBitmap = if (settings.profilePhotoPath.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                AvatarImageHelper.decodeSampledAvatarBitmap(settings.profilePhotoPath)
+            }
+        } else null
+    }
+    val auraPhotoController = rememberUniversalProfilePhotoController(
+        currentPhotoPath = settings.profilePhotoPath,
+        avatarBitmap = avatarBitmap,
+        onPhotoUpdated = { savedPath ->
+            onUpdateSettings { it.copy(profilePhotoPath = savedPath) }
+        }
+    )
+
+    val widgetLayout = remember(settings.universalWidgetLayoutsJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.AURA)
+    }
+    val boardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = activeHabits,
+            allLogs = allLogs,
+            allTasks = allTasks,
+            allBlocks = allBlocks,
+            focusSessions = focusSessions,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
+    }
+
+    val logHydration: () -> Unit = {
+        val todayIso = LocalDate.now().toString()
+        val water = trackers.firstOrNull {
+            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+        } ?: trackers.firstOrNull()
+        if (water != null) {
+            val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
+            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+            haptics.habitCheck(true)
+        }
+    }
+
+    BackHandler(enabled = searchOpen || widgetEditMode || currentTab != AuraTab.TODAY) {
+        when {
+            searchOpen -> {
+                searchOpen = false
+                searchQuery = ""
+            }
+            widgetEditMode -> widgetEditMode = false
+            else -> currentTab = AuraTab.TODAY
         }
     }
 
@@ -251,15 +324,17 @@ fun AuraEditionRoot(
             }
         ) { bottomClearance ->
             AuraWaveBackdrop {
-                Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                Column(modifier = Modifier.fillMaxSize().executingTopSafePadding()) {
                     AuraTopBrandBar(
                         showAvatar = currentTab == AuraTab.TODAY,
                         userInitials = userInitials,
+                        avatarBitmap = avatarBitmap,
                         onSearchClick = {
                             haptics.buttonPress()
                             searchOpen = !searchOpen
                         },
                         onAvatarOrProfileClick = onOpenSettings,
+                        onProfilePhotoClick = { auraPhotoController.openActionMenu() },
                         onOpenSettings = onOpenSettings,
                         onOpenAppearanceStudio = onOpenAppearanceStudio,
                         onOpenFocus = onOpenFocus,
@@ -269,7 +344,8 @@ fun AuraEditionRoot(
                         showRankBadge = currentTab == AuraTab.TODAY && !searchOpen,
                         rankingState = rankingState,
                         rewardsSnapshot = rewardsSnapshot,
-                        onOpenRanksAndRewards = onOpenRanksAndRewards
+                        onOpenRanksAndRewards = onOpenRanksAndRewards,
+                        onOpenPremiumPlans = onOpenPremiumPlans
                     )
 
                     if (searchOpen) {
@@ -291,10 +367,16 @@ fun AuraEditionRoot(
                         when (currentTab) {
                             AuraTab.TODAY -> AuraHomeTab(
                                 settings = settings,
-                                activeHabits = activeHabits,
-                                allLogs = allLogs,
-                                allTasks = allTasks,
+                                widgetLayout = widgetLayout,
+                                boardData = boardData,
+                                widgetEditMode = widgetEditMode,
                                 bottomClearance = bottomClearance,
+                                onEnterWidgetEdit = { widgetEditMode = true },
+                                onExitWidgetEdit = { widgetEditMode = false },
+                                onOpenWidgetGallery = { showWidgetGallery = true },
+                                onUpdateWidgetLayout = { next ->
+                                    onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.AURA, next) }
+                                },
                                 onToggleHabit = { h ->
                                     val today = LocalDate.now()
                                     if (h.type == HabitType.NUMERICAL) {
@@ -309,14 +391,11 @@ fun AuraEditionRoot(
                                     onToggleTask(t)
                                 },
                                 onOpenHabitDetail = onOpenHabitDetail,
-                                onLongPressHabit = { longPressedHabit = it },
-                                onAddPriority = {
-                                    editingHabit = null
-                                    editorDefaultTopThree = true
-                                    showHabitEditor = true
-                                },
-                                onShowScoreInfo = { showScoreInfoDialog = true },
                                 onOpenFocus = onOpenFocus,
+                                onOpenHabits = { currentTab = AuraTab.HABITS },
+                                onOpenInsights = { currentTab = AuraTab.INSIGHTS },
+                                onOpenGoals = onOpenGoals,
+                                onLogHydration = logHydration,
                                 onToggleDiscipline = {
                                     haptics.buttonPress()
                                     onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
@@ -328,6 +407,7 @@ fun AuraEditionRoot(
                                 onSelectDate = { selectedDateIso = it.toString() },
                                 activeHabits = activeHabits,
                                 allLogs = allLogs,
+                                allTasks = allTasks,
                                 bottomClearance = bottomClearance,
                                 onToggleHabitOnDate = { h, d ->
                                     if (h.type == HabitType.NUMERICAL) {
@@ -337,8 +417,15 @@ fun AuraEditionRoot(
                                         onToggleHabitOnDate(h, d)
                                     }
                                 },
+                                onToggleTask = onToggleTask,
                                 onOpenHabitDetail = onOpenHabitDetail,
-                                onLongPressHabit = { longPressedHabit = it }
+                                onLongPressHabit = { longPressedHabit = it },
+                                onQuickAddForDate = { d ->
+                                    selectedDateIso = d.toString()
+                                    editingHabit = null
+                                    editorDefaultTopThree = false
+                                    showHabitEditor = true
+                                }
                             )
 
                             AuraTab.PLANNER -> AuraPlannerTab(
@@ -364,7 +451,8 @@ fun AuraEditionRoot(
                                 },
                                 onDeleteBlock = { onDeletePlannerBlock(it.id) },
                                 onOpenFocus = onOpenFocus,
-                                onOpenHabitDetail = onOpenHabitDetail
+                                onOpenHabitDetail = onOpenHabitDetail,
+                                onOpenCreateBlock = { showPlannerCreator = true }
                             )
 
                             AuraTab.INSIGHTS -> AuraInsightsTab(
@@ -482,6 +570,19 @@ fun AuraEditionRoot(
             }
         )
     }
+
+    if (showWidgetGallery) {
+        UniversalWidgetGallerySheet(
+            hostEdition = AppEdition.AURA,
+            currentLayout = widgetLayout,
+            data = boardData,
+            onAddWidget = { kind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.addWidget(widgetLayout, kind, useOriginStyle)
+                onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.AURA, next) }
+            },
+            onDismiss = { showWidgetGallery = false }
+        )
+    }
 }
 
 @Composable
@@ -561,73 +662,31 @@ private fun AuraSearchPanel(
 }
 
 // =========================================================================
-// SCREEN 1 — TODAY (Copy-paste of Image 2 Screen 1)
+// SCREEN 1 — TODAY (Aura Glass + Universal All-Widget Board)
 // =========================================================================
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AuraHomeTab(
     settings: AppSettings,
-    activeHabits: List<HabitEntity>,
-    allLogs: List<HabitLogEntity>,
-    allTasks: List<TaskEntity>,
+    widgetLayout: List<UniversalWidgetInstance>,
+    boardData: UniversalWidgetBoardData,
+    widgetEditMode: Boolean,
     bottomClearance: androidx.compose.ui.unit.Dp,
+    onEnterWidgetEdit: () -> Unit,
+    onExitWidgetEdit: () -> Unit,
+    onOpenWidgetGallery: () -> Unit,
+    onUpdateWidgetLayout: (List<UniversalWidgetInstance>) -> Unit,
     onToggleHabit: (HabitEntity) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
-    onLongPressHabit: (HabitEntity) -> Unit,
-    onAddPriority: () -> Unit,
-    onShowScoreInfo: () -> Unit,
     onOpenFocus: () -> Unit,
+    onOpenHabits: () -> Unit,
+    onOpenInsights: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onLogHydration: () -> Unit,
     onToggleDiscipline: () -> Unit
 ) {
     val palette = LocalAuraColors.current
-    val today = rememberCurrentLocalDate()
-    val todayIso = remember(today) { today.toString() }
-    val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
-    val todayLogsMap = remember(allLogs, todayIso) {
-        allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
-    }
-    val scheduledToday = remember(activeHabits, today) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
-    }
-    val completedTodayCount = remember(scheduledToday, todayLogsMap, today) {
-        scheduledToday.count { h ->
-            HabitScheduleEngine.resolveDayState(h, today, todayLogsMap[h.id], today) == HabitDayState.COMPLETED
-        }
-    }
-    val totalTodayCount = scheduledToday.size.coerceAtLeast(0)
-    val completionPct = if (totalTodayCount == 0) 0 else (completedTodayCount * 100 / totalTodayCount)
-
-    val bestStreak = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak
-        } ?: 0
-    }
-    val consistencyPct = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(29), today, today).ratePercent ?: 0
-    }
-    val todayTasks = remember(allTasks, todayIso) {
-        allTasks.filter { it.dateIso == todayIso }
-    }
-    val executionScore = remember(activeHabits, todayLogsMap, todayTasks, today, settings.scoreWeights, completionPct) {
-        ExecutionScoreCalculator.calculateForDate(
-            date = today,
-            habits = activeHabits,
-            logsForDate = todayLogsMap.values.toList(),
-            tasksForDate = todayTasks,
-            journalEntriesForDate = emptyList(),
-            trackerLogsForDate = emptyList(),
-            weights = settings.scoreWeights,
-            today = today
-        ).totalScore ?: completionPct
-    }
-    val thisWeekScore = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(6), today, today).ratePercent ?: 0
-    }
-    val prevWeekScore = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(13), today.minusDays(7), today).ratePercent ?: 0
-    }
-    val scoreDelta = thisWeekScore - prevWeekScore
+    val listState = rememberLazyListState()
 
     val greetingLabel = remember {
         when (LocalTime.now().hour) {
@@ -638,505 +697,65 @@ private fun AuraHomeTab(
     }
     val displayName = settings.userName.trim().ifBlank { "Evorez" }
 
-    val priorityHabits = remember(scheduledToday, activeHabits) {
-        val explicit = scheduledToday.filter { it.isTopThree }
-        val pool = if (explicit.size >= 3) explicit else (explicit + scheduledToday.filterNot { it.isTopThree } + activeHabits.filterNot { it.isTopThree }).distinctBy { it.id }
-        pool.take(3)
-    }
-
-    val bottomClearancePad = bottomClearance
-
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomClearancePad),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Greeting block
-        item {
-            Column(modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
-                Text(
-                    text = greetingLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.5.sp,
-                        letterSpacing = 1.6.sp
-                    ),
-                    color = palette.inkSecondary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "$displayName.",
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 31.sp,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = palette.inkPrimary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Less intention. More execution.",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
-                    color = palette.inkSecondary
-                )
-            }
-        }
-
-        // Execution Score Card
-        item {
-            AuraCard(cornerRadius = 22.dp) {
-                Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.clickable { onShowScoreInfo() }
-                        ) {
-                            Text(
-                                text = "Execution Score",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp
-                                ),
-                                color = palette.inkPrimary
-                            )
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = "Score info",
-                                tint = palette.inkMuted,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-
-                        val positive = scoreDelta >= 0
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (positive) palette.mintBg else palette.peachBg)
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "${if (positive) "▲ +" else "▼ "}$scoreDelta",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp
-                                ),
-                                color = if (positive) palette.mintInk else palette.peachInk
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = "$executionScore",
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 32.sp
-                            ),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = " / 100",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 16.sp
-                            ),
-                            color = palette.inkMuted,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.chipInactiveBg)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth((executionScore / 100f).coerceIn(0.05f, 1f))
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(palette.accentMid, palette.accentDeep)
-                                    )
-                                )
-                        )
-                    }
+        if (settings.showGreetings) {
+            item(key = "aura_greeting") {
+                Column(modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
+                    Text(
+                        text = greetingLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 1.6.sp
+                        ),
+                        color = palette.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "$displayName.",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 31.sp,
+                            letterSpacing = (-0.5).sp
+                        ),
+                        color = palette.inkPrimary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Less intention. More execution.",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
+                        color = palette.inkSecondary
+                    )
                 }
             }
         }
 
-        // 3 Stat Tiles Row (Streak · Consistency · Today)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AuraStatPillCard(
-                    icon = Icons.Outlined.LocalFireDepartment,
-                    iconTint = Color(0xFFF97316),
-                    value = "${bestStreak}d",
-                    label = "Streak",
-                    modifier = Modifier.weight(1f)
-                )
-                AuraStatPillCard(
-                    icon = Icons.Outlined.TrackChanges,
-                    iconTint = palette.accent,
-                    value = "${consistencyPct}%",
-                    label = "Consistency",
-                    modifier = Modifier.weight(1f)
-                )
-                AuraStatPillCard(
-                    icon = Icons.Outlined.CheckCircle,
-                    iconTint = palette.mintInk,
-                    value = "$completedTodayCount / $totalTodayCount",
-                    label = "Today",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Top 3 Priorities Card
-        item {
-            AuraCard(cornerRadius = 22.dp) {
-                Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(
-                                imageVector = Icons.Outlined.Flag,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Top 3 Priorities",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                ),
-                                color = palette.inkPrimary
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(palette.accentSoft)
-                                .clickable { onAddPriority() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+",
-                                color = palette.accent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    if (priorityHabits.isEmpty() && todayTasks.isEmpty()) {
-                        Text(
-                            text = "Tap + to pin your top 3 priorities for today.",
-                            color = palette.inkSecondary,
-                            fontSize = 13.5.sp,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    } else {
-                        priorityHabits.forEachIndexed { index, habit ->
-                            val isDone = HabitScheduleEngine.resolveDayState(
-                                habit, today, todayLogsMap[habit.id], today
-                            ) == HabitDayState.COMPLETED
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .combinedClickable(
-                                        onClick = { onToggleHabit(habit) },
-                                        onLongClick = { onLongPressHabit(habit) }
-                                    )
-                                    .padding(vertical = 10.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(if (isDone) palette.accent else Color.Transparent)
-                                            .border(
-                                                width = 1.6.dp,
-                                                color = if (isDone) palette.accent else palette.inkMuted.copy(alpha = 0.55f),
-                                                shape = RoundedCornerShape(7.dp)
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isDone) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = habit.name,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 14.5.sp,
-                                            textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                                        ),
-                                        color = if (isDone) palette.inkMuted else palette.inkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Icon(
-                                    imageVector = Icons.Outlined.DragHandle,
-                                    contentDescription = "Details",
-                                    tint = palette.inkMuted.copy(alpha = 0.7f),
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clickable { onOpenHabitDetail(habit.id) }
-                                )
-                            }
-                            if (index < priorityHabits.lastIndex) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(0.8.dp)
-                                        .background(palette.cardBorder.copy(alpha = 0.7f))
-                                )
-                            }
-                        }
-
-                        if (priorityHabits.size < 3) {
-                            todayTasks.take(3 - priorityHabits.size).forEach { task ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable { onToggleTask(task) }
-                                        .padding(vertical = 10.dp, horizontal = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(22.dp)
-                                                .clip(RoundedCornerShape(7.dp))
-                                                .background(if (task.isCompleted) palette.accent else Color.Transparent)
-                                                .border(
-                                                    width = 1.6.dp,
-                                                    color = if (task.isCompleted) palette.accent else palette.inkMuted.copy(alpha = 0.55f),
-                                                    shape = RoundedCornerShape(7.dp)
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (task.isCompleted) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            text = task.title,
-                                            color = if (task.isCompleted) palette.inkMuted else palette.inkPrimary,
-                                            fontSize = 14.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = Icons.Outlined.DragHandle,
-                                        contentDescription = null,
-                                        tint = palette.inkMuted.copy(alpha = 0.7f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Bottom Focus + Discipline Row
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                AuraCard(
-                    cornerRadius = 20.dp,
-                    onClick = onOpenFocus,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                text = "Focus",
-                                color = palette.inkSecondary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${settings.defaultPomodoroWorkMin}:00",
-                                color = palette.inkPrimary,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(listOf(palette.accentMid, palette.accentDeep))
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PlayArrow,
-                                contentDescription = "Start Focus",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                AuraCard(
-                    cornerRadius = 20.dp,
-                    onClick = onToggleDiscipline,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                text = "Discipline",
-                                color = palette.inkSecondary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (settings.disciplineModeEnabled) "Strict" else "On",
-                                color = palette.inkPrimary,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(palette.accentSoft),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = "Discipline mode",
-                                tint = palette.accent,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AuraStatPillCard(
-    icon: ImageVector,
-    iconTint: Color,
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalAuraColors.current
-    AuraCard(cornerRadius = 18.dp, modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 13.dp),
-            horizontalAlignment = Alignment.Start
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp
-                    ),
-                    color = palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                color = palette.inkSecondary,
-                maxLines = 1
+        item(key = "aura_universal_widgets") {
+            UniversalWidgetBoardSection(
+                hostEdition = AppEdition.AURA,
+                layout = widgetLayout,
+                data = boardData,
+                editMode = widgetEditMode,
+                sectionTitle = "Aura Widgets",
+                lazyListState = listState,
+                onEnterEditMode = onEnterWidgetEdit,
+                onExitEditMode = onExitWidgetEdit,
+                onOpenGallery = onOpenWidgetGallery,
+                onUpdateLayout = onUpdateWidgetLayout,
+                onToggleHabitToday = onToggleHabit,
+                onToggleTask = onToggleTask,
+                onOpenHabitDetail = onOpenHabitDetail,
+                onOpenFocus = onOpenFocus,
+                onOpenHabits = onOpenHabits,
+                onOpenInsights = onOpenInsights,
+                onOpenGoals = onOpenGoals,
+                onLogHydration = onLogHydration,
+                onToggleDiscipline = onToggleDiscipline
             )
         }
     }
@@ -1152,14 +771,20 @@ private fun AuraHabitsTab(
     onSelectDate: (LocalDate) -> Unit,
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity>,
     bottomClearance: androidx.compose.ui.unit.Dp,
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
-    onLongPressHabit: (HabitEntity) -> Unit
+    onLongPressHabit: (HabitEntity) -> Unit,
+    onQuickAddForDate: (LocalDate) -> Unit
 ) {
     val palette = LocalAuraColors.current
+    val resolved = ExecutingTheme.resolved
     val today = rememberCurrentLocalDate()
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
+    var showTimelineView by rememberSaveable { mutableStateOf(true) }
+    val expandedCompletedDays = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
 
     val categories = remember(activeHabits) {
         val base = listOf("All", "Life", "Health", "Work", "Study")
@@ -1176,10 +801,16 @@ private fun AuraHabitsTab(
     val logsByDateAndHabit = remember(allLogs) {
         allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
+    val tasksByDate = remember(allTasks) {
+        allTasks.groupBy { it.dateIso }
+    }
 
     val filteredHabits = remember(activeHabits, selectedCategory) {
         if (selectedCategory == "All") activeHabits
         else activeHabits.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+    }
+    val timelineDays = remember(today) {
+        (9 downTo 0).map { today.plusDays(it.toLong()) }
     }
 
     LazyColumn(
@@ -1188,21 +819,79 @@ private fun AuraHabitsTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column(modifier = Modifier.padding(top = 4.dp)) {
+            Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Habits",
+                    text = "Tasks & Habits",
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 30.sp
+                        fontSize = 28.sp
                     ),
                     color = palette.inkPrimary
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Build systems that last.",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
-                    color = palette.inkSecondary
-                )
+
+                AuraCard(cornerRadius = 18.dp) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showTimelineView = true }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Timeline",
+                                fontSize = 14.sp,
+                                fontWeight = if (showTimelineView) FontWeight.Bold else FontWeight.Medium,
+                                color = if (showTimelineView) palette.inkPrimary else palette.inkSecondary
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(56.dp)
+                                    .height(2.5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (showTimelineView) palette.accent else Color.Transparent)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(22.dp)
+                                .background(palette.cardBorder.copy(alpha = 0.7f))
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showTimelineView = false }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "All Habits",
+                                fontSize = 14.sp,
+                                fontWeight = if (!showTimelineView) FontWeight.Bold else FontWeight.Medium,
+                                color = if (!showTimelineView) palette.inkPrimary else palette.inkSecondary
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(56.dp)
+                                    .height(2.5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (!showTimelineView) palette.accent else Color.Transparent)
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -1219,7 +908,12 @@ private fun AuraHabitsTab(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (selected) palette.accent else palette.chipInactiveBg)
+                            .background(auraGlassChipFill(selected))
+                            .border(
+                                width = 1.dp,
+                                color = if (selected) palette.accent.copy(alpha = 0.5f) else palette.cardBorder.copy(alpha = 0.7f),
+                                shape = RoundedCornerShape(999.dp)
+                            )
                             .clickable { selectedCategory = cat }
                             .padding(horizontal = 15.dp, vertical = 8.dp)
                     ) {
@@ -1236,204 +930,559 @@ private fun AuraHabitsTab(
             }
         }
 
-        // 7-day strip with < ... >
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(
-                    onClick = { onSelectDate(selectedDate.minusWeeks(1)) },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous week", tint = palette.inkSecondary)
+        if (showTimelineView) {
+            items(timelineDays, key = { it.toString() }) { day ->
+                val iso = day.toString()
+                val isToday = day == today
+                val dateEditable = HabitScheduleEngine.isCompletionAllowedForDate(day, today)
+                val dayLogs = logsByDateAndHabit[iso].orEmpty()
+                val dayHabits = filteredHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                val dayStandaloneTasks = tasksByDate[iso].orEmpty()
+                val totalCount = dayHabits.size + dayStandaloneTasks.size
+                val doneHabits = dayHabits.filter {
+                    HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], today) == HabitDayState.COMPLETED
                 }
+                val activeHabitsForDay = dayHabits.filter {
+                    HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], today) != HabitDayState.COMPLETED
+                }
+                val doneTasks = dayStandaloneTasks.filter { it.isCompleted }
+                val activeTasksForDay = dayStandaloneTasks.filter { !it.isCompleted }
+                val completedCount = doneHabits.size + doneTasks.size
+                val completedExpanded = expandedCompletedDays[iso] == true
 
-                weekDays.forEach { day ->
-                    val isSelected = day == selectedDate
+                val dateLabel = day.format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))
+                val dowLabel = day.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH))
+                val isLastDay = day == timelineDays.last()
+                val glassAlpha = if (resolved.liteMode || !resolved.glassEnabled) 1f else resolved.effectiveTransparency.coerceIn(0.62f, 0.94f)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
                     Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isSelected) palette.accent else Color.Transparent)
-                            .clickable { onSelectDate(day) }
-                            .padding(horizontal = 9.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(22.dp)
                     ) {
-                        Text(
-                            text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (isSelected) Color.White.copy(alpha = 0.88f) else palette.inkSecondary
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(if (isToday) 13.dp else 11.dp)
+                                .clip(CircleShape)
+                                .background(if (isToday) palette.accent else Color.Transparent)
+                                .border(
+                                    width = if (isToday) 0.dp else 1.8.dp,
+                                    color = if (totalCount > 0) palette.accent else palette.cardBorder,
+                                    shape = CircleShape
+                                )
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = day.dayOfMonth.toString(),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected) Color.White else palette.inkPrimary
-                        )
+                        if (!isLastDay) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .width(1.6.dp)
+                                    .height(
+                                        when {
+                                            totalCount == 0 -> 34.dp
+                                            completedExpanded -> (78 + (activeHabitsForDay.size + activeTasksForDay.size + doneHabits.size + doneTasks.size) * 44).dp
+                                            else -> (72 + (activeHabitsForDay.size + activeTasksForDay.size) * 44).dp
+                                        }
+                                    )
+                                    .background(palette.cardBorder.copy(alpha = 0.72f))
+                            )
+                        }
                     }
-                }
 
-                IconButton(
-                    onClick = { onSelectDate(selectedDate.plusWeeks(1)) },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Next week", tint = palette.inkSecondary)
-                }
-            }
-        }
+                    Spacer(modifier = Modifier.width(10.dp))
 
-        if (filteredHabits.isEmpty()) {
-            item {
-                AuraCard {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.weight(1f).padding(bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "No habits in $selectedCategory yet",
-                            color = palette.inkPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Tap + below to create a new habit.",
-                            color = palette.inkSecondary,
-                            fontSize = 13.sp
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = dateLabel,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isToday) palette.accent else palette.inkPrimary
+                                )
+                                Text(
+                                    text = dowLabel,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.inkMuted
+                                )
+                            }
+
+                            if (totalCount > 0) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "$completedCount/$totalCount",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.inkSecondary
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(palette.accentSoft)
+                                            .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(9.dp))
+                                            .clickable { onQuickAddForDate(day) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Outlined.Add, contentDescription = "Add task", tint = palette.accent, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            } else {
+                                IconButton(
+                                    onClick = { onQuickAddForDate(day) },
+                                    modifier = Modifier.size(26.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = "Add task", tint = palette.inkMuted, modifier = Modifier.size(17.dp))
+                                }
+                            }
+                        }
+
+                        if (activeHabitsForDay.isNotEmpty() || activeTasksForDay.isNotEmpty()) {
+                            AuraCard(cornerRadius = 18.dp) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    activeHabitsForDay.forEach { habit ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { onOpenHabitDetail(habit.id) }
+                                                .padding(vertical = 5.dp, horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            if (dateEditable) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(palette.cardBg.copy(alpha = glassAlpha))
+                                                        .border(1.6.dp, palette.inkMuted.copy(alpha = 0.6f), CircleShape)
+                                                        .clickable { onToggleHabitOnDate(habit, day) }
+                                                )
+                                            }
+                                            Text(
+                                                text = habit.name,
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.inkPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+
+                                    activeTasksForDay.forEach { task ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .then(
+                                                    if (dateEditable) Modifier.clickable { onToggleTask(task) }
+                                                    else Modifier
+                                                )
+                                                .padding(vertical = 5.dp, horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            if (dateEditable) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(palette.cardBg.copy(alpha = glassAlpha))
+                                                        .border(1.6.dp, palette.accent.copy(alpha = 0.7f), CircleShape)
+                                                )
+                                            }
+                                            Text(
+                                                text = task.title,
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.inkPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (completedCount > 0) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { expandedCompletedDays[iso] = !completedExpanded }
+                                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (completedExpanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = palette.inkMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Completed  $completedCount",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.inkMuted
+                                )
+                            }
+
+                            if (completedExpanded) {
+                                AuraCard(cornerRadius = 16.dp) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        doneHabits.forEach { habit ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .then(
+                                                        if (dateEditable) Modifier.clickable { onToggleHabitOnDate(habit, day) }
+                                                        else Modifier
+                                                    )
+                                                    .padding(vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                if (dateEditable) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(20.dp)
+                                                            .clip(CircleShape)
+                                                            .background(palette.mintInk),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                                    }
+                                                }
+                                                Text(
+                                                    text = habit.name,
+                                                    fontSize = 13.5.sp,
+                                                    color = palette.inkMuted,
+                                                    textDecoration = TextDecoration.LineThrough,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        doneTasks.forEach { task ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .then(
+                                                        if (dateEditable) Modifier.clickable { onToggleTask(task) }
+                                                        else Modifier
+                                                    )
+                                                    .padding(vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                if (dateEditable) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(20.dp)
+                                                            .clip(CircleShape)
+                                                            .background(palette.mintInk),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                                    }
+                                                }
+                                                Text(
+                                                    text = task.title,
+                                                    fontSize = 13.5.sp,
+                                                    color = palette.inkMuted,
+                                                    textDecoration = TextDecoration.LineThrough,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (totalCount > 0 || isToday) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.cardBg.copy(alpha = glassAlpha * 0.72f))
+                                    .border(0.8.dp, palette.cardBorder.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+                                    .clickable { onQuickAddForDate(day) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                Text(
+                                    text = "Add task",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        }
                     }
                 }
             }
         } else {
-            items(filteredHabits, key = { it.id }) { habit ->
-                val selectedIso = selectedDate.toString()
-                val selectedLog = logsByDateAndHabit[selectedIso]?.get(habit.id)
-                val subtitle = remember(habit, selectedLog) {
-                    val sched = when (habit.scheduleType) {
-                        ScheduleType.DAILY -> "Daily"
-                        ScheduleType.SELECTED_WEEKDAYS -> "Weekdays"
-                        ScheduleType.CUSTOM -> "Custom"
-                        else -> "Scheduled"
+            // 7-day strip with < ... >
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(
+                        onClick = { onSelectDate(selectedDate.minusWeeks(1)) },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous week", tint = palette.inkSecondary)
                     }
-                    if (habit.type == HabitType.NUMERICAL && habit.targetValue > 0) {
-                        val valStr = (selectedLog?.recordedValue ?: 0.0).let {
-                            if (it % 1.0 == 0.0) it.toInt().toString() else String.format(Locale.US, "%.1f", it)
+
+                    weekDays.forEach { day ->
+                        val isSelected = day == selectedDate
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isSelected) palette.accent else Color.Transparent)
+                                .clickable { onSelectDate(day) }
+                                .padding(horizontal = 9.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isSelected) Color.White.copy(alpha = 0.88f) else palette.inkSecondary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = day.dayOfMonth.toString(),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) Color.White else palette.inkPrimary
+                            )
                         }
-                        val targetStr = if (habit.targetValue % 1.0 == 0.0) habit.targetValue.toInt().toString() else habit.targetValue.toString()
-                        "$sched · $valStr / $targetStr ${habit.unit.ifBlank { "" }}".trim()
-                    } else {
-                        "$sched · ${habit.category.ifBlank { "Focus" }}"
+                    }
+
+                    IconButton(
+                        onClick = { onSelectDate(selectedDate.plusWeeks(1)) },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next week", tint = palette.inkSecondary)
                     }
                 }
+            }
 
-                AuraCard(cornerRadius = 20.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .combinedClickable(
-                                onClick = { onOpenHabitDetail(habit.id) },
-                                onLongClick = { onLongPressHabit(habit) }
-                            )
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
+            if (filteredHabits.isEmpty()) {
+                item {
+                    AuraCard {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(palette.accentSoft),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = auraIconForHabit(habit),
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = habit.name,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 15.sp
-                                    ),
-                                    color = palette.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
-                                    color = palette.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = "No habits in $selectedCategory yet",
+                                color = palette.inkPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Tap + below to create a new habit.",
+                                color = palette.inkSecondary,
+                                fontSize = 13.sp
+                            )
                         }
+                    }
+                }
+            } else {
+                items(filteredHabits, key = { it.id }) { habit ->
+                    val selectedIso = selectedDate.toString()
+                    val selectedLog = logsByDateAndHabit[selectedIso]?.get(habit.id)
+                    val subtitle = remember(habit, selectedLog) {
+                        val sched = when (habit.scheduleType) {
+                            ScheduleType.DAILY -> "Daily"
+                            ScheduleType.SELECTED_WEEKDAYS -> "Weekdays"
+                            ScheduleType.CUSTOM -> "Custom"
+                            else -> "Scheduled"
+                        }
+                        if (habit.type == HabitType.NUMERICAL && habit.targetValue > 0) {
+                            val valStr = (selectedLog?.recordedValue ?: 0.0).let {
+                                if (it % 1.0 == 0.0) it.toInt().toString() else String.format(Locale.US, "%.1f", it)
+                            }
+                            val targetStr = if (habit.targetValue % 1.0 == 0.0) habit.targetValue.toInt().toString() else habit.targetValue.toString()
+                            "$sched · $valStr / $targetStr ${habit.unit.ifBlank { "" }}".trim()
+                        } else {
+                            "$sched · ${habit.category.ifBlank { "Focus" }}"
+                        }
+                    }
 
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        // 5-day mini check matrix
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            matrixDays.forEach { d ->
-                                val dLog = logsByDateAndHabit[d.toString()]?.get(habit.id)
-                                val state = HabitScheduleEngine.resolveDayState(habit, d, dLog, today)
-                                val scheduled = HabitScheduleEngine.isScheduledOn(habit, d)
-                                val isTargetDay = d == selectedDate
-                                val boxBg = when {
-                                    state == HabitDayState.COMPLETED -> if (isTargetDay) palette.accent else palette.accentSoft
-                                    state == HabitDayState.MISSED || (scheduled && d.isBefore(today) && state != HabitDayState.COMPLETED) -> Color.Transparent
-                                    else -> palette.chipInactiveBg
-                                }
-                                val borderColor = when {
-                                    state == HabitDayState.COMPLETED -> Color.Transparent
-                                    state == HabitDayState.MISSED || (scheduled && d.isBefore(today) && state != HabitDayState.COMPLETED) -> palette.cardBorder
-                                    isTargetDay -> palette.accent.copy(alpha = 0.45f)
-                                    else -> Color.Transparent
-                                }
-
-                                val dateEditable = HabitScheduleEngine.isCompletionAllowedForDate(d, today)
+                    AuraCard(cornerRadius = 20.dp) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { onOpenHabitDetail(habit.id) },
+                                    onLongClick = { onLongPressHabit(habit) }
+                                )
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(21.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(boxBg)
-                                        .then(
-                                            if (borderColor != Color.Transparent) {
-                                                Modifier.border(1.1.dp, borderColor, RoundedCornerShape(6.dp))
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
-                                        .clickable(enabled = dateEditable) { onToggleHabitOnDate(habit, d) },
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(palette.accentSoft),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    when {
-                                        state == HabitDayState.COMPLETED -> Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = null,
-                                            tint = if (isTargetDay) Color.White else palette.accent,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        state == HabitDayState.MISSED || (scheduled && d.isBefore(today)) -> Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = null,
-                                            tint = palette.inkMuted.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(11.dp)
-                                        )
+                                    Icon(
+                                        imageVector = auraIconForHabit(habit),
+                                        contentDescription = null,
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = habit.name,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.sp
+                                        ),
+                                        color = palette.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                                        color = palette.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            // 5-day check strip (checkboxes only for Today and Yesterday)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                matrixDays.forEach { d ->
+                                    val dLog = logsByDateAndHabit[d.toString()]?.get(habit.id)
+                                    val state = HabitScheduleEngine.resolveDayState(habit, d, dLog, today)
+                                    val scheduled = HabitScheduleEngine.isScheduledOn(habit, d)
+                                    val isTargetDay = d == selectedDate
+                                    val dateEditable = HabitScheduleEngine.isCompletionAllowedForDate(d, today)
+
+                                    if (dateEditable) {
+                                        val boxBg = when {
+                                            state == HabitDayState.COMPLETED -> if (isTargetDay) palette.accent else palette.accentSoft
+                                            state == HabitDayState.MISSED || (scheduled && d.isBefore(today) && state != HabitDayState.COMPLETED) -> Color.Transparent
+                                            else -> palette.chipInactiveBg
+                                        }
+                                        val borderColor = when {
+                                            state == HabitDayState.COMPLETED -> Color.Transparent
+                                            state == HabitDayState.MISSED || (scheduled && d.isBefore(today) && state != HabitDayState.COMPLETED) -> palette.cardBorder
+                                            isTargetDay -> palette.accent.copy(alpha = 0.45f)
+                                            else -> Color.Transparent
+                                        }
+
+                                        Box(
+                                            modifier = Modifier
+                                                .size(21.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(boxBg)
+                                                .then(
+                                                    if (borderColor != Color.Transparent) {
+                                                        Modifier.border(1.1.dp, borderColor, RoundedCornerShape(6.dp))
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .clickable { onToggleHabitOnDate(habit, d) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            when {
+                                                state == HabitDayState.COMPLETED -> Icon(
+                                                    imageVector = Icons.Outlined.Check,
+                                                    contentDescription = null,
+                                                    tint = if (isTargetDay) Color.White else palette.accent,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                state == HabitDayState.MISSED || (scheduled && d.isBefore(today)) -> Icon(
+                                                    imageVector = Icons.Outlined.Close,
+                                                    contentDescription = null,
+                                                    tint = palette.inkMuted.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        // Future or before-yesterday: no checkbox rendered, only subtle status mark
+                                        Box(
+                                            modifier = Modifier.size(21.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            when {
+                                                state == HabitDayState.COMPLETED -> Icon(
+                                                    imageVector = Icons.Outlined.Check,
+                                                    contentDescription = null,
+                                                    tint = palette.accent.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                state == HabitDayState.MISSED || (scheduled && d.isBefore(today)) -> Icon(
+                                                    imageVector = Icons.Outlined.Close,
+                                                    contentDescription = null,
+                                                    tint = palette.inkMuted.copy(alpha = 0.55f),
+                                                    modifier = Modifier.size(10.dp)
+                                                )
+                                                else -> Text(
+                                                    text = "·",
+                                                    fontSize = 13.sp,
+                                                    color = palette.inkMuted.copy(alpha = 0.5f)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1455,6 +1504,7 @@ private data class AuraTimelineItem(
     val endMinutes: Int,
     val isCompleted: Boolean,
     val tintKind: Int,
+    val iconKey: String = "check",
     val onToggle: () -> Unit,
     val onOpenDetail: () -> Unit
 )
@@ -1473,14 +1523,20 @@ private fun AuraPlannerTab(
     onToggleBlockCompleted: (PlannerBlockEntity) -> Unit,
     onDeleteBlock: (PlannerBlockEntity) -> Unit,
     onOpenFocus: () -> Unit,
-    onOpenHabitDetail: (Long) -> Unit
+    onOpenHabitDetail: (Long) -> Unit,
+    onOpenCreateBlock: () -> Unit
 ) {
     val palette = LocalAuraColors.current
+    val resolved = ExecutingTheme.resolved
     val today = rememberCurrentLocalDate()
     var mode by rememberSaveable { mutableStateOf(AuraPlannerMode.DAY) }
 
     val selectedIso = remember(selectedDate) { selectedDate.toString() }
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()) }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
+    val weekStart = remember(selectedDate) {
+        selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+    val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
 
     val timelineItems = remember(selectedDate, selectedIso, activeHabits, allLogs, allTasks, allBlocks, today) {
         val dateEditable = HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
@@ -1495,7 +1551,8 @@ private fun AuraPlannerTab(
                 endMinutes = block.endMinutes,
                 isCompleted = block.isCompleted,
                 tintKind = idx % 4,
-                onToggle = { onToggleBlockCompleted(block) },
+                iconKey = "bolt",
+                onToggle = { if (dateEditable) onToggleBlockCompleted(block) },
                 onOpenDetail = onOpenFocus
             )
         }
@@ -1511,6 +1568,7 @@ private fun AuraPlannerTab(
                     endMinutes = (start + 45).coerceAtMost(1439),
                     isCompleted = done,
                     tintKind = (idx + 1) % 4,
+                    iconKey = h.iconKey,
                     onToggle = { if (dateEditable) onToggleHabitOnDate(h, selectedDate) },
                     onOpenDetail = { onOpenHabitDetail(h.id) }
                 )
@@ -1518,8 +1576,21 @@ private fun AuraPlannerTab(
         (blocksForDay + habitBlocks).sortedBy { it.startMinutes }
     }
 
+    val canCompleteSelectedDate = remember(selectedDate, today) {
+        HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
+    }
+
     val dayTasks = remember(allTasks, selectedIso) {
         allTasks.filter { it.dateIso == selectedIso }
+    }
+
+    val nowMinutes = remember(selectedDate, today) {
+        if (selectedDate == today) {
+            val now = LocalTime.now()
+            now.hour * 60 + now.minute
+        } else {
+            -1
+        }
     }
 
     LazyColumn(
@@ -1528,212 +1599,416 @@ private fun AuraPlannerTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column(modifier = Modifier.padding(top = 4.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = "Planner",
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 30.sp
+                        fontSize = 28.sp
                     ),
                     color = palette.inkPrimary
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Plan. Execute. Review.",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
-                    color = palette.inkSecondary
-                )
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.accentSoft)
+                        .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
+                        .clickable { onOpenCreateBlock() }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(15.dp))
+                    Text(
+                        text = "Block",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.accent
+                    )
+                }
             }
         }
 
-        // Day / Week / Month Segmented Switcher
+        // Frosted 7-day calendar strip matching Screenshot 2
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.chipInactiveBg)
-                    .padding(4.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    AuraPlannerMode.entries.forEach { m ->
-                        val active = mode == m
-                        Box(
+            AuraCard(cornerRadius = 20.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(
+                        onClick = { onSelectDate(selectedDate.minusWeeks(1)) },
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous week", tint = palette.inkSecondary)
+                    }
+
+                    weekDays.forEach { day ->
+                        val isSelected = day == selectedDate
+                        val isToday = day == today
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (active) palette.cardBg else Color.Transparent)
-                                .clickable { mode = m }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    when {
+                                        isSelected -> palette.accent
+                                        isToday -> palette.accentSoft
+                                        else -> Color.Transparent
+                                    }
+                                )
+                                .clickable { onSelectDate(day) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = m.label,
+                                text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isSelected) Color.White.copy(alpha = 0.88f) else palette.inkMuted
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = day.dayOfMonth.toString(),
                                 fontSize = 13.5.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (active) palette.inkPrimary else palette.inkSecondary
+                                fontWeight = FontWeight.Bold,
+                                color = when {
+                                    isSelected -> Color.White
+                                    isToday -> palette.accent
+                                    else -> palette.inkPrimary
+                                }
                             )
                         }
+                    }
+
+                    IconButton(
+                        onClick = { onSelectDate(selectedDate.plusWeeks(1)) },
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next week", tint = palette.inkSecondary)
                     }
                 }
             }
         }
 
-        // Date Bar: <  [Calendar] Sat, 13 Dec 2026  >
+        // Day / Week / Month Segmented Switcher + Date subheader
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { onSelectDate(selectedDate.minusDays(1)) }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day", tint = palette.inkSecondary)
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onSelectDate(today) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.chipInactiveBg)
+                        .padding(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarToday,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        AuraPlannerMode.entries.forEach { m ->
+                            val active = mode == m
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (active) palette.cardBg else Color.Transparent)
+                                    .clickable { mode = m }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = m.label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (active) palette.inkPrimary else palette.inkSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = selectedDate.format(dateFormatter),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.5.sp
+                            fontSize = 14.sp
                         ),
-                        color = palette.inkPrimary
+                        color = palette.inkSecondary
                     )
-                }
-                IconButton(onClick = { onSelectDate(selectedDate.plusDays(1)) }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day", tint = palette.inkSecondary)
+                    if (nowMinutes >= 0) {
+                        Text(
+                            text = "Now · ${formatTime12Hour(nowMinutes)}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.accent
+                        )
+                    }
                 }
             }
         }
 
         when (mode) {
             AuraPlannerMode.DAY -> {
-                val hours = (7..19).toList()
-                items(hours) { hour ->
-                    val hourItems = timelineItems.filter { (it.startMinutes / 60) == hour }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Text(
-                            text = String.format(Locale.US, "%02d:00", hour),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.inkMuted,
-                            modifier = Modifier
-                                .width(48.dp)
-                                .padding(top = 6.dp)
-                        )
-
-                        // Vertical timeline rail + dot
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.width(20.dp)
-                        ) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Box(
+                if (timelineItems.isEmpty()) {
+                    item {
+                        AuraCard(cornerRadius = 22.dp) {
+                            Column(
                                 modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(if (hourItems.isNotEmpty()) palette.accent else palette.cardBorder)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(1.4.dp)
-                                    .height(if (hourItems.isNotEmpty()) 58.dp else 32.dp)
-                                    .background(palette.cardBorder.copy(alpha = 0.7f))
-                            )
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "No timed blocks for ${selectedDate.format(dateFormatter)}",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    color = palette.inkPrimary
+                                )
+                                Text(
+                                    text = "Add a time block or assign a time to a habit to build your hourly capsule timeline.",
+                                    fontSize = 13.sp,
+                                    color = palette.inkSecondary,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Button(
+                                    onClick = onOpenCreateBlock,
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Schedule a block")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    items(timelineItems.size, key = { idx -> timelineItems[idx].id }) { idx ->
+                        val item = timelineItems[idx]
+                        val nextItem = timelineItems.getOrNull(idx + 1)
+                        val durationMin = (item.endMinutes - item.startMinutes).coerceAtLeast(15)
+                        val durationLabel = when {
+                            durationMin >= 60 && durationMin % 60 == 0 -> "${durationMin / 60}h"
+                            durationMin >= 60 -> "${durationMin / 60}h ${durationMin % 60}m"
+                            else -> "${durationMin}m"
+                        }
+                        val capsuleHeight = (54 + ((durationMin - 15) / 15) * 7).coerceIn(54, 102).dp
+                        val glassAlpha = if (resolved.liteMode || !resolved.glassEnabled) 1f else resolved.effectiveTransparency.coerceIn(0.62f, 0.94f)
+                        val isActiveNow = nowMinutes in item.startMinutes..item.endMinutes
+                        val iconTint = when (item.tintKind) {
+                            0 -> palette.mintInk
+                            1 -> palette.accent
+                            2 -> palette.peachInk
+                            else -> palette.skyInk
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (hourItems.isEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 14.dp)
-                                        .height(0.8.dp)
-                                        .background(palette.cardBorder.copy(alpha = 0.45f))
-                                )
-                            } else {
-                                hourItems.forEach { item ->
-                                    val blockColors = when (item.tintKind) {
-                                        0 -> palette.mintBg to palette.mintInk
-                                        1 -> palette.accentSoft to palette.accent
-                                        2 -> palette.peachBg to palette.peachInk
-                                        else -> palette.skyBg to palette.skyInk
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { item.onOpenDetail() }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Left timestamp column
+                                Column(
+                                    modifier = Modifier.width(62.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = formatTime12Hour(item.startMinutes),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isActiveNow) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isActiveNow) palette.accent else palette.inkMuted
+                                    )
+                                    if (isActiveNow) {
+                                        Text(
+                                            text = "LIVE",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = palette.accent
+                                        )
                                     }
-                                    Surface(
+                                }
+
+                                // Central vertical frosted capsule
+                                Box(
+                                    modifier = Modifier.width(52.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val capsuleBrush = if (item.isCompleted) {
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                palette.accentMid.copy(alpha = 0.96f),
+                                                palette.accentDeep.copy(alpha = 0.96f)
+                                            )
+                                        )
+                                    } else {
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = if (palette.isDark) 0.16f else (glassAlpha * 0.86f)),
+                                                palette.cardBg.copy(alpha = glassAlpha * 0.72f)
+                                            )
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .width(44.dp)
+                                            .height(capsuleHeight)
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(capsuleBrush)
+                                            .border(
+                                                width = if (isActiveNow) 1.5.dp else 1.dp,
+                                                color = when {
+                                                    item.isCompleted -> palette.accent.copy(alpha = 0.55f)
+                                                    isActiveNow -> palette.accent.copy(alpha = 0.8f)
+                                                    else -> palette.cardBorder.copy(alpha = 0.88f)
+                                                },
+                                                shape = RoundedCornerShape(22.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = auraHabitIcon(item.iconKey),
+                                            contentDescription = null,
+                                            tint = if (item.isCompleted) Color.White else iconTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(10.dp))
+
+                                // Right frosted row content + circular check button
+                                AuraCard(
+                                    cornerRadius = 18.dp,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .clickable { item.onToggle() },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = blockColors.first,
-                                        border = BorderStroke(1.dp, blockColors.second.copy(alpha = 0.18f))
+                                            .padding(horizontal = 13.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = "${auraFmtTime(item.startMinutes)} – ${auraFmtTime(item.endMinutes)}",
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = blockColors.second
-                                                )
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Text(
-                                                    text = item.title,
-                                                    fontSize = 14.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = palette.inkPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
+                                            Text(
+                                                text = "${formatTime12Hour(item.startMinutes)} – ${formatTime12Hour(item.endMinutes)} · $durationLabel",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.inkSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = item.title,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (item.isCompleted) palette.inkMuted else palette.inkPrimary,
+                                                textDecoration = if (item.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        if (canCompleteSelectedDate) {
+                                            Spacer(modifier = Modifier.width(8.dp))
+
                                             Box(
                                                 modifier = Modifier
-                                                    .size(28.dp)
+                                                    .size(26.dp)
                                                     .clip(CircleShape)
-                                                    .background(
-                                                        if (item.isCompleted) palette.mintInk.copy(alpha = 0.16f)
-                                                        else palette.cardBg.copy(alpha = 0.72f)
+                                                    .background(if (item.isCompleted) palette.accent else palette.cardSoftBg)
+                                                    .border(
+                                                        width = if (item.isCompleted) 0.dp else 1.5.dp,
+                                                        color = if (item.isCompleted) Color.Transparent else palette.inkMuted.copy(alpha = 0.55f),
+                                                        shape = CircleShape
                                                     )
-                                                    .clickable {
-                                                        if (item.isCompleted) item.onToggle() else item.onOpenDetail()
-                                                    },
+                                                    .clickable { item.onToggle() },
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(
-                                                    imageVector = if (item.isCompleted) Icons.Outlined.Check else Icons.Outlined.PlayArrow,
-                                                    contentDescription = null,
-                                                    tint = if (item.isCompleted) palette.mintInk else palette.accent,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
+                                                if (item.isCompleted) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Done",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
                                             }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Dashed timeline connector + gap indicator between consecutive blocks
+                            if (nextItem != null) {
+                                val gapMin = (nextItem.startMinutes - item.endMinutes).coerceAtLeast(0)
+                                val gapLabel = when {
+                                    gapMin >= 60 && gapMin % 60 == 0 -> "${gapMin / 60}h gap"
+                                    gapMin >= 60 -> "${gapMin / 60}h ${gapMin % 60}m gap"
+                                    gapMin >= 5 -> "$gapMin min gap"
+                                    else -> null
+                                }
+                                val spineColor = palette.cardBorder.copy(alpha = 0.9f)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Spacer(modifier = Modifier.width(62.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .width(52.dp)
+                                            .height(if (gapLabel != null) 34.dp else 16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Canvas(modifier = Modifier.fillMaxHeight().width(2.dp)) {
+                                            drawLine(
+                                                color = spineColor,
+                                                start = Offset(size.width / 2f, 0f),
+                                                end = Offset(size.width / 2f, size.height),
+                                                strokeWidth = 3f,
+                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                                            )
+                                        }
+                                    }
+                                    if (gapLabel != null) {
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Schedule,
+                                                contentDescription = null,
+                                                tint = palette.inkMuted,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = gapLabel,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.inkMuted
+                                            )
                                         }
                                     }
                                 }
@@ -1751,17 +2026,22 @@ private fun AuraPlannerTab(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { onToggleTask(task) }
+                                            .then(
+                                                if (canCompleteSelectedDate) Modifier.clickable { onToggleTask(task) }
+                                                else Modifier
+                                            )
                                             .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.CheckCircle,
-                                            contentDescription = null,
-                                            tint = if (task.isCompleted) palette.mintInk else palette.inkMuted,
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                        if (canCompleteSelectedDate) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.CheckCircle,
+                                                contentDescription = null,
+                                                tint = if (task.isCompleted) palette.mintInk else palette.inkMuted,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                         Text(
                                             text = task.title,
                                             color = if (task.isCompleted) palette.inkMuted else palette.inkPrimary,
@@ -2431,6 +2711,11 @@ private fun AuraInsightsTab(
 
 private fun auraIconForHabit(habit: HabitEntity): ImageVector {
     val k = "${habit.iconKey.lowercase()} ${habit.name.lowercase()} ${habit.category.lowercase()}"
+    return auraHabitIcon(k)
+}
+
+private fun auraHabitIcon(key: String): ImageVector {
+    val k = key.lowercase()
     return when {
         "water" in k || "hydrat" in k || "drink" in k -> Icons.Outlined.WaterDrop
         "read" in k || "book" in k || "study" in k -> Icons.Outlined.AutoStories

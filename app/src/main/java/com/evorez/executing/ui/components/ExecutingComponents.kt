@@ -100,6 +100,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.model.AppEdition
@@ -1002,7 +1003,7 @@ fun executingWordmark(
     }
     var searchFrom = 0
     while (true) {
-        val idx = text.indexOf("EXECUTING", startIndex = searchFrom)
+        val idx = text.indexOf("EXECUTING", startIndex = searchFrom, ignoreCase = true)
         if (idx < 0) break
         addStyle(
             style = SpanStyle(color = redColor, fontWeight = FontWeight.Bold),
@@ -1010,6 +1011,55 @@ fun executingWordmark(
             end = idx + 2
         )
         searchFrom = idx + 9
+    }
+}
+
+/**
+ * Shared top-left brand lockup across all themes:
+ * Executing's default icon + "EXECUTING [Edition]" wordmark with red 'X'.
+ */
+@Composable
+fun ExecutingTopLeftBrand(
+    editionSuffix: String? = null,
+    textColor: Color = ExecutingTheme.colors.textPrimary,
+    redColor: Color = ExecutingBrandRed,
+    iconSize: Dp = 30.dp,
+    fontSize: TextUnit = if (editionSuffix.isNullOrBlank()) 15.sp else 14.sp,
+    letterSpacing: TextUnit = if (editionSuffix.isNullOrBlank()) 2.2.sp else 0.7.sp,
+    fontWeight: FontWeight = if (editionSuffix.isNullOrBlank()) FontWeight.Medium else FontWeight.Bold,
+    modifier: Modifier = Modifier
+) {
+    val label = if (editionSuffix.isNullOrBlank()) "EXECUTING" else "EXECUTING $editionSuffix"
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(iconSize)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF000000)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.executing_logo),
+                contentDescription = "EXECUTING logo",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(iconSize * 0.82f)
+            )
+        }
+        Text(
+            text = executingWordmark(label, redColor = redColor),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = fontSize,
+                letterSpacing = letterSpacing,
+                fontWeight = fontWeight
+            ),
+            color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

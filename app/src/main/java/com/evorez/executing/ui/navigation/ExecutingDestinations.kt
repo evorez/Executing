@@ -33,6 +33,7 @@ object Routes {
 
     const val SETTINGS = "settings"
     const val RANKS_REWARDS = "ranks_rewards"
+    const val PREMIUM_PLANS = "premium_plans"
     const val APPEARANCE_STUDIO = "appearance_studio"
     const val FONT_STUDIO = "font_studio"
     const val NOTIFICATIONS_SETTINGS = "notifications_settings"

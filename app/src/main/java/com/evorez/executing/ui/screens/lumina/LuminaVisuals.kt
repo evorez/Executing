@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.outwardGlassShadow
@@ -564,59 +565,20 @@ fun LuminaTopHeader(
             .fillMaxWidth()
             .executingTopSafePadding()
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp)
-        ) {
-        Row(
-            modifier = Modifier.align(Alignment.CenterStart),
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(10.dp),
-                        ambientColor = palette.violet.copy(alpha = 0.35f),
-                        spotColor = palette.violet.copy(alpha = 0.35f)
-                    )
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        Brush.linearGradient(listOf(palette.violet, palette.indigo))
-                    )
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(Color.White.copy(alpha = 0.65f), Color.White.copy(alpha = 0.15f))
-                            )
-                        ),
-                        RoundedCornerShape(10.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Check,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Text(
-                text = "EXECUTING",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.4.sp
-                ),
-                color = palette.inkPrimary
-            )
-        }
+        ExecutingTopLeftBrand(
+            editionSuffix = "Lumina",
+            textColor = palette.inkPrimary,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
 
         Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

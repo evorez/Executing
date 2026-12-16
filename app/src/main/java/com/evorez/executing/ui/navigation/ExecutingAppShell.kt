@@ -13,6 +13,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -124,6 +126,7 @@ import com.evorez.executing.ui.screens.onboarding.OnboardingScreen
 import com.evorez.executing.ui.screens.planner.CalendarScreen
 import com.evorez.executing.ui.screens.planner.GoalDetailScreen
 import com.evorez.executing.ui.screens.planner.GoalsScreen
+import com.evorez.executing.ui.screens.rewards.PremiumPlansScreen
 import com.evorez.executing.ui.screens.rewards.RanksAndRewardsScreen
 import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import com.evorez.executing.ui.screens.tasks.TasksScreen
@@ -652,6 +655,30 @@ fun ExecutingAppShell(
                                 fun isOnboardingFlow(from: String?, to: String?): Boolean =
                                     from == Routes.ONBOARDING || to == Routes.ONBOARDING
 
+                                val liveResolved = ExecutingTheme.resolved
+                                val overlayBlurTargetPx = if ((showCompletionCelebration || livePendingRankCelebration != null) && liveResolved.blurEnabled) {
+                                    val blurDp = (liveResolved.effectiveBlurDp * (0.72f + 0.46f * liveResolved.effectiveGlassIntensity))
+                                        .coerceIn(0f, 36f)
+                                    with(LocalDensity.current) { blurDp.dp.toPx() }
+                                } else {
+                                    0f
+                                }
+                                val overlayBlurPx by animateFloatAsState(
+                                    targetValue = overlayBlurTargetPx,
+                                    animationSpec = if (liveReduceMotion) snap() else tween(220),
+                                    label = "celebrationBackdropBlur"
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .then(
+                                            LiquidGlassShader.createBackdropBlurModifier(
+                                                enabled = overlayBlurPx > 0.5f,
+                                                radiusPx = overlayBlurPx
+                                            )
+                                        )
+                                ) {
                                 NavHost(
                                     navController = navController,
                                     startDestination = startDest,
@@ -787,9 +814,14 @@ fun ExecutingAppShell(
                                                 onOpenLicenses = { navController.navigate(Routes.LICENSES) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
+                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                             )
 
                                             AppEdition.NEON -> NeonEditionRoot(
@@ -826,9 +858,11 @@ fun ExecutingAppShell(
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                             )
 
                                             AppEdition.LUMINA -> LuminaEditionRoot(
@@ -859,9 +893,13 @@ fun ExecutingAppShell(
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                             )
 
                                             AppEdition.MOCHI -> MochiEditionRoot(
@@ -902,7 +940,8 @@ fun ExecutingAppShell(
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                             )
 
                                             AppEdition.AURA -> AuraEditionRoot(
@@ -913,6 +952,9 @@ fun ExecutingAppShell(
                                                 allTasks = liveAllTasks,
                                                 allBlocks = liveAllBlocks,
                                                 focusSessions = liveFocusSessions,
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
                                                 onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d.toString()) },
                                                 onOpenNumericLog = { h, d -> quickNumericRequest = h to d.toString() },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
@@ -933,7 +975,8 @@ fun ExecutingAppShell(
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                             )
 
                                             AppEdition.CLASSIC -> HomeScreen(
@@ -969,13 +1012,15 @@ fun ExecutingAppShell(
                                                         viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
                                                     }
                                                 },
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
                                                 onSaveHabit = { viewModel.saveHabit(it) },
                                                 onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                             )
                                         }
                                     }
@@ -1274,7 +1319,8 @@ fun ExecutingAppShell(
                                             onOpenAbout = { navController.navigate(Routes.ABOUT) },
                                             onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
                                             onUpdateSettings = { viewModel.updateSettings(it) },
-                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                         )
                                     }
                                 }
@@ -1287,7 +1333,18 @@ fun ExecutingAppShell(
                                             rewardsSnapshot = liveRewardsSnapshot,
                                             entitlementState = liveEntitlementState,
                                             onBack = { navController.popBackStack() },
-                                            onClaimReward = { rewardId -> viewModel.claimReward(rewardId) }
+                                            onClaimReward = { rewardId -> viewModel.claimReward(rewardId) },
+                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.PREMIUM_PLANS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        PremiumPlansScreen(
+                                            entitlementState = liveEntitlementState,
+                                            onBack = { navController.popBackStack() },
+                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
                                         )
                                     }
                                 }
@@ -1349,7 +1406,9 @@ fun ExecutingAppShell(
                                             onCreateCsv = { viewModel.buildCsvExport() },
                                             onValidateBackup = { viewModel.validateBackup(it) },
                                             onRestoreBackup = { viewModel.restoreBackup(it) },
-                                            onClearAllData = { viewModel.clearAllData() }
+                                            onClearAllData = { viewModel.clearAllData() },
+                                            settings = liveSettings,
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
                                         )
                                     }
                                 }
@@ -1378,6 +1437,7 @@ fun ExecutingAppShell(
                                         LicensesScreen(onBack = { navController.popBackStack() })
                                     }
                                 }
+                            }
                             }
 
                             // Overlay positioning cleanly above raised nav/gesture bar in ALL 5 themes

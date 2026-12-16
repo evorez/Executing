@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -144,6 +145,11 @@ import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetInstance
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
@@ -204,7 +210,8 @@ fun MochiEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val mochiAccentOverride = remember(resolved.editionAccentId, resolved.accentIntensity) {
@@ -242,8 +249,19 @@ fun MochiEditionRoot(
         editingHabitId?.let { id -> activeHabits.firstOrNull { it.id == id } }
     }
 
-    val widgetLayout = remember(settings.mochiWidgetLayoutJson) {
-        MochiWidgetLayoutStore.decode(settings.mochiWidgetLayoutJson)
+    val widgetLayout = remember(settings.universalWidgetLayoutsJson, settings.mochiWidgetLayoutJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.MOCHI)
+    }
+    val boardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = activeHabits,
+            allLogs = allLogs,
+            allTasks = allTasks,
+            focusSessions = focusSessions,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
     }
 
     val today = rememberCurrentLocalDate()
@@ -424,6 +442,7 @@ fun MochiEditionRoot(
                                     trackers = trackers,
                                     trackerLogs = trackerLogs,
                                     widgetLayout = widgetLayout,
+                                    boardData = boardData,
                                     widgetEditMode = widgetEditMode,
                                     selectedDateIso = selectedDateIso,
                                     onSelectDate = { selectedDateIso = it },
@@ -444,7 +463,7 @@ fun MochiEditionRoot(
                                     onOpenWidgetGallery = { showWidgetGallery = true },
                                     onUpdateWidgetLayout = { next ->
                                         onUpdateSettings { s ->
-                                            s.copy(mochiWidgetLayoutJson = MochiWidgetLayoutStore.encode(next))
+                                            UniversalWidgetLayoutStore.encodeForEdition(s, AppEdition.MOCHI, next)
                                         }
                                     },
                                     onOpenTab = { currentTab = it },
@@ -512,7 +531,8 @@ fun MochiEditionRoot(
                                     onOpenBackup = onOpenBackup,
                                     onOpenSettings = onOpenSettings,
                                     onUpdateSettings = onUpdateSettings,
-                                    onOpenRanksAndRewards = onOpenRanksAndRewards
+                                    onOpenRanksAndRewards = onOpenRanksAndRewards,
+                                    onOpenPremiumPlans = onOpenPremiumPlans
                                 )
                             }
                         }
@@ -524,14 +544,17 @@ fun MochiEditionRoot(
 
     if (showWidgetGallery) {
         CompositionLocalProvider(LocalMochiColors provides palette) {
-            MochiWidgetGallerySheet(
+            UniversalWidgetGallerySheet(
+                hostEdition = AppEdition.MOCHI,
                 currentLayout = widgetLayout,
-                onAddWidget = { kind ->
-                    val next = MochiWidgetLayoutStore.addWidget(widgetLayout, kind)
+                data = boardData,
+                onAddWidget = { kind, useOriginStyle ->
+                    val next = UniversalWidgetLayoutStore.addWidget(widgetLayout, kind, useOriginStyle)
                     onUpdateSettings { s ->
-                        s.copy(
-                            showClayWidgets = true,
-                            mochiWidgetLayoutJson = MochiWidgetLayoutStore.encode(next)
+                        UniversalWidgetLayoutStore.encodeForEdition(
+                            s.copy(showClayWidgets = true),
+                            AppEdition.MOCHI,
+                            next
                         )
                     }
                     showWidgetGallery = false
@@ -563,7 +586,8 @@ private fun MochiHabitsTab(
     focusSessions: List<FocusSessionEntity>,
     trackers: List<PersonalTrackerEntity>,
     trackerLogs: List<TrackerLogEntity>,
-    widgetLayout: List<MochiWidgetInstance>,
+    widgetLayout: List<UniversalWidgetInstance>,
+    boardData: UniversalWidgetBoardData,
     widgetEditMode: Boolean,
     selectedDateIso: String,
     onSelectDate: (String) -> Unit,
@@ -576,7 +600,7 @@ private fun MochiHabitsTab(
     onEnterWidgetEdit: () -> Unit,
     onExitWidgetEdit: () -> Unit,
     onOpenWidgetGallery: () -> Unit,
-    onUpdateWidgetLayout: (List<MochiWidgetInstance>) -> Unit,
+    onUpdateWidgetLayout: (List<UniversalWidgetInstance>) -> Unit,
     onOpenTab: (MochiTab) -> Unit,
     onOpenFocus: () -> Unit,
     onLogHydration: () -> Unit
@@ -647,8 +671,10 @@ private fun MochiHabitsTab(
     }
 
     var completedExpanded by rememberSaveable { mutableStateOf(true) }
+    val listState = rememberLazyListState()
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -856,36 +882,65 @@ private fun MochiHabitsTab(
             }
         }
 
-        // 4. Modular MOCHI Clay Widget Board (Opt-in on Home; hidden by default)
-        if (settings.showClayWidgets) {
-            item(key = "mochi_widget_board") {
-                Spacer(modifier = Modifier.height(2.dp))
-                MochiWidgetBoardSection(
+        // 4. Universal Modular Widget Board (shows full board when enabled, or compact Gallery launcher)
+        item(key = "mochi_widget_board") {
+            Spacer(modifier = Modifier.height(2.dp))
+            if (settings.showClayWidgets) {
+                UniversalWidgetBoardSection(
+                    hostEdition = AppEdition.MOCHI,
                     layout = widgetLayout,
-                    data = MochiWidgetBoardData(
-                        activeHabits = activeHabits,
-                        allLogs = allLogs,
-                        focusSessions = focusSessions,
-                        trackers = trackers,
-                        trackerLogs = trackerLogs,
-                        todayCompleted = todayDone,
-                        todayTotal = todaySched.size,
-                        bestStreak = bestStreak,
-                        weeklyRatePercent = thisWeekSummary.ratePercent ?: 0,
-                        weekDelta = weekDelta,
-                        weekDayFractions = weekFractions,
-                        activeFocusRunning = settings.activeFocusRunning
-                    ),
+                    data = boardData,
                     editMode = widgetEditMode,
+                    sectionTitle = "Widgets",
+                    lazyListState = listState,
                     onEnterEditMode = onEnterWidgetEdit,
                     onExitEditMode = onExitWidgetEdit,
                     onOpenGallery = onOpenWidgetGallery,
                     onUpdateLayout = onUpdateWidgetLayout,
-                    onOpenTab = onOpenTab,
-                    onOpenFocus = onOpenFocus,
                     onToggleHabitToday = { h -> onToggleHabit(h, todayIso) },
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onOpenFocus = onOpenFocus,
+                    onOpenHabits = { onOpenTab(MochiTab.PLAN) },
+                    onOpenInsights = { onOpenTab(MochiTab.STATUS) },
                     onLogHydration = onLogHydration
                 )
+            } else {
+                MochiClayCard(
+                    cornerRadius = 22.dp,
+                    padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    onClick = onOpenWidgetGallery
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Widget Gallery",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "Pin & drag widgets from any theme here",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.purpleBottom,
+                            shadowElevation = 0.dp
+                        ) {
+                            Text(
+                                text = "+ Gallery",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -1013,12 +1068,14 @@ private fun MochiHabitRowCard(
                 }
             }
 
-            MochiClayCheckmark(
-                checked = isCompleted,
-                enabled = canComplete,
-                onClick = onCheckToggle,
-                size = 32.dp
-            )
+            if (canComplete) {
+                MochiClayCheckmark(
+                    checked = isCompleted,
+                    enabled = true,
+                    onClick = onCheckToggle,
+                    size = 32.dp
+                )
+            }
         }
     }
 
@@ -1217,12 +1274,14 @@ private fun MochiPlanTab(
                             )
                             Text("Task", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                         }
-                        MochiClayCheckmark(
-                            checked = task.isCompleted,
-                            enabled = canCompleteSelectedDate,
-                            onClick = { onToggleTask(task) },
-                            size = 30.dp
-                        )
+                        if (canCompleteSelectedDate) {
+                            MochiClayCheckmark(
+                                checked = task.isCompleted,
+                                enabled = true,
+                                onClick = { onToggleTask(task) },
+                                size = 30.dp
+                            )
+                        }
                     }
                 }
             }
@@ -1838,7 +1897,8 @@ private fun MochiProfileTab(
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
@@ -1964,6 +2024,8 @@ private fun MochiProfileTab(
         // 3. Primary Navigation List
         item(key = "mochi_profile_menu_main") {
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
+                MochiNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹299/yr · ₹499 lifetime", onOpenPremiumPlans)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.EmojiEvents, "Achievements", "View unlocked milestones", onOpenAchievements)

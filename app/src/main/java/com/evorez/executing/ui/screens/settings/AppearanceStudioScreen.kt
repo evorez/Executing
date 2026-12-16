@@ -89,7 +89,6 @@ import kotlin.math.roundToInt
 private data class EditionOptionMeta(
     val edition: AppEdition,
     val title: String,
-    val subtitle: String,
     val gradientColors: List<Color>,
     val borderColor: Color,
     val badgeBg: Color,
@@ -167,7 +166,6 @@ fun AppearanceStudioScreen(
             EditionOptionMeta(
                 edition = AppEdition.CLASSIC,
                 title = "Basic",
-                subtitle = "Clean minimal focus · Adaptive dark, light & system surfaces",
                 gradientColors = listOf(colors.surfaceElevated, colors.surfaceRecessed),
                 borderColor = colors.accent,
                 badgeBg = colors.accent,
@@ -177,7 +175,6 @@ fun AppearanceStudioScreen(
             EditionOptionMeta(
                 edition = AppEdition.VERTEX,
                 title = "Vertex",
-                subtitle = "Performance & discipline · Obsidian-lime glass, score suite & settings",
                 gradientColors = listOf(Color(0xFF0A1408), Color(0xFF1A3311)),
                 borderColor = Color(0xFF7CFF1B),
                 badgeBg = Color(0xFF7CFF1B),
@@ -187,7 +184,6 @@ fun AppearanceStudioScreen(
             EditionOptionMeta(
                 edition = AppEdition.NEON,
                 title = "Neon",
-                subtitle = "Neon: Overdrive · Cyberpunk cyan-magenta AMOLED, missions & telemetry",
                 gradientColors = listOf(Color(0xFF05060A), Color(0xFF280B3B)),
                 borderColor = Color(0xFF00F5D4),
                 badgeBg = Color(0xFF00F5D4),
@@ -197,7 +193,6 @@ fun AppearanceStudioScreen(
             EditionOptionMeta(
                 edition = AppEdition.LUMINA,
                 title = "Lumina",
-                subtitle = "Pastel sunrise horizon · Streak calendar, smart insights & focus timer",
                 gradientColors = listOf(Color(0xFFEEE8FF), Color(0xFFFFEDE4)),
                 borderColor = Color(0xFF7C3AED),
                 badgeBg = Color(0xFF7C3AED),
@@ -207,7 +202,6 @@ fun AppearanceStudioScreen(
             EditionOptionMeta(
                 edition = AppEdition.MOCHI,
                 title = "Mochi",
-                subtitle = "Soft 3D claymorphism · Pastel lavender, tactile widgets & 3D illustrations",
                 gradientColors = listOf(Color(0xFFF3EEFC), Color(0xFFDAD0F8)),
                 borderColor = Color(0xFF7B5BF2),
                 badgeBg = Color(0xFF7B5BF2),
@@ -217,7 +211,6 @@ fun AppearanceStudioScreen(
             EditionOptionMeta(
                 edition = AppEdition.AURA,
                 title = "Aura",
-                subtitle = "Alabaster lavender frost · Execution Score, 5-day habit matrix & planner timeline",
                 gradientColors = listOf(Color(0xFFF9F8FD), Color(0xFFE6E0FA)),
                 borderColor = Color(0xFF7364F0),
                 badgeBg = Color(0xFF7364F0),
@@ -446,18 +439,11 @@ fun AppearanceStudioScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Column {
-                                Text(
-                                    text = "Lite Mode",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = "Flat opaque surfaces, no blur or decorative blobs",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
+                            Text(
+                                text = "Lite Mode",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
                         Switch(
@@ -471,20 +457,6 @@ fun AppearanceStudioScreen(
                                 checkedTrackColor = colors.accent
                             )
                         )
-                    }
-                    if (settings.liteMode) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.sm),
-                            color = colors.surfaceMuted
-                        ) {
-                            Text(
-                                text = "Active: glass blur, surface transparency & ambient decorations are bypassed for maximum clarity and speed.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
                     }
                 }
             }
@@ -519,7 +491,6 @@ fun AppearanceStudioScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         val isBasicSelected = settings.appEdition == AppEdition.CLASSIC
                         val basicTitleColor = if (basicOption.lightInk) Color(0xFF141322) else Color.White
-                        val basicSubColor = if (basicOption.lightInk) Color(0xFF4C4A63) else Color.White.copy(alpha = 0.80f)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -541,18 +512,12 @@ fun AppearanceStudioScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        text = basicOption.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = basicTitleColor
-                                    )
-                                    Text(
-                                        text = basicOption.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = basicSubColor
-                                    )
-                                }
+                                Text(
+                                    text = basicOption.title,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = basicTitleColor,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Surface(
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
@@ -576,14 +541,7 @@ fun AppearanceStudioScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("SPECIAL EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                Text(
-                                    text = "5 distinct glass & clay visual suites",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary
-                                )
-                            }
+                            Text("SPECIAL EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Surface(
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
@@ -626,14 +584,6 @@ fun AppearanceStudioScreen(
                                 ) {
                                     rowOptions.forEach { option ->
                                         val isSelected = settings.appEdition == option.edition
-                                        val shortDesc = when (option.edition) {
-                                            AppEdition.VERTEX -> "Obsidian-lime glass"
-                                            AppEdition.NEON -> "Electric cyan-violet"
-                                            AppEdition.LUMINA -> "Pastel sunrise glass"
-                                            AppEdition.MOCHI -> "3D pastel claymorphism"
-                                            AppEdition.AURA -> "Alabaster lavender frost"
-                                            AppEdition.CLASSIC -> ""
-                                        }
                                         val tileShape = RoundedCornerShape(ExecutingRadii.md)
                                         Column(
                                             modifier = Modifier
@@ -710,13 +660,6 @@ fun AppearanceStudioScreen(
                                                     )
                                                 }
                                             }
-                                            Text(
-                                                text = shortDesc,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = colors.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
                                         }
                                     }
                                 }
@@ -726,7 +669,6 @@ fun AppearanceStudioScreen(
                         // Optional larger preview without expanding every edition by default
                         AnimatedVisibility(visible = showExpandedPreview) {
                             val titleColor = if (previewTarget.lightInk) Color(0xFF141322) else Color.White
-                            val subColor = if (previewTarget.lightInk) Color(0xFF4C4A63) else Color.White.copy(alpha = 0.85f)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -741,11 +683,6 @@ fun AppearanceStudioScreen(
                                         text = "${previewTarget.title} — Highlights",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = titleColor
-                                    )
-                                    Text(
-                                        text = previewTarget.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = subColor
                                     )
                                 }
                             }
@@ -768,10 +705,12 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Glass & Blur Effects", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                            Text("Translucent floating pill and glass surfaces", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                        }
+                        Text(
+                            "Glass & Blur Effects",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = settings.glassEffectsEnabled,
                             enabled = controlsActive,
@@ -814,30 +753,16 @@ fun AppearanceStudioScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         val bubblePercent = (bubbleDraft * 100f).roundToInt().coerceIn(0, 100)
-                        val bubbleTierLabel = when {
-                            bubbleDraft < 0.125f -> "Clear transparent glass"
-                            bubbleDraft < 0.375f -> "Subtle background refraction"
-                            bubbleDraft < 0.625f -> "Natural optical magnification"
-                            bubbleDraft < 0.875f -> "Stronger curved glass distortion"
-                            else -> "Pronounced magnifying-glass effect"
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = "Bubble Magnification & Refraction",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                                Text(
-                                    text = bubbleTierLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textTertiary
-                                )
-                            }
+                            Text(
+                                text = "Bubble Magnification & Refraction",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
                             Text(
                                 text = "$bubblePercent%",
                                 style = MaterialTheme.typography.labelMedium.copy(
@@ -1019,10 +944,12 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Decorative Backdrops", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                            Text("Ambient glows, waves & horizon artwork", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                        }
+                        Text(
+                            "Decorative Backdrops",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = settings.backgroundIllustrationEnabled,
                             enabled = controlsActive,
@@ -1261,18 +1188,11 @@ fun AppearanceStudioScreen(
                                     )
                                 }
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = "Theme Default",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = "Original ${activeEdition.label} · $defaultSignatureName",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary
-                                )
-                            }
+                            Text(
+                                text = "Theme Default",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
                         }
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),

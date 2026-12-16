@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -131,6 +132,8 @@ import com.evorez.executing.data.db.FocusSessionEntity
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
+import com.evorez.executing.data.db.PersonalTrackerEntity
+import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
 import com.evorez.executing.domain.engine.DisciplineRankingState
@@ -161,6 +164,11 @@ import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetInstance
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
@@ -203,9 +211,13 @@ fun LuminaEditionRoot(
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    onLogTrackerValue: (Long, String, Double) -> Unit = { _, _, _ -> },
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val resolved = ExecutingTheme.resolved
     val palette = remember(resolved.isDark, resolved.editionAccentId, resolved.accentIntensity) {
@@ -220,6 +232,22 @@ fun LuminaEditionRoot(
     var currentTab by rememberSaveable { mutableStateOf(LuminaTab.TODAY) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
+    var widgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
+
+    val luminaWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.LUMINA)
+    }
+    val luminaBoardData = remember(settings, activeHabits, allLogs, focusSessions, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = activeHabits,
+            allLogs = allLogs,
+            focusSessions = focusSessions,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
+    }
     val dismissSnackbar = LocalDismissSnackbar.current
     LaunchedEffect(currentTab, showCreateHabit) {
         dismissSnackbar()
@@ -319,6 +347,31 @@ fun LuminaEditionRoot(
                                     allLogs = allLogs,
                                     focusSessions = focusSessions,
                                     selectedDateIso = selectedDateIso,
+                                    widgetLayout = luminaWidgetLayout,
+                                    boardData = luminaBoardData,
+                                    widgetEditMode = widgetEditMode,
+                                    onEnterWidgetEdit = { widgetEditMode = true },
+                                    onExitWidgetEdit = { widgetEditMode = false },
+                                    onOpenWidgetGallery = { showWidgetGallery = true },
+                                    onUpdateWidgetLayout = { next ->
+                                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.LUMINA, next) }
+                                    },
+                                    onOpenFocus = { currentTab = LuminaTab.FOCUS },
+                                    onOpenHabits = { currentTab = LuminaTab.CALENDAR },
+                                    onOpenGoals = onOpenGoals,
+                                    onLogHydration = {
+                                        val todayIso = LocalDate.now().toString()
+                                        val water = trackers.firstOrNull {
+                                            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+                                        } ?: trackers.firstOrNull()
+                                        if (water != null) {
+                                            val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
+                                            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+                                        }
+                                    },
+                                    onToggleDiscipline = {
+                                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+                                    },
                                     onSelectDate = { selectedDateIso = it },
                                     onToggleHabit = onToggleHabitOnDate,
                                     onOpenNumericLog = onOpenNumericLog,
@@ -387,7 +440,8 @@ fun LuminaEditionRoot(
                                     onOpenBackup = onOpenBackup,
                                     onOpenSettings = onOpenSettings,
                                     onUpdateSettings = onUpdateSettings,
-                                    onOpenRanksAndRewards = onOpenRanksAndRewards
+                                    onOpenRanksAndRewards = onOpenRanksAndRewards,
+                                    onOpenPremiumPlans = onOpenPremiumPlans
                                 )
                             }
                         }
@@ -395,6 +449,19 @@ fun LuminaEditionRoot(
                 }
             }
         }
+    }
+
+    if (showWidgetGallery) {
+        UniversalWidgetGallerySheet(
+            hostEdition = AppEdition.LUMINA,
+            currentLayout = luminaWidgetLayout,
+            data = luminaBoardData,
+            onAddWidget = { kind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.addWidget(luminaWidgetLayout, kind, useOriginStyle)
+                onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.LUMINA, next) }
+            },
+            onDismiss = { showWidgetGallery = false }
+        )
     }
 }
 
@@ -406,6 +473,18 @@ private fun LuminaTodayTab(
     allLogs: List<HabitLogEntity>,
     focusSessions: List<FocusSessionEntity>,
     selectedDateIso: String,
+    widgetLayout: List<UniversalWidgetInstance>,
+    boardData: UniversalWidgetBoardData,
+    widgetEditMode: Boolean,
+    onEnterWidgetEdit: () -> Unit,
+    onExitWidgetEdit: () -> Unit,
+    onOpenWidgetGallery: () -> Unit,
+    onUpdateWidgetLayout: (List<UniversalWidgetInstance>) -> Unit,
+    onOpenFocus: () -> Unit,
+    onOpenHabits: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onLogHydration: () -> Unit,
+    onToggleDiscipline: () -> Unit,
     onSelectDate: (String) -> Unit,
     onToggleHabit: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity, String) -> Unit,
@@ -494,7 +573,10 @@ private fun LuminaTodayTab(
         }
     }
 
+    val listState = rememberLazyListState()
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -954,6 +1036,29 @@ private fun LuminaTodayTab(
                     }
             }
         }
+
+        item(key = "lumina_universal_widgets") {
+            UniversalWidgetBoardSection(
+                hostEdition = AppEdition.LUMINA,
+                layout = widgetLayout,
+                data = boardData,
+                editMode = widgetEditMode,
+                sectionTitle = "Widgets",
+                lazyListState = listState,
+                onEnterEditMode = onEnterWidgetEdit,
+                onExitEditMode = onExitWidgetEdit,
+                onOpenGallery = onOpenWidgetGallery,
+                onUpdateLayout = onUpdateWidgetLayout,
+                onToggleHabitToday = { h -> onToggleHabit(h, today.toString()) },
+                onOpenHabitDetail = onOpenHabitDetail,
+                onOpenFocus = onOpenFocus,
+                onOpenHabits = onOpenHabits,
+                onOpenInsights = onOpenInsights,
+                onOpenGoals = onOpenGoals,
+                onLogHydration = onLogHydration,
+                onToggleDiscipline = onToggleDiscipline
+            )
+        }
     }
 }
 
@@ -996,22 +1101,23 @@ private fun LuminaCompactHabitRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(if (isDone) palette.emerald else Color.Transparent)
-                .border(
-                    width = if (isDone) 0.dp else 1.5.dp,
-                    color = if (isDone) Color.Transparent else palette.inkMuted,
-                    shape = CircleShape
-                )
-                .alpha(if (canComplete) 1f else 0.38f)
-                .clickable(enabled = canComplete, onClick = onCheck),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isDone) {
-                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
+        if (canComplete) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (isDone) palette.emerald else Color.Transparent)
+                    .border(
+                        width = if (isDone) 0.dp else 1.5.dp,
+                        color = if (isDone) Color.Transparent else palette.inkMuted,
+                        shape = CircleShape
+                    )
+                    .clickable(onClick = onCheck),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isDone) {
+                    Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
+                }
             }
         }
     }
@@ -1151,22 +1257,23 @@ private fun LuminaTodayHabitRow(
 
         trailingExtra?.invoke()
 
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(if (isDone) palette.emerald else Color.Transparent)
-                .border(
-                    width = if (isDone) 0.dp else 1.8.dp,
-                    color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
-                    shape = CircleShape
-                )
-                .alpha(if (canComplete) 1f else 0.38f)
-                .clickable(enabled = canComplete, onClick = onCheck),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isDone) {
-                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+        if (canComplete) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(if (isDone) palette.emerald else Color.Transparent)
+                    .border(
+                        width = if (isDone) 0.dp else 1.8.dp,
+                        color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
+                        shape = CircleShape
+                    )
+                    .clickable(onClick = onCheck),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isDone) {
+                    Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
@@ -2520,7 +2627,8 @@ private fun LuminaProfileTab(
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
@@ -2716,6 +2824,8 @@ private fun LuminaProfileTab(
                     LuminaNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
+                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
+                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹299/yr · ₹499 lifetime", onOpenPremiumPlans)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))

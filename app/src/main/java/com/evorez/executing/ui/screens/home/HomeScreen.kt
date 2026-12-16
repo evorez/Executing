@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -78,14 +80,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.evorez.executing.R
 import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
@@ -106,6 +106,7 @@ import com.evorez.executing.domain.engine.formatTime12Hour
 import com.evorez.executing.domain.engine.formatTimeRange12Hour
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
 import com.evorez.executing.domain.model.BaseAppearance
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
 import com.evorez.executing.domain.model.ScheduleType
@@ -116,6 +117,7 @@ import com.evorez.executing.ui.components.DisciplineRankBadge
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
+import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
@@ -123,10 +125,13 @@ import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.executingTopSafePadding
-import com.evorez.executing.ui.components.executingWordmark
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.components.resolveSemanticCategoryColor
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -167,13 +172,15 @@ fun HomeScreen(
     onOpenGoals: () -> Unit,
     onOpenSettings: () -> Unit,
     onLogMood: (Int) -> Unit,
+    onLogTrackerValue: (Long, String, Double) -> Unit = { _, _, _ -> },
     onSaveHabit: (HabitEntity) -> Unit = {},
     onEnsureRemindersEnabled: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenAppearanceStudio: () -> Unit = {},
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
-    onOpenRanksAndRewards: () -> Unit = {}
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -285,43 +292,22 @@ fun HomeScreen(
             .fillMaxSize()
             .background(colors.background)
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .executingTopSafePadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.align(Alignment.CenterStart),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF000000)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.executing_logo),
-                        contentDescription = "EXECUTING logo",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-                Text(
-                    text = executingWordmark("EXECUTING"),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        letterSpacing = 2.4.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    color = colors.textPrimary
-                )
-            }
+            ExecutingTopLeftBrand(
+                editionSuffix = null,
+                textColor = colors.textPrimary,
+                iconSize = 32.dp,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
 
             Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -461,16 +447,35 @@ fun HomeScreen(
             }
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 4.dp,
-                bottom = bottomClearance
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+    var widgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    val homeListState = rememberLazyListState()
+    val classicWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
+    }
+    val classicBoardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = activeHabits,
+            allLogs = allLogs,
+            allTasks = allTasks,
+            allBlocks = allBlocks,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
+    }
+
+    LazyColumn(
+        state = homeListState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 4.dp,
+            bottom = bottomClearance
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
             item(key = "week_strip") {
                     ExecutingCard(customPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
@@ -976,7 +981,6 @@ fun HomeScreen(
                         ) {
                             HomeHubTile(
                                 title = "Focus Timer",
-                                subtitle = "Deep work & Pomodoro",
                                 icon = Icons.Outlined.Timer,
                                 tint = indigoTint,
                                 modifier = Modifier.weight(1f),
@@ -987,7 +991,6 @@ fun HomeScreen(
                             )
                             HomeHubTile(
                                 title = "Daily Debrief",
-                                subtitle = "Evening check-in",
                                 icon = Icons.Outlined.EditNote,
                                 tint = flameAmber,
                                 modifier = Modifier.weight(1f),
@@ -1003,7 +1006,6 @@ fun HomeScreen(
                         ) {
                             HomeHubTile(
                                 title = "Weekly Review",
-                                subtitle = "Wins & adjustments",
                                 icon = Icons.Outlined.Assessment,
                                 tint = emeraldTint,
                                 modifier = Modifier.weight(1f),
@@ -1014,7 +1016,6 @@ fun HomeScreen(
                             )
                             HomeHubTile(
                                 title = "Goals",
-                                subtitle = "${goals.size} active goals",
                                 icon = Icons.Outlined.Flag,
                                 tint = lavenderTint,
                                 modifier = Modifier.weight(1f),
@@ -1026,7 +1027,57 @@ fun HomeScreen(
                         }
                     }
                 }
+
+            item(key = "classic_universal_widgets") {
+                UniversalWidgetBoardSection(
+                    hostEdition = AppEdition.CLASSIC,
+                    layout = classicWidgetLayout,
+                    data = classicBoardData,
+                    editMode = widgetEditMode,
+                    sectionTitle = "WIDGETS",
+                    lazyListState = homeListState,
+                    onEnterEditMode = { widgetEditMode = true },
+                    onExitEditMode = { widgetEditMode = false },
+                    onOpenGallery = { showWidgetGallery = true },
+                    onUpdateLayout = { next ->
+                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                    },
+                    onToggleHabitToday = onToggleHabit,
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onOpenFocus = onOpenFocus,
+                    onOpenHabits = onOpenTasks,
+                    onOpenInsights = onOpenStats,
+                    onOpenGoals = onOpenGoals,
+                    onLogHydration = {
+                        val water = trackers.firstOrNull {
+                            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+                        } ?: trackers.firstOrNull()
+                        if (water != null) {
+                            val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
+                            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+                            haptics.habitCheck(true)
+                        }
+                    },
+                    onToggleDiscipline = {
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+                    }
+                )
             }
+        }
+
+    if (showWidgetGallery) {
+        UniversalWidgetGallerySheet(
+            hostEdition = AppEdition.CLASSIC,
+            currentLayout = classicWidgetLayout,
+            data = classicBoardData,
+            onAddWidget = { kind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.addWidget(classicWidgetLayout, kind, useOriginStyle)
+                onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+            },
+            onDismiss = { showWidgetGallery = false }
+        )
+    }
         }
 
     if (showProfileSheet) {
@@ -1101,15 +1152,11 @@ fun HomeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { launchSafePhotoPicker() }) {
                         Text(
-                            text = if (sheetBitmap != null) "Photo options" else "Choose from Gallery",
+                            text = if (sheetBitmap != null) "Photo options" else "Choose from Photos",
                             color = colors.accent
                         )
                     }
-                    if (sheetBitmap == null) {
-                        TextButton(onClick = { profilePhotoController.launchFilePicker() }) {
-                            Text("Browse files", color = colors.textSecondary)
-                        }
-                    } else if (draftPhotoPath.isNotBlank()) {
+                    if (sheetBitmap != null && draftPhotoPath.isNotBlank()) {
                         TextButton(onClick = {
                             draftPhotoPath = ""
                             sheetBitmap = null
@@ -1166,12 +1213,53 @@ fun HomeScreen(
                             )
                             Text(
                                 text = if (earnedRank == DisciplineRank.UNRANKED) {
-                                    "Unranked · Tap to view 8 discipline ranks"
+                                    "Unranked"
                                 } else {
                                     "RANK ${earnedRank.romanNumeral} · ${earnedRank.title}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+
+                ExecutingCard(
+                    onClick = {
+                        haptics.buttonPress()
+                        showProfileSheet = false
+                        onOpenPremiumPlans()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.accentSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Premium Plans",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "₹49 first mo · ₹299/yr · ₹499 lifetime",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.accent
                             )
                         }
                     }
@@ -1204,7 +1292,6 @@ fun HomeScreen(
 @Composable
 private fun HomeHubTile(
     title: String,
-    subtitle: String,
     icon: ImageVector,
     tint: Color,
     modifier: Modifier = Modifier,
@@ -1229,13 +1316,6 @@ private fun HomeHubTile(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

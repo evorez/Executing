@@ -480,7 +480,7 @@ class LiquidGlassView @JvmOverloads constructor(
 
                     float inset = max(-dist, 0.0);
                     float maxInset = max(min(halfSize.x, halfSize.y), 2.0);
-                    float rimBand = min(maxInset * 0.65, max(12.0, maxInset * 0.54));
+                    float rimBand = min(maxInset * 0.42, max(8.0, maxInset * 0.36));
                     float t = clamp(1.0 - (inset / max(rimBand, 1.0)), 0.0, 1.0);
 
                     float2 qPos = max(q, float2(0.0));
@@ -496,11 +496,11 @@ class LiquidGlassView @JvmOverloads constructor(
                     float2 n = normalize(float2(nCanon.x, nCanon.y - uSkewX * nCanon.x));
 
                     // Convex magnifying-glass dome across interior + smooth edge wrap at bezel
-                    float domeProfile = 1.0 - 0.16 * (t * t);
+                    float domeProfile = 1.0 - 0.14 * (t * t);
                     float magScale = 1.0 + max(uMagnification, 0.0) * domeProfile;
                     float2 magnifiedRel = relRaw / magScale;
 
-                    float lensSlope = pow(t, 1.55);
+                    float lensSlope = pow(t, 1.75);
                     float2 edgeBend = -n * (uRefractPx * lensSlope);
                     float2 tiltOffset = float2(relRaw.y * uVelocityTilt * 0.22 * (1.0 - 0.45 * t), 0.0);
 
@@ -508,8 +508,8 @@ class LiquidGlassView @JvmOverloads constructor(
 
                     half4 centerSample = backdrop.eval(baseCoord);
                     half3 glassColor;
-                    if (uDispersionPx > 0.05 && t > 0.15) {
-                        float2 dispOffset = -n * (uDispersionPx * pow(t, 2.2));
+                    if (uDispersionPx > 0.05 && t > 0.45) {
+                        float2 dispOffset = -n * (uDispersionPx * 0.42 * pow(t, 3.0));
                         float2 rCoord = clamp(baseCoord + dispOffset, float2(0.0), uMaxBounds);
                         float2 bCoord = clamp(baseCoord - dispOffset, float2(0.0), uMaxBounds);
                         glassColor = half3(
