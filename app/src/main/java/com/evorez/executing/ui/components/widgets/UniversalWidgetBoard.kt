@@ -1374,7 +1374,7 @@ private fun UniversalWidgetCardHost(
                         if (selectedBorder) Modifier.border(2.dp, irPalette.accent, RoundedCornerShape(14.dp)) else Modifier
                     ),
                     cornerRadius = 14.dp,
-                    accentGlow = true,
+                    accentHighlight = true,
                     padding = PaddingValues(14.dp),
                     onClick = onClick
                 ) {
@@ -2483,7 +2483,10 @@ private fun UniversalWidgetContent(
         }
 
         UniversalWidgetKind.IRON_REALM_QUEST_PROGRESS -> {
-            val irPalette = remember(ExecutingTheme.colors.isDark) { buildIronRealmPalette(ExecutingTheme.colors.isDark, ExecutingTheme.colors.accent) }
+            val themeColors = ExecutingTheme.colors
+            val irPalette = remember(themeColors.isDark, themeColors.accent) {
+                buildIronRealmPalette(themeColors.isDark, themeColors.accent)
+            }
             CompositionLocalProvider(LocalIronRealmColors provides irPalette) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(

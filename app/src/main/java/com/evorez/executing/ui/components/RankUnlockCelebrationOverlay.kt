@@ -154,15 +154,15 @@ fun RankUnlockCelebrationOverlay(
                         reduceMotion = reducedMotion
                     )
 
-                    val onCardPrimary = if (isVanguard && !isDarkVanguard) Color(0xFF10182E) else Color(0xFFF8FAFC)
-                    val onCardSecondary = if (isVanguard && !isDarkVanguard) Color(0xFF475569) else Color(0xFFCBD5E1)
+                    val onCardPrimary = if (isVanguard && !isDarkTheme) Color(0xFF10182E) else Color(0xFFF8FAFC)
+                    val onCardSecondary = if (isVanguard && !isDarkTheme) Color(0xFF475569) else Color(0xFFCBD5E1)
                     val innerCardBg = when {
-                        isVanguard && isDarkVanguard -> Color(0xFF1E2B4D)
+                        isVanguard && isDarkTheme -> Color(0xFF1E2B4D)
                         isVanguard -> Color(0xFFF6EFE0)
                         else -> Color(0xFF161B26)
                     }
                     val innerCardBorder = when {
-                        isVanguard && isDarkVanguard -> Color(0xFF3E5283)
+                        isVanguard && isDarkTheme -> Color(0xFF3E5283)
                         isVanguard -> Color(0xFF10182E)
                         else -> Color(0xFF263044)
                     }
@@ -204,7 +204,7 @@ fun RankUnlockCelebrationOverlay(
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.1.sp
                                     ),
-                                    color = if (isVanguard && !isDarkVanguard) Color(0xFFD9262E) else palette.primary
+                                    color = if (isVanguard && !isDarkTheme) Color(0xFFD9262E) else palette.primary
                                 )
                                 model.earnedRewards.forEach { reward ->
                                     val tag = when (reward.rewardType) {

@@ -1226,14 +1226,14 @@ fun IronRealmBottomNavBar(
         onSelectIndex = { idx ->
             IronRealmTab.entries.getOrNull(idx)?.let(onSelectTab)
         },
-        activeColor = palette.accentBright,
-        inactiveColor = palette.inkMuted,
-        pillBackgroundColor = palette.navPillBg,
-        pillBorderColor = palette.engravedBorder,
-        lensTintColor = palette.accent.copy(alpha = 0.22f),
-        lensHighlightColor = palette.accentBright,
-        showLabels = true,
-        useExternalGlassSurface = useExternalGlassSurface,
+        containerColor = if (useExternalGlassSurface) Color.Transparent else palette.navPillBg,
+        containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.engravedBorder,
+        lensFillBrush = Brush.horizontalGradient(
+            listOf(palette.accent.copy(alpha = 0.24f), palette.crimsonBanner.copy(alpha = 0.22f))
+        ),
+        activeContentColor = palette.accentBright,
+        inactiveContentColor = palette.inkMuted,
+        hostedInExternalPill = useExternalGlassSurface,
         onInteractionChanged = onInteractionChanged,
         modifier = modifier
     )

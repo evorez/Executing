@@ -774,7 +774,7 @@ private fun VanguardHomeTab(
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
     }
     val todayTasks = remember(allTasks, todayIso) {
-        allTasks.filter { it.dueDateIso == todayIso }
+        allTasks.filter { it.dateIso == todayIso }
     }
 
     val doneHabits = scheduledHabits.count { h ->
@@ -1376,7 +1376,7 @@ private fun VanguardHabitsTab(
     val logsByDateAndHabit = remember(allLogs) {
         allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
-    val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dueDateIso ?: "" } }
+    val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
 
     val listState = rememberLazyListState()
     val timelineState = rememberUniversalCompactTimelineState(
@@ -1686,7 +1686,7 @@ private fun VanguardPlanTab(
     val dayHabits = remember(activeHabits, selectedDate) {
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
     }
-    val dayTasks = remember(allTasks, selectedIso) { allTasks.filter { it.dueDateIso == selectedIso } }
+    val dayTasks = remember(allTasks, selectedIso) { allTasks.filter { it.dateIso == selectedIso } }
     val dayBlocks = remember(allBlocks, selectedIso) {
         allBlocks.filter { it.dateIso == selectedIso }.sortedBy { it.startMinutes }
     }
@@ -2438,7 +2438,7 @@ private fun VanguardProfileTab(
                         color = palette.inkPrimary
                     )
                     Text(
-                        text = "Rank ${currentRank.romanNumeral} · ${currentRank.title} (${rankingState.currentStreakDays}d)",
+                        text = "Rank ${currentRank.romanNumeral} · ${currentRank.title} (${rankingState.currentQualifyingStreak}d)",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = palette.accent
                     )

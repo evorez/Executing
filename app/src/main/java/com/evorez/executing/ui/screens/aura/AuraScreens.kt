@@ -86,6 +86,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -1102,7 +1103,7 @@ private fun AuraHabitsTab(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(if (isTodaySelected) palette.accent else auraGlassChipFill(false))
+                            .background(if (isTodaySelected) SolidColor(palette.accent) else auraGlassChipFill(false))
                             .border(
                                 width = 1.dp,
                                 color = if (isTodaySelected) palette.accent else palette.accent.copy(alpha = 0.35f),

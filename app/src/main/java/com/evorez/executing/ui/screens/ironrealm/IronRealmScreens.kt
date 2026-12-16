@@ -82,6 +82,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -739,7 +740,7 @@ private fun IronRealmHomeTab(
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
     }
     val todayTasks = remember(allTasks, todayIso) {
-        allTasks.filter { it.dueDateIso == todayIso }
+        allTasks.filter { it.dateIso == todayIso }
     }
 
     val weekSummary = remember(activeHabits, allLogs, today) {
@@ -747,7 +748,7 @@ private fun IronRealmHomeTab(
         ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, weekStart, today, today)
     }
     val weeklyPercent = weekSummary.ratePercent ?: 0
-    val thisWeekDone = weekSummary.completedUnits
+    val thisWeekDone = weekSummary.completedCount
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val listState = rememberLazyListState()
 
@@ -1076,7 +1077,7 @@ private fun IronRealmHabitsTab(
     val logsByDateAndHabit = remember(allLogs) {
         allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
-    val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dueDateIso ?: "" } }
+    val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
 
     val allCombined = remember(activeHabits, archivedHabits) { activeHabits + archivedHabits }
     val filteredHabits = remember(filter, activeHabits, archivedHabits, allCombined, todayLogs, today) {
@@ -1349,7 +1350,7 @@ private fun IronRealmPlanTab(
     val dayHabits = remember(activeHabits, selectedDate) {
         activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
     }
-    val dayTasks = remember(allTasks, selectedIso) { allTasks.filter { it.dueDateIso == selectedIso } }
+    val dayTasks = remember(allTasks, selectedIso) { allTasks.filter { it.dateIso == selectedIso } }
     val dayBlocks = remember(allBlocks, selectedIso) {
         allBlocks.filter { it.dateIso == selectedIso }.sortedBy { it.startMinutes }
     }
@@ -1588,7 +1589,7 @@ private fun IronRealmStatsTab(
         }
     }
     val thisWeekCount = remember(activeHabits, allLogs, weekStart, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, weekStart, today, today).completedUnits
+        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, weekStart, today, today).completedCount
     }
 
     val listState = rememberLazyListState()
@@ -1622,7 +1623,7 @@ private fun IronRealmStatsTab(
                         fontSize = 36.sp,
                         color = palette.accentBright
                     )
-                    Text("${summary.completedUnits} of ${summary.scheduledUnits} quests completed", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                    Text("${summary.completedCount} of ${summary.scheduledCount} quests completed", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                     Spacer(modifier = Modifier.height(4.dp))
                     IronRealmEngravedProgressBar(progress = consistencyPct / 100f)
                 }
@@ -1824,7 +1825,7 @@ private fun IronRealmProfileTab(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
-                        Text("${rankingState.currentStreakDays}-day genuine streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        Text("${rankingState.currentQualifyingStreak}-day genuine streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                     }
                 }
             }

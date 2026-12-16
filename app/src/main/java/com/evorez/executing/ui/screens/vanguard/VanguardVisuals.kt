@@ -1021,6 +1021,7 @@ fun VanguardTopBrandBar(
                 HomeRankHeaderBadge(
                     rankingState = rankingState,
                     rewardsSnapshot = rewardsSnapshot,
+                    isDark = palette.isDark,
                     onClick = onOpenRanksAndRewards
                 )
             }
