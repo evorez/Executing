@@ -2060,9 +2060,7 @@ private fun NeonPlanTab(
             )
         }
 
-        val selDayJournals = remember(journalEntries, selectedDateIso) {
-            journalEntries.filter { it.dateIso == selectedDateIso }
-        }
+        val selDayJournals = journalEntries.filter { it.dateIso == selectedDateIso }
         if (selDayJournals.isNotEmpty()) {
             item(key = "neon_plan_day_journals") {
                 NeonGlassCard(cornerRadius = 18.dp) {
