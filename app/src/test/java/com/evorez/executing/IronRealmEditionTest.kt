@@ -49,7 +49,7 @@ class IronRealmEditionTest {
         val lightColors = buildIronRealmExecutingColors(darkMode = false, accentOverride = null)
         assertTrue(darkColors.isDark)
         assertFalse(lightColors.isDark)
-        assertEquals(Color(0xFF0A0B0F), darkColors.background)
+        assertEquals(Color(0xFF0B0C10), darkColors.background)
         assertEquals(Color(0xFFF3EBD6), lightColors.background)
 
         val customAccent = Color(0xFFB91C1C)
@@ -81,7 +81,7 @@ class IronRealmEditionTest {
             liteMode = true,
             reducedMotion = true
         )
-            .withEditionAccent(AppEdition.IRON_REALM, "iron_blood_crimson")
+            .withEditionAccent(AppEdition.IRON_REALM, "iron_realm_blood_crimson")
             .withEditionVibrancy(AppEdition.IRON_REALM, 0.85f)
 
         assertEquals(0.85f, settings.vibrancyFor(AppEdition.IRON_REALM), 0.001f)

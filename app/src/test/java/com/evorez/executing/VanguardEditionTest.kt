@@ -35,21 +35,21 @@ class VanguardEditionTest {
             VanguardTab.entries.map { it.label }
         )
 
-        val light = buildVanguardPalette(darkMode = false)
-        val dark = buildVanguardPalette(darkMode = true)
+        val light = buildVanguardPalette(isDark = false)
+        val dark = buildVanguardPalette(isDark = true)
         assertFalse(light.isDark)
         assertTrue(dark.isDark)
         assertNotEquals(light.paperBg, light.inkPrimary)
         assertNotEquals(dark.paperBg, dark.inkPrimary)
-        assertEquals(Color(0xFFFCF7EE), light.paperBg)
-        assertEquals(Color(0xFF0E1629), dark.paperBg)
+        assertEquals(Color(0xFFF6EFE0), light.paperBg)
+        assertEquals(Color(0xFF091020), dark.paperBg)
 
         val lightColors = buildVanguardExecutingColors(darkMode = false, accentOverride = null)
         val darkColors = buildVanguardExecutingColors(darkMode = true, accentOverride = null)
         assertFalse(lightColors.isDark)
         assertTrue(darkColors.isDark)
-        assertEquals(Color(0xFFFCF7EE), lightColors.background)
-        assertEquals(Color(0xFF0E1629), darkColors.background)
+        assertEquals(Color(0xFFF6EFE0), lightColors.background)
+        assertEquals(Color(0xFF091020), darkColors.background)
 
         val customAccent = Color(0xFF1D4ED8)
         val overridden = buildVanguardExecutingColors(darkMode = false, accentOverride = customAccent)
