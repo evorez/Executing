@@ -892,7 +892,11 @@ private fun ThemeModePillCard(
         label = "theme_pill_scale"
     )
     val bgCol by animateColorAsState(
-        targetValue = if (selected) colors.accent.copy(alpha = 0.09f) else colors.surfaceElevated.copy(alpha = 0.75f),
+        targetValue = if (selected) {
+            if (colors.isDark) colors.surfaceElevated else colors.accent.copy(alpha = 0.09f)
+        } else {
+            colors.surfaceElevated.copy(alpha = 0.75f)
+        },
         animationSpec = tween(220),
         label = "theme_pill_bg"
     )

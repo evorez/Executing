@@ -166,12 +166,12 @@ fun buildExecutingColors(
                 isDark = true,
                 isAmoled = true,
                 background = Color(0xFF000000),
-                surfaceRecessed = Color(0xFF08090C),
-                surface = Color(0xFF0F1116),
-                surfaceElevated = Color(0xFF171A22),
-                surfaceMuted = Color(0xFF1E222C),
-                border = Color(0xFF262C37),
-                borderSubtle = Color(0xFF171B23),
+                surfaceRecessed = Color(0xFF060709),
+                surface = Color(0xFF0C0E12),
+                surfaceElevated = Color(0xFF12151C),
+                surfaceMuted = Color(0xFF181C24),
+                border = Color(0xFF232833),
+                borderSubtle = Color(0xFF161A22),
                 textPrimary = Color(0xFFF3F5F8),
                 textSecondary = Color(0xFFB4BAC6),
                 textTertiary = Color(0xFF8C94A3),
@@ -186,11 +186,11 @@ fun buildExecutingColors(
                 danger = Color(0xFFFF404E),
                 dangerSoft = Color(0xFFFF404E).copy(alpha = 0.14f),
                 skipped = Color(0xFF9198A6),
-                glassFill = Color(0x8016161C),
-                glassBottomFill = Color(0x8016161C),
-                glassLensFill = Color(0x16FFFFFF),
-                glassHighlight = Color(0x4AFFFFFF),
-                glassRimBottom = Color(0x18FFFFFF),
+                glassFill = Color(0xE60C0E12),
+                glassBottomFill = Color(0xF0090B0E),
+                glassLensFill = Color(0x12FFFFFF),
+                glassHighlight = Color(0x1FFFFFFF),
+                glassRimBottom = Color(0x14FFFFFF),
                 scrim = Color(0xCC000000)
             )
         }
@@ -273,14 +273,14 @@ fun buildVertexExecutingColors(
     } else {
         ExecutingColors(
             isDark = true,
-            isAmoled = false,
-            background = Color(0xFF070C07),
-            surfaceRecessed = Color(0xFF0C140C),
-            surface = Color(0xFF111D11),
-            surfaceElevated = Color(0xFF162616),
-            surfaceMuted = Color(0xFF1C301C),
-            border = Color(0xFF284628),
-            borderSubtle = Color(0xFF1D331D),
+            isAmoled = true,
+            background = Color(0xFF000000),
+            surfaceRecessed = Color(0xFF060906),
+            surface = Color(0xFF0B100B),
+            surfaceElevated = Color(0xFF111811),
+            surfaceMuted = Color(0xFF172017),
+            border = Color(0xFF213621),
+            borderSubtle = Color(0xFF162416),
             textPrimary = Color(0xFFF1F8F1),
             textSecondary = Color(0xFFAEC7AE),
             textTertiary = Color(0xFF6F8F70),
@@ -295,12 +295,12 @@ fun buildVertexExecutingColors(
             danger = Color(0xFFFB7185),
             dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
             skipped = Color(0xFF6F8F70),
-            glassFill = Color(0xB3111D11),
-            glassBottomFill = Color(0xCC111D11),
+            glassFill = Color(0xE00B100B),
+            glassBottomFill = Color(0xEC080C08),
             glassLensFill = accent.copy(alpha = 0.18f),
-            glassHighlight = Color(0x30FFFFFF),
-            glassRimBottom = Color(0x20FFFFFF),
-            scrim = Color(0xAA040804)
+            glassHighlight = Color(0x1EFFFFFF),
+            glassRimBottom = Color(0x14FFFFFF),
+            scrim = Color(0xCC000000)
         )
     }
 }
@@ -347,11 +347,11 @@ fun buildNeonExecutingColors(
         ExecutingColors(
             isDark = true,
             isAmoled = true,
-            background = Color(0xFF05060A),
-            surfaceRecessed = Color(0xFF080B14),
-            surface = Color(0xFF0D1224),
-            surfaceElevated = Color(0xFF131A33),
-            surfaceMuted = Color(0xFF1A2342),
+            background = Color(0xFF000000),
+            surfaceRecessed = Color(0xFF060810),
+            surface = Color(0xFF0B0F1D),
+            surfaceElevated = Color(0xFF11172B),
+            surfaceMuted = Color(0xFF171F38),
             border = Color(0xFF25325C),
             borderSubtle = Color(0xFF182244),
             textPrimary = Color(0xFFF6F9FF),
@@ -368,12 +368,12 @@ fun buildNeonExecutingColors(
             danger = Color(0xFFFF3B6B),
             dangerSoft = Color(0xFFFF3B6B).copy(alpha = 0.16f),
             skipped = Color(0xFF66779E),
-            glassFill = Color(0xBA0D1224),
-            glassBottomFill = Color(0xD4080B14),
+            glassFill = Color(0xE00B0F1D),
+            glassBottomFill = Color(0xEC060810),
             glassLensFill = accent.copy(alpha = 0.20f),
-            glassHighlight = Color(0x3800F5D4),
-            glassRimBottom = Color(0x33FF00B8),
-            scrim = Color(0xCC05060A)
+            glassHighlight = Color(0x2800F5D4),
+            glassRimBottom = Color(0x26FF00B8),
+            scrim = Color(0xCC000000)
         )
     }
 }
@@ -441,11 +441,11 @@ fun buildLuminaExecutingColors(
             danger = Color(0xFFFB7185),
             dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
             skipped = Color(0xFF9285B8),
-            glassFill = Color(0xB31F183B),
-            glassBottomFill = Color(0xCC1F183B),
+            glassFill = Color(0xCC1F183B),
+            glassBottomFill = Color(0xDC181330),
             glassLensFill = accent.copy(alpha = 0.18f),
-            glassHighlight = Color(0x36FFFFFF),
-            glassRimBottom = Color(0x22FFFFFF),
+            glassHighlight = Color(0x1EFFFFFF),
+            glassRimBottom = Color(0x14FFFFFF),
             scrim = Color(0xAA0A0716)
         )
     }
@@ -514,11 +514,11 @@ fun buildMochiExecutingColors(
             danger = Color(0xFFFF6B86),
             dangerSoft = Color(0xFFFF6B86).copy(alpha = 0.16f),
             skipped = Color(0xFF9084B5),
-            glassFill = Color(0xCC231C3E),
-            glassBottomFill = Color(0xDD2C234D),
+            glassFill = Color(0xDC231C3E),
+            glassBottomFill = Color(0xEB201A38),
             glassLensFill = accent.copy(alpha = 0.22f),
-            glassHighlight = Color(0x30FFFFFF),
-            glassRimBottom = Color(0x1EFFFFFF),
+            glassHighlight = Color(0x1EFFFFFF),
+            glassRimBottom = Color(0x14FFFFFF),
             scrim = Color(0xAA0C0916)
         )
     }
@@ -587,11 +587,11 @@ fun buildAuraExecutingColors(
             danger = Color(0xFFFB7185),
             dangerSoft = Color(0xFFFB7185).copy(alpha = 0.16f),
             skipped = Color(0xFF8B84AD),
-            glassFill = Color(0xBA161426),
-            glassBottomFill = Color(0xD4110F1E),
+            glassFill = Color(0xD8161426),
+            glassBottomFill = Color(0xE8110F1E),
             glassLensFill = accent.copy(alpha = 0.20f),
-            glassHighlight = Color(0x2EFFFFFF),
-            glassRimBottom = Color(0x1EFFFFFF),
+            glassHighlight = Color(0x1EFFFFFF),
+            glassRimBottom = Color(0x14FFFFFF),
             scrim = Color(0xB307060D)
         )
     }

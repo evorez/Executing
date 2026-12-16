@@ -551,101 +551,75 @@ fun HomeScreen(
             }
 
             item(key = "progress_ring") {
-                    Surface(
-                        shape = RoundedCornerShape(ExecutingRadii.md),
-                        color = colors.surfaceElevated,
-                        border = BorderStroke(
-                            ExecutingBorders.hairline,
-                            Brush.horizontalGradient(
-                                listOf(
-                                    colors.accentBorder,
-                                    lavenderTint.copy(alpha = 0.30f),
-                                    colors.borderSubtle
-                                )
-                            )
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                ExecutingCard(
+                    elevated = true,
+                    customPadding = PaddingValues(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            colors.accent.copy(alpha = if (colors.isDark) 0.10f else 0.06f),
-                                            lavenderTint.copy(alpha = if (colors.isDark) 0.06f else 0.04f),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
-                                .padding(16.dp)
-                        ) {
+                        ExecutingProgressRing(
+                            progress = completionFraction,
+                            centerLabel = todayRatePercent?.let { "$it%" } ?: "",
+                            centerSubLabel = if (todayRatePercent == null) "No Data" else null,
+                            size = 86.dp,
+                            strokeWidth = 6.dp,
+                            progressColor = if (completionFraction >= 1f) emeraldTint else colors.accent
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                ExecutingProgressRing(
-                                    progress = completionFraction,
-                                    centerLabel = todayRatePercent?.let { "$it%" } ?: "",
-                                    centerSubLabel = if (todayRatePercent == null) "No Data" else null,
-                                    size = 86.dp,
-                                    strokeWidth = 6.dp,
-                                    progressColor = if (completionFraction >= 1f) emeraldTint else colors.accent
+                                Text(
+                                    text = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = colors.textPrimary
                                 )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
-                                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                                            color = colors.textPrimary
-                                        )
-                                        Row(
-                                            modifier = Modifier
-                                                .graphicsLayer {
-                                                    scaleX = streakScale.value
-                                                    scaleY = streakScale.value
-                                                }
-                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                .background(if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.16f) else colors.surfaceMuted)
-                                                .border(
-                                                    ExecutingBorders.hairline,
-                                                    if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.45f) else colors.borderSubtle,
-                                                    RoundedCornerShape(ExecutingRadii.pill)
-                                                )
-                                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.LocalFireDepartment,
-                                                contentDescription = "Streak",
-                                                tint = if (topCurrentStreak > 0) flameAmber else colors.textTertiary,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Text(
-                                                text = "${topCurrentStreak}d",
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontFeatureSettings = "tnum",
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = if (topCurrentStreak > 0) flameAmber else colors.textSecondary
-                                            )
+                                Row(
+                                    modifier = Modifier
+                                        .graphicsLayer {
+                                            scaleX = streakScale.value
+                                            scaleY = streakScale.value
                                         }
-                                    }
+                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                        .background(if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.16f) else colors.surfaceMuted)
+                                        .border(
+                                            ExecutingBorders.hairline,
+                                            if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.45f) else colors.borderSubtle,
+                                            RoundedCornerShape(ExecutingRadii.pill)
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.LocalFireDepartment,
+                                        contentDescription = "Streak",
+                                        tint = if (topCurrentStreak > 0) flameAmber else colors.textTertiary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
                                     Text(
-                                        text = if (effectiveScheduledToday == 0) "no tasks scheduled today" else "tasks completed today",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
+                                        text = "${topCurrentStreak}d",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (topCurrentStreak > 0) flameAmber else colors.textSecondary
                                     )
                                 }
                             }
+                            Text(
+                                text = if (effectiveScheduledToday == 0) "no tasks scheduled today" else "tasks completed today",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
                         }
                     }
+                }
             }
 
             item(key = "top_3_section") {

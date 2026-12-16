@@ -1643,20 +1643,25 @@ fun ExecutingAppShell(
             val liteBgArgb = colors.surfaceElevated.copy(alpha = 1f).toArgb()
             val liteBorderArgb = colors.border.toArgb()
             val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll || selectedTab == PrimaryTab.HOME)
+            val effectiveBubbleIntensity = if (useGlass) {
+                (LiquidGlassLiveState.liveBubbleIntensityOverride ?: resolved.effectiveGlassIntensity).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
 
-            if (viewRefs.lastIsDark != colors.isDark ||
+            val glassConfigChanged = viewRefs.lastIsDark != colors.isDark ||
                 viewRefs.lastAccentArgb != accentArgb ||
                 viewRefs.lastUseGlass != useGlass ||
                 viewRefs.lastBlurDp != resolved.effectiveBlurDp ||
-                viewRefs.lastGlassIntensity != resolved.effectiveGlassIntensity ||
                 viewRefs.lastLiteBgArgb != liteBgArgb ||
                 viewRefs.lastLiteBorderArgb != liteBorderArgb
-            ) {
+
+            if (glassConfigChanged) {
                 viewRefs.lastIsDark = colors.isDark
                 viewRefs.lastAccentArgb = accentArgb
                 viewRefs.lastUseGlass = useGlass
                 viewRefs.lastBlurDp = resolved.effectiveBlurDp
-                viewRefs.lastGlassIntensity = resolved.effectiveGlassIntensity
+                viewRefs.lastGlassIntensity = effectiveBubbleIntensity
                 viewRefs.lastLiteBgArgb = liteBgArgb
                 viewRefs.lastLiteBorderArgb = liteBorderArgb
 
@@ -1667,7 +1672,7 @@ fun ExecutingAppShell(
                         isDarkTheme = colors.isDark,
                         cornerRadiusDp = 999f,
                         blurDp = resolved.effectiveBlurDp,
-                        glassIntensity = resolved.effectiveGlassIntensity
+                        glassIntensity = effectiveBubbleIntensity
                     )
                     glowView.updateStyle(colors.isDark, accentArgb)
                     glowView.visibility = if (effectiveVisible) View.VISIBLE else View.GONE
@@ -1679,6 +1684,9 @@ fun ExecutingAppShell(
                     )
                     glowView.visibility = View.GONE
                 }
+            } else if (useGlass && viewRefs.lastGlassIntensity != effectiveBubbleIntensity) {
+                viewRefs.lastGlassIntensity = effectiveBubbleIntensity
+                liquidGlass.updateBubbleIntensity(effectiveBubbleIntensity)
             }
 
             if (viewRefs.lastShowLabels != settings.showNavLabels || viewRefs.navBarBottomInsetPx != navBarBottomInsetPx) {

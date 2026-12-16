@@ -1340,7 +1340,7 @@ private fun MochiStatusTab(
             }
             MochiClayCard(
                 cornerRadius = 26.dp,
-                tinted = Color(0xFFDCCBF7),
+                tinted = if (palette.isDark) null else palette.claySoftLavender,
                 padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
             ) {
                 Row(

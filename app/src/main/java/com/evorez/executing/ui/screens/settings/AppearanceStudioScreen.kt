@@ -39,6 +39,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +69,7 @@ import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
+import com.evorez.executing.ui.navigation.LiquidGlassLiveState
 import com.evorez.executing.ui.theme.ColorVibrancyEngine
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -117,9 +121,24 @@ fun AppearanceStudioScreen(
     var lastBlurBucket by remember(settings.blurIntensity) {
         mutableIntStateOf((settings.blurIntensity * 20f).roundToInt())
     }
+    var bubbleDraft by remember(settings.glassIntensity) {
+        mutableFloatStateOf(settings.glassIntensity.coerceIn(0f, 1f))
+    }
+    var lastBubbleBucket by remember(settings.glassIntensity) {
+        mutableIntStateOf((settings.glassIntensity.coerceIn(0f, 1f) * 20f).roundToInt())
+    }
     var transparencyDraft by remember(settings.surfaceTransparency) { mutableFloatStateOf(settings.surfaceTransparency) }
     var lastTransparencyBucket by remember(settings.surfaceTransparency) {
         mutableIntStateOf((settings.surfaceTransparency * 20f).roundToInt())
+    }
+
+    LaunchedEffect(settings.glassIntensity) {
+        LiquidGlassLiveState.liveBubbleIntensityOverride = null
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            LiquidGlassLiveState.liveBubbleIntensityOverride = null
+        }
     }
 
     val selectedAccentId = remember(settings.appEdition, settings.editionAccentIds) {
@@ -786,18 +805,183 @@ fun AppearanceStudioScreen(
                                 }
                             },
                             onValueChangeFinished = {
-                                onUpdateSettings {
-                                    it.copy(
-                                        blurIntensity = blurDraft,
-                                        glassIntensity = blurDraft
-                                    )
-                                }
+                                onUpdateSettings { it.copy(blurIntensity = blurDraft) }
                             },
                             valueRange = 0f..1f,
                             modifier = Modifier.height(34.dp)
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        val bubblePercent = (bubbleDraft * 100f).roundToInt().coerceIn(0, 100)
+                        val bubbleTierLabel = when {
+                            bubbleDraft < 0.125f -> "Clear transparent glass"
+                            bubbleDraft < 0.375f -> "Subtle background refraction"
+                            bubbleDraft < 0.625f -> "Natural optical magnification"
+                            bubbleDraft < 0.875f -> "Stronger curved glass distortion"
+                            else -> "Pronounced magnifying-glass effect"
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = "Bubble Magnification & Refraction",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                                Text(
+                                    text = bubbleTierLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary
+                                )
+                            }
+                            Text(
+                                text = "$bubblePercent%",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = colors.accent
+                            )
+                        }
+                        Slider(
+                            value = bubbleDraft,
+                            enabled = glassSlidersActive,
+                            onValueChange = { v ->
+                                val clamped = v.coerceIn(0f, 1f)
+                                bubbleDraft = clamped
+                                LiquidGlassLiveState.liveBubbleIntensityOverride = clamped
+                                val bucket = (clamped * 20f).roundToInt()
+                                if (bucket != lastBubbleBucket) {
+                                    lastBubbleBucket = bucket
+                                    haptics.sliderDetent()
+                                }
+                            },
+                            onValueChangeFinished = {
+                                onUpdateSettings { it.copy(glassIntensity = bubbleDraft) }
+                            },
+                            valueRange = 0f..1f,
+                            modifier = Modifier.height(34.dp)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(0f, 0.25f, 0.50f, 0.75f, 1.0f).forEach { stop ->
+                                val selectedStop = abs(bubbleDraft - stop) < 0.04f
+                                val stopPercent = (stop * 100f).roundToInt()
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(
+                                            if (selectedStop && glassSlidersActive) {
+                                                colors.accent.copy(alpha = 0.14f)
+                                            } else {
+                                                colors.surfaceRecessed
+                                            }
+                                        )
+                                        .border(
+                                            width = if (selectedStop) 1.2.dp else ExecutingBorders.hairline,
+                                            color = if (selectedStop) colors.accent else colors.borderSubtle,
+                                            shape = RoundedCornerShape(9.dp)
+                                        )
+                                        .clickable(enabled = glassSlidersActive) {
+                                            haptics.segmentSwitch()
+                                            bubbleDraft = stop
+                                            lastBubbleBucket = (stop * 20f).roundToInt()
+                                            LiquidGlassLiveState.liveBubbleIntensityOverride = stop
+                                            onUpdateSettings { it.copy(glassIntensity = stop) }
+                                        }
+                                        .padding(vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = "$stopPercent%",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selectedStop) FontWeight.Bold else FontWeight.Medium,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = if (selectedStop) colors.textPrimary else colors.textSecondary
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Live inline optical preview: shows unmagnified background vs. magnified transparent bubble interior
+                        val previewMagScale = 1f + (0.28f * bubbleDraft + 0.16f * bubbleDraft * bubbleDraft)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                .background(colors.surfaceRecessed)
+                                .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("FOCUS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text("12:30", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text("TASKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 112.dp, height = 34.dp)
+                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                    .background(Color.Transparent)
+                                    .border(1.dp, colors.accent.copy(alpha = 0.72f), RoundedCornerShape(ExecutingRadii.pill)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(colors.surfaceRecessed)
+                                        .graphicsLayer {
+                                            scaleX = previewMagScale
+                                            scaleY = previewMagScale
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "12:30",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = colors.textPrimary
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .border(
+                                            width = 0.75.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = if (colors.isDark) 0.24f else 0.62f),
+                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.26f)
+                                                )
+                                            ),
+                                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                                        )
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Surface Transparency", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)

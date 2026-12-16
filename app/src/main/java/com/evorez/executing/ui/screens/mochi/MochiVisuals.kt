@@ -369,18 +369,20 @@ fun MochiClayCard(
                 if (!lite) {
                     Modifier.drawBehind {
                         val rPx = cornerRadius.toPx()
-                        // Crisp white top-edge highlight + soft pearl clay pillow dome sheen
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    palette.clayHighlight.copy(alpha = (if (palette.isDark) 0.22f else 0.94f) * sheenStrength),
-                                    Color.Transparent
+                        if (!palette.isDark) {
+                            // Crisp white top-edge highlight + soft pearl clay pillow dome sheen
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        palette.clayHighlight.copy(alpha = 0.94f * sheenStrength),
+                                        Color.Transparent
+                                    ),
+                                    startY = 0f,
+                                    endY = size.height * 0.42f
                                 ),
-                                startY = 0f,
-                                endY = size.height * 0.42f
-                            ),
-                            cornerRadius = CornerRadius(rPx, rPx)
-                        )
+                                cornerRadius = CornerRadius(rPx, rPx)
+                            )
+                        }
                         // Bottom inner bevel shading inside clay rim
                         drawRoundRect(
                             brush = Brush.verticalGradient(

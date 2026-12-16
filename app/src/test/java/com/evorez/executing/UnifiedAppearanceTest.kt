@@ -124,6 +124,30 @@ class UnifiedAppearanceTest {
     }
 
     @Test
+    fun bubbleGlassIntensity_supportsFullZeroToHundredRange() {
+        val stops = listOf(0f, 0.25f, 0.50f, 0.75f, 1.0f)
+        for (stop in stops) {
+            val resolved = resolveAppearance(
+                settings = AppSettings(
+                    liteMode = false,
+                    glassEffectsEnabled = true,
+                    glassIntensity = stop
+                ),
+                systemIsDark = true,
+                sdkInt = 34
+            )
+            assertTrue(resolved.glassEnabled)
+            assertEquals(stop, resolved.effectiveGlassIntensity, 0.001f)
+        }
+        val liteZeroed = resolveAppearance(
+            settings = AppSettings(liteMode = true, glassEffectsEnabled = true, glassIntensity = 1.0f),
+            systemIsDark = true,
+            sdkInt = 34
+        )
+        assertEquals(0f, liteZeroed.effectiveGlassIntensity, 0.001f)
+    }
+
+    @Test
     fun unifiedDarkModeAndResetAppearance_preserveNonVisualUserData() {
         val user = AppSettings(
             userName = "Aarav",

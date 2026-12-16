@@ -126,10 +126,10 @@ fun neonColorsFor(
     return if (isDark) {
         NeonColors(
             isDark = true,
-            canvasBg = Color(0xFF05060A),
-            surfaceMidnight = Color(0xFF080B14),
-            cardBg = Color(0xFF0D1224).copy(alpha = 0.90f),
-            cardSoft = Color(0xFF131A33),
+            canvasBg = Color(0xFF000000),
+            surfaceMidnight = Color(0xFF04060D),
+            cardBg = Color(0xFF0B0F1D).copy(alpha = 0.94f),
+            cardSoft = Color(0xFF11172B),
             cardBorder = Color(0xFF25325C),
             cyan = primaryCyan,
             electricCyan = secondaryCyan,
@@ -142,7 +142,7 @@ fun neonColorsFor(
             inkSecondary = Color(0xFFA2B4D8),
             inkMuted = Color(0xFF66779E),
             flameOrange = Color(0xFFFF8A2A),
-            navBg = Color(0xFF070A16)
+            navBg = Color(0xFF050710)
         )
     } else {
         NeonColors(
@@ -377,19 +377,13 @@ fun NeonGlassCard(
     val glassActive = !resolved.liteMode && resolved.glassEnabled
     val alphaScale = if (glassActive) resolved.effectiveTransparency.coerceIn(0.50f, 0.96f) else 1f
     val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
-    val sheenStrength = if (glassActive) (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity else 0f
+    val sheenStrength = if (glassActive && !palette.isDark) (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity else 0f
 
     val fillBrush = remember(palette.isDark, palette.cardBg, palette.cardSoft, alphaScale, glassActive) {
         if (!glassActive) {
             SolidColor(palette.cardBg.copy(alpha = 1f))
         } else if (palette.isDark) {
-            Brush.verticalGradient(
-                listOf(
-                    Color(0xFF151E3B).copy(alpha = (0.86f * alphaScale).coerceIn(0.45f, 0.95f)),
-                    palette.cardBg.copy(alpha = (0.76f * alphaScale).coerceIn(0.40f, 0.92f)),
-                    Color(0xFF080C1A).copy(alpha = (0.84f * alphaScale).coerceIn(0.44f, 0.94f))
-                )
-            )
+            SolidColor(palette.cardBg.copy(alpha = alphaScale))
         } else {
             Brush.verticalGradient(
                 listOf(

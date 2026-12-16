@@ -133,7 +133,7 @@ fun RanksAndRewardsScreen(
                 val heroBg = if (hasMaxAura) {
                     Brush.linearGradient(listOf(Color(0xFF0D0F16), Color(0xFF19140B)))
                 } else {
-                    Brush.linearGradient(listOf(colors.surfaceElevated, colors.surface))
+                    Brush.verticalGradient(listOf(colors.surface, colors.surface))
                 }
                 Surface(
                     shape = RoundedCornerShape(22.dp),

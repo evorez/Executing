@@ -76,6 +76,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -459,42 +460,24 @@ fun LuminaGlassCard(
     val sheenScale = (0.45f + 0.55f * blurNorm) * resolved.effectiveGlassIntensity
 
     val fillBrush = remember(palette.isDark, tint, alphaScale) {
-        if (tint != null) {
-            if (!palette.isDark) {
-                Brush.linearGradient(
-                    listOf(
-                        tint.copy(alpha = (0.72f * alphaScale).coerceIn(0.32f, 0.96f)),
-                        Color.White.copy(alpha = (0.62f * alphaScale).coerceIn(0.28f, 0.95f)),
-                        tint.copy(alpha = (0.52f * alphaScale).coerceIn(0.24f, 0.92f))
-                    )
+        if (tint != null && !palette.isDark) {
+            Brush.linearGradient(
+                listOf(
+                    tint.copy(alpha = (0.72f * alphaScale).coerceIn(0.32f, 0.96f)),
+                    Color.White.copy(alpha = (0.62f * alphaScale).coerceIn(0.28f, 0.95f)),
+                    tint.copy(alpha = (0.52f * alphaScale).coerceIn(0.24f, 0.92f))
                 )
-            } else {
-                Brush.linearGradient(
-                    listOf(
-                        tint.copy(alpha = (0.72f * alphaScale).coerceIn(0.32f, 0.96f)),
-                        Color(0xFF231D46).copy(alpha = (0.60f * alphaScale).coerceIn(0.28f, 0.94f)),
-                        tint.copy(alpha = (0.46f * alphaScale).coerceIn(0.22f, 0.90f))
-                    )
+            )
+        } else if (!palette.isDark) {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = (0.88f * alphaScale).coerceIn(0.42f, 0.98f)),
+                    Color.White.copy(alpha = (0.68f * alphaScale).coerceIn(0.34f, 0.94f)),
+                    Color(0xFFF2EBFF).copy(alpha = (0.56f * alphaScale).coerceIn(0.28f, 0.90f))
                 )
-            }
+            )
         } else {
-            if (!palette.isDark) {
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = (0.88f * alphaScale).coerceIn(0.42f, 0.98f)),
-                        Color.White.copy(alpha = (0.68f * alphaScale).coerceIn(0.34f, 0.94f)),
-                        Color(0xFFF2EBFF).copy(alpha = (0.56f * alphaScale).coerceIn(0.28f, 0.90f))
-                    )
-                )
-            } else {
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF332B62).copy(alpha = (0.74f * alphaScale).coerceIn(0.34f, 0.95f)),
-                        Color(0xFF221C44).copy(alpha = (0.58f * alphaScale).coerceIn(0.28f, 0.92f)),
-                        Color(0xFF191534).copy(alpha = (0.48f * alphaScale).coerceIn(0.24f, 0.88f))
-                    )
-                )
-            }
+            SolidColor(Color(0xFF16122B).copy(alpha = alphaScale))
         }
     }
 
@@ -509,12 +492,12 @@ fun LuminaGlassCard(
                 )
             )
         } else {
-            val mid = borderColor?.copy(alpha = 0.38f) ?: palette.violet.copy(alpha = 0.28f)
+            val mid = borderColor?.copy(alpha = 0.42f) ?: palette.divider.copy(alpha = 0.85f)
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.40f),
+                    Color.White.copy(alpha = 0.16f),
                     mid,
-                    Color.White.copy(alpha = 0.20f)
+                    Color.White.copy(alpha = 0.10f)
                 )
             )
         }
@@ -524,21 +507,17 @@ fun LuminaGlassCard(
         .outwardGlassShadow(
             cornerRadius = cornerRadius,
             elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 7.dp else 10.dp) else 0.dp,
-            shadowColor = if (palette.isDark) palette.violet.copy(alpha = 0.16f) else palette.violet.copy(alpha = 0.14f)
+            shadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.44f) else palette.violet.copy(alpha = 0.14f)
         )
         .clip(shape)
         .background(fillBrush)
         .then(
-            if (sheenScale > 0.01f) {
+            if (sheenScale > 0.01f && !palette.isDark) {
                 Modifier.drawBehind {
                     val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            colors = if (!palette.isDark) {
-                                listOf(Color.White.copy(alpha = 0.44f * sheenScale), Color.Transparent)
-                            } else {
-                                listOf(Color.White.copy(alpha = 0.15f * sheenScale), Color.Transparent)
-                            },
+                            colors = listOf(Color.White.copy(alpha = 0.44f * sheenScale), Color.Transparent),
                             startY = 0f,
                             endY = size.height * 0.50f
                         ),

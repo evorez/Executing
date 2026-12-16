@@ -126,12 +126,12 @@ fun vertexColorsFor(
 
     return if (isDark) {
         val softBg = lerp(Color(0xFF0A100A), rawAccent, 0.14f)
-        val borderTint = lerp(Color(0xFF1F2D1D), rawAccent, 0.34f)
+        val borderTint = lerp(Color(0xFF1E291E), rawAccent, 0.24f)
         VertexColors(
             isDark = true,
-            canvasBg = Color(0xFF050805),
-            cardBg = Color(0xFF0C120C).copy(alpha = cardAlpha),
-            cardSoft = Color(0xFF131B13),
+            canvasBg = Color(0xFF000000),
+            cardBg = Color(0xFF0B100B).copy(alpha = cardAlpha),
+            cardSoft = Color(0xFF111811),
             cardBorder = borderTint,
             accent = rawAccent,
             accentDeep = lerp(Color(0xFF1A2B14), rawAccent, 0.55f),
@@ -142,7 +142,7 @@ fun vertexColorsFor(
             inkMuted = Color(0xFF6B7B69),
             flameOrange = Color(0xFFFF9F43),
             flameSoft = Color(0xFF281C11),
-            navBg = Color(0xFF0A0F0A)
+            navBg = Color(0xFF070A07)
         )
     } else {
         VertexColors(
@@ -462,19 +462,13 @@ fun VertexGlassCard(
     val glassActive = !resolved.liteMode && resolved.glassEnabled
     val alphaScale = if (glassActive) resolved.effectiveTransparency.coerceIn(0.46f, 0.96f) else 1f
     val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
-    val sheenStrength = if (glassActive) (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity else 0f
+    val sheenStrength = if (glassActive && !palette.isDark) (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity else 0f
 
     val fillBrush = remember(palette.isDark, palette.cardBg, palette.cardSoft, alphaScale, glassActive) {
         if (!glassActive) {
             SolidColor(palette.cardBg.copy(alpha = 1f))
         } else if (palette.isDark) {
-            Brush.verticalGradient(
-                listOf(
-                    Color(0xFF152215).copy(alpha = (0.86f * alphaScale).coerceIn(0.42f, 0.95f)),
-                    palette.cardBg.copy(alpha = (0.76f * alphaScale).coerceIn(0.36f, 0.92f)),
-                    Color(0xFF0A100A).copy(alpha = (0.82f * alphaScale).coerceIn(0.40f, 0.94f))
-                )
-            )
+            SolidColor(palette.cardBg.copy(alpha = alphaScale))
         } else {
             Brush.verticalGradient(
                 listOf(
@@ -501,13 +495,22 @@ fun VertexGlassCard(
                 )
             )
         )
+        palette.isDark -> BorderStroke(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(
+                    palette.cardBorder.copy(alpha = 0.92f),
+                    palette.cardBorder.copy(alpha = 0.55f)
+                )
+            )
+        )
         else -> BorderStroke(
             width = 1.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    themeColors.glassHighlight.copy(alpha = if (palette.isDark) 0.34f else 0.88f),
+                    themeColors.glassHighlight.copy(alpha = 0.88f),
                     palette.cardBorder.copy(alpha = 0.78f),
-                    palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.16f)
+                    palette.accent.copy(alpha = 0.16f)
                 )
             )
         )
@@ -518,7 +521,7 @@ fun VertexGlassCard(
             .outwardGlassShadow(
                 cornerRadius = cornerRadius,
                 elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 5.dp else 7.dp) else 0.dp,
-                shadowColor = if (palette.isDark) palette.accent.copy(alpha = 0.08f) else Color(0xFF0E180D).copy(alpha = 0.08f)
+                shadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.44f) else Color(0xFF0E180D).copy(alpha = 0.08f)
             )
             .clip(shape)
             .background(fillBrush)
@@ -529,7 +532,7 @@ fun VertexGlassCard(
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = (if (palette.isDark) 0.10f else 0.36f) * sheenStrength),
+                                    Color.White.copy(alpha = 0.36f * sheenStrength),
                                     Color.Transparent
                                 ),
                                 startY = 0f,
@@ -560,10 +563,14 @@ fun VertexExecutionScoreCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color.Transparent, palette.accentSoft.copy(alpha = 0.55f))
-                    )
+                .then(
+                    if (!palette.isDark) {
+                        Modifier.background(
+                            Brush.horizontalGradient(
+                                listOf(Color.Transparent, palette.accentSoft.copy(alpha = 0.55f))
+                            )
+                        )
+                    } else Modifier
                 )
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,

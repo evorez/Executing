@@ -1,5 +1,6 @@
 package com.evorez.executing.ui.navigation
 
+import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,7 +58,9 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -73,6 +77,12 @@ import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+private tailrec fun findLiquidGlassHost(view: View?): LiquidGlassView? = when (view) {
+    null -> null
+    is LiquidGlassView -> view
+    else -> findLiquidGlassHost(view.parent as? View)
+}
 
 private class NavGestureState(initialPos: Float) {
     var isDragging: Boolean = false
@@ -264,8 +274,8 @@ fun ExecutingBottomNavBar(
             accentColor = colors.accent,
             activeContentColor = colors.accent,
             inactiveContentColor = inactiveColor,
-            liteLensFillColor = colors.accentSoft,
-            liteLensBorderColor = colors.accent.copy(alpha = 0.35f),
+            liteLensFillColor = Color.Transparent,
+            liteLensBorderColor = colors.accent.copy(alpha = 0.68f),
             showLabels = settings.showNavLabels,
             onInteractionChanged = onInteractionChanged,
             modifier = pillModifier
@@ -355,7 +365,7 @@ internal fun SharedLiquidGlassPillEngine(
     liteLensFillColor: Color,
     liteLensBorderColor: Color,
     modifier: Modifier = Modifier,
-    editionLensTintBrush: Brush? = null,
+    @Suppress("UNUSED_PARAMETER") editionLensTintBrush: Brush? = null,
     lensCornerRadius: Dp = 999.dp,
     iconSize: Dp = 22.dp,
     labelFontSize: TextUnit = 11.5.sp,
@@ -422,55 +432,39 @@ internal fun SharedLiquidGlassPillEngine(
         else if (gestureState.isDragging) gestureState.dragBend.floatValue else releaseBend.value
     }
 
-    // Cached frosted-bubble lens brushes & strokes (exact match to 1792.png)
-    val lensFillBrush = remember(isDark, accentColor) {
-        Brush.verticalGradient(
-            colors = if (isDark) {
-                listOf(
-                    Color.White.copy(alpha = 0.18f),
-                    Color.White.copy(alpha = 0.07f),
-                    accentColor.copy(alpha = 0.22f)
-                )
-            } else {
-                listOf(
-                    Color.White.copy(alpha = 0.72f),
-                    Color.White.copy(alpha = 0.34f),
-                    accentColor.copy(alpha = 0.16f)
-                )
-            }
-        )
-    }
-    val dropletDomeBrush = remember(isDark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.24f else 0.74f),
-                Color.Transparent
-            )
-        )
-    }
+    // Thin, refined accent-colored optical lens outline + subtle Fresnel edge catchlights
     val ringStrokeBrush = remember(isDark, accentColor) {
         Brush.verticalGradient(
             colors = if (isDark) {
                 listOf(
-                    Color.White.copy(alpha = 0.44f),
-                    accentColor.copy(alpha = 0.34f),
-                    accentColor.copy(alpha = 0.56f)
+                    accentColor.copy(alpha = 0.78f),
+                    accentColor.copy(alpha = 0.56f),
+                    accentColor.copy(alpha = 0.74f)
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.94f),
-                    accentColor.copy(alpha = 0.22f),
-                    accentColor.copy(alpha = 0.44f)
+                    accentColor.copy(alpha = 0.72f),
+                    accentColor.copy(alpha = 0.50f),
+                    accentColor.copy(alpha = 0.68f)
                 )
             }
         )
     }
     val specularBrush = remember(isDark) {
         Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isDark) 0.38f else 0.94f),
-                Color.Transparent
-            )
+            colors = if (isDark) {
+                listOf(
+                    Color.White.copy(alpha = 0.26f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.10f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.68f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.28f)
+                )
+            }
         )
     }
 
@@ -483,54 +477,84 @@ internal fun SharedLiquidGlassPillEngine(
     val innerPadPx = with(density) { 5.dp.toPx() }
     val vertPadPx = with(density) { 7.dp.toPx() }
     val expHeightPx = with(density) { 2.5.dp.toPx() }
-    val glowExpandPx = with(density) { 2.0.dp.toPx() }
-    val domeInsetXPx = with(density) { 6.dp.toPx() }
-    val domeInsetYPx = with(density) { 1.5.dp.toPx() }
     val maxLensRadiusPx = with(density) { lensCornerRadius.toPx() }
 
     val composeSkewMatrix = remember { Matrix() }
-    val cachedLensShader = remember { LiquidGlassShader.createRefractionShaderOrNull() }
+    val localView = LocalView.current
+    val liquidGlassHost = remember(localView) { findLiquidGlassHost(localView) }
+    val pillWidthPx = remember { mutableFloatStateOf(0f) }
+    val pillHeightPx = remember { mutableFloatStateOf(0f) }
 
     val labelStyle = MaterialTheme.typography.labelSmall.copy(
         fontSize = labelFontSize,
         letterSpacing = 0.1.sp
     )
 
-    val refractionModifier = LiquidGlassShader.createDynamicLensRefractionModifier(
-        enabled = !useLitePill && !reduceMotion,
-        cachedShader = cachedLensShader,
-        lensCenterXProvider = { sz ->
-            val usableW = (sz.width - innerPadPx * 2f).coerceAtLeast(1f)
-            val tabWidthPx = usableW / items.size
-            innerPadPx + tabWidthPx * (visualPosProvider() + 0.5f)
-        },
-        lensCenterYProvider = { sz -> sz.height / 2f },
-        lensHalfWidthProvider = { sz ->
-            val usableW = (sz.width - innerPadPx * 2f).coerceAtLeast(1f)
-            val tabWidthPx = usableW / items.size
-            val exp = expansionProvider()
-            val stretch = stretchProvider()
-            ((tabWidthPx * (0.91f + 0.06f * exp + stretch)).coerceAtMost(usableW)) * 0.5f
-        },
-        lensHalfHeightProvider = { sz ->
-            val exp = expansionProvider()
-            val stretch = stretchProvider()
-            val squashScale = (1f - stretch * 0.26f).coerceIn(0.84f, 1f)
-            (((sz.height - vertPadPx + expHeightPx * exp) * squashScale).coerceAtLeast(24f)) * 0.5f
-        },
-        strengthProvider = {
-            val exp = expansionProvider()
-            val stretch = stretchProvider()
-            ((0.36f * exp + stretch * 3.1f).coerceIn(0f, 1.0f)) *
-                resolved.effectiveGlassIntensity.coerceAtLeast(0.45f)
-        },
-        velocityTiltProvider = {
-            (bendProvider() * 1.15f).coerceIn(-0.24f, 0.24f)
+    fun computeBubbleLensState(totalW: Float, totalH: Float): BubbleLensState {
+        if (useLitePill || totalW <= 2f || totalH <= 2f) {
+            return BubbleLensState(active = false, reduceMotion = reduceMotion)
         }
-    )
+        val pos = visualPosProvider()
+        val exp = expansionProvider()
+        val stretch = stretchProvider()
+        val bend = bendProvider()
+
+        val usableW = (totalW - innerPadPx * 2f).coerceAtLeast(1f)
+        val tabWidthPx = usableW / items.size
+
+        val lensWidthPx = (tabWidthPx * (0.94f + 0.04f * exp + stretch))
+            .coerceAtMost(usableW)
+        val lensCenterX = innerPadPx + tabWidthPx * (pos + 0.5f)
+        val lensCenterY = totalH / 2f
+        val squashScale = (1f - stretch * 0.26f).coerceIn(0.84f, 1f)
+        val lensHeightPx = ((totalH - vertPadPx + expHeightPx * exp) * squashScale)
+            .coerceAtLeast(24f)
+
+        val left = (lensCenterX - lensWidthPx / 2f).coerceIn(
+            innerPadPx,
+            totalW - innerPadPx - lensWidthPx
+        )
+        val top = (lensCenterY - lensHeightPx / 2f).coerceAtLeast(3.5f)
+        val radius = minOf(maxLensRadiusPx, lensHeightPx / 2f)
+        val skewX = if (reduceMotion) 0f else (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
+
+        return BubbleLensState(
+            active = true,
+            centerX = left + lensWidthPx * 0.5f,
+            centerY = top + lensHeightPx * 0.5f,
+            halfWidth = lensWidthPx * 0.5f,
+            halfHeight = lensHeightPx * 0.5f,
+            cornerRadiusPx = radius,
+            skewX = skewX,
+            expansion = exp,
+            stretch = stretch,
+            velocityBend = bend,
+            reduceMotion = reduceMotion
+        )
+    }
+
+    val lastNotifiedCx = remember { mutableFloatStateOf(Float.NaN) }
+    val lastNotifiedCy = remember { mutableFloatStateOf(Float.NaN) }
+    val lastNotifiedHw = remember { mutableFloatStateOf(-1f) }
+    val lastNotifiedHh = remember { mutableFloatStateOf(-1f) }
+    val lastNotifiedSkew = remember { mutableFloatStateOf(0f) }
+    val lastNotifiedExp = remember { mutableFloatStateOf(0f) }
+
+    DisposableEffect(liquidGlassHost, items.size, useLitePill, reduceMotion) {
+        liquidGlassHost?.setBubbleLensReader {
+            computeBubbleLensState(pillWidthPx.floatValue, pillHeightPx.floatValue)
+        }
+        onDispose {
+            liquidGlassHost?.setBubbleLensReader(null)
+        }
+    }
 
     Box(
         modifier = modifier
+            .onSizeChanged { sz ->
+                pillWidthPx.floatValue = sz.width.toFloat()
+                pillHeightPx.floatValue = sz.height.toFloat()
+            }
             .pointerInput(items.size) {
                 val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)
                 val tabWidthPx = usableW / currentItemCount
@@ -759,69 +783,41 @@ internal fun SharedLiquidGlassPillEngine(
                     return@drawBehind
                 }
 
-                val skewX = (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
+                val clampedCx = left + lensWidthPx * 0.5f
+                val clampedCy = top + lensHeightPx * 0.5f
+                val skewX = if (reduceMotion) 0f else (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
+
+                if (liquidGlassHost != null && (
+                    lastNotifiedCx.floatValue.isNaN() ||
+                        abs(clampedCx - lastNotifiedCx.floatValue) > 0.05f ||
+                        abs(clampedCy - lastNotifiedCy.floatValue) > 0.05f ||
+                        abs(lensWidthPx * 0.5f - lastNotifiedHw.floatValue) > 0.05f ||
+                        abs(lensHeightPx * 0.5f - lastNotifiedHh.floatValue) > 0.05f ||
+                        abs(skewX - lastNotifiedSkew.floatValue) > 0.001f ||
+                        abs(exp - lastNotifiedExp.floatValue) > 0.002f
+                    )
+                ) {
+                    lastNotifiedCx.floatValue = clampedCx
+                    lastNotifiedCy.floatValue = clampedCy
+                    lastNotifiedHw.floatValue = lensWidthPx * 0.5f
+                    lastNotifiedHh.floatValue = lensHeightPx * 0.5f
+                    lastNotifiedSkew.floatValue = skewX
+                    lastNotifiedExp.floatValue = exp
+                    liquidGlassHost.notifyBubbleLensChanged()
+                }
+
                 val drawLensLayers: () -> Unit = {
-                    val glowAlpha = ((if (isDark) 0.34f else 0.25f) + 0.08f * exp + stretch * 0.22f)
-                        .coerceIn(0f, 0.48f)
-
-                    // 1. Soft accent mist radiating from the bottom-center of the active pill (1792.png)
+                    // Layer 4a: Subtle inner optical edge catchlight (optically neutral transparent interior)
+                    val specRadius = (radius - 1f).coerceAtLeast(0f)
                     drawRoundRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = glowAlpha),
-                                accentColor.copy(alpha = glowAlpha * 0.40f),
-                                Color.Transparent
-                            ),
-                            center = Offset(lensCenterX, top + lensHeightPx * 0.88f),
-                            radius = maxOf(lensWidthPx * 0.78f, lensHeightPx * 1.15f)
-                        ),
-                        topLeft = Offset(left - glowExpandPx * 2.5f, top - glowExpandPx),
-                        size = Size(lensWidthPx + glowExpandPx * 5f, lensHeightPx + glowExpandPx * 3.5f),
-                        cornerRadius = CornerRadius(radius + glowExpandPx * 2.5f, radius + glowExpandPx * 2.5f)
+                        brush = specularBrush,
+                        topLeft = Offset(left + 1f, top + 1f),
+                        size = Size((lensWidthPx - 2f).coerceAtLeast(1f), (lensHeightPx - 2f).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius(specRadius, specRadius),
+                        style = specStroke
                     )
 
-                    // 2. Translucent milky frosted glass bubble + radial bottom-center tint mist
-                    drawRoundRect(
-                        brush = lensFillBrush,
-                        topLeft = topLeft,
-                        size = rectSize,
-                        cornerRadius = cr
-                    )
-                    drawRoundRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = if (isDark) 0.28f else 0.18f),
-                                accentColor.copy(alpha = if (isDark) 0.10f else 0.06f),
-                                Color.Transparent
-                            ),
-                            center = Offset(lensCenterX, top + lensHeightPx * 0.86f),
-                            radius = maxOf(lensWidthPx * 0.65f, lensHeightPx * 0.85f)
-                        ),
-                        topLeft = topLeft,
-                        size = rectSize,
-                        cornerRadius = cr
-                    )
-                    if (editionLensTintBrush != null) {
-                        drawRoundRect(
-                            brush = editionLensTintBrush,
-                            topLeft = topLeft,
-                            size = rectSize,
-                            cornerRadius = cr,
-                            alpha = if (isDark) 0.14f else 0.10f
-                        )
-                    }
-
-                    // 3. Upper droplet specular highlight dome
-                    val domeW = (lensWidthPx - domeInsetXPx * 2f).coerceAtLeast(1f)
-                    val domeH = (lensHeightPx * 0.42f).coerceAtLeast(1f)
-                    drawRoundRect(
-                        brush = dropletDomeBrush,
-                        topLeft = Offset(left + domeInsetXPx, top + domeInsetYPx),
-                        size = Size(domeW, domeH),
-                        cornerRadius = CornerRadius(domeH * 0.5f, domeH * 0.5f)
-                    )
-
-                    // 4. Delicate 1dp frosted glass rim around the active pill
+                    // Layer 4b: Thin, refined accent-colored bubble outline
                     drawRoundRect(
                         brush = ringStrokeBrush,
                         topLeft = topLeft,
@@ -829,21 +825,12 @@ internal fun SharedLiquidGlassPillEngine(
                         cornerRadius = cr,
                         style = ringStroke
                     )
-
-                    // 5. Inner optical specular rim catchlight
-                    drawRoundRect(
-                        brush = specularBrush,
-                        topLeft = Offset(left + 1f, top + 1f),
-                        size = Size((lensWidthPx - 2f).coerceAtLeast(1f), (lensHeightPx - 2f).coerceAtLeast(1f)),
-                        cornerRadius = cr,
-                        style = specStroke
-                    )
                 }
 
                 if (abs(skewX) > 0.002f) {
                     composeSkewMatrix.reset()
                     composeSkewMatrix.values[Matrix.SkewX] = skewX
-                    composeSkewMatrix.values[Matrix.TranslateX] = -skewX * lensCenterY
+                    composeSkewMatrix.values[Matrix.TranslateX] = -skewX * clampedCy
                     withTransform({ transform(composeSkewMatrix) }) {
                         drawLensLayers()
                     }
@@ -852,11 +839,11 @@ internal fun SharedLiquidGlassPillEngine(
                 }
             }
     ) {
+        // Layer 5: Undistorted, sharp, stationary navigation icons and labels at original 1.0x size
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp)
-                .then(refractionModifier),
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEachIndexed { index, item ->
@@ -871,16 +858,12 @@ internal fun SharedLiquidGlassPillEngine(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    // Inactive layer (crossfades cleanly as liquid lens slides over)
+                    // Inactive layer (crossfades cleanly without scaling or optical distortion)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier.graphicsLayer {
                             val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
-                            val exp = expansionProvider()
-                            val sc = if (reduceMotion) 1f else (1f + 0.05f * prox + 0.03f * exp * prox)
-                            scaleX = sc
-                            scaleY = sc
                             alpha = (1f - prox).coerceIn(0f, 1f)
                         }
                     ) {
@@ -902,16 +885,12 @@ internal fun SharedLiquidGlassPillEngine(
                         }
                     }
 
-                    // Active layer (morphs in smoothly as liquid lens arrives)
+                    // Active layer (crossfades cleanly without scaling or optical distortion)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier.graphicsLayer {
                             val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
-                            val exp = expansionProvider()
-                            val sc = if (reduceMotion) 1f else (1f + 0.05f * prox + 0.03f * exp * prox)
-                            scaleX = sc
-                            scaleY = sc
                             alpha = prox.coerceIn(0f, 1f)
                         }
                     ) {

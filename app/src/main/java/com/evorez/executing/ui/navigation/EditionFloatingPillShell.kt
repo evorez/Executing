@@ -437,21 +437,26 @@ fun EditionFloatingPillShell(
             val glassTintArgb = android.graphics.Color.TRANSPARENT
             val liteBgArgb = litePillBackgroundColor.copy(alpha = 1f).toArgb()
             val liteBorderArgb = litePillBorderColor.toArgb()
+            val effectiveBubbleIntensity = if (useGlass) {
+                (LiquidGlassLiveState.liveBubbleIntensityOverride ?: resolved.effectiveGlassIntensity).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
 
-            if (viewRefs.lastUseGlass != useGlass ||
+            val glassConfigChanged = viewRefs.lastUseGlass != useGlass ||
                 viewRefs.lastIsDark != resolved.isDark ||
                 viewRefs.lastAccentArgb != accentArgb ||
                 viewRefs.lastBlurDp != resolved.effectiveBlurDp ||
-                viewRefs.lastGlassIntensity != resolved.effectiveGlassIntensity ||
                 viewRefs.lastGlassTintArgb != glassTintArgb ||
                 viewRefs.lastLiteBgArgb != liteBgArgb ||
                 viewRefs.lastLiteBorderArgb != liteBorderArgb
-            ) {
+
+            if (glassConfigChanged) {
                 viewRefs.lastUseGlass = useGlass
                 viewRefs.lastIsDark = resolved.isDark
                 viewRefs.lastAccentArgb = accentArgb
                 viewRefs.lastBlurDp = resolved.effectiveBlurDp
-                viewRefs.lastGlassIntensity = resolved.effectiveGlassIntensity
+                viewRefs.lastGlassIntensity = effectiveBubbleIntensity
                 viewRefs.lastGlassTintArgb = glassTintArgb
                 viewRefs.lastLiteBgArgb = liteBgArgb
                 viewRefs.lastLiteBorderArgb = liteBorderArgb
@@ -463,7 +468,7 @@ fun EditionFloatingPillShell(
                         isDarkTheme = resolved.isDark,
                         cornerRadiusDp = 999f,
                         blurDp = resolved.effectiveBlurDp,
-                        glassIntensity = resolved.effectiveGlassIntensity,
+                        glassIntensity = effectiveBubbleIntensity,
                         tintColor = glassTintArgb
                     )
                     glowView.updateStyle(resolved.isDark, accentArgb)
@@ -476,6 +481,9 @@ fun EditionFloatingPillShell(
                     )
                     glowView.visibility = View.GONE
                 }
+            } else if (useGlass && viewRefs.lastGlassIntensity != effectiveBubbleIntensity) {
+                viewRefs.lastGlassIntensity = effectiveBubbleIntensity
+                liquidGlass.updateBubbleIntensity(effectiveBubbleIntensity)
             }
 
             if (viewRefs.lastShowLabels != settings.showNavLabels || viewRefs.navBarBottomInsetPx != navBarBottomInsetPx) {

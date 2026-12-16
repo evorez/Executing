@@ -447,21 +447,13 @@ fun ExecutingCard(
         else -> resolved.effectiveTransparency.coerceIn(0.46f, 0.96f)
     }
     val containerColor = rawContainerColor.copy(alpha = fillAlpha)
-    val glassGradientBrush = if (glassActive) {
+    val glassGradientBrush = if (glassActive && !colors.isDark) {
         Brush.verticalGradient(
-            colors = if (colors.isDark) {
-                listOf(
-                    colors.surfaceElevated.copy(alpha = (fillAlpha * 0.96f).coerceIn(0.42f, 0.96f)),
-                    rawContainerColor.copy(alpha = (fillAlpha * 0.88f).coerceIn(0.38f, 0.94f)),
-                    colors.surfaceRecessed.copy(alpha = (fillAlpha * 0.92f).coerceIn(0.40f, 0.96f))
-                )
-            } else {
-                listOf(
-                    Color.White.copy(alpha = (fillAlpha * 0.96f).coerceIn(0.55f, 0.98f)),
-                    rawContainerColor.copy(alpha = (fillAlpha * 0.86f).coerceIn(0.45f, 0.94f)),
-                    colors.surfaceRecessed.copy(alpha = (fillAlpha * 0.78f).coerceIn(0.42f, 0.92f))
-                )
-            }
+            colors = listOf(
+                Color.White.copy(alpha = (fillAlpha * 0.96f).coerceIn(0.55f, 0.98f)),
+                rawContainerColor.copy(alpha = (fillAlpha * 0.86f).coerceIn(0.45f, 0.94f)),
+                colors.surfaceRecessed.copy(alpha = (fillAlpha * 0.78f).coerceIn(0.42f, 0.92f))
+            )
         )
     } else null
 
@@ -478,7 +470,7 @@ fun ExecutingCard(
         )
         isMochiEdition -> Brush.verticalGradient(
             listOf(
-                if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.96f),
+                if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.96f),
                 if (colors.isDark) Color(0xFF0A0716).copy(alpha = 0.36f) else Color(0xFFD5C7F2).copy(alpha = 0.50f)
             )
         )
@@ -489,15 +481,17 @@ fun ExecutingCard(
                 Color(0xFFFF00B8).copy(alpha = if (colors.isDark) 0.34f else 0.28f)
             )
         )
+        resolved.glassEnabled && colors.isDark -> Brush.verticalGradient(
+            listOf(
+                colors.border.copy(alpha = 0.90f),
+                colors.borderSubtle.copy(alpha = 0.85f)
+            )
+        )
         resolved.glassEnabled -> Brush.verticalGradient(
             listOf(
-                colors.glassHighlight.copy(
-                    alpha = (if (colors.isDark) 0.32f else 0.88f) * resolved.effectiveGlassIntensity
-                ),
+                colors.glassHighlight.copy(alpha = 0.88f * resolved.effectiveGlassIntensity),
                 colors.borderSubtle.copy(alpha = 0.75f),
-                colors.glassRimBottom.copy(
-                    alpha = (if (colors.isDark) 0.20f else 0.35f) * resolved.effectiveGlassIntensity
-                )
+                colors.glassRimBottom.copy(alpha = 0.35f * resolved.effectiveGlassIntensity)
             )
         )
         else -> Brush.verticalGradient(
@@ -519,14 +513,12 @@ fun ExecutingCard(
     val shadowTint = if (isMochiEdition) {
         if (colors.isDark) Color(0xFF06040D).copy(alpha = 0.52f)
         else Color(0xFF7A63B5).copy(alpha = 0.16f)
-    } else if (colors.isAmoled) {
-        colors.accent.copy(alpha = 0.11f)
     } else if (colors.isDark) {
-        Color.Black.copy(alpha = 0.38f)
+        Color.Black.copy(alpha = 0.44f)
     } else {
         Color(0xFF0F172A).copy(alpha = 0.08f)
     }
-    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode) {
+    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark) {
         val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
         (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity
     } else {
