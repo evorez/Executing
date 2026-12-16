@@ -122,11 +122,11 @@ class UniversalWidgetModelsTest {
         layout = UniversalWidgetLayoutStore.replaceWidget(
             layout,
             id = firstId,
-            newKind = UniversalWidgetKind.NEON_HABIT_DECK,
+            newKind = UniversalWidgetKind.NEON_WEEK_MATRIX,
             useOriginStyle = true
         )
         val replaced = layout.first { it.id == firstId }
-        assertEquals(UniversalWidgetKind.NEON_HABIT_DECK, replaced.kind)
+        assertEquals(UniversalWidgetKind.NEON_WEEK_MATRIX, replaced.kind)
         assertEquals(UniversalWidgetPlacement.HABITS_TOP, replaced.placement)
         assertTrue(replaced.useOriginStyle)
     }
