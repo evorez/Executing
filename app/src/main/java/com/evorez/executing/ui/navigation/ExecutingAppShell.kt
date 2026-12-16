@@ -473,6 +473,7 @@ fun ExecutingAppShell(
                     val liveSettings = settingsState.value
                     val liveReduceMotion = reduceMotionState.value
                     val liveColors = colorsState.value
+                    val liveResolved = resolvedState.value
                     val liveSafeInsets = safeInsetsState.value
                     val liveActiveHabits = activeHabitsState.value
                     val liveArchivedHabits = archivedHabitsState.value
@@ -637,6 +638,10 @@ fun ExecutingAppShell(
 
                     SharedTransitionLayout {
                         CompositionLocalProvider(
+                            LocalExecutingColors provides liveColors,
+                            LocalAppSettings provides liveSettings,
+                            LocalResolvedAppearance provides liveResolved,
+                            LocalReduceMotion provides liveReduceMotion,
                             LocalExecutingSafeInsets provides liveSafeInsets,
                             LocalExecutingBottomClearance provides dynamicBottomClearance,
                             LocalDismissSnackbar provides dismissSnackbar,
@@ -655,7 +660,6 @@ fun ExecutingAppShell(
                                 fun isOnboardingFlow(from: String?, to: String?): Boolean =
                                     from == Routes.ONBOARDING || to == Routes.ONBOARDING
 
-                                val liveResolved = ExecutingTheme.resolved
                                 val overlayBlurTargetPx = if ((showCompletionCelebration || livePendingRankCelebration != null) && liveResolved.blurEnabled) {
                                     val blurDp = (liveResolved.effectiveBlurDp * (0.72f + 0.46f * liveResolved.effectiveGlassIntensity))
                                         .coerceIn(0f, 36f)
@@ -800,6 +804,8 @@ fun ExecutingAppShell(
                                                 activeHabits = liveActiveHabits,
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
+                                                allTasks = liveAllTasks,
+                                                onToggleTask = { viewModel.toggleTask(it) },
                                                 onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
                                                 onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
@@ -871,6 +877,8 @@ fun ExecutingAppShell(
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 focusSessions = liveFocusSessions,
+                                                allTasks = liveAllTasks,
+                                                onToggleTask = { viewModel.toggleTask(it) },
                                                 onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
                                                 onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
@@ -969,6 +977,7 @@ fun ExecutingAppShell(
                                                 onOpenFocus = { navController.navigate(Routes.FOCUS) },
                                                 onOpenGoals = { navController.navigate(Routes.GOALS) },
                                                 onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -1069,7 +1078,11 @@ fun ExecutingAppShell(
                                             onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
                                             onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
                                             onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) }
+                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                            allTasks = liveAllTasks,
+                                            onToggleTask = { viewModel.toggleTask(it) },
+                                            settings = liveSettings,
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
                                         )
                                     }
                                 }
@@ -1093,7 +1106,8 @@ fun ExecutingAppShell(
                                             onOpenJournal = { navController.navigate(Routes.JOURNAL) },
                                             onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
                                             onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                            onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } }
+                                            onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } },
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
                                         )
                                     }
                                 }
@@ -1195,7 +1209,9 @@ fun ExecutingAppShell(
                                             onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
                                             onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
                                             onDeleteTrackerLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
-                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) }
+                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                            settings = liveSettings,
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
                                         )
                                     }
                                 }

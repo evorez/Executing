@@ -133,6 +133,7 @@ import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.db.PersonalTrackerEntity
+import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withUnifiedDarkMode
@@ -158,10 +159,18 @@ import com.evorez.executing.ui.components.CalendarDayCellVisual
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.UniversalJournalPillChip
+import com.evorez.executing.ui.components.UniversalTimelineModeToggle
+import com.evorez.executing.ui.components.UniversalTimelineStyle
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
+import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalCompactTimelineState
+import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.components.universalCompactTimelineItems
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
@@ -169,6 +178,7 @@ import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
 import com.evorez.executing.ui.components.widgets.UniversalWidgetInstance
 import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import com.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ExecutingTheme
 import com.evorez.executing.ui.theme.LocalAppSettings
@@ -193,6 +203,8 @@ fun LuminaEditionRoot(
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     focusSessions: List<FocusSessionEntity>,
+    allTasks: List<TaskEntity> = emptyList(),
+    onToggleTask: (TaskEntity) -> Unit = {},
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
@@ -234,6 +246,8 @@ fun LuminaEditionRoot(
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
     var widgetEditMode by rememberSaveable { mutableStateOf(false) }
     var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    var galleryTargetPlacement by rememberSaveable { mutableStateOf(UniversalWidgetPlacement.HOME_BOTTOM) }
+    var replacingWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val luminaWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.LUMINA)
@@ -248,6 +262,45 @@ fun LuminaEditionRoot(
             trackerLogs = trackerLogs
         )
     }
+    val luminaWidgetCtx = LuminaWidgetHostContext(
+        layout = luminaWidgetLayout,
+        data = luminaBoardData,
+        editMode = widgetEditMode,
+        onEnterEditMode = { widgetEditMode = true },
+        onExitEditMode = { widgetEditMode = false },
+        onOpenGalleryForPlacement = { slot ->
+            galleryTargetPlacement = slot
+            replacingWidgetId = null
+            showWidgetGallery = true
+        },
+        onReplaceWidget = { id, slot ->
+            galleryTargetPlacement = slot
+            replacingWidgetId = id
+            showWidgetGallery = true
+        },
+        onUpdateLayout = { next ->
+            onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.LUMINA, next) }
+        },
+        onToggleHabitToday = { h -> onToggleHabitOnDate(h, LocalDate.now().toString()) },
+        onOpenHabitDetail = onOpenHabitDetail,
+        onOpenFocus = { currentTab = LuminaTab.FOCUS },
+        onOpenHabits = { currentTab = LuminaTab.CALENDAR },
+        onOpenInsights = { currentTab = LuminaTab.INSIGHTS },
+        onOpenGoals = onOpenGoals,
+        onLogHydration = {
+            val todayIso = LocalDate.now().toString()
+            val water = trackers.firstOrNull {
+                it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+            } ?: trackers.firstOrNull()
+            if (water != null) {
+                val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
+                onLogTrackerValue(water.id, todayIso, cur + 1.0)
+            }
+        },
+        onToggleDiscipline = {
+            onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+        }
+    )
     val dismissSnackbar = LocalDismissSnackbar.current
     LaunchedEffect(currentTab, showCreateHabit) {
         dismissSnackbar()
@@ -347,31 +400,7 @@ fun LuminaEditionRoot(
                                     allLogs = allLogs,
                                     focusSessions = focusSessions,
                                     selectedDateIso = selectedDateIso,
-                                    widgetLayout = luminaWidgetLayout,
-                                    boardData = luminaBoardData,
-                                    widgetEditMode = widgetEditMode,
-                                    onEnterWidgetEdit = { widgetEditMode = true },
-                                    onExitWidgetEdit = { widgetEditMode = false },
-                                    onOpenWidgetGallery = { showWidgetGallery = true },
-                                    onUpdateWidgetLayout = { next ->
-                                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.LUMINA, next) }
-                                    },
-                                    onOpenFocus = { currentTab = LuminaTab.FOCUS },
-                                    onOpenHabits = { currentTab = LuminaTab.CALENDAR },
-                                    onOpenGoals = onOpenGoals,
-                                    onLogHydration = {
-                                        val todayIso = LocalDate.now().toString()
-                                        val water = trackers.firstOrNull {
-                                            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
-                                        } ?: trackers.firstOrNull()
-                                        if (water != null) {
-                                            val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
-                                            onLogTrackerValue(water.id, todayIso, cur + 1.0)
-                                        }
-                                    },
-                                    onToggleDiscipline = {
-                                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
-                                    },
+                                    widgetCtx = luminaWidgetCtx,
                                     onSelectDate = { selectedDateIso = it },
                                     onToggleHabit = onToggleHabitOnDate,
                                     onOpenNumericLog = onOpenNumericLog,
@@ -391,9 +420,12 @@ fun LuminaEditionRoot(
                                 LuminaTab.CALENDAR -> LuminaCalendarTab(
                                     activeHabits = activeHabits,
                                     allLogs = allLogs,
+                                    allTasks = allTasks,
                                     selectedDateIso = selectedDateIso,
+                                    widgetCtx = luminaWidgetCtx,
                                     onSelectDate = { selectedDateIso = it },
                                     onToggleHabit = onToggleHabitOnDate,
+                                    onToggleTask = onToggleTask,
                                     onOpenNumericLog = onOpenNumericLog,
                                     onOpenHabitDetail = onOpenHabitDetail,
                                     onEditHabit = { h ->
@@ -404,7 +436,8 @@ fun LuminaEditionRoot(
                                     onAddHabitForDate = {
                                         editingHabitId = null
                                         showCreateHabit = true
-                                    }
+                                    },
+                                    onOpenJournal = onOpenJournal
                                 )
 
                                 LuminaTab.INSIGHTS -> LuminaInsightsTab(
@@ -412,6 +445,7 @@ fun LuminaEditionRoot(
                                     activeHabits = activeHabits,
                                     allLogs = allLogs,
                                     focusSessions = focusSessions,
+                                    widgetCtx = luminaWidgetCtx,
                                     onJumpToCalendar = { currentTab = LuminaTab.CALENDAR },
                                     onOpenHabitDetail = onOpenHabitDetail
                                 )
@@ -456,13 +490,77 @@ fun LuminaEditionRoot(
             hostEdition = AppEdition.LUMINA,
             currentLayout = luminaWidgetLayout,
             data = luminaBoardData,
-            onAddWidget = { kind, useOriginStyle ->
-                val next = UniversalWidgetLayoutStore.addWidget(luminaWidgetLayout, kind, useOriginStyle)
+            initialPlacement = galleryTargetPlacement,
+            replacingWidgetId = replacingWidgetId,
+            onAddWidgetToPlacement = { kind, useOriginStyle, slot ->
+                val next = UniversalWidgetLayoutStore.addWidget(luminaWidgetLayout, kind, useOriginStyle, slot)
                 onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.LUMINA, next) }
+                showWidgetGallery = false
             },
-            onDismiss = { showWidgetGallery = false }
+            onReplaceWidget = { targetId, newKind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.replaceWidget(luminaWidgetLayout, targetId, newKind, useOriginStyle)
+                onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.LUMINA, next) }
+                replacingWidgetId = null
+                showWidgetGallery = false
+            },
+            onDismiss = {
+                replacingWidgetId = null
+                showWidgetGallery = false
+            }
         )
     }
+}
+
+private data class LuminaWidgetHostContext(
+    val layout: List<UniversalWidgetInstance>,
+    val data: UniversalWidgetBoardData,
+    val editMode: Boolean,
+    val onEnterEditMode: () -> Unit,
+    val onExitEditMode: () -> Unit,
+    val onOpenGalleryForPlacement: (UniversalWidgetPlacement) -> Unit,
+    val onReplaceWidget: (String, UniversalWidgetPlacement) -> Unit,
+    val onUpdateLayout: (List<UniversalWidgetInstance>) -> Unit,
+    val onToggleHabitToday: (HabitEntity) -> Unit,
+    val onOpenHabitDetail: (Long) -> Unit,
+    val onOpenFocus: () -> Unit,
+    val onOpenHabits: () -> Unit,
+    val onOpenInsights: () -> Unit,
+    val onOpenGoals: () -> Unit,
+    val onLogHydration: () -> Unit,
+    val onToggleDiscipline: () -> Unit
+)
+
+@Composable
+private fun LuminaWidgetSlot(
+    ctx: LuminaWidgetHostContext,
+    placement: UniversalWidgetPlacement,
+    sectionTitle: String,
+    lazyListState: androidx.compose.foundation.lazy.LazyListState? = null,
+    showHeaderWhenEmpty: Boolean = (placement == UniversalWidgetPlacement.HOME_BOTTOM)
+) {
+    UniversalWidgetBoardSection(
+        hostEdition = AppEdition.LUMINA,
+        layout = ctx.layout,
+        data = ctx.data,
+        editMode = ctx.editMode,
+        sectionTitle = sectionTitle,
+        lazyListState = lazyListState,
+        placement = placement,
+        showHeaderWhenEmpty = showHeaderWhenEmpty,
+        onEnterEditMode = ctx.onEnterEditMode,
+        onExitEditMode = ctx.onExitEditMode,
+        onOpenGalleryForPlacement = ctx.onOpenGalleryForPlacement,
+        onReplaceWidget = ctx.onReplaceWidget,
+        onUpdateLayout = ctx.onUpdateLayout,
+        onToggleHabitToday = ctx.onToggleHabitToday,
+        onOpenHabitDetail = ctx.onOpenHabitDetail,
+        onOpenFocus = ctx.onOpenFocus,
+        onOpenHabits = ctx.onOpenHabits,
+        onOpenInsights = ctx.onOpenInsights,
+        onOpenGoals = ctx.onOpenGoals,
+        onLogHydration = ctx.onLogHydration,
+        onToggleDiscipline = ctx.onToggleDiscipline
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -473,18 +571,7 @@ private fun LuminaTodayTab(
     allLogs: List<HabitLogEntity>,
     focusSessions: List<FocusSessionEntity>,
     selectedDateIso: String,
-    widgetLayout: List<UniversalWidgetInstance>,
-    boardData: UniversalWidgetBoardData,
-    widgetEditMode: Boolean,
-    onEnterWidgetEdit: () -> Unit,
-    onExitWidgetEdit: () -> Unit,
-    onOpenWidgetGallery: () -> Unit,
-    onUpdateWidgetLayout: (List<UniversalWidgetInstance>) -> Unit,
-    onOpenFocus: () -> Unit,
-    onOpenHabits: () -> Unit,
-    onOpenGoals: () -> Unit,
-    onLogHydration: () -> Unit,
-    onToggleDiscipline: () -> Unit,
+    widgetCtx: LuminaWidgetHostContext,
     onSelectDate: (String) -> Unit,
     onToggleHabit: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity, String) -> Unit,
@@ -581,6 +668,16 @@ private fun LuminaTodayTab(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "lumina_home_top_widgets") {
+            LuminaWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.HOME_TOP,
+                sectionTitle = "Pinned Top",
+                lazyListState = listState,
+                showHeaderWhenEmpty = false
+            )
+        }
+
         item(key = "lumina_week_strip") {
             LuminaGlassCard(cornerRadius = 18.dp) {
                     Row(
@@ -787,6 +884,16 @@ private fun LuminaTodayTab(
                         }
                     }
             }
+        }
+
+        item(key = "lumina_home_middle_widgets") {
+            LuminaWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.HOME_MIDDLE,
+                sectionTitle = "Between UI",
+                lazyListState = listState,
+                showHeaderWhenEmpty = false
+            )
         }
 
         item(key = "lumina_today_habits") {
@@ -1038,25 +1145,12 @@ private fun LuminaTodayTab(
         }
 
         item(key = "lumina_universal_widgets") {
-            UniversalWidgetBoardSection(
-                hostEdition = AppEdition.LUMINA,
-                layout = widgetLayout,
-                data = boardData,
-                editMode = widgetEditMode,
+            LuminaWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.HOME_BOTTOM,
                 sectionTitle = "Widgets",
                 lazyListState = listState,
-                onEnterEditMode = onEnterWidgetEdit,
-                onExitEditMode = onExitWidgetEdit,
-                onOpenGallery = onOpenWidgetGallery,
-                onUpdateLayout = onUpdateWidgetLayout,
-                onToggleHabitToday = { h -> onToggleHabit(h, today.toString()) },
-                onOpenHabitDetail = onOpenHabitDetail,
-                onOpenFocus = onOpenFocus,
-                onOpenHabits = onOpenHabits,
-                onOpenInsights = onOpenInsights,
-                onOpenGoals = onOpenGoals,
-                onLogHydration = onLogHydration,
-                onToggleDiscipline = onToggleDiscipline
+                showHeaderWhenEmpty = true
             )
         }
     }
@@ -1284,18 +1378,25 @@ private fun LuminaTodayHabitRow(
 private fun LuminaCalendarTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity>,
     selectedDateIso: String,
+    widgetCtx: LuminaWidgetHostContext,
     onSelectDate: (String) -> Unit,
     onToggleHabit: (HabitEntity, String) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
     onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit = {},
     onDeleteHabit: (Long) -> Unit = {},
-    onAddHabitForDate: () -> Unit
+    onAddHabitForDate: () -> Unit,
+    onOpenJournal: () -> Unit = {}
 ) {
     val palette = LocalLuminaColors.current
+    val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
+    val calListState = rememberLazyListState()
+    var showTimelineView by rememberSaveable { mutableStateOf(false) }
     val selectedDate = remember(selectedDateIso, today) {
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
@@ -1357,21 +1458,57 @@ private fun LuminaCalendarTab(
         else -> 7
     }
     val milestoneUnlocked = bestStreak >= milestoneTarget
+    val luminaTimelineStyle = remember(palette, resolved.liteMode) {
+        UniversalTimelineStyle(
+            accent = palette.violet,
+            onAccent = resolveAccentOnColor(palette.violet),
+            inkPrimary = palette.inkPrimary,
+            inkSecondary = palette.inkSecondary,
+            inkMuted = palette.inkMuted,
+            cardBg = palette.cardBg,
+            cardBorder = palette.cardBorder,
+            chipBg = palette.cardBg.copy(alpha = 0.72f),
+            railColor = palette.cardBorder,
+            isDark = palette.isDark,
+            isLite = resolved.liteMode
+        )
+    }
+    val logsByDateAndHabit = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+    val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
+    val luminaTimelineState = rememberUniversalCompactTimelineState(
+        today = today,
+        listState = calListState,
+        timelineStartIndex = 3,
+        active = showTimelineView
+    )
 
     LazyColumn(
+        state = calListState,
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = "Tasks",
-                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
-                    color = palette.inkPrimary
-                )
+            Column(
+                modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Tasks",
+                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
+                        color = palette.inkPrimary
+                    )
+                    UniversalJournalPillChip(style = luminaTimelineStyle, onClick = onOpenJournal)
+                }
                 Text(
                     text = "Build consistency and grow your streaks over time.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1379,6 +1516,63 @@ private fun LuminaCalendarTab(
                 )
             }
         }
+
+        item(key = "lumina_habits_widgets") {
+            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                LuminaWidgetSlot(
+                    ctx = widgetCtx,
+                    placement = UniversalWidgetPlacement.HABITS_TOP,
+                    sectionTitle = "Tasks Widgets",
+                    lazyListState = calListState,
+                    showHeaderWhenEmpty = false
+                )
+            }
+        }
+
+        item(key = "lumina_tasks_mode_toggle") {
+            Column(
+                modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                UniversalTimelineModeToggle(
+                    showTimeline = showTimelineView,
+                    listLabel = "All Tasks",
+                    style = luminaTimelineStyle,
+                    onSelectTimeline = { showTimelineView = it }
+                )
+                if (showTimelineView) {
+                    UniversalCompactTimelineJumpBar(
+                        state = luminaTimelineState,
+                        style = luminaTimelineStyle
+                    )
+                }
+            }
+        }
+
+        if (showTimelineView) {
+            universalCompactTimelineItems(
+                state = luminaTimelineState,
+                style = luminaTimelineStyle,
+                habits = activeHabits,
+                logsByDateAndHabit = logsByDateAndHabit,
+                tasksByDate = tasksByDate,
+                onToggleHabitOnDate = { h, d ->
+                    if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
+                        onOpenNumericLog(h, d.toString())
+                    } else {
+                        haptics.habitCheck(true)
+                        onToggleHabit(h, d.toString())
+                    }
+                },
+                onToggleTask = onToggleTask,
+                onOpenHabitDetail = onOpenHabitDetail,
+                onQuickAddForDate = { d ->
+                    onSelectDate(d.toString())
+                    onAddHabitForDate()
+                },
+                keyPrefix = "lumina_tl"
+            )
+        } else {
 
         // Compact weekly calendar by default; expands smoothly into Lumina Monthly Calendar
         item {
@@ -1793,6 +1987,7 @@ private fun LuminaCalendarTab(
                 }
             }
         }
+        }
     }
 
     longPressedDate?.let { targetDate ->
@@ -1867,12 +2062,14 @@ private fun LuminaInsightsTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     focusSessions: List<FocusSessionEntity>,
+    widgetCtx: LuminaWidgetHostContext,
     onJumpToCalendar: () -> Unit,
     onOpenHabitDetail: (Long) -> Unit
 ) {
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
+    val insightsListState = rememberLazyListState()
     var weeklyScope by rememberSaveable { mutableStateOf(true) }
 
     val periodDays = if (weeklyScope) 7 else 30
@@ -1947,6 +2144,7 @@ private fun LuminaInsightsTab(
     val needsAttention = habitPerformances.lastOrNull()?.takeIf { habitPerformances.size > 1 && it.second.completionRatePercent < 80 }
 
     LazyColumn(
+        state = insightsListState,
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding(),
@@ -1966,6 +2164,16 @@ private fun LuminaInsightsTab(
                     color = palette.inkSecondary
                 )
             }
+        }
+
+        item(key = "lumina_insights_widgets") {
+            LuminaWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.INSIGHTS_TOP,
+                sectionTitle = "Insights Widgets",
+                lazyListState = insightsListState,
+                showHeaderWhenEmpty = false
+            )
         }
 
         // Weekly | Monthly Segmented Bar + Calendar shortcut (matches 1165.png)
@@ -2825,7 +3033,7 @@ private fun LuminaProfileTab(
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹299/yr · ₹499 lifetime", onOpenPremiumPlans)
+                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹499/yr · ₹799 lifetime", onOpenPremiumPlans)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))

@@ -143,7 +143,7 @@ fun AppearanceStudioScreen(
     val selectedAccentId = remember(settings.appEdition, settings.editionAccentIds) {
         settings.selectedAccentIdFor(settings.appEdition)
     }
-    val previewIsDark = if (settings.appEdition == AppEdition.MOCHI) false else resolved.isDark
+    val previewIsDark = resolved.isDark
     val previewAccent = remember(
         settings.appEdition,
         previewIsDark,
@@ -964,7 +964,7 @@ fun AppearanceStudioScreen(
 
             item(key = "signature_accents") {
                 val activeEdition = settings.appEdition
-                val swatchIsDark = if (activeEdition == AppEdition.MOCHI) false else resolved.isDark
+                val swatchIsDark = resolved.isDark
                 val accentOptions = remember(activeEdition) { ThemeAccentCatalog.optionsFor(activeEdition) }
                 val defaultOption = accentOptions.first()
                 val defaultSignatureName = remember(activeEdition) { ThemeAccentCatalog.defaultSignatureName(activeEdition) }

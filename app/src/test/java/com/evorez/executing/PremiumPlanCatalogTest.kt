@@ -14,18 +14,20 @@ class PremiumPlanCatalogTest {
 
         val monthly = PremiumPlanCatalog.byId(PremiumPlanId.MONTHLY)
         assertThat(monthly.heroPrice).isEqualTo("₹49")
-        assertThat(monthly.badge).isEqualTo("50.5% OFF")
-        assertThat(monthly.headlineSummary).isEqualTo("₹49 for the first month (50.5% OFF), then ₹99/month.")
+        assertThat(monthly.badge).isEqualTo("50% OFF")
+        assertThat(monthly.headlineSummary).isEqualTo("₹49 for the first month (50% OFF), then ₹99/month.")
 
         val annual = PremiumPlanCatalog.byId(PremiumPlanId.ANNUAL)
-        assertThat(annual.heroPrice).isEqualTo("₹299")
-        assertThat(annual.badge).isEqualTo("74.8% SAVINGS")
-        assertThat(annual.headlineSummary).isEqualTo("₹299/year (equivalent to ₹24.92/month, 74.8% savings).")
+        assertThat(annual.heroPrice).isEqualTo("₹499")
+        assertThat(annual.badge).isEqualTo("58% SAVINGS")
+        assertThat(annual.headlineSummary).isEqualTo("₹499/year (₹41.58/month equivalent, 58% savings).")
         assertThat(annual.isRecommended).isTrue()
 
         val lifetime = PremiumPlanCatalog.byId(PremiumPlanId.LIFETIME)
-        assertThat(lifetime.heroPrice).isEqualTo("₹499")
-        assertThat(lifetime.headlineSummary).isEqualTo("₹499 one-time payment.")
+        assertThat(lifetime.heroPrice).isEqualTo("₹799")
+        assertThat(lifetime.headlineSummary).isEqualTo("₹799 one-time payment.")
+
+        assertThat(PremiumPlanCatalog.includedFeatures.any { it.first == "25+ Widgets" }).isTrue()
     }
 
     @Test

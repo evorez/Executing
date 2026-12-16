@@ -360,7 +360,7 @@ fun RanksAndRewardsScreen(
                                         color = colors.textPrimary
                                     )
                                     Text(
-                                        text = "₹49 first mo · ₹299/year · ₹499 lifetime",
+                                        text = "₹49 first month · ₹499/year · ₹799 lifetime",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.accent
                                     )

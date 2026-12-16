@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -369,9 +371,11 @@ fun Modifier.outwardGlassShadow(
     if (elevation <= 0.dp || shadowColor.alpha <= 0.001f) return this
     val density = LocalDensity.current
     val rPxRaw = with(density) { cornerRadius.toPx() }
-    val blurPx = with(density) { (elevation.toPx() * 1.35f).coerceAtLeast(1f) }
-    val yOffsetPx = with(density) { elevation.toPx() * 0.28f }
-    val argb = shadowColor.toArgb()
+    // Keep blur radius compact so the Gaussian falloff completes inside card gutters
+    // and never hits parent LazyColumn/Row clip boundaries (prevents sharp rectangular edges).
+    val blurPx = with(density) { (elevation.toPx() * 0.40f).coerceIn(1.5.dp.toPx(), 4.5.dp.toPx()) }
+    val yOffsetPx = with(density) { (elevation.toPx() * 0.18f).coerceAtMost(2.5.dp.toPx()) }
+    val argb = shadowColor.copy(alpha = (shadowColor.alpha * 0.80f).coerceIn(0f, 1f)).toArgb()
     val frameworkPaint = remember(argb, blurPx) {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = argb
@@ -383,11 +387,12 @@ fun Modifier.outwardGlassShadow(
     return this.drawBehind {
         if (size.width <= 0f || size.height <= 0f) return@drawBehind
         val rPx = rPxRaw.coerceAtMost(minOf(size.width, size.height) * 0.5f)
+        val insetX = with(density) { 1.dp.toPx() }.coerceAtMost(size.width * 0.1f)
         outerPath.rewind()
         outerPath.addRoundRect(
-            0f,
+            insetX,
             yOffsetPx,
-            size.width,
+            size.width - insetX,
             size.height + yOffsetPx,
             rPx,
             rPx,
@@ -1015,6 +1020,55 @@ fun executingWordmark(
 }
 
 /**
+ * Top header bar container that anchors the brand lockup on the left,
+ * optional rank badge dead-center of the screen (immediately left of the
+ * right-side dark/light mode toggle), and action controls on the right.
+ */
+@Composable
+fun ExecutingHeaderBarRow(
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 16.dp,
+    verticalPadding: Dp = 8.dp,
+    leftContent: @Composable (maxLeftWidth: Dp) -> Unit,
+    centerBadge: (@Composable () -> Unit)? = null,
+    rightContent: @Composable () -> Unit
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding)
+    ) {
+        val leftMaxWidth = if (centerBadge != null) {
+            ((maxWidth / 2f) - horizontalPadding - 24.dp).coerceAtLeast(88.dp)
+        } else {
+            (maxWidth - horizontalPadding * 2 - 120.dp).coerceAtLeast(110.dp)
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .widthIn(max = leftMaxWidth),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            leftContent(leftMaxWidth)
+        }
+        if (centerBadge != null) {
+            Box(
+                modifier = Modifier.align(Alignment.Center),
+                contentAlignment = Alignment.Center
+            ) {
+                centerBadge()
+            }
+        }
+        Box(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            rightContent()
+        }
+    }
+}
+
+/**
  * Shared top-left brand lockup across all themes:
  * Executing's default icon + "EXECUTING [Edition]" wordmark with red 'X'.
  */
@@ -1023,17 +1077,19 @@ fun ExecutingTopLeftBrand(
     editionSuffix: String? = null,
     textColor: Color = ExecutingTheme.colors.textPrimary,
     redColor: Color = ExecutingBrandRed,
+    pillContainerColor: Color = ExecutingTheme.colors.accentSoft,
+    pillBorderColor: Color = ExecutingTheme.colors.accentBorder,
+    pillTextColor: Color = ExecutingTheme.colors.accent,
     iconSize: Dp = 30.dp,
     fontSize: TextUnit = if (editionSuffix.isNullOrBlank()) 15.sp else 14.sp,
     letterSpacing: TextUnit = if (editionSuffix.isNullOrBlank()) 2.2.sp else 0.7.sp,
     fontWeight: FontWeight = if (editionSuffix.isNullOrBlank()) FontWeight.Medium else FontWeight.Bold,
     modifier: Modifier = Modifier
 ) {
-    val label = if (editionSuffix.isNullOrBlank()) "EXECUTING" else "EXECUTING $editionSuffix"
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(
             modifier = Modifier
@@ -1050,7 +1106,7 @@ fun ExecutingTopLeftBrand(
             )
         }
         Text(
-            text = executingWordmark(label, redColor = redColor),
+            text = executingWordmark("EXECUTING", redColor = redColor),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontSize = fontSize,
                 letterSpacing = letterSpacing,
@@ -1058,8 +1114,29 @@ fun ExecutingTopLeftBrand(
             ),
             color = textColor,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
+        if (!editionSuffix.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = pillContainerColor,
+                border = BorderStroke(1.dp, pillBorderColor)
+            ) {
+                Text(
+                    text = editionSuffix,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = (fontSize.value - 1.5f).coerceAtLeast(9.5f).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.35.sp
+                    ),
+                    color = pillTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+        }
     }
 }
 

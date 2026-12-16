@@ -5,6 +5,7 @@ import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import com.evorez.executing.ui.components.widgets.UniversalWidgetMode
+import com.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import com.evorez.executing.ui.components.widgets.UniversalWidgetSize
 import com.evorez.executing.ui.components.widgets.WidgetOriginTheme
 import org.junit.Assert.assertEquals
@@ -85,5 +86,48 @@ class UniversalWidgetModelsTest {
 
         val removed = UniversalWidgetLayoutStore.removeWidget(toggledStyle, firstId)
         assertFalse(removed.any { it.id == firstId })
+    }
+
+    @Test
+    fun placementFilteringMovingReplacingAndSubReorderingWorkCleanly() {
+        var layout = UniversalWidgetLayoutStore.defaultLayoutFor(AppEdition.AURA)
+        val firstId = layout.first().id
+
+        // Move first widget to Habits Top and second to Planner Top
+        layout = UniversalWidgetLayoutStore.setPlacement(layout, firstId, UniversalWidgetPlacement.HABITS_TOP)
+        assertEquals(1, UniversalWidgetLayoutStore.forPlacement(layout, UniversalWidgetPlacement.HABITS_TOP).size)
+        assertEquals(firstId, UniversalWidgetLayoutStore.forPlacement(layout, UniversalWidgetPlacement.HABITS_TOP).first().id)
+
+        // Add another widget directly into Habits Top and reorder within that placement only
+        layout = UniversalWidgetLayoutStore.addWidget(
+            layout,
+            UniversalWidgetKind.MOCHI_HYDRATION_PULSE,
+            useOriginStyle = false,
+            placement = UniversalWidgetPlacement.HABITS_TOP
+        )
+        val habitsWidgetsBefore = UniversalWidgetLayoutStore.forPlacement(layout, UniversalWidgetPlacement.HABITS_TOP)
+        assertEquals(2, habitsWidgetsBefore.size)
+
+        layout = UniversalWidgetLayoutStore.reorderWithinPlacement(
+            layout,
+            UniversalWidgetPlacement.HABITS_TOP,
+            fromSubIndex = 0,
+            toSubIndex = 1
+        )
+        val habitsWidgetsAfter = UniversalWidgetLayoutStore.forPlacement(layout, UniversalWidgetPlacement.HABITS_TOP)
+        assertEquals(habitsWidgetsBefore[1].id, habitsWidgetsAfter[0].id)
+        assertEquals(habitsWidgetsBefore[0].id, habitsWidgetsAfter[1].id)
+
+        // Replace in place preserves id and placement
+        layout = UniversalWidgetLayoutStore.replaceWidget(
+            layout,
+            id = firstId,
+            newKind = UniversalWidgetKind.NEON_HABIT_DECK,
+            useOriginStyle = true
+        )
+        val replaced = layout.first { it.id == firstId }
+        assertEquals(UniversalWidgetKind.NEON_HABIT_DECK, replaced.kind)
+        assertEquals(UniversalWidgetPlacement.HABITS_TOP, replaced.placement)
+        assertTrue(replaced.useOriginStyle)
     }
 }

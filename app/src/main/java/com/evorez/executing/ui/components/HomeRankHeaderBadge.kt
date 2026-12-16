@@ -70,7 +70,8 @@ fun HomeRankHeaderBadge(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     liteMode: Boolean = ExecutingTheme.resolved.liteMode,
-    reduceMotion: Boolean = ExecutingTheme.reduceMotion
+    reduceMotion: Boolean = ExecutingTheme.reduceMotion,
+    fillWidth: Boolean = true
 ) {
     val haptics = LocalExecutingHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -89,7 +90,7 @@ fun HomeRankHeaderBadge(
     }
 
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier = if (fillWidth) modifier.fillMaxWidth() else modifier,
         contentAlignment = Alignment.Center
     ) {
         Box(contentAlignment = Alignment.Center) {

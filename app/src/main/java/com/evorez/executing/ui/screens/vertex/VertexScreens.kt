@@ -140,6 +140,7 @@ import com.evorez.executing.data.db.GoalWithMilestones
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.db.PersonalTrackerEntity
+import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
 import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.preferences.withBaseAppearanceMode
@@ -166,16 +167,23 @@ import com.evorez.executing.ui.components.ExecutingTimePickerDialog
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.LocalDismissSnackbar
 import com.evorez.executing.ui.components.UniversalCalendarStyle
+import com.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.UniversalJournalPillChip
+import com.evorez.executing.ui.components.UniversalTimelineModeToggle
+import com.evorez.executing.ui.components.UniversalTimelineStyle
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.rememberNotificationPermissionController
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.rememberUniversalCompactTimelineState
 import com.evorez.executing.ui.components.rememberUniversalProfilePhotoController
+import com.evorez.executing.ui.components.universalCompactTimelineItems
 import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
 import com.evorez.executing.ui.components.widgets.UniversalWidgetInstance
 import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import com.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import com.evorez.executing.ui.navigation.EditionFloatingPillShell
 import com.evorez.executing.ui.theme.ColorVibrancyEngine
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -218,6 +226,8 @@ fun VertexEditionRoot(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
+    allTasks: List<TaskEntity> = emptyList(),
+    onToggleTask: (TaskEntity) -> Unit = {},
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity, String) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
@@ -275,6 +285,8 @@ fun VertexEditionRoot(
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var widgetEditMode by rememberSaveable { mutableStateOf(false) }
     var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    var galleryTargetPlacement by rememberSaveable { mutableStateOf(UniversalWidgetPlacement.HOME_BOTTOM) }
+    var replacingWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val vertexWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.VERTEX)
@@ -288,6 +300,62 @@ fun VertexEditionRoot(
             trackerLogs = trackerLogs
         )
     }
+    val vertexToday = rememberCurrentLocalDate()
+    val vertexTodayIso = remember(vertexToday) { vertexToday.toString() }
+    val vertexTodayLogs = remember(allLogs, vertexTodayIso) {
+        allLogs.filter { it.dateIso == vertexTodayIso }.associateBy { it.habitId }
+    }
+    val vertexWidgetCtx = VertexWidgetHostContext(
+        layout = vertexWidgetLayout,
+        data = vertexBoardData,
+        editMode = widgetEditMode,
+        onEnterEditMode = { widgetEditMode = true },
+        onExitEditMode = { widgetEditMode = false },
+        onOpenGalleryForPlacement = { slot ->
+            galleryTargetPlacement = slot
+            replacingWidgetId = null
+            showWidgetGallery = true
+        },
+        onReplaceWidget = { id, slot ->
+            galleryTargetPlacement = slot
+            replacingWidgetId = id
+            showWidgetGallery = true
+        },
+        onUpdateLayout = { next ->
+            onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.VERTEX, next) }
+        },
+        onToggleHabitToday = { h ->
+            val isDone = vertexTodayLogs[h.id]?.state == HabitDayState.COMPLETED
+            if (HabitScheduleEngine.isCompletionAllowedForDateIso(vertexTodayIso)) {
+                if (h.type == HabitType.BOOLEAN || h.type == HabitType.AVOIDANCE || isDone) {
+                    haptics.habitCheck(!isDone)
+                    onToggleHabitOnDate(h, vertexTodayIso)
+                } else {
+                    haptics.buttonPress()
+                    onOpenNumericLog(h, vertexTodayIso)
+                }
+            }
+        },
+        onOpenHabitDetail = onOpenHabitDetail,
+        onOpenFocus = onOpenFocus,
+        onOpenHabits = { selectedTab = VertexTab.CALENDAR },
+        onOpenInsights = { selectedTab = VertexTab.STATS },
+        onOpenGoals = onOpenGoals,
+        onLogHydration = {
+            val water = trackers.firstOrNull {
+                it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+            } ?: trackers.firstOrNull()
+            if (water != null) {
+                val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == vertexTodayIso }?.value ?: 0.0
+                onLogTrackerValue(water.id, vertexTodayIso, cur + 1.0)
+                haptics.habitCheck(true)
+            }
+        },
+        onToggleDiscipline = {
+            haptics.buttonPress()
+            onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+        }
+    )
 
     BackHandler(enabled = activeSubScreen == VertexSettingsSubScreen.NONE && selectedTab != VertexTab.HOME) {
         selectedTab = VertexTab.HOME
@@ -479,33 +547,7 @@ fun VertexEditionRoot(
                                 executionSummary = executionSummary,
                                 today = today,
                                 bottomClearance = bottomClearance,
-                                widgetLayout = vertexWidgetLayout,
-                                boardData = vertexBoardData,
-                                widgetEditMode = widgetEditMode,
-                                onEnterWidgetEdit = { widgetEditMode = true },
-                                onExitWidgetEdit = { widgetEditMode = false },
-                                onOpenWidgetGallery = { showWidgetGallery = true },
-                                onUpdateWidgetLayout = { next ->
-                                    onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.VERTEX, next) }
-                                },
-                                onOpenFocus = onOpenFocus,
-                                onOpenHabits = { selectedTab = VertexTab.CALENDAR },
-                                onOpenGoals = onOpenGoals,
-                                onLogHydration = {
-                                    val todayIso = today.toString()
-                                    val water = trackers.firstOrNull {
-                                        it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
-                                    } ?: trackers.firstOrNull()
-                                    if (water != null) {
-                                        val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
-                                        onLogTrackerValue(water.id, todayIso, cur + 1.0)
-                                        haptics.habitCheck(true)
-                                    }
-                                },
-                                onToggleDiscipline = {
-                                    haptics.buttonPress()
-                                    onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
-                                },
+                                widgetCtx = vertexWidgetCtx,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                     if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) return@VertexHomeTab
                                     if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE || isCurrentlyDone) {
@@ -534,7 +576,10 @@ fun VertexEditionRoot(
                                 activeHabits = activeHabits,
                                 logsByDate = logsByDate,
                                 statsByHabit = statsByHabit,
+                                allLogs = allLogs,
+                                allTasks = allTasks,
                                 today = today,
+                                widgetCtx = vertexWidgetCtx,
                                 bottomClearance = bottomClearance,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                     if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) return@VertexCalendarTab
@@ -546,6 +591,7 @@ fun VertexEditionRoot(
                                         onOpenNumericLog(habit, dateIso)
                                     }
                                 },
+                                onToggleTask = onToggleTask,
                                 onOpenHabitDetail = onOpenHabitDetail,
                                 onEditHabit = { habit ->
                                     editingHabit = habit
@@ -557,7 +603,8 @@ fun VertexEditionRoot(
                                     creatorDefaultDateIso = date.toString()
                                     creatorDefaultSchedule = ScheduleType.ONCE
                                     showCreatorSheet = true
-                                }
+                                },
+                                onOpenJournal = onOpenJournal
                             )
 
                             VertexTab.STATS -> VertexStatsTab(
@@ -567,6 +614,7 @@ fun VertexEditionRoot(
                                 statsByHabit = statsByHabit,
                                 executionSummary = executionSummary,
                                 today = today,
+                                widgetCtx = vertexWidgetCtx,
                                 bottomClearance = bottomClearance,
                                 onOpenHabitDetail = onOpenHabitDetail
                             )
@@ -616,14 +664,78 @@ fun VertexEditionRoot(
                 hostEdition = AppEdition.VERTEX,
                 currentLayout = vertexWidgetLayout,
                 data = vertexBoardData,
-                onAddWidget = { kind, useOriginStyle ->
-                    val next = UniversalWidgetLayoutStore.addWidget(vertexWidgetLayout, kind, useOriginStyle)
+                initialPlacement = galleryTargetPlacement,
+                replacingWidgetId = replacingWidgetId,
+                onAddWidgetToPlacement = { kind, useOriginStyle, slot ->
+                    val next = UniversalWidgetLayoutStore.addWidget(vertexWidgetLayout, kind, useOriginStyle, slot)
                     onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.VERTEX, next) }
+                    showWidgetGallery = false
                 },
-                onDismiss = { showWidgetGallery = false }
+                onReplaceWidget = { targetId, newKind, useOriginStyle ->
+                    val next = UniversalWidgetLayoutStore.replaceWidget(vertexWidgetLayout, targetId, newKind, useOriginStyle)
+                    onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.VERTEX, next) }
+                    replacingWidgetId = null
+                    showWidgetGallery = false
+                },
+                onDismiss = {
+                    replacingWidgetId = null
+                    showWidgetGallery = false
+                }
             )
         }
     }
+}
+
+private data class VertexWidgetHostContext(
+    val layout: List<UniversalWidgetInstance>,
+    val data: UniversalWidgetBoardData,
+    val editMode: Boolean,
+    val onEnterEditMode: () -> Unit,
+    val onExitEditMode: () -> Unit,
+    val onOpenGalleryForPlacement: (UniversalWidgetPlacement) -> Unit,
+    val onReplaceWidget: (String, UniversalWidgetPlacement) -> Unit,
+    val onUpdateLayout: (List<UniversalWidgetInstance>) -> Unit,
+    val onToggleHabitToday: (HabitEntity) -> Unit,
+    val onOpenHabitDetail: (Long) -> Unit,
+    val onOpenFocus: () -> Unit,
+    val onOpenHabits: () -> Unit,
+    val onOpenInsights: () -> Unit,
+    val onOpenGoals: () -> Unit,
+    val onLogHydration: () -> Unit,
+    val onToggleDiscipline: () -> Unit
+)
+
+@Composable
+private fun VertexWidgetSlot(
+    ctx: VertexWidgetHostContext,
+    placement: UniversalWidgetPlacement,
+    sectionTitle: String,
+    lazyListState: androidx.compose.foundation.lazy.LazyListState? = null,
+    showHeaderWhenEmpty: Boolean = (placement == UniversalWidgetPlacement.HOME_BOTTOM)
+) {
+    UniversalWidgetBoardSection(
+        hostEdition = AppEdition.VERTEX,
+        layout = ctx.layout,
+        data = ctx.data,
+        editMode = ctx.editMode,
+        sectionTitle = sectionTitle,
+        lazyListState = lazyListState,
+        placement = placement,
+        showHeaderWhenEmpty = showHeaderWhenEmpty,
+        onEnterEditMode = ctx.onEnterEditMode,
+        onExitEditMode = ctx.onExitEditMode,
+        onOpenGalleryForPlacement = ctx.onOpenGalleryForPlacement,
+        onReplaceWidget = ctx.onReplaceWidget,
+        onUpdateLayout = ctx.onUpdateLayout,
+        onToggleHabitToday = ctx.onToggleHabitToday,
+        onOpenHabitDetail = ctx.onOpenHabitDetail,
+        onOpenFocus = ctx.onOpenFocus,
+        onOpenHabits = ctx.onOpenHabits,
+        onOpenInsights = ctx.onOpenInsights,
+        onOpenGoals = ctx.onOpenGoals,
+        onLogHydration = ctx.onLogHydration,
+        onToggleDiscipline = ctx.onToggleDiscipline
+    )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -639,18 +751,7 @@ private fun VertexHomeTab(
     executionSummary: Triple<Int, String, List<Float>>,
     today: LocalDate,
     bottomClearance: Dp = 104.dp,
-    widgetLayout: List<UniversalWidgetInstance>,
-    boardData: UniversalWidgetBoardData,
-    widgetEditMode: Boolean,
-    onEnterWidgetEdit: () -> Unit,
-    onExitWidgetEdit: () -> Unit,
-    onOpenWidgetGallery: () -> Unit,
-    onUpdateWidgetLayout: (List<UniversalWidgetInstance>) -> Unit,
-    onOpenFocus: () -> Unit,
-    onOpenHabits: () -> Unit,
-    onOpenGoals: () -> Unit,
-    onLogHydration: () -> Unit,
-    onToggleDiscipline: () -> Unit,
+    widgetCtx: VertexWidgetHostContext,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
@@ -693,6 +794,16 @@ private fun VertexHomeTab(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item(key = "vertex_home_top_widgets") {
+            VertexWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.HOME_TOP,
+                sectionTitle = "Pinned Top",
+                lazyListState = listState,
+                showHeaderWhenEmpty = false
+            )
+        }
+
         item(key = "vertex_score") {
             VertexExecutionScoreCard(
                 scorePercent = executionSummary.first,
@@ -777,6 +888,16 @@ private fun VertexHomeTab(
                     }
                 }
             }
+        }
+
+        item(key = "vertex_home_middle_widgets") {
+            VertexWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.HOME_MIDDLE,
+                sectionTitle = "Between UI",
+                lazyListState = listState,
+                showHeaderWhenEmpty = false
+            )
         }
 
         item(key = "vertex_weekly_pulse") {
@@ -997,29 +1118,12 @@ private fun VertexHomeTab(
         }
 
         item(key = "vertex_universal_widgets") {
-            UniversalWidgetBoardSection(
-                hostEdition = AppEdition.VERTEX,
-                layout = widgetLayout,
-                data = boardData,
-                editMode = widgetEditMode,
+            VertexWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.HOME_BOTTOM,
                 sectionTitle = "Widgets",
                 lazyListState = listState,
-                onEnterEditMode = onEnterWidgetEdit,
-                onExitEditMode = onExitWidgetEdit,
-                onOpenGallery = onOpenWidgetGallery,
-                onUpdateLayout = onUpdateWidgetLayout,
-                onToggleHabitToday = { h ->
-                    val todayIsoStr = today.toString()
-                    val isDone = todayLogs[h.id]?.state == HabitDayState.COMPLETED
-                    onCheckHabit(h, todayIsoStr, isDone)
-                },
-                onOpenHabitDetail = onOpenHabitDetail,
-                onOpenFocus = onOpenFocus,
-                onOpenHabits = onOpenHabits,
-                onOpenInsights = onOpenScoreStats,
-                onOpenGoals = onOpenGoals,
-                onLogHydration = onLogHydration,
-                onToggleDiscipline = onToggleDiscipline
+                showHeaderWhenEmpty = true
             )
         }
     }
@@ -1230,16 +1334,24 @@ private fun VertexCalendarTab(
     activeHabits: List<HabitEntity>,
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, HabitStatsSummary>,
+    allLogs: List<HabitLogEntity> = emptyList(),
+    allTasks: List<TaskEntity> = emptyList(),
     today: LocalDate,
+    widgetCtx: VertexWidgetHostContext,
     bottomClearance: Dp = 104.dp,
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit = {},
     onOpenHabitDetail: (Long) -> Unit,
     onEditHabit: (HabitEntity) -> Unit,
     onDeleteHabit: (Long) -> Unit,
-    onAddForDate: (LocalDate) -> Unit
+    onAddForDate: (LocalDate) -> Unit,
+    onOpenJournal: () -> Unit = {}
 ) {
     val palette = LocalVertexColors.current
+    val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
+    val calListState = rememberLazyListState()
+    var showTimelineView by rememberSaveable { mutableStateOf(false) }
 
     val calendarController = rememberUniversalCalendarController(initialSelectedDate = today, initialExpanded = false)
     val selectedDate = calendarController.selectedDate
@@ -1274,12 +1386,105 @@ private fun VertexCalendarTab(
     val currentOverallStreak = statsByHabit.values.maxOfOrNull { it.currentStreak } ?: 0
     val longestStreak = statsByHabit.values.maxOfOrNull { it.longestStreak } ?: 0
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
+    val vertexTimelineStyle = remember(palette, resolved.liteMode) {
+        UniversalTimelineStyle(
+            accent = palette.accent,
+            onAccent = palette.onAccent,
+            inkPrimary = palette.inkPrimary,
+            inkSecondary = palette.inkSecondary,
+            inkMuted = palette.inkMuted,
+            cardBg = palette.cardBg,
+            cardBorder = palette.cardBorder,
+            chipBg = palette.cardSoft,
+            railColor = palette.cardBorder,
+            isDark = palette.isDark,
+            isLite = resolved.liteMode
+        )
+    }
+    val timelineLogsByDate = remember(allLogs, logsByDate) {
+        if (logsByDate.isNotEmpty()) logsByDate
+        else allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+    val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
+    val vertexTimelineState = rememberUniversalCompactTimelineState(
+        today = today,
+        listState = calListState,
+        timelineStartIndex = 3,
+        active = showTimelineView
+    )
 
     LazyColumn(
+        state = calListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(14.dp)
     ) {
+        item(key = "vertex_cal_habits_widgets") {
+            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                VertexWidgetSlot(
+                    ctx = widgetCtx,
+                    placement = UniversalWidgetPlacement.HABITS_TOP,
+                    sectionTitle = "Habits Widgets",
+                    lazyListState = calListState,
+                    showHeaderWhenEmpty = false
+                )
+            }
+        }
+
+        item(key = "vertex_cal_planner_widgets") {
+            Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                VertexWidgetSlot(
+                    ctx = widgetCtx,
+                    placement = UniversalWidgetPlacement.PLANNER_TOP,
+                    sectionTitle = "Planner Widgets",
+                    lazyListState = calListState,
+                    showHeaderWhenEmpty = false
+                )
+            }
+        }
+
+        item(key = "vertex_cal_mode_toggle") {
+            Column(
+                modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                UniversalTimelineModeToggle(
+                    showTimeline = showTimelineView,
+                    listLabel = "All Tasks",
+                    style = vertexTimelineStyle,
+                    onSelectTimeline = { showTimelineView = it },
+                    trailingContent = {
+                        UniversalJournalPillChip(style = vertexTimelineStyle, onClick = onOpenJournal)
+                    }
+                )
+                if (showTimelineView) {
+                    UniversalCompactTimelineJumpBar(
+                        state = vertexTimelineState,
+                        style = vertexTimelineStyle
+                    )
+                }
+            }
+        }
+
+        if (showTimelineView) {
+            universalCompactTimelineItems(
+                state = vertexTimelineState,
+                style = vertexTimelineStyle,
+                habits = activeHabits,
+                logsByDateAndHabit = timelineLogsByDate,
+                tasksByDate = tasksByDate,
+                onToggleHabitOnDate = { h, d ->
+                    val iso = d.toString()
+                    val done = timelineLogsByDate[iso]?.get(h.id)?.state == HabitDayState.COMPLETED
+                    onCheckHabit(h, iso, done)
+                },
+                onToggleTask = onToggleTask,
+                onOpenHabitDetail = onOpenHabitDetail,
+                onQuickAddForDate = onAddForDate,
+                keyPrefix = "vertex_tl"
+            )
+        } else {
+
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1595,6 +1800,7 @@ private fun VertexCalendarTab(
         item(key = "vertex_bottom_spacer") {
             Spacer(Modifier.height(4.dp))
         }
+        }
     }
 
     longPressedDate?.let { targetDate ->
@@ -1679,11 +1885,13 @@ private fun VertexStatsTab(
     statsByHabit: Map<Long, HabitStatsSummary>,
     executionSummary: Triple<Int, String, List<Float>>,
     today: LocalDate,
+    widgetCtx: VertexWidgetHostContext,
     bottomClearance: Dp = 104.dp,
     onOpenHabitDetail: (Long) -> Unit
 ) {
     val palette = LocalVertexColors.current
     val haptics = LocalExecutingHaptics.current
+    val statsListState = rememberLazyListState()
     var period by rememberSaveable { mutableStateOf(VertexStatsPeriod.WEEK) }
 
     val rangeDates = remember(today, period) {
@@ -1708,6 +1916,7 @@ private fun VertexStatsTab(
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
 
     LazyColumn(
+        state = statsListState,
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding(),
@@ -1722,6 +1931,16 @@ private fun VertexStatsTab(
                     letterSpacing = (-0.4).sp
                 ),
                 color = palette.inkPrimary
+            )
+        }
+
+        item(key = "vertex_stats_widgets") {
+            VertexWidgetSlot(
+                ctx = widgetCtx,
+                placement = UniversalWidgetPlacement.INSIGHTS_TOP,
+                sectionTitle = "Insights Widgets",
+                lazyListState = statsListState,
+                showHeaderWhenEmpty = false
             )
         }
 
@@ -1995,7 +2214,7 @@ private fun VertexMainSettingsTab(
 
     val settingsItems = remember(settings.appEdition, goalsCount, palette.accent) {
         listOf(
-            VertexSettingsNavItem("Premium Plans", "₹49 first mo · ₹299/yr · ₹499 lifetime", Icons.Outlined.AutoAwesome, Color(0xFF8B5CF6), null, onOpenPremiumPlans),
+            VertexSettingsNavItem("Premium Plans", "₹49 first mo · ₹499/yr · ₹799 lifetime", Icons.Outlined.AutoAwesome, Color(0xFF8B5CF6), null, onOpenPremiumPlans),
             VertexSettingsNavItem("Ranks & Rewards", "View earned ranks and milestone rewards", Icons.Outlined.EmojiEvents, Color(0xFFF59E0B), null, onOpenRanksAndRewards),
             VertexSettingsNavItem("Appearance", "Customize app look and theme", Icons.Outlined.Palette, palette.accent, null) {
                 onOpenSubScreen(VertexSettingsSubScreen.APPEARANCE)

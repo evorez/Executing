@@ -1,7 +1,6 @@
 package com.evorez.executing.ui.components.widgets
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -56,11 +55,15 @@ import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +75,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -441,9 +446,13 @@ fun UniversalWidgetBoardSection(
     editMode: Boolean,
     sectionTitle: String = "Widgets",
     lazyListState: LazyListState? = null,
+    placement: UniversalWidgetPlacement = UniversalWidgetPlacement.HOME_BOTTOM,
+    showHeaderWhenEmpty: Boolean = (placement == UniversalWidgetPlacement.HOME_BOTTOM),
     onEnterEditMode: () -> Unit,
     onExitEditMode: () -> Unit,
-    onOpenGallery: () -> Unit,
+    onOpenGallery: () -> Unit = {},
+    onOpenGalleryForPlacement: ((UniversalWidgetPlacement) -> Unit)? = null,
+    onReplaceWidget: ((String, UniversalWidgetPlacement) -> Unit)? = null,
     onUpdateLayout: (List<UniversalWidgetInstance>) -> Unit,
     onToggleHabitToday: (HabitEntity) -> Unit,
     onToggleTask: (TaskEntity) -> Unit = {},
@@ -456,6 +465,13 @@ fun UniversalWidgetBoardSection(
     onToggleDiscipline: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val slotItems = remember(layout, placement) {
+        UniversalWidgetLayoutStore.forPlacement(layout, placement)
+    }
+    if (slotItems.isEmpty() && !editMode && !showHeaderWhenEmpty) {
+        return
+    }
+
     val haptics = LocalExecutingHaptics.current
     val resolved = ExecutingTheme.resolved
     val hostTokens = resolveThemeSurfaceTokens(hostEdition)
@@ -470,13 +486,22 @@ fun UniversalWidgetBoardSection(
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffsetInCard by remember { mutableStateOf(Offset.Zero) }
     var draggedCardSizePx by remember { mutableStateOf(IntSize.Zero) }
+    var lastSwapTimeMs by remember { mutableLongStateOf(0L) }
 
     val latestLayout by rememberUpdatedState(layout)
+    val latestSlotItems by rememberUpdatedState(slotItems)
     val latestOnUpdate by rememberUpdatedState(onUpdateLayout)
+    val openGalleryHere = {
+        if (onOpenGalleryForPlacement != null) {
+            onOpenGalleryForPlacement(placement)
+        } else {
+            onOpenGallery()
+        }
+    }
 
     // Clean up stale slot bounds
-    LaunchedEffect(layout) {
-        val activeIds = layout.map { it.id }.toSet()
+    LaunchedEffect(slotItems) {
+        val activeIds = slotItems.map { it.id }.toSet()
         slotBounds.keys.filter { it !in activeIds }.forEach { slotBounds.remove(it) }
     }
 
@@ -496,40 +521,55 @@ fun UniversalWidgetBoardSection(
     }
 
     fun tryLiveReorder(activeId: String, currentPointerRoot: Offset, touchOffset: Offset, cardSize: IntSize) {
-        val items = latestLayout
-        val curIdx = items.indexOfFirst { it.id == activeId }
-        if (curIdx < 0 || items.size <= 1) return
+        val now = System.currentTimeMillis()
+        if (now - lastSwapTimeMs < 180L) return
+
+        val subItems = latestSlotItems
+        val curSubIdx = subItems.indexOfFirst { it.id == activeId }
+        if (curSubIdx < 0 || subItems.size <= 1) return
 
         val cardCenter = Offset(
             x = currentPointerRoot.x - touchOffset.x + cardSize.width / 2f,
             y = currentPointerRoot.y - touchOffset.y + cardSize.height / 2f
         )
 
-        val orderedRects = items.mapNotNull { w -> slotBounds[w.id]?.let { w.id to it } }
+        val orderedRects = subItems.mapNotNull { w -> slotBounds[w.id]?.let { w.id to it } }
         if (orderedRects.isEmpty()) return
 
         val firstTop = orderedRects.minOf { it.second.top }
         val lastBottom = orderedRects.maxOf { it.second.bottom }
 
-        val targetIdx = when {
+        val targetSubIdx = when {
             cardCenter.y < firstTop -> 0
-            cardCenter.y > lastBottom -> items.lastIndex
+            cardCenter.y > lastBottom -> subItems.lastIndex
             else -> {
-                val closest = orderedRects.minByOrNull { (_, r) ->
-                    hypot(cardCenter.x - r.center.x, cardCenter.y - r.center.y)
+                val hitId = orderedRects.firstOrNull { (id, r) ->
+                    id != activeId &&
+                        cardCenter.x >= r.left && cardCenter.x <= r.right &&
+                        cardCenter.y >= r.top && cardCenter.y <= r.bottom
                 }?.first
-                if (closest != null) items.indexOfFirst { it.id == closest } else curIdx
+                if (hitId != null) subItems.indexOfFirst { it.id == hitId } else curSubIdx
             }
         }
 
-        if (targetIdx in items.indices && targetIdx != curIdx) {
+        if (targetSubIdx in subItems.indices && targetSubIdx != curSubIdx) {
+            lastSwapTimeMs = now
             haptics.segmentSwitch()
-            latestOnUpdate(UniversalWidgetLayoutStore.reorder(items, curIdx, targetIdx))
+            latestOnUpdate(
+                UniversalWidgetLayoutStore.reorderWithinPlacement(
+                    items = latestLayout,
+                    placement = placement,
+                    fromSubIndex = curSubIdx,
+                    toSubIndex = targetSubIdx
+                )
+            )
         }
     }
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { clip = false },
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Section header
@@ -548,7 +588,7 @@ fun UniversalWidgetBoardSection(
                 )
                 Text(
                     text = if (editMode) {
-                        "Drag anywhere to move · No blocked zones"
+                        "${placement.label} · Drag, replace, or move slots"
                     } else {
                         "Long-press & drag any widget anywhere"
                     },
@@ -560,15 +600,27 @@ fun UniversalWidgetBoardSection(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editMode) {
                     WidgetActionPill(
-                        label = "Reset",
-                        bg = hostTokens.trackBg,
-                        ink = hostTokens.inkPrimary,
-                        borderColor = hostTokens.inkMuted.copy(alpha = 0.25f),
+                        label = "+ Add",
+                        bg = hostTokens.accentSoft,
+                        ink = hostTokens.accent,
+                        borderColor = hostTokens.accent.copy(alpha = 0.3f),
                         onClick = {
                             haptics.buttonPress()
-                            onUpdateLayout(UniversalWidgetLayoutStore.defaultLayoutFor(hostEdition))
+                            openGalleryHere()
                         }
                     )
+                    if (placement == UniversalWidgetPlacement.HOME_BOTTOM) {
+                        WidgetActionPill(
+                            label = "Reset",
+                            bg = hostTokens.trackBg,
+                            ink = hostTokens.inkPrimary,
+                            borderColor = hostTokens.inkMuted.copy(alpha = 0.25f),
+                            onClick = {
+                                haptics.buttonPress()
+                                onUpdateLayout(UniversalWidgetLayoutStore.defaultLayoutFor(hostEdition))
+                            }
+                        )
+                    }
                     WidgetActionPill(
                         label = "Done",
                         bg = hostTokens.accent,
@@ -597,19 +649,19 @@ fun UniversalWidgetBoardSection(
                         borderColor = Color.White.copy(alpha = 0.25f),
                         onClick = {
                             haptics.buttonPress()
-                            onOpenGallery()
+                            openGalleryHere()
                         }
                     )
                 }
             }
         }
 
-        if (layout.isEmpty()) {
+        if (slotItems.isEmpty()) {
             UniversalWidgetCardHost(
                 renderEdition = hostEdition,
                 cornerRadiusDp = 22,
-                selectedBorder = false,
-                onClick = onOpenGallery
+                selectedBorder = editMode,
+                onClick = openGalleryHere
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -618,12 +670,12 @@ fun UniversalWidgetBoardSection(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = "No widgets pinned",
+                            text = if (editMode) "Add widget to ${placement.label}" else "No widgets pinned",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = hostTokens.inkPrimary
                         )
                         Text(
-                            text = "Tap to open Widget Gallery and add widgets from any theme.",
+                            text = "Tap to pin or move widgets from any theme into this slot.",
                             style = MaterialTheme.typography.bodySmall,
                             color = hostTokens.inkSecondary
                         )
@@ -643,16 +695,16 @@ fun UniversalWidgetBoardSection(
         }
 
         // Pack into 2-column rows
-        val rows = remember(layout) {
+        val rows = remember(slotItems) {
             val out = mutableListOf<List<Pair<Int, UniversalWidgetInstance>>>()
             var i = 0
-            while (i < layout.size) {
-                val cur = layout[i]
+            while (i < slotItems.size) {
+                val cur = slotItems[i]
                 if (cur.size.columnSpan >= 2) {
                     out.add(listOf(i to cur))
                     i += 1
                 } else {
-                    val next = layout.getOrNull(i + 1)
+                    val next = slotItems.getOrNull(i + 1)
                     if (next != null && next.size.columnSpan == 1) {
                         out.add(listOf(i to cur, (i + 1) to next))
                         i += 2
@@ -668,15 +720,22 @@ fun UniversalWidgetBoardSection(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer { clip = false }
                 .onGloballyPositioned { boardOriginInRoot = it.positionInRoot() }
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.graphicsLayer { clip = false },
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 rows.forEach { rowItems ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { clip = false },
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         rowItems.forEach { (flatIndex, widget) ->
+                            key(widget.id) {
                             val isBeingDragged = draggingId == widget.id
                             val renderEdition = if (widget.useOriginStyle) widget.kind.origin.edition else hostEdition
                             val cardTokens = resolveThemeSurfaceTokens(renderEdition)
@@ -708,11 +767,9 @@ fun UniversalWidgetBoardSection(
                                     .graphicsLayer {
                                         rotationZ = jiggleDeg
                                         alpha = if (isBeingDragged) 0.28f else 1f
+                                        clip = false
                                     }
-                                    .animateContentSize(
-                                        animationSpec = if (resolved.reducedMotion) tween(0) else spring(dampingRatio = 0.72f, stiffness = 360f)
-                                    )
-                                    .pointerInput(widget.id, editMode, layout.size) {
+                                    .pointerInput(widget.id, editMode, slotItems.size) {
                                         if (editMode) {
                                             detectDragGestures(
                                                 onDragStart = { startOffset ->
@@ -815,85 +872,178 @@ fun UniversalWidgetBoardSection(
                                         )
 
                                         AnimatedVisibility(visible = editMode) {
+                                            var showSlotMenu by remember(widget.id) { mutableStateOf(false) }
                                             Column(
                                                 modifier = Modifier.padding(top = 10.dp),
                                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
                                                 Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .clip(RoundedCornerShape(10.dp))
+                                                                .background(cardTokens.trackBg)
+                                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.DragIndicator,
+                                                                contentDescription = "Drag anywhere",
+                                                                tint = cardTokens.inkPrimary,
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                        }
+                                                        if (flatIndex > 0) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(24.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(cardTokens.trackBg)
+                                                                    .clickable {
+                                                                        haptics.segmentSwitch()
+                                                                        onUpdateLayout(
+                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(
+                                                                                layout,
+                                                                                placement,
+                                                                                flatIndex,
+                                                                                flatIndex - 1
+                                                                            )
+                                                                        )
+                                                                    },
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = cardTokens.inkPrimary, modifier = Modifier.size(13.dp))
+                                                            }
+                                                        }
+                                                        if (flatIndex < slotItems.lastIndex) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(24.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(cardTokens.trackBg)
+                                                                    .clickable {
+                                                                        haptics.segmentSwitch()
+                                                                        onUpdateLayout(
+                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(
+                                                                                layout,
+                                                                                placement,
+                                                                                flatIndex,
+                                                                                flatIndex + 1
+                                                                            )
+                                                                        )
+                                                                    },
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = cardTokens.inkPrimary, modifier = Modifier.size(13.dp))
+                                                            }
+                                                        }
+                                                    }
+
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        if (onReplaceWidget != null) {
+                                                            Surface(
+                                                                shape = RoundedCornerShape(999.dp),
+                                                                color = cardTokens.accentSoft,
+                                                                shadowElevation = 0.dp,
+                                                                modifier = Modifier.clickable {
+                                                                    haptics.buttonPress()
+                                                                    onReplaceWidget(widget.id, placement)
+                                                                }
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                                ) {
+                                                                    Icon(Icons.Outlined.SwapHoriz, contentDescription = "Replace", tint = cardTokens.accent, modifier = Modifier.size(11.dp))
+                                                                    Text(
+                                                                        text = "Replace",
+                                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                        color = cardTokens.accent
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(24.dp)
+                                                                .clip(CircleShape)
+                                                                .background(cardTokens.danger.copy(alpha = 0.16f))
+                                                                .clickable {
+                                                                    haptics.buttonPress()
+                                                                    onUpdateLayout(UniversalWidgetLayoutStore.removeWidget(layout, widget.id))
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(Icons.Outlined.Close, contentDescription = "Remove", tint = cardTokens.danger, modifier = Modifier.size(14.dp))
+                                                        }
+                                                    }
+                                                }
+
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .horizontalScroll(rememberScrollState()),
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(10.dp))
-                                                            .background(cardTokens.trackBg)
-                                                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Outlined.DragIndicator,
-                                                            contentDescription = "Drag anywhere",
-                                                            tint = cardTokens.inkPrimary,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                    }
-                                                    if (flatIndex > 0) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(24.dp)
-                                                                .clip(CircleShape)
-                                                                .background(cardTokens.trackBg)
-                                                                .clickable {
-                                                                    haptics.segmentSwitch()
-                                                                    onUpdateLayout(UniversalWidgetLayoutStore.reorder(layout, flatIndex, flatIndex - 1))
-                                                                },
-                                                            contentAlignment = Alignment.Center
+                                                    Box {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(999.dp),
+                                                            color = cardTokens.trackBg,
+                                                            shadowElevation = 0.dp,
+                                                            modifier = Modifier.clickable {
+                                                                haptics.segmentSwitch()
+                                                                showSlotMenu = true
+                                                            }
                                                         ) {
-                                                            Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = cardTokens.inkPrimary, modifier = Modifier.size(13.dp))
+                                                            Row(
+                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                            ) {
+                                                                Icon(Icons.Outlined.Place, contentDescription = "Move slot", tint = cardTokens.accent, modifier = Modifier.size(11.dp))
+                                                                Text(
+                                                                    text = widget.placement.shortLabel,
+                                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                    color = cardTokens.inkPrimary
+                                                                )
+                                                            }
+                                                        }
+                                                        DropdownMenu(
+                                                            expanded = showSlotMenu,
+                                                            onDismissRequest = { showSlotMenu = false }
+                                                        ) {
+                                                            UniversalWidgetPlacement.entries.forEach { targetSlot ->
+                                                                DropdownMenuItem(
+                                                                    text = {
+                                                                        Text(
+                                                                            text = if (targetSlot == widget.placement) "✓ ${targetSlot.label}" else targetSlot.label,
+                                                                            fontWeight = if (targetSlot == widget.placement) FontWeight.Bold else FontWeight.Normal
+                                                                        )
+                                                                    },
+                                                                    onClick = {
+                                                                        showSlotMenu = false
+                                                                        haptics.buttonPress()
+                                                                        onUpdateLayout(
+                                                                            UniversalWidgetLayoutStore.setPlacement(layout, widget.id, targetSlot)
+                                                                        )
+                                                                    }
+                                                                )
+                                                            }
                                                         }
                                                     }
-                                                    if (flatIndex < layout.lastIndex) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(24.dp)
-                                                                .clip(CircleShape)
-                                                                .background(cardTokens.trackBg)
-                                                                .clickable {
-                                                                    haptics.segmentSwitch()
-                                                                    onUpdateLayout(UniversalWidgetLayoutStore.reorder(layout, flatIndex, flatIndex + 1))
-                                                                },
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = cardTokens.inkPrimary, modifier = Modifier.size(13.dp))
-                                                        }
-                                                    }
-                                                }
 
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(CircleShape)
-                                                        .background(cardTokens.danger.copy(alpha = 0.16f))
-                                                        .clickable {
-                                                            haptics.buttonPress()
-                                                            onUpdateLayout(UniversalWidgetLayoutStore.removeWidget(layout, widget.id))
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(Icons.Outlined.Close, contentDescription = "Remove", tint = cardTokens.danger, modifier = Modifier.size(14.dp))
-                                                }
-                                            }
-
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Surface(
                                                         shape = RoundedCornerShape(999.dp),
                                                         color = cardTokens.accentSoft,
@@ -934,36 +1084,36 @@ fun UniversalWidgetBoardSection(
                                                             }
                                                         }
                                                     }
-                                                }
 
-                                                Surface(
-                                                    shape = RoundedCornerShape(999.dp),
-                                                    color = cardTokens.trackBg,
-                                                    shadowElevation = 0.dp,
-                                                    modifier = Modifier.clickable {
-                                                        haptics.buttonPress()
-                                                        onUpdateLayout(UniversalWidgetLayoutStore.resize(layout, widget.id))
-                                                    }
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = cardTokens.trackBg,
+                                                        shadowElevation = 0.dp,
+                                                        modifier = Modifier.clickable {
+                                                            haptics.buttonPress()
+                                                            onUpdateLayout(UniversalWidgetLayoutStore.resize(layout, widget.id))
+                                                        }
                                                     ) {
-                                                        Icon(Icons.Outlined.OpenInFull, contentDescription = "Resize", tint = cardTokens.inkSecondary, modifier = Modifier.size(11.dp))
-                                                        Text(
-                                                            text = widget.size.label,
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                            color = cardTokens.inkPrimary
-                                                        )
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Icon(Icons.Outlined.OpenInFull, contentDescription = "Resize", tint = cardTokens.inkSecondary, modifier = Modifier.size(11.dp))
+                                                            Text(
+                                                                text = widget.size.label,
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                color = cardTokens.inkPrimary
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                    }
                                 }
                             }
+                        }
                         }
                     }
                 }
@@ -1414,7 +1564,7 @@ private fun UniversalWidgetContent(
                             .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "All Tasks",
+                            text = "Full Year",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = tokens.accent
                         )
@@ -2237,7 +2387,11 @@ fun UniversalWidgetGallerySheet(
     hostEdition: AppEdition,
     currentLayout: List<UniversalWidgetInstance>,
     data: UniversalWidgetBoardData,
-    onAddWidget: (UniversalWidgetKind, Boolean) -> Unit,
+    initialPlacement: UniversalWidgetPlacement = UniversalWidgetPlacement.HOME_BOTTOM,
+    replacingWidgetId: String? = null,
+    onAddWidget: (UniversalWidgetKind, Boolean) -> Unit = { _, _ -> },
+    onAddWidgetToPlacement: ((UniversalWidgetKind, Boolean, UniversalWidgetPlacement) -> Unit)? = null,
+    onReplaceWidget: ((String, UniversalWidgetKind, Boolean) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val hostTokens = resolveThemeSurfaceTokens(hostEdition)
@@ -2248,6 +2402,7 @@ fun UniversalWidgetGallerySheet(
 
     var selectedFilter by remember { mutableStateOf<WidgetOriginTheme?>(null) }
     var useOriginStyleOnAdd by remember { mutableStateOf(true) }
+    var targetPlacement by remember(initialPlacement) { mutableStateOf(initialPlacement) }
 
     val filteredKinds = remember(selectedFilter) {
         if (selectedFilter == null) UniversalWidgetKind.entries
@@ -2274,12 +2429,16 @@ fun UniversalWidgetGallerySheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Widget Gallery",
+                        text = if (replacingWidgetId != null) "Replace Widget" else "Widget Gallery",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "Preview & pin widgets from any theme · Drag anywhere on board",
+                        text = if (replacingWidgetId != null) {
+                            "Pick a widget to swap cleanly into ${targetPlacement.label}"
+                        } else {
+                            "Pin widgets anywhere — Home, Habits, Planner, or Insights"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
@@ -2295,6 +2454,37 @@ fun UniversalWidgetGallerySheet(
                         useOriginStyleOnAdd = !useOriginStyleOnAdd
                     }
                 )
+            }
+
+            // Placement selector pills (when adding new widget)
+            if (replacingWidgetId == null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Place in:",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textTertiary,
+                        modifier = Modifier.padding(end = 2.dp)
+                    )
+                    UniversalWidgetPlacement.entries.forEach { slot ->
+                        GalleryFilterChip(
+                            label = slot.shortLabel,
+                            selected = targetPlacement == slot,
+                            accent = hostTokens.accent,
+                            trackBg = colors.surfaceRecessed,
+                            ink = colors.textSecondary,
+                            onClick = {
+                                haptics.segmentSwitch()
+                                targetPlacement = slot
+                            }
+                        )
+                    }
+                }
             }
 
             // Theme filter pills
@@ -2409,11 +2599,17 @@ fun UniversalWidgetGallerySheet(
                                     shadowElevation = 0.dp,
                                     modifier = Modifier.clickable {
                                         haptics.buttonPress()
-                                        onAddWidget(kind, useOriginStyleOnAdd)
+                                        if (replacingWidgetId != null && onReplaceWidget != null) {
+                                            onReplaceWidget(replacingWidgetId, kind, useOriginStyleOnAdd)
+                                        } else if (onAddWidgetToPlacement != null) {
+                                            onAddWidgetToPlacement(kind, useOriginStyleOnAdd, targetPlacement)
+                                        } else {
+                                            onAddWidget(kind, useOriginStyleOnAdd)
+                                        }
                                     }
                                 ) {
                                     Text(
-                                        text = "+ Add",
+                                        text = if (replacingWidgetId != null) "Replace" else "+ Add",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = Color.White,
                                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)

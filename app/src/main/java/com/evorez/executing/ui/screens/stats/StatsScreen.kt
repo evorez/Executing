@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -45,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +78,7 @@ import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HeatmapDayCell
 import com.evorez.executing.domain.engine.PeriodExecutionScore
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.ExecutionScoreWeights
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -87,6 +90,11 @@ import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.executingTopSafePadding
 import com.evorez.executing.ui.components.pressableClick
 import com.evorez.executing.ui.components.sharedTaskBounds
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import com.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
 import com.evorez.executing.ui.theme.ExecutingTheme
@@ -136,11 +144,30 @@ fun StatsScreen(
     onOpenJournal: () -> Unit,
     onOpenTrackers: () -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
-    onUpdateScoreWeights: (ExecutionScoreWeights) -> Unit
+    onUpdateScoreWeights: (ExecutionScoreWeights) -> Unit,
+    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
+    val statsListState = rememberLazyListState()
+    var statsWidgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showStatsWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    var statsReplacingWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
+    val statsWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
+    }
+    val statsBoardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = activeHabits,
+            allLogs = allLogs,
+            allTasks = allTasks,
+            focusSessions = focusSessions,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
+    }
 
     // 0 = Week, 1 = Month, 2 = Year
     var periodTab by remember { mutableIntStateOf(0) }
@@ -384,10 +411,40 @@ fun StatsScreen(
             .executingTopSafePadding()
     ) {
         LazyColumn(
+            state = statsListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item(key = "classic_stats_top_widgets") {
+                UniversalWidgetBoardSection(
+                    hostEdition = AppEdition.CLASSIC,
+                    layout = statsWidgetLayout,
+                    data = statsBoardData,
+                    editMode = statsWidgetEditMode,
+                    sectionTitle = "INSIGHTS WIDGETS",
+                    lazyListState = statsListState,
+                    placement = UniversalWidgetPlacement.INSIGHTS_TOP,
+                    showHeaderWhenEmpty = false,
+                    onEnterEditMode = { statsWidgetEditMode = true },
+                    onExitEditMode = { statsWidgetEditMode = false },
+                    onOpenGalleryForPlacement = {
+                        statsReplacingWidgetId = null
+                        showStatsWidgetGallery = true
+                    },
+                    onReplaceWidget = { id, _ ->
+                        statsReplacingWidgetId = id
+                        showStatsWidgetGallery = true
+                    },
+                    onUpdateLayout = { next ->
+                        onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                    },
+                    onToggleHabitToday = {},
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onOpenFocus = onOpenFocus
+                )
+            }
+
             // Segmented Weekly | Monthly Pill
             item(key = "period_tabs") {
                 Row(
@@ -1284,6 +1341,31 @@ fun StatsScreen(
                 ) { Text("Apply") }
             },
             dismissButton = { TextButton(onClick = { showWeightDialog = false }) { Text("Cancel", color = colors.textSecondary) } }
+        )
+    }
+
+    if (showStatsWidgetGallery) {
+        UniversalWidgetGallerySheet(
+            hostEdition = AppEdition.CLASSIC,
+            currentLayout = statsWidgetLayout,
+            data = statsBoardData,
+            initialPlacement = UniversalWidgetPlacement.INSIGHTS_TOP,
+            replacingWidgetId = statsReplacingWidgetId,
+            onAddWidgetToPlacement = { kind, useOriginStyle, slot ->
+                val next = UniversalWidgetLayoutStore.addWidget(statsWidgetLayout, kind, useOriginStyle, slot)
+                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                showStatsWidgetGallery = false
+            },
+            onReplaceWidget = { targetId, newKind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.replaceWidget(statsWidgetLayout, targetId, newKind, useOriginStyle)
+                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                statsReplacingWidgetId = null
+                showStatsWidgetGallery = false
+            },
+            onDismiss = {
+                statsReplacingWidgetId = null
+                showStatsWidgetGallery = false
+            }
         )
     }
 }

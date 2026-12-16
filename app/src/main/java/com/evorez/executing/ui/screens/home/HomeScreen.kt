@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,6 +119,7 @@ import com.evorez.executing.ui.components.DisciplineRankBadge
 import com.evorez.executing.ui.components.ExecutingCard
 import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingProgressRing
+import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HabitRhythmPulsePill
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
@@ -132,6 +135,7 @@ import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
 import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import com.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -292,124 +296,126 @@ fun HomeScreen(
             .fillMaxSize()
             .background(colors.background)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .executingTopSafePadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            ExecutingTopLeftBrand(
-                editionSuffix = null,
-                textColor = colors.textPrimary,
-                iconSize = 32.dp,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceElevated)
-                        .border(ExecutingBorders.hairline, colors.borderSubtle, CircleShape)
-                        .combinedClickable(
-                            onClick = {
-                                haptics.segmentSwitch()
-                                onUpdateSettings { it.withUnifiedDarkMode(!colors.isDark) }
+        ExecutingHeaderBarRow(
+            modifier = Modifier.executingTopSafePadding(),
+            horizontalPadding = 16.dp,
+            verticalPadding = 10.dp,
+            leftContent = {
+                ExecutingTopLeftBrand(
+                    editionSuffix = null,
+                    textColor = colors.textPrimary,
+                    iconSize = 28.dp,
+                    fontSize = 13.sp,
+                    letterSpacing = 1.4.sp
+                )
+            },
+            centerBadge = {
+                HomeRankHeaderBadge(
+                    rankingState = rankingState,
+                    rewardsSnapshot = rewardsSnapshot,
+                    isDark = colors.isDark,
+                    onClick = onOpenRanksAndRewards,
+                    fillWidth = false
+                )
+            },
+            rightContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val themeToggleInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceElevated)
+                            .border(ExecutingBorders.hairline, colors.borderSubtle, CircleShape)
+                            .combinedClickable(
+                                interactionSource = themeToggleInteraction,
+                                indication = ripple(bounded = true, radius = 18.dp),
+                                onClick = {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.withUnifiedDarkMode(!colors.isDark) }
+                                },
+                                onLongClick = {
+                                    haptics.segmentSwitch()
+                                    onOpenAppearanceStudio()
+                                }
+                            )
+                            .semantics {
+                                contentDescription = if (colors.isDark) {
+                                    "Switch to Light mode. Long press to open Appearance Studio"
+                                } else {
+                                    "Switch to Dark mode. Long press to open Appearance Studio"
+                                }
                             },
-                            onLongClick = {
-                                haptics.segmentSwitch()
-                                onOpenAppearanceStudio()
-                            }
-                        )
-                        .semantics {
-                            contentDescription = if (colors.isDark) {
-                                "Switch to Light mode. Long press to open Appearance Studio"
-                            } else {
-                                "Switch to Dark mode. Long press to open Appearance Studio"
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (colors.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = null,
-                        tint = if (colors.isDark) flameAmber else colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.accentSoft)
-                        .border(ExecutingBorders.hairline, colors.accentBorder, CircleShape)
-                        .clickable {
-                            haptics.buttonPress()
-                            showProfileSheet = true
-                        }
-                        .semantics { contentDescription = "Open Profile" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val bmp = avatarBitmap
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = "Profile photo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else if (settings.userName.trim().isNotEmpty()) {
-                        Text(
-                            text = settings.userName.trim().first().uppercase(),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.accent
-                        )
-                    } else {
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
-                            imageVector = Icons.Outlined.Person,
-                            contentDescription = "Profile",
-                            tint = colors.accent,
+                            imageVector = if (colors.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = null,
+                            tint = if (colors.isDark) flameAmber else colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(colors.accentSoft)
+                            .border(ExecutingBorders.hairline, colors.accentBorder, CircleShape)
+                            .clickable {
+                                haptics.buttonPress()
+                                showProfileSheet = true
+                            }
+                            .semantics { contentDescription = "Open Profile" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val bmp = avatarBitmap
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = "Profile photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else if (settings.userName.trim().isNotEmpty()) {
+                            Text(
+                                text = settings.userName.trim().first().uppercase(),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accent
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = "Profile",
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenSettings()
+                        },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceElevated)
+                            .border(ExecutingBorders.hairline, colors.borderSubtle, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = "Settings",
+                            tint = colors.textPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-
-                IconButton(
-                    onClick = {
-                        haptics.buttonPress()
-                        onOpenSettings()
-                    },
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceElevated)
-                        .border(ExecutingBorders.hairline, colors.borderSubtle, CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = "Settings",
-                        tint = colors.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
             }
-        }
-
-        HomeRankHeaderBadge(
-            rankingState = rankingState,
-            rewardsSnapshot = rewardsSnapshot,
-            isDark = colors.isDark,
-            onClick = onOpenRanksAndRewards,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 6.dp)
         )
 
         AnimatedVisibility(
@@ -449,6 +455,8 @@ fun HomeScreen(
 
     var widgetEditMode by rememberSaveable { mutableStateOf(false) }
     var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    var galleryTargetPlacement by rememberSaveable { mutableStateOf(UniversalWidgetPlacement.HOME_BOTTOM) }
+    var replacingWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
     val homeListState = rememberLazyListState()
     val classicWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
@@ -465,6 +473,27 @@ fun HomeScreen(
         )
     }
 
+    val openGalleryForSlot: (UniversalWidgetPlacement) -> Unit = { slot ->
+        galleryTargetPlacement = slot
+        replacingWidgetId = null
+        showWidgetGallery = true
+    }
+    val openReplaceForWidget: (String, UniversalWidgetPlacement) -> Unit = { id, slot ->
+        galleryTargetPlacement = slot
+        replacingWidgetId = id
+        showWidgetGallery = true
+    }
+    val logHydrationClassic: () -> Unit = {
+        val water = trackers.firstOrNull {
+            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+        } ?: trackers.firstOrNull()
+        if (water != null) {
+            val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
+            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+            haptics.habitCheck(true)
+        }
+    }
+
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
@@ -476,6 +505,37 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+            item(key = "classic_home_top_widgets") {
+                UniversalWidgetBoardSection(
+                    hostEdition = AppEdition.CLASSIC,
+                    layout = classicWidgetLayout,
+                    data = classicBoardData,
+                    editMode = widgetEditMode,
+                    sectionTitle = "PINNED TOP",
+                    lazyListState = homeListState,
+                    placement = UniversalWidgetPlacement.HOME_TOP,
+                    showHeaderWhenEmpty = false,
+                    onEnterEditMode = { widgetEditMode = true },
+                    onExitEditMode = { widgetEditMode = false },
+                    onOpenGalleryForPlacement = openGalleryForSlot,
+                    onReplaceWidget = openReplaceForWidget,
+                    onUpdateLayout = { next ->
+                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                    },
+                    onToggleHabitToday = onToggleHabit,
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onOpenFocus = onOpenFocus,
+                    onOpenHabits = onOpenTasks,
+                    onOpenInsights = onOpenStats,
+                    onOpenGoals = onOpenGoals,
+                    onLogHydration = logHydrationClassic,
+                    onToggleDiscipline = {
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+                    }
+                )
+            }
+
             item(key = "week_strip") {
                     ExecutingCard(customPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
@@ -799,6 +859,37 @@ fun HomeScreen(
                     }
             }
 
+            item(key = "classic_home_middle_widgets") {
+                UniversalWidgetBoardSection(
+                    hostEdition = AppEdition.CLASSIC,
+                    layout = classicWidgetLayout,
+                    data = classicBoardData,
+                    editMode = widgetEditMode,
+                    sectionTitle = "BETWEEN UI",
+                    lazyListState = homeListState,
+                    placement = UniversalWidgetPlacement.HOME_MIDDLE,
+                    showHeaderWhenEmpty = false,
+                    onEnterEditMode = { widgetEditMode = true },
+                    onExitEditMode = { widgetEditMode = false },
+                    onOpenGalleryForPlacement = openGalleryForSlot,
+                    onReplaceWidget = openReplaceForWidget,
+                    onUpdateLayout = { next ->
+                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                    },
+                    onToggleHabitToday = onToggleHabit,
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onOpenFocus = onOpenFocus,
+                    onOpenHabits = onOpenTasks,
+                    onOpenInsights = onOpenStats,
+                    onOpenGoals = onOpenGoals,
+                    onLogHydration = logHydrationClassic,
+                    onToggleDiscipline = {
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
+                    }
+                )
+            }
+
             // Vertex-style Today's Execution section: unified Remaining card + collapsible Completed card
             if (scheduledToday.isNotEmpty()) {
                 val remainingToday = scheduledToday.filter { t ->
@@ -1036,9 +1127,12 @@ fun HomeScreen(
                     editMode = widgetEditMode,
                     sectionTitle = "WIDGETS",
                     lazyListState = homeListState,
+                    placement = UniversalWidgetPlacement.HOME_BOTTOM,
+                    showHeaderWhenEmpty = true,
                     onEnterEditMode = { widgetEditMode = true },
                     onExitEditMode = { widgetEditMode = false },
-                    onOpenGallery = { showWidgetGallery = true },
+                    onOpenGalleryForPlacement = openGalleryForSlot,
+                    onReplaceWidget = openReplaceForWidget,
                     onUpdateLayout = { next ->
                         onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
                     },
@@ -1048,16 +1142,7 @@ fun HomeScreen(
                     onOpenHabits = onOpenTasks,
                     onOpenInsights = onOpenStats,
                     onOpenGoals = onOpenGoals,
-                    onLogHydration = {
-                        val water = trackers.firstOrNull {
-                            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
-                        } ?: trackers.firstOrNull()
-                        if (water != null) {
-                            val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
-                            onLogTrackerValue(water.id, todayIso, cur + 1.0)
-                            haptics.habitCheck(true)
-                        }
-                    },
+                    onLogHydration = logHydrationClassic,
                     onToggleDiscipline = {
                         haptics.buttonPress()
                         onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
@@ -1071,11 +1156,23 @@ fun HomeScreen(
             hostEdition = AppEdition.CLASSIC,
             currentLayout = classicWidgetLayout,
             data = classicBoardData,
-            onAddWidget = { kind, useOriginStyle ->
-                val next = UniversalWidgetLayoutStore.addWidget(classicWidgetLayout, kind, useOriginStyle)
+            initialPlacement = galleryTargetPlacement,
+            replacingWidgetId = replacingWidgetId,
+            onAddWidgetToPlacement = { kind, useOriginStyle, slot ->
+                val next = UniversalWidgetLayoutStore.addWidget(classicWidgetLayout, kind, useOriginStyle, slot)
                 onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                showWidgetGallery = false
             },
-            onDismiss = { showWidgetGallery = false }
+            onReplaceWidget = { targetId, newKind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.replaceWidget(classicWidgetLayout, targetId, newKind, useOriginStyle)
+                onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                replacingWidgetId = null
+                showWidgetGallery = false
+            },
+            onDismiss = {
+                replacingWidgetId = null
+                showWidgetGallery = false
+            }
         )
     }
         }
@@ -1257,7 +1354,7 @@ fun HomeScreen(
                                 color = colors.textPrimary
                             )
                             Text(
-                                text = "₹49 first mo · ₹299/yr · ₹499 lifetime",
+                                text = "₹49 first mo · ₹499/yr · ₹799 lifetime",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.accent
                             )

@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -50,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -560,197 +563,198 @@ fun LuminaTopHeader(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .executingTopSafePadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-        ExecutingTopLeftBrand(
-            editionSuffix = "Lumina",
-            textColor = palette.inkPrimary,
-            modifier = Modifier.weight(1f).padding(end = 8.dp)
-        )
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .outwardGlassShadow(
-                        cornerRadius = 19.dp,
-                        elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
-                        shadowColor = palette.violet.copy(alpha = 0.14f)
-                    )
-                    .clip(CircleShape)
-                    .background(
-                        if (resolved.liteMode || !resolved.glassEnabled) {
-                            if (palette.isDark) Color(0xFF1F1940) else Color.White
-                        } else {
-                            Color.Transparent
-                        }
-                    )
-                    .let { m ->
-                        if (resolved.liteMode || !resolved.glassEnabled) m else m.background(
-                            Brush.linearGradient(
-                                if (!palette.isDark) {
-                                    listOf(Color.White.copy(alpha = 0.86f), Color.White.copy(alpha = 0.62f))
-                                } else {
-                                    listOf(Color(0xFF332B62).copy(alpha = 0.72f), Color(0xFF1E193D).copy(alpha = 0.58f))
-                                }
-                            )
-                        )
-                    }
-                    .border(1.dp, palette.cardBorder, CircleShape)
-                    .combinedClickable(
-                        onClick = {
-                            haptics.segmentSwitch()
-                            onToggleTheme()
-                        },
-                        onLongClick = {
-                            haptics.segmentSwitch()
-                            onLongPressThemeToggle()
-                        }
-                    )
-                    .semantics {
-                        contentDescription = if (palette.isDark) {
-                            "Switch to Light mode. Long press to open Appearance Studio"
-                        } else {
-                            "Switch to Dark mode. Long press to open Appearance Studio"
-                        }
-                    },
-                contentAlignment = Alignment.Center
+    ExecutingHeaderBarRow(
+        modifier = Modifier.executingTopSafePadding(),
+        horizontalPadding = 16.dp,
+        verticalPadding = 10.dp,
+        leftContent = {
+            ExecutingTopLeftBrand(
+                editionSuffix = "Lumina",
+                textColor = palette.inkPrimary,
+                pillContainerColor = palette.violetSoft,
+                pillBorderColor = palette.cardBorder,
+                pillTextColor = palette.violet,
+                iconSize = 24.dp,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.35.sp
+            )
+        },
+        centerBadge = {
+            HomeRankHeaderBadge(
+                rankingState = rankingState,
+                rewardsSnapshot = rewardsSnapshot,
+                isDark = palette.isDark,
+                onClick = onOpenRanksAndRewards,
+                fillWidth = false
+            )
+        },
+        rightContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = null,
-                    tint = palette.violet,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .outwardGlassShadow(
-                        cornerRadius = 19.dp,
-                        elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
-                        shadowColor = palette.violet.copy(alpha = 0.14f)
-                    )
-                    .clip(CircleShape)
-                    .background(
-                        if (resolved.liteMode || !resolved.glassEnabled) {
-                            if (palette.isDark) Color(0xFF1F1940) else Color.White
-                        } else {
-                            Color.Transparent
-                        }
-                    )
-                    .let { m ->
-                        if (resolved.liteMode || !resolved.glassEnabled) m else m.background(
-                            Brush.linearGradient(
-                                if (!palette.isDark) {
-                                    listOf(Color.White.copy(alpha = 0.86f), Color.White.copy(alpha = 0.62f))
-                                } else {
-                                    listOf(Color(0xFF332B62).copy(alpha = 0.72f), Color(0xFF1E193D).copy(alpha = 0.58f))
-                                }
-                            )
+                val themeToggleInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .outwardGlassShadow(
+                            cornerRadius = 18.dp,
+                            elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
+                            shadowColor = palette.violet.copy(alpha = 0.14f)
                         )
-                    }
-                    .border(
-                        1.dp,
-                        if (resolved.liteMode) {
-                            Brush.linearGradient(listOf(palette.cardBorder, palette.cardBorder))
-                        } else {
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White.copy(alpha = if (palette.isDark) 0.32f else 0.95f),
-                                    Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.45f)
+                        .clip(CircleShape)
+                        .background(
+                            if (resolved.liteMode || !resolved.glassEnabled) {
+                                if (palette.isDark) Color(0xFF1F1940) else Color.White
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .let { m ->
+                            if (resolved.liteMode || !resolved.glassEnabled) m else m.background(
+                                Brush.linearGradient(
+                                    if (!palette.isDark) {
+                                        listOf(Color.White.copy(alpha = 0.86f), Color.White.copy(alpha = 0.62f))
+                                    } else {
+                                        listOf(Color(0xFF332B62).copy(alpha = 0.72f), Color(0xFF1E193D).copy(alpha = 0.58f))
+                                    }
                                 )
                             )
+                        }
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                        .combinedClickable(
+                            interactionSource = themeToggleInteraction,
+                            indication = ripple(bounded = true, radius = 18.dp),
+                            onClick = {
+                                haptics.segmentSwitch()
+                                onToggleTheme()
+                            },
+                            onLongClick = {
+                                haptics.segmentSwitch()
+                                onLongPressThemeToggle()
+                            }
+                        )
+                        .semantics {
+                            contentDescription = if (palette.isDark) {
+                                "Switch to Light mode. Long press to open Appearance Studio"
+                            } else {
+                                "Switch to Dark mode. Long press to open Appearance Studio"
+                            }
                         },
-                        CircleShape
-                    )
-                    .clickable(onClick = onBellClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Reminders",
-                    tint = palette.inkPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-                if (hasPendingReminders) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = (-7).dp, y = 7.dp)
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFEF4444))
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .outwardGlassShadow(
-                        cornerRadius = 19.dp,
-                        elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
-                        shadowColor = palette.violet.copy(alpha = 0.18f)
-                    )
-                    .clip(CircleShape)
-                    .background(if (resolved.liteMode) palette.cardBg else palette.violetSoft)
-                    .border(
-                        1.5.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (palette.isDark) 0.45f else 0.95f),
-                                palette.violet.copy(alpha = 0.45f)
-                            )
-                        ),
-                        CircleShape
-                    )
-                    .clickable(onClick = onAvatarClick),
-                contentAlignment = Alignment.Center
-            ) {
-                if (avatarBitmap != null) {
-                    Image(
-                        bitmap = avatarBitmap!!.asImageBitmap(),
-                        contentDescription = "Profile",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = Icons.Outlined.AccountCircle,
-                        contentDescription = "Profile",
+                        imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = null,
                         tint = palette.violet,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(18.dp)
                     )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .outwardGlassShadow(
+                            cornerRadius = 18.dp,
+                            elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
+                            shadowColor = palette.violet.copy(alpha = 0.14f)
+                        )
+                        .clip(CircleShape)
+                        .background(
+                            if (resolved.liteMode || !resolved.glassEnabled) {
+                                if (palette.isDark) Color(0xFF1F1940) else Color.White
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .let { m ->
+                            if (resolved.liteMode || !resolved.glassEnabled) m else m.background(
+                                Brush.linearGradient(
+                                    if (!palette.isDark) {
+                                        listOf(Color.White.copy(alpha = 0.86f), Color.White.copy(alpha = 0.62f))
+                                    } else {
+                                        listOf(Color(0xFF332B62).copy(alpha = 0.72f), Color(0xFF1E193D).copy(alpha = 0.58f))
+                                    }
+                                )
+                            )
+                        }
+                        .border(
+                            1.dp,
+                            if (resolved.liteMode) {
+                                Brush.linearGradient(listOf(palette.cardBorder, palette.cardBorder))
+                            } else {
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (palette.isDark) 0.32f else 0.95f),
+                                        Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.45f)
+                                    )
+                                )
+                            },
+                            CircleShape
+                        )
+                        .clickable(onClick = onBellClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = "Reminders",
+                        tint = palette.inkPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    if (hasPendingReminders) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-6).dp, y = 6.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEF4444))
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .outwardGlassShadow(
+                            cornerRadius = 18.dp,
+                            elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 4.dp else 6.dp) else 0.dp,
+                            shadowColor = palette.violet.copy(alpha = 0.18f)
+                        )
+                        .clip(CircleShape)
+                        .background(if (resolved.liteMode) palette.cardBg else palette.violetSoft)
+                        .border(
+                            1.5.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.45f else 0.95f),
+                                    palette.violet.copy(alpha = 0.45f)
+                                )
+                            ),
+                            CircleShape
+                        )
+                        .clickable(onClick = onAvatarClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (avatarBitmap != null) {
+                        Image(
+                            bitmap = avatarBitmap!!.asImageBitmap(),
+                            contentDescription = "Profile",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountCircle,
+                            contentDescription = "Profile",
+                            tint = palette.violet,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         }
-        }
-
-        HomeRankHeaderBadge(
-            rankingState = rankingState,
-            rewardsSnapshot = rewardsSnapshot,
-            isDark = palette.isDark,
-            onClick = onOpenRanksAndRewards,
-            modifier = Modifier
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 6.dp)
-        )
-    }
+    )
 }
 
 @Composable

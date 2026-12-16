@@ -119,7 +119,9 @@ import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.db.JournalEntryEntity
 import com.evorez.executing.data.db.PersonalTrackerEntity
+import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
+import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.data.templates.BuiltInTemplates
 import com.evorez.executing.data.templates.StarterTemplate
 import com.evorez.executing.data.templates.TemplateTimeBlockItem
@@ -127,6 +129,12 @@ import com.evorez.executing.domain.engine.ExecutionStatsCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.HabitStatsSummary
 import com.evorez.executing.domain.engine.formatTime12Hour
+import com.evorez.executing.domain.model.AppEdition
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import com.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
 import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.model.HabitType
@@ -145,6 +153,11 @@ import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingPillChip
 import com.evorez.executing.ui.components.LocalExecutingBottomClearance
 import com.evorez.executing.ui.components.TaskEditorSheet
+import com.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
+import com.evorez.executing.ui.components.UniversalTimelineModeToggle
+import com.evorez.executing.ui.components.UniversalTimelineStyle
+import com.evorez.executing.ui.components.rememberUniversalCompactTimelineState
+import com.evorez.executing.ui.components.universalCompactTimelineItems
 import com.evorez.executing.ui.components.TaskIconTile
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -201,7 +214,11 @@ fun TasksScreen(
     onOpenRoutines: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenGoals: () -> Unit,
-    onOpenJournal: () -> Unit
+    onOpenJournal: () -> Unit,
+    allTasks: List<TaskEntity> = emptyList(),
+    onToggleTask: (TaskEntity) -> Unit = {},
+    settings: AppSettings = AppSettings(),
+    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -220,6 +237,49 @@ fun TasksScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var searchExpanded by remember { mutableStateOf(false) }
+    var tasksWidgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showTasksWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    var tasksReplacingWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showTimelineView by rememberSaveable { mutableStateOf(false) }
+    val classicTimelineStyle = remember(colors, settings.liteMode) {
+        UniversalTimelineStyle(
+            accent = colors.accent,
+            onAccent = colors.onAccent,
+            inkPrimary = colors.textPrimary,
+            inkSecondary = colors.textSecondary,
+            inkMuted = colors.textTertiary,
+            cardBg = colors.surfaceElevated,
+            cardBorder = colors.borderSubtle,
+            chipBg = colors.surface,
+            railColor = colors.borderSubtle,
+            isDark = colors.isDark,
+            isLite = settings.liteMode
+        )
+    }
+    val classicLogsByDateAndHabit = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+    val classicTasksByDate = remember(allTasks) {
+        allTasks.groupBy { it.dateIso }
+    }
+    val classicTimelineState = rememberUniversalCompactTimelineState(
+        today = today,
+        listState = listState,
+        timelineStartIndex = 2,
+        active = showTimelineView
+    )
+    val tasksWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
+    }
+    val tasksBoardData = remember(settings, activeHabits, allLogs, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = activeHabits,
+            allLogs = allLogs,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
+    }
     var selectedCategory by remember { mutableStateOf("All") }
     var showArchived by remember { mutableStateOf(false) }
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
@@ -541,8 +601,78 @@ fun TasksScreen(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(10.dp)
         ) {
+            item(key = "classic_tasks_top_widgets") {
+                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                    UniversalWidgetBoardSection(
+                        hostEdition = AppEdition.CLASSIC,
+                        layout = tasksWidgetLayout,
+                        data = tasksBoardData,
+                        editMode = tasksWidgetEditMode,
+                        sectionTitle = "HABITS WIDGETS",
+                        lazyListState = listState,
+                        placement = UniversalWidgetPlacement.HABITS_TOP,
+                        showHeaderWhenEmpty = false,
+                        onEnterEditMode = { tasksWidgetEditMode = true },
+                        onExitEditMode = { tasksWidgetEditMode = false },
+                        onOpenGalleryForPlacement = {
+                            tasksReplacingWidgetId = null
+                            showTasksWidgetGallery = true
+                        },
+                        onReplaceWidget = { id, _ ->
+                            tasksReplacingWidgetId = id
+                            showTasksWidgetGallery = true
+                        },
+                        onUpdateLayout = { next ->
+                            onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                        },
+                        onToggleHabitToday = { h -> onToggleHabitOnDate(h, today.toString()) },
+                        onOpenHabitDetail = onOpenHabitDetail,
+                        onOpenHabits = {},
+                        onOpenGoals = onOpenGoals
+                    )
+                }
+            }
+
+            item(key = "classic_tasks_mode_toggle") {
+                Column(
+                    modifier = Modifier.padding(bottom = if (showTimelineView) 6.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    UniversalTimelineModeToggle(
+                        showTimeline = showTimelineView,
+                        listLabel = "All Tasks",
+                        style = classicTimelineStyle,
+                        onSelectTimeline = { showTimelineView = it }
+                    )
+                    if (showTimelineView) {
+                        UniversalCompactTimelineJumpBar(
+                            state = classicTimelineState,
+                            style = classicTimelineStyle
+                        )
+                    }
+                }
+            }
+
+            if (showTimelineView) {
+                universalCompactTimelineItems(
+                    state = classicTimelineState,
+                    style = classicTimelineStyle,
+                    habits = activeHabits,
+                    logsByDateAndHabit = classicLogsByDateAndHabit,
+                    tasksByDate = classicTasksByDate,
+                    onToggleHabitOnDate = { h, d -> onToggleHabitOnDate(h, d.toString()) },
+                    onToggleTask = onToggleTask,
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onQuickAddForDate = { d ->
+                        selectedDate = d
+                        openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null)
+                    },
+                    keyPrefix = "classic_tl"
+                )
+            } else {
+
             if (isFutureSelected) {
                 item(key = "future_date_banner") {
                     ExecutingCard(onClick = { showFutureDateSheet = true }, accentBorder = true) {
@@ -1013,6 +1143,7 @@ fun TasksScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -1150,6 +1281,31 @@ fun TasksScreen(
             onOpenJournal = {
                 showFutureDateSheet = false
                 onOpenJournal()
+            }
+        )
+    }
+
+    if (showTasksWidgetGallery) {
+        UniversalWidgetGallerySheet(
+            hostEdition = AppEdition.CLASSIC,
+            currentLayout = tasksWidgetLayout,
+            data = tasksBoardData,
+            initialPlacement = UniversalWidgetPlacement.HABITS_TOP,
+            replacingWidgetId = tasksReplacingWidgetId,
+            onAddWidgetToPlacement = { kind, useOriginStyle, slot ->
+                val next = UniversalWidgetLayoutStore.addWidget(tasksWidgetLayout, kind, useOriginStyle, slot)
+                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                showTasksWidgetGallery = false
+            },
+            onReplaceWidget = { targetId, newKind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.replaceWidget(tasksWidgetLayout, targetId, newKind, useOriginStyle)
+                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                tasksReplacingWidgetId = null
+                showTasksWidgetGallery = false
+            },
+            onDismiss = {
+                tasksReplacingWidgetId = null
+                showTasksWidgetGallery = false
             }
         )
     }

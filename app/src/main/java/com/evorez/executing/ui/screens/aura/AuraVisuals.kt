@@ -3,10 +3,14 @@ package com.evorez.executing.ui.screens.aura
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -25,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
@@ -57,12 +63,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
+import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.outwardGlassShadow
@@ -437,11 +447,13 @@ fun auraGlassChipFill(selected: Boolean = false): Brush {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AuraTopBrandBar(
     showAvatar: Boolean,
     userInitials: String,
     avatarBitmap: Bitmap? = null,
+    onToggleTheme: () -> Unit = {},
     onSearchClick: () -> Unit,
     onAvatarOrProfileClick: () -> Unit,
     onProfilePhotoClick: () -> Unit = onAvatarOrProfileClick,
@@ -460,155 +472,194 @@ fun AuraTopBrandBar(
 ) {
     val palette = LocalAuraColors.current
     val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-        ExecutingTopLeftBrand(
-            editionSuffix = "Aura",
-            textColor = palette.inkPrimary,
-            modifier = Modifier.weight(1f).padding(end = 8.dp)
-        )
-
-        // Right: Search + Avatar (on Today) or Menu (on other tabs)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            IconButton(
-                onClick = onSearchClick,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = "Search",
-                    tint = palette.inkSecondary,
-                    modifier = Modifier.size(20.dp)
+    ExecutingHeaderBarRow(
+        modifier = modifier,
+        horizontalPadding = 16.dp,
+        verticalPadding = 10.dp,
+        leftContent = {
+            ExecutingTopLeftBrand(
+                editionSuffix = "Aura",
+                textColor = palette.inkPrimary,
+                pillContainerColor = palette.accentSoft,
+                pillBorderColor = palette.cardBorder,
+                pillTextColor = palette.accent,
+                iconSize = 24.dp,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.35.sp
+            )
+        },
+        centerBadge = if (showRankBadge) {
+            {
+                HomeRankHeaderBadge(
+                    rankingState = rankingState,
+                    rewardsSnapshot = rewardsSnapshot,
+                    isDark = palette.isDark,
+                    onClick = onOpenRanksAndRewards,
+                    fillWidth = false
                 )
             }
+        } else null,
+        rightContent = {
+            // Right: Dark/Light toggle + Search + Avatar (on Today) or Menu (on other tabs)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val themeToggleInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(palette.cardSoftBg)
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                        .combinedClickable(
+                            interactionSource = themeToggleInteraction,
+                            indication = ripple(bounded = true, radius = 17.dp),
+                            onClick = {
+                                haptics.segmentSwitch()
+                                onToggleTheme()
+                            },
+                            onLongClick = {
+                                haptics.segmentSwitch()
+                                onOpenAppearanceStudio()
+                            }
+                        )
+                        .semantics {
+                            contentDescription = if (palette.isDark) {
+                                "Switch to Light mode. Long press to open Appearance Studio"
+                            } else {
+                                "Switch to Dark mode. Long press to open Appearance Studio"
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
 
-            Box {
-                if (showAvatar) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(palette.accentMid, palette.accentDeep)
+                IconButton(
+                    onClick = onSearchClick,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "Search",
+                        tint = palette.inkSecondary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Box {
+                    if (showAvatar) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(palette.accentMid, palette.accentDeep)
+                                    )
                                 )
-                            )
-                            .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
-                            .clickable { menuExpanded = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (avatarBitmap != null) {
-                            Image(
-                                bitmap = avatarBitmap.asImageBitmap(),
-                                contentDescription = "Profile photo",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else if (userInitials.isNotBlank()) {
-                            Text(
-                                text = userInitials.take(2),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                ),
-                                color = Color.White
-                            )
-                        } else {
+                                .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                                .clickable { menuExpanded = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap.asImageBitmap(),
+                                    contentDescription = "Profile photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else if (userInitials.isNotBlank()) {
+                                Text(
+                                    text = userInitials.take(2),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.AccountCircle,
+                                    contentDescription = "Account",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        IconButton(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.size(34.dp)
+                        ) {
                             Icon(
-                                imageVector = Icons.Outlined.AccountCircle,
-                                contentDescription = "Account",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = "More options",
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
-                } else {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(36.dp)
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = if (resolved.liteMode || !resolved.glassEnabled) {
+                            palette.cardBg
+                        } else {
+                            palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.75f, 0.96f))
+                        }
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = "More options",
-                            tint = palette.inkSecondary,
-                            modifier = Modifier.size(20.dp)
+                        DropdownMenuItem(
+                            text = { Text("Profile Photo", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onProfilePhotoClick() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Focus Timer", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenFocus() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Goals", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenGoals() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Routines", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenRoutines() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Appearance Studio", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenAppearanceStudio() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Backup & Restore", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenBackup() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Premium Plans", color = palette.accent, fontWeight = FontWeight.SemiBold) },
+                            onClick = { menuExpanded = false; onOpenPremiumPlans() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Ranks & Rewards", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenRanksAndRewards() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Settings", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenSettings() }
                         )
                     }
                 }
-
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    containerColor = if (resolved.liteMode || !resolved.glassEnabled) {
-                        palette.cardBg
-                    } else {
-                        palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.75f, 0.96f))
-                    }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Profile Photo", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onProfilePhotoClick() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Focus Timer", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onOpenFocus() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Goals", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onOpenGoals() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Routines", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onOpenRoutines() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Appearance Studio", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onOpenAppearanceStudio() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Backup & Restore", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onOpenBackup() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Premium Plans", color = palette.accent, fontWeight = FontWeight.SemiBold) },
-                        onClick = { menuExpanded = false; onOpenPremiumPlans() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Ranks & Rewards", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onOpenRanksAndRewards() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Settings", color = palette.inkPrimary) },
-                        onClick = { menuExpanded = false; onOpenSettings() }
-                    )
-                }
             }
         }
-        }
-
-        if (showRankBadge) {
-            HomeRankHeaderBadge(
-                rankingState = rankingState,
-                rewardsSnapshot = rewardsSnapshot,
-                isDark = palette.isDark,
-                onClick = onOpenRanksAndRewards,
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 6.dp)
-            )
-        }
-    }
+    )
 }
 
 @Composable

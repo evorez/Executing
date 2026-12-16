@@ -66,6 +66,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -106,6 +107,7 @@ import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import com.evorez.executing.ui.components.AvatarImageHelper
+import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -352,6 +354,7 @@ fun MochiClayCard(
                     Modifier.graphicsLayer {
                         scaleX = pressScale
                         scaleY = pressScale
+                        clip = false
                     }
                 } else Modifier
             )
@@ -359,7 +362,7 @@ fun MochiClayCard(
                 if (!lite && resolved.shadowsEnabled) {
                     Modifier.outwardGlassShadow(
                         cornerRadius = cornerRadius,
-                        elevation = if (elevated) 18.dp else 12.dp,
+                        elevation = if (elevated) 10.dp else 7.dp,
                         shadowColor = palette.clayDropShadow
                     )
                 } else Modifier
@@ -1644,129 +1647,133 @@ fun MochiTopHeader(
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .executingTopSafePadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-        ExecutingTopLeftBrand(
-            editionSuffix = "Mochi",
-            textColor = palette.inkPrimary,
-            modifier = Modifier.weight(1f)
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Streak Flame Clay Pill
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.clayElevated,
-                border = BorderStroke(1.25.dp, palette.cardBorder),
-                shadowElevation = 0.dp,
-                modifier = Modifier
-                    .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
-                    .clickable {
-                        haptics.buttonPress()
-                        onStreakClick()
-                    }
+    ExecutingHeaderBarRow(
+        modifier = Modifier.executingTopSafePadding(),
+        horizontalPadding = 14.dp,
+        verticalPadding = 8.dp,
+        leftContent = {
+            ExecutingTopLeftBrand(
+                editionSuffix = "Mochi",
+                textColor = palette.inkPrimary,
+                pillContainerColor = palette.purpleSoft,
+                pillBorderColor = palette.cardBorder,
+                pillTextColor = palette.purpleBottom,
+                iconSize = 24.dp,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.35.sp
+            )
+        },
+        centerBadge = if (showRankBadge) {
+            {
+                HomeRankHeaderBadge(
+                    rankingState = rankingState,
+                    rewardsSnapshot = rewardsSnapshot,
+                    isDark = palette.isDark,
+                    onClick = onOpenRanksAndRewards,
+                    fillWidth = false
+                )
+            }
+        } else null,
+        rightContent = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                val themeToggleInteraction = remember { MutableInteractionSource() }
+                val calendarInteraction = remember { MutableInteractionSource() }
+                val streakInteraction = remember { MutableInteractionSource() }
+                // Dark/Light clay toggle sits immediately right of the centered badge
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
+                        .clip(CircleShape)
+                        .background(palette.clayElevated)
+                        .border(1.25.dp, palette.cardBorder, CircleShape)
+                        .combinedClickable(
+                            interactionSource = themeToggleInteraction,
+                            indication = ripple(bounded = true, radius = 17.dp),
+                            onClick = {
+                                haptics.segmentSwitch()
+                                onToggleTheme()
+                            },
+                            onLongClick = {
+                                haptics.buttonPress()
+                                onLongPressThemeToggle()
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    MochiClayFlame3D(size = 17.dp, animate = streakCount > 0)
-                    Text(
-                        text = streakCount.toString(),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = palette.inkPrimary
-                    )
-                }
-            }
-
-            // Calendar clay circle (long-press opens Widgets)
-            Surface(
-                shape = CircleShape,
-                color = palette.clayElevated,
-                border = BorderStroke(1.25.dp, palette.cardBorder),
-                shadowElevation = 0.dp,
-                modifier = Modifier
-                    .size(36.dp)
-                    .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
-                    .combinedClickable(
-                        onClick = {
-                            haptics.buttonPress()
-                            onCalendarClick()
-                        },
-                        onLongClick = {
-                            haptics.buttonPress()
-                            onWidgetsClick()
-                        }
-                    )
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarToday,
-                        contentDescription = "Calendar",
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-
-            // Dark/Light clay toggle (long-press opens Appearance Studio)
-            Surface(
-                shape = CircleShape,
-                color = palette.clayElevated,
-                border = BorderStroke(1.25.dp, palette.cardBorder),
-                shadowElevation = 0.dp,
-                modifier = Modifier
-                    .size(36.dp)
-                    .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
-                    .combinedClickable(
-                        onClick = {
-                            haptics.segmentSwitch()
-                            onToggleTheme()
-                        },
-                        onLongClick = {
-                            haptics.buttonPress()
-                            onLongPressThemeToggle()
-                        }
-                    )
-            ) {
-                Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                         contentDescription = "Toggle Light or Dark mode",
                         tint = palette.inkPrimary,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(16.dp)
                     )
+                }
+
+                // Calendar clay circle (long-press opens Widgets)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
+                        .clip(CircleShape)
+                        .background(palette.clayElevated)
+                        .border(1.25.dp, palette.cardBorder, CircleShape)
+                        .combinedClickable(
+                            interactionSource = calendarInteraction,
+                            indication = ripple(bounded = true, radius = 17.dp),
+                            onClick = {
+                                haptics.buttonPress()
+                                onCalendarClick()
+                            },
+                            onLongClick = {
+                                haptics.buttonPress()
+                                onWidgetsClick()
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CalendarToday,
+                        contentDescription = "Calendar",
+                        tint = palette.inkPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                // Streak Flame Clay Pill
+                Box(
+                    modifier = Modifier
+                        .outwardGlassShadow(999.dp, 6.dp, palette.clayDropShadow)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.clayElevated)
+                        .border(1.25.dp, palette.cardBorder, RoundedCornerShape(999.dp))
+                        .clickable(
+                            interactionSource = streakInteraction,
+                            indication = ripple(bounded = true),
+                            onClick = {
+                                haptics.buttonPress()
+                                onStreakClick()
+                            }
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        MochiClayFlame3D(size = 15.dp, animate = streakCount > 0)
+                        Text(
+                            text = streakCount.toString(),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 12.sp),
+                            color = palette.inkPrimary
+                        )
+                    }
                 }
             }
         }
-        }
-
-        if (showRankBadge) {
-            HomeRankHeaderBadge(
-                rankingState = rankingState,
-                rewardsSnapshot = rewardsSnapshot,
-                isDark = palette.isDark,
-                onClick = onOpenRanksAndRewards,
-                modifier = Modifier
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 6.dp)
-            )
-        }
-    }
+    )
 }
 
 /**

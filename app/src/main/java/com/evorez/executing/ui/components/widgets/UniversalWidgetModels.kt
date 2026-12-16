@@ -45,6 +45,21 @@ enum class UniversalWidgetMode(val label: String) {
 }
 
 @Serializable
+enum class UniversalWidgetPlacement(val label: String, val shortLabel: String) {
+    HOME_TOP("Home · Top", "Home Top"),
+    HOME_MIDDLE("Home · Between UI", "Home Mid"),
+    HOME_BOTTOM("Home · Dashboard", "Home"),
+    HABITS_TOP("Habits / Tasks Tab", "Habits"),
+    PLANNER_TOP("Planner / Calendar Tab", "Planner"),
+    INSIGHTS_TOP("Insights / Stats Tab", "Insights");
+
+    fun nextPlacement(): UniversalWidgetPlacement {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
+@Serializable
 enum class UniversalWidgetKind(
     val title: String,
     val description: String,
@@ -226,7 +241,8 @@ data class UniversalWidgetInstance(
     val kind: UniversalWidgetKind,
     val size: UniversalWidgetSize = kind.defaultSize,
     val mode: UniversalWidgetMode = UniversalWidgetMode.EXPANDED,
-    val useOriginStyle: Boolean = true
+    val useOriginStyle: Boolean = true,
+    val placement: UniversalWidgetPlacement = UniversalWidgetPlacement.HOME_BOTTOM
 )
 
 object UniversalWidgetLayoutStore {
@@ -313,6 +329,11 @@ object UniversalWidgetLayoutStore {
         )
     }
 
+    fun forPlacement(
+        items: List<UniversalWidgetInstance>,
+        placement: UniversalWidgetPlacement
+    ): List<UniversalWidgetInstance> = items.filter { it.placement == placement }
+
     fun reorder(
         items: List<UniversalWidgetInstance>,
         fromIndex: Int,
@@ -325,6 +346,21 @@ object UniversalWidgetLayoutStore {
         val moved = mutable.removeAt(fromIndex)
         mutable.add(toIndex, moved)
         return mutable
+    }
+
+    fun reorderWithinPlacement(
+        items: List<UniversalWidgetInstance>,
+        placement: UniversalWidgetPlacement,
+        fromSubIndex: Int,
+        toSubIndex: Int
+    ): List<UniversalWidgetInstance> {
+        val indices = items.indices.filter { items[it].placement == placement }
+        if (fromSubIndex !in indices.indices || toSubIndex !in indices.indices || fromSubIndex == toSubIndex) {
+            return items
+        }
+        val fromGlobal = indices[fromSubIndex]
+        val toGlobal = indices[toSubIndex]
+        return reorder(items, fromGlobal, toGlobal)
     }
 
     fun resize(
@@ -349,10 +385,36 @@ object UniversalWidgetLayoutStore {
         if (item.id == id) item.copy(useOriginStyle = !item.useOriginStyle) else item
     }
 
+    fun setPlacement(
+        items: List<UniversalWidgetInstance>,
+        id: String,
+        targetPlacement: UniversalWidgetPlacement
+    ): List<UniversalWidgetInstance> = items.map { item ->
+        if (item.id == id) item.copy(placement = targetPlacement) else item
+    }
+
+    fun replaceWidget(
+        items: List<UniversalWidgetInstance>,
+        id: String,
+        newKind: UniversalWidgetKind,
+        useOriginStyle: Boolean? = null
+    ): List<UniversalWidgetInstance> = items.map { item ->
+        if (item.id == id) {
+            item.copy(
+                kind = newKind,
+                size = newKind.defaultSize,
+                useOriginStyle = useOriginStyle ?: item.useOriginStyle
+            )
+        } else {
+            item
+        }
+    }
+
     fun addWidget(
         items: List<UniversalWidgetInstance>,
         kind: UniversalWidgetKind,
-        useOriginStyle: Boolean = true
+        useOriginStyle: Boolean = true,
+        placement: UniversalWidgetPlacement = UniversalWidgetPlacement.HOME_BOTTOM
     ): List<UniversalWidgetInstance> {
         val uniqueId = "uw_${kind.name.lowercase()}_${items.size + 1}_${System.currentTimeMillis() % 100000}"
         return items + UniversalWidgetInstance(
@@ -360,7 +422,8 @@ object UniversalWidgetLayoutStore {
             kind = kind,
             size = kind.defaultSize,
             mode = UniversalWidgetMode.EXPANDED,
-            useOriginStyle = useOriginStyle
+            useOriginStyle = useOriginStyle,
+            placement = placement
         )
     }
 

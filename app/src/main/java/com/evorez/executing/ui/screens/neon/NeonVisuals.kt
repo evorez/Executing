@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
+import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -244,71 +247,69 @@ fun NeonTopBrandBar(
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .executingTopSafePadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-        ExecutingTopLeftBrand(
-            editionSuffix = "Neon",
-            textColor = palette.inkPrimary,
-            modifier = Modifier.weight(1f).padding(end = 8.dp)
-        )
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            NeonCircleIconButton(
-                icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                contentDescription = "Toggle Dark or Light Mode. Long press to open Appearance Studio",
-                onClick = onToggleTheme,
-                onLongClick = {
-                    haptics.segmentSwitch()
-                    onLongPressThemeToggle()
-                }
+    ExecutingHeaderBarRow(
+        modifier = modifier.executingTopSafePadding(),
+        horizontalPadding = 16.dp,
+        verticalPadding = 8.dp,
+        leftContent = {
+            ExecutingTopLeftBrand(
+                editionSuffix = "Neon",
+                textColor = palette.inkPrimary,
+                pillContainerColor = palette.cardSoft,
+                pillBorderColor = palette.cyan.copy(alpha = 0.55f),
+                pillTextColor = palette.cyan,
+                iconSize = 24.dp,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.35.sp
             )
-            Box {
-                NeonCircleIconButton(
-                    icon = Icons.Outlined.Notifications,
-                    contentDescription = "Notifications",
-                    onClick = onOpenNotifications
-                )
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(palette.lime)
-                        .align(Alignment.TopEnd)
+        },
+        centerBadge = if (showRankBadge) {
+            {
+                HomeRankHeaderBadge(
+                    rankingState = rankingState,
+                    rewardsSnapshot = rewardsSnapshot,
+                    isDark = palette.isDark,
+                    onClick = onOpenRanksAndRewards,
+                    fillWidth = false
                 )
             }
-            NeonCircleIconButton(
-                icon = Icons.Outlined.Settings,
-                contentDescription = "Settings",
-                onClick = onOpenSettings
-            )
+        } else null,
+        rightContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                NeonCircleIconButton(
+                    icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = "Toggle Dark or Light Mode. Long press to open Appearance Studio",
+                    onClick = onToggleTheme,
+                    onLongClick = {
+                        haptics.segmentSwitch()
+                        onLongPressThemeToggle()
+                    }
+                )
+                Box {
+                    NeonCircleIconButton(
+                        icon = Icons.Outlined.Notifications,
+                        contentDescription = "Notifications",
+                        onClick = onOpenNotifications
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(palette.lime)
+                            .align(Alignment.TopEnd)
+                    )
+                }
+                NeonCircleIconButton(
+                    icon = Icons.Outlined.Settings,
+                    contentDescription = "Settings",
+                    onClick = onOpenSettings
+                )
+            }
         }
-        }
-
-        if (showRankBadge) {
-            HomeRankHeaderBadge(
-                rankingState = rankingState,
-                rewardsSnapshot = rewardsSnapshot,
-                isDark = palette.isDark,
-                onClick = onOpenRanksAndRewards,
-                modifier = Modifier
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 6.dp)
-            )
-        }
-    }
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -322,18 +323,28 @@ fun NeonCircleIconButton(
 ) {
     val palette = LocalNeonColors.current
     val resolved = ExecutingTheme.resolved
-    val shape = CyberChamferShape(cutDp = 6.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val rippleIndication = ripple(bounded = true, radius = size / 2)
     Box(
         modifier = Modifier
             .size(size)
-            .clip(shape)
+            .clip(CircleShape)
             .background(if (resolved.liteMode) palette.cardSoft.copy(alpha = 1f) else palette.cardSoft.copy(alpha = 0.85f))
-            .border(1.dp, palette.cardBorder, shape)
+            .border(1.dp, palette.cardBorder, CircleShape)
             .then(
                 if (onLongClick != null) {
-                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    Modifier.combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = rippleIndication,
+                        onClick = onClick,
+                        onLongClick = onLongClick
+                    )
                 } else {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = rippleIndication,
+                        onClick = onClick
+                    )
                 }
             )
             .semantics { this.contentDescription = contentDescription },

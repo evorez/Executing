@@ -176,27 +176,19 @@ fun PremiumPlansScreen(
                             Column {
                                 Text(
                                     text = "EXECUTING FULL PREMIUM",
-                                    style = MaterialTheme.typography.labelSmall.copy(
+                                    style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 1.2.sp
+                                        letterSpacing = 0.8.sp
                                     ),
                                     color = Color(0xFFFDE68A)
-                                )
-                                Text(
-                                    text = "Built for relentless consistency",
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 21.sp
-                                    ),
-                                    color = Color.White
                                 )
                             }
                         }
 
                         Text(
-                            text = "Start from ₹49 for your first month or lock in ₹24.92/month on Annual — plus a single ₹499 Lifetime option.",
+                            text = "Monthly ₹49 first month, then ₹99/month · Annual ₹499/year · Lifetime ₹799 one-time.",
                             style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
-                            color = Color.White.copy(alpha = 0.84f)
+                            color = Color.White.copy(alpha = 0.88f)
                         )
 
                         Row(
@@ -204,7 +196,7 @@ fun PremiumPlansScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             HeroPillBadge("6 Editions", Modifier.weight(1f))
-                            HeroPillBadge("26 Widgets", Modifier.weight(1f))
+                            HeroPillBadge("25+ Widgets", Modifier.weight(1f))
                             HeroPillBadge("Drive Sync", Modifier.weight(1f))
                         }
                     }
@@ -324,9 +316,9 @@ fun PremiumPlansScreen(
                                 .height(50.dp)
                         ) {
                             val ctaLabel = when (selectedPlan.id) {
-                                PremiumPlanId.MONTHLY -> "Start Monthly · ₹49 First Month"
-                                PremiumPlanId.ANNUAL -> "Unlock Annual · ₹299/year"
-                                PremiumPlanId.LIFETIME -> "Get Lifetime · ₹499 One-Time"
+                                PremiumPlanId.MONTHLY -> "Start Monthly · ₹49 first month (then ₹99/mo)"
+                                PremiumPlanId.ANNUAL -> "Unlock Annual · ₹499/year"
+                                PremiumPlanId.LIFETIME -> "Get Lifetime · ₹799 one-time"
                             }
                             Text(
                                 text = ctaLabel,

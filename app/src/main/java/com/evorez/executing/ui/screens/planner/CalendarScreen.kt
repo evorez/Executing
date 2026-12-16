@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -77,10 +78,12 @@ import com.evorez.executing.data.db.PersonalTrackerEntity
 import com.evorez.executing.data.db.PlannerBlockEntity
 import com.evorez.executing.data.db.TaskEntity
 import com.evorez.executing.data.db.TrackerLogEntity
+import com.evorez.executing.data.preferences.AppSettings
 import com.evorez.executing.domain.engine.AnalyticsCalculator
 import com.evorez.executing.domain.engine.ExecutionScoreCalculator
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.domain.engine.rememberCurrentLocalDate
+import com.evorez.executing.domain.model.AppEdition
 import com.evorez.executing.domain.model.ExecutionScoreBreakdown
 import com.evorez.executing.domain.model.ExecutionScoreWeights
 import com.evorez.executing.domain.model.HabitDayState
@@ -94,11 +97,18 @@ import com.evorez.executing.ui.components.ExecutingHairlineDivider
 import com.evorez.executing.ui.components.ExecutingTopBar
 import com.evorez.executing.ui.components.TaskEditorSheet
 import com.evorez.executing.ui.components.UniversalExpandableCalendar
+import com.evorez.executing.ui.components.UniversalJournalPillChip
+import com.evorez.executing.ui.components.UniversalTimelineStyle
 import com.evorez.executing.ui.components.defaultBasicCalendarStyle
 import com.evorez.executing.ui.components.executingTextFieldColors
 import com.evorez.executing.ui.components.formatFriendlyDate
 import com.evorez.executing.ui.components.formatFriendlyDateWithDay
 import com.evorez.executing.ui.components.rememberUniversalCalendarController
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import com.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
+import com.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
+import com.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import com.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import com.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import com.evorez.executing.ui.theme.ExecutingBorders
 import com.evorez.executing.ui.theme.ExecutingRadii
@@ -455,11 +465,32 @@ fun CalendarScreen(
     onEnsureRemindersEnabled: () -> Unit = {},
     onLogTrackerValue: (Long, String, Double) -> Unit,
     onDeleteTrackerLog: (Long, String) -> Unit,
-    onOpenJournal: () -> Unit
+    onOpenJournal: () -> Unit,
+    settings: AppSettings = AppSettings(),
+    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
+    val calListState = rememberLazyListState()
+    var plannerWidgetEditMode by rememberSaveable { mutableStateOf(false) }
+    var showPlannerWidgetGallery by rememberSaveable { mutableStateOf(false) }
+    var plannerReplacingWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
+    val plannerWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
+    }
+    val plannerBoardData = remember(settings, habits, logs, tasks, blocks, focusSessions, trackers, trackerLogs) {
+        UniversalWidgetBoardData(
+            settings = settings,
+            activeHabits = habits.filter { !it.isArchived },
+            allLogs = logs,
+            allTasks = tasks,
+            allBlocks = blocks,
+            focusSessions = focusSessions,
+            trackers = trackers,
+            trackerLogs = trackerLogs
+        )
+    }
     val calendarController = rememberUniversalCalendarController(initialSelectedDate = today, initialExpanded = false)
     val currentMonth = calendarController.visibleMonth
     val selectedDate = calendarController.selectedDate
@@ -513,11 +544,31 @@ fun CalendarScreen(
     val selectedDay = if (preparedData?.selectedDay?.selectedDate == selectedDate) preparedData?.selectedDay else null
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        val plannerJournalStyle = remember(colors, settings.liteMode) {
+            UniversalTimelineStyle(
+                accent = colors.accent,
+                onAccent = colors.onAccent,
+                inkPrimary = colors.textPrimary,
+                inkSecondary = colors.textSecondary,
+                inkMuted = colors.textTertiary,
+                cardBg = colors.surfaceElevated,
+                cardBorder = colors.borderSubtle,
+                chipBg = colors.surface,
+                railColor = colors.borderSubtle,
+                isDark = colors.isDark,
+                isLite = settings.liteMode
+            )
+        }
         ExecutingTopBar(
             title = "Calendar",
             subtitle = "${currentMonth.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${currentMonth.year}",
             onBack = onBack,
             actions = {
+                UniversalJournalPillChip(
+                    style = plannerJournalStyle,
+                    onClick = onOpenJournal,
+                    modifier = Modifier.padding(end = 6.dp)
+                )
                 if (selectedDate != today || currentMonth != YearMonth.from(today)) {
                     IconButton(
                         onClick = {
@@ -540,10 +591,40 @@ fun CalendarScreen(
         )
 
         LazyColumn(
+            state = calListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = com.evorez.executing.ui.components.LocalExecutingBottomClearance.current),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item(key = "classic_planner_top_widgets") {
+                UniversalWidgetBoardSection(
+                    hostEdition = AppEdition.CLASSIC,
+                    layout = plannerWidgetLayout,
+                    data = plannerBoardData,
+                    editMode = plannerWidgetEditMode,
+                    sectionTitle = "PLANNER WIDGETS",
+                    lazyListState = calListState,
+                    placement = UniversalWidgetPlacement.PLANNER_TOP,
+                    showHeaderWhenEmpty = false,
+                    onEnterEditMode = { plannerWidgetEditMode = true },
+                    onExitEditMode = { plannerWidgetEditMode = false },
+                    onOpenGalleryForPlacement = {
+                        plannerReplacingWidgetId = null
+                        showPlannerWidgetGallery = true
+                    },
+                    onReplaceWidget = { id, _ ->
+                        plannerReplacingWidgetId = id
+                        showPlannerWidgetGallery = true
+                    },
+                    onUpdateLayout = { next ->
+                        onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                    },
+                    onToggleHabitToday = { h -> onToggleHabitOnDate(h, today.toString()) },
+                    onToggleTask = onToggleTask,
+                    onOpenHabitDetail = onOpenHabitDetail
+                )
+            }
+
             // Compact weekly strip by default; expands smoothly into the full monthly calendar
             item(key = "universal_calendar") {
                 UniversalExpandableCalendar(
@@ -1349,6 +1430,31 @@ fun CalendarScreen(
                 onSaveTask(saved)
                 showTaskEditor = false
                 editingHabit = null
+            }
+        )
+    }
+
+    if (showPlannerWidgetGallery) {
+        UniversalWidgetGallerySheet(
+            hostEdition = AppEdition.CLASSIC,
+            currentLayout = plannerWidgetLayout,
+            data = plannerBoardData,
+            initialPlacement = UniversalWidgetPlacement.PLANNER_TOP,
+            replacingWidgetId = plannerReplacingWidgetId,
+            onAddWidgetToPlacement = { kind, useOriginStyle, slot ->
+                val next = UniversalWidgetLayoutStore.addWidget(plannerWidgetLayout, kind, useOriginStyle, slot)
+                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                showPlannerWidgetGallery = false
+            },
+            onReplaceWidget = { targetId, newKind, useOriginStyle ->
+                val next = UniversalWidgetLayoutStore.replaceWidget(plannerWidgetLayout, targetId, newKind, useOriginStyle)
+                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                plannerReplacingWidgetId = null
+                showPlannerWidgetGallery = false
+            },
+            onDismiss = {
+                plannerReplacingWidgetId = null
+                showPlannerWidgetGallery = false
             }
         )
     }

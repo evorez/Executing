@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -91,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.evorez.executing.domain.engine.DisciplineRankingState
 import com.evorez.executing.domain.engine.RewardsEngineSnapshot
+import com.evorez.executing.ui.components.ExecutingHeaderBarRow
 import com.evorez.executing.ui.components.ExecutingTopLeftBrand
 import com.evorez.executing.ui.components.HomeRankHeaderBadge
 import com.evorez.executing.ui.components.executingTopSafePadding
@@ -328,115 +331,117 @@ fun VertexTopBrandBar(
     val palette = LocalVertexColors.current
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .executingTopSafePadding()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-        ExecutingTopLeftBrand(
-            editionSuffix = "Vertex",
-            textColor = palette.inkPrimary,
-            modifier = Modifier.weight(1f).padding(end = 8.dp)
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
-                    .border(1.dp, palette.cardBorder, CircleShape)
-                    .combinedClickable(
-                        onClick = onToggleDarkMode,
-                        onLongClick = {
-                            haptics.segmentSwitch()
-                            onLongPressThemeToggle()
-                        }
-                    )
-                    .semantics {
-                        contentDescription = if (isDark) {
-                            "Switch to Light mode. Long press to open Appearance Studio"
-                        } else {
-                            "Switch to Dark mode. Long press to open Appearance Studio"
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(19.dp)
+    ExecutingHeaderBarRow(
+        modifier = Modifier.executingTopSafePadding(),
+        horizontalPadding = 16.dp,
+        verticalPadding = 8.dp,
+        leftContent = {
+            ExecutingTopLeftBrand(
+                editionSuffix = "Vertex",
+                textColor = palette.inkPrimary,
+                pillContainerColor = palette.accent.copy(alpha = if (palette.isDark) 0.18f else 0.12f),
+                pillBorderColor = palette.accent.copy(alpha = 0.42f),
+                pillTextColor = palette.accent,
+                iconSize = 24.dp,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.35.sp
+            )
+        },
+        centerBadge = if (showRankBadge) {
+            {
+                HomeRankHeaderBadge(
+                    rankingState = rankingState,
+                    rewardsSnapshot = rewardsSnapshot,
+                    isDark = palette.isDark,
+                    onClick = onOpenRanksAndRewards,
+                    fillWidth = false
                 )
             }
-
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
-                    .border(1.dp, palette.cardBorder, CircleShape)
-                    .clickable(onClick = onNotificationsClick),
-                contentAlignment = Alignment.Center
+        } else null,
+        rightContent = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Notifications",
-                    tint = palette.inkPrimary,
-                    modifier = Modifier.size(19.dp)
-                )
-                if (hasNotificationAlert) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = (-8).dp, y = 8.dp)
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(palette.accent)
+                val themeToggleInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                        .combinedClickable(
+                            interactionSource = themeToggleInteraction,
+                            indication = ripple(bounded = true, radius = 18.dp),
+                            onClick = onToggleDarkMode,
+                            onLongClick = {
+                                haptics.segmentSwitch()
+                                onLongPressThemeToggle()
+                            }
+                        )
+                        .semantics {
+                            contentDescription = if (isDark) {
+                                "Switch to Light mode. Long press to open Appearance Studio"
+                            } else {
+                                "Switch to Dark mode. Long press to open Appearance Studio"
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                        .clickable(onClick = onNotificationsClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = "Notifications",
+                        tint = palette.inkPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    if (hasNotificationAlert) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-7).dp, y = 7.dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(palette.accent)
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                        .clickable(onClick = onSettingsClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = "Design Edition",
+                        tint = palette.inkPrimary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(if (resolved.liteMode) palette.cardBg.copy(alpha = 1f) else palette.cardBg)
-                    .border(1.dp, palette.cardBorder, CircleShape)
-                    .clickable(onClick = onSettingsClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Settings,
-                    contentDescription = "Design Edition",
-                    tint = palette.inkPrimary,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
         }
-        }
-
-        if (showRankBadge) {
-            HomeRankHeaderBadge(
-                rankingState = rankingState,
-                rewardsSnapshot = rewardsSnapshot,
-                isDark = palette.isDark,
-                onClick = onOpenRanksAndRewards,
-                modifier = Modifier
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 6.dp)
-            )
-        }
-    }
+    )
 }
 
 @Composable
