@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.evorez.executing.data.db.HabitEntity
 import com.evorez.executing.data.db.HabitLogEntity
 import com.evorez.executing.data.db.TaskEntity
-import com.evorez.executing.domain.engine.HabitDayState
+import com.evorez.executing.domain.model.HabitDayState
 import com.evorez.executing.domain.engine.HabitScheduleEngine
 import com.evorez.executing.platform.haptics.LocalExecutingHaptics
 import kotlinx.coroutines.launch

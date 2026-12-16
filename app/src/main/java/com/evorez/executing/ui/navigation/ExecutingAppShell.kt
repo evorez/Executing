@@ -154,6 +154,10 @@ import com.evorez.executing.ui.screens.trackers.TrackersScreen
 import com.evorez.executing.ui.screens.vertex.VertexEditionRoot
 import com.evorez.executing.ui.theme.ExecutingMotion
 import com.evorez.executing.ui.theme.ExecutingTheme
+import com.evorez.executing.ui.theme.LocalAppSettings
+import com.evorez.executing.ui.theme.LocalExecutingColors
+import com.evorez.executing.ui.theme.LocalReduceMotion
+import com.evorez.executing.ui.theme.LocalResolvedAppearance
 import com.evorez.executing.ui.theme.ThemeAccentCatalog
 import com.evorez.executing.ui.theme.selectedAccentIdFor
 import com.evorez.executing.ui.theme.vibrancyFor
