@@ -78,7 +78,10 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                     "VERTEX" to "Vertex",
                     "NEON" to "Neon",
                     "LUMINA" to "Lumina",
-                    "MOCHI" to "Mochi (Clay)"
+                    "MOCHI" to "Mochi (Clay)",
+                    "AURA" to "Aura",
+                    "VANGUARD" to "Vanguard (Comic)",
+                    "IRON_REALM" to "Iron Realm (Fantasy)"
                 )
             }
 

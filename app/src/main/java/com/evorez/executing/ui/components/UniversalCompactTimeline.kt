@@ -243,41 +243,6 @@ fun UniversalTimelineModeToggle(
                 .clip(RoundedCornerShape(10.dp))
                 .clickable {
                     haptics.segmentSwitch()
-                    onSelectTimeline(true)
-                }
-                .padding(vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = timelineLabel,
-                fontSize = 13.5.sp,
-                fontWeight = if (showTimeline) FontWeight.Bold else FontWeight.Medium,
-                color = if (showTimeline) style.inkPrimary else style.inkSecondary,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Box(
-                modifier = Modifier
-                    .width(48.dp)
-                    .height(2.5.dp)
-                    .clip(CircleShape)
-                    .background(if (showTimeline) style.accent else Color.Transparent)
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(20.dp)
-                .background(style.cardBorder)
-        )
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable {
-                    haptics.segmentSwitch()
                     onSelectTimeline(false)
                 }
                 .padding(vertical = 6.dp),
@@ -297,6 +262,41 @@ fun UniversalTimelineModeToggle(
                     .height(2.5.dp)
                     .clip(CircleShape)
                     .background(if (!showTimeline) style.accent else Color.Transparent)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(20.dp)
+                .background(style.cardBorder)
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable {
+                    haptics.segmentSwitch()
+                    onSelectTimeline(true)
+                }
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = timelineLabel,
+                fontSize = 13.5.sp,
+                fontWeight = if (showTimeline) FontWeight.Bold else FontWeight.Medium,
+                color = if (showTimeline) style.inkPrimary else style.inkSecondary,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .width(48.dp)
+                    .height(2.5.dp)
+                    .clip(CircleShape)
+                    .background(if (showTimeline) style.accent else Color.Transparent)
             )
         }
 

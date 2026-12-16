@@ -152,6 +152,15 @@ import com.evorez.executing.ui.screens.neon.LocalNeonColors
 import com.evorez.executing.ui.screens.neon.NeonGlassCard
 import com.evorez.executing.ui.screens.neon.NeonProgressRing
 import com.evorez.executing.ui.screens.neon.neonColorsFor
+import com.evorez.executing.ui.screens.vanguard.LocalVanguardColors
+import com.evorez.executing.ui.screens.vanguard.VanguardComicPanel
+import com.evorez.executing.ui.screens.vanguard.VanguardTargetIllustration
+import com.evorez.executing.ui.screens.vanguard.buildVanguardPalette
+import com.evorez.executing.ui.screens.ironrealm.IronRealmCrownEmblem
+import com.evorez.executing.ui.screens.ironrealm.IronRealmEngravedProgressBar
+import com.evorez.executing.ui.screens.ironrealm.IronRealmIronPanel
+import com.evorez.executing.ui.screens.ironrealm.LocalIronRealmColors
+import com.evorez.executing.ui.screens.ironrealm.buildIronRealmPalette
 import com.evorez.executing.ui.screens.vertex.LocalVertexColors
 import com.evorez.executing.ui.screens.vertex.VertexGlassCard
 import com.evorez.executing.ui.screens.vertex.VertexHeroRing
@@ -417,6 +426,42 @@ private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens 
                 flameSoft = p.peachSoft,
                 sky = p.sky,
                 danger = Color(0xFFFB7185)
+            )
+        }
+        AppEdition.VANGUARD -> {
+            val p = buildVanguardPalette(isDark, accentOverride)
+            WidgetSurfaceTokens(
+                inkPrimary = p.inkPrimary,
+                inkSecondary = p.inkSecondary,
+                inkMuted = p.inkMuted,
+                accent = p.accent,
+                accentDeep = p.navyPrimary,
+                accentSoft = p.accentSoft,
+                trackBg = p.chipInactiveBg,
+                mint = p.emerald,
+                mintSoft = p.emeraldSoft,
+                flame = p.gold,
+                flameSoft = p.goldSoft,
+                sky = p.sky,
+                danger = p.danger
+            )
+        }
+        AppEdition.IRON_REALM -> {
+            val p = buildIronRealmPalette(isDark, accentOverride)
+            WidgetSurfaceTokens(
+                inkPrimary = p.inkPrimary,
+                inkSecondary = p.inkSecondary,
+                inkMuted = p.inkMuted,
+                accent = p.accent,
+                accentDeep = p.accentDeep,
+                accentSoft = p.accentSoft,
+                trackBg = p.stoneRecessed,
+                mint = p.emerald,
+                mintSoft = p.emeraldSoft,
+                flame = p.emberGlow,
+                flameSoft = p.crimsonSoft,
+                sky = p.sapphire,
+                danger = p.danger
             )
         }
         AppEdition.CLASSIC -> {
@@ -861,6 +906,8 @@ fun UniversalWidgetBoardSection(
                                         {
                                             when (widget.kind) {
                                                 UniversalWidgetKind.MOCHI_QUICK_FOCUS,
+                                                UniversalWidgetKind.VANGUARD_FOCUS_MISSION,
+                                                UniversalWidgetKind.IRON_REALM_FOCUS_VIGIL,
                                                 UniversalWidgetKind.AURA_FOCUS_DISCIPLINE -> onOpenFocus()
                                                 UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> onLogHydration()
                                                 UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
@@ -869,6 +916,10 @@ fun UniversalWidgetBoardSection(
                                                 UniversalWidgetKind.LUMINA_ENERGY_CURVE,
                                                 UniversalWidgetKind.LUMINA_BEST_TIME,
                                                 UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
+                                                UniversalWidgetKind.VANGUARD_HERO_STATS,
+                                                UniversalWidgetKind.VANGUARD_WEEKLY_BARS,
+                                                UniversalWidgetKind.IRON_REALM_QUEST_PROGRESS,
+                                                UniversalWidgetKind.IRON_REALM_WEEKLY_ACTIVITY,
                                                 UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> onOpenInsights()
                                                 UniversalWidgetKind.AURA_TOP_PRIORITIES,
                                                 UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
@@ -1296,6 +1347,38 @@ private fun UniversalWidgetCardHost(
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                         content()
                     }
+                }
+            }
+        }
+        AppEdition.VANGUARD -> {
+            val vanguardPalette = remember(isDark, accentOverride) { buildVanguardPalette(isDark, accentOverride) }
+            CompositionLocalProvider(LocalVanguardColors provides vanguardPalette) {
+                VanguardComicPanel(
+                    modifier = modifier.then(
+                        if (selectedBorder) Modifier.border(2.dp, vanguardPalette.accent, RoundedCornerShape(16.dp)) else Modifier
+                    ),
+                    cornerRadius = 16.dp,
+                    halftoneAccent = true,
+                    padding = PaddingValues(14.dp),
+                    onClick = onClick
+                ) {
+                    content()
+                }
+            }
+        }
+        AppEdition.IRON_REALM -> {
+            val irPalette = remember(isDark, accentOverride) { buildIronRealmPalette(isDark, accentOverride) }
+            CompositionLocalProvider(LocalIronRealmColors provides irPalette) {
+                IronRealmIronPanel(
+                    modifier = modifier.then(
+                        if (selectedBorder) Modifier.border(2.dp, irPalette.accent, RoundedCornerShape(14.dp)) else Modifier
+                    ),
+                    cornerRadius = 14.dp,
+                    accentGlow = true,
+                    padding = PaddingValues(14.dp),
+                    onClick = onClick
+                ) {
+                    content()
                 }
             }
         }
@@ -2303,6 +2386,190 @@ private fun UniversalWidgetContent(
                     size = if (compact) 54.dp else 66.dp,
                     strokeWidth = 6.dp,
                     progressColor = tokens.accent
+                )
+            }
+        }
+
+        UniversalWidgetKind.VANGUARD_HERO_STATS -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        "VANGUARD CONSISTENCY",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, letterSpacing = 0.8.sp),
+                        color = tokens.accent
+                    )
+                    Text(
+                        "${metrics.consistency30Pct}%",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        ),
+                        color = tokens.inkPrimary
+                    )
+                    Text(
+                        "${metrics.bestStreak}d streak · ${metrics.completedTodayCount}/${metrics.totalTodayCount} today",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.inkSecondary
+                    )
+                }
+                VanguardTargetIllustration(size = if (compact) 54.dp else 66.dp)
+            }
+        }
+
+        UniversalWidgetKind.VANGUARD_WEEKLY_BARS -> {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Weekly Progress",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Black,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        ),
+                        color = tokens.inkPrimary
+                    )
+                    Text(
+                        "${metrics.weeklyRatePercent}%",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                        color = tokens.accent
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(if (compact) 42.dp else 56.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    val bars = metrics.weekDayFractions.ifEmpty { List(7) { 0f } }
+                    bars.forEach { frac ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(frac.coerceIn(0.10f, 1f))
+                                .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                .background(if (frac > 0f) tokens.accent else tokens.trackBg)
+                                .border(1.2.dp, tokens.inkPrimary.copy(alpha = 0.55f), RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                        )
+                    }
+                }
+            }
+        }
+
+        UniversalWidgetKind.VANGUARD_FOCUS_MISSION -> {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Bolt, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(18.dp))
+                    Text(
+                        "Focus Mission",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Black,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        ),
+                        color = tokens.inkPrimary
+                    )
+                }
+                Text(
+                    "Start a deep-work comic sprint",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.inkSecondary
+                )
+            }
+        }
+
+        UniversalWidgetKind.IRON_REALM_QUEST_PROGRESS -> {
+            val irPalette = remember(ExecutingTheme.colors.isDark) { buildIronRealmPalette(ExecutingTheme.colors.isDark, ExecutingTheme.colors.accent) }
+            CompositionLocalProvider(LocalIronRealmColors provides irPalette) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IronRealmCrownEmblem(size = if (compact) 26.dp else 32.dp)
+                            Text(
+                                "Realm Quest Progress",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = tokens.inkPrimary
+                            )
+                        }
+                        Text(
+                            "${metrics.weeklyRatePercent}%",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.accent
+                        )
+                    }
+                    IronRealmEngravedProgressBar(
+                        progress = (metrics.weeklyRatePercent / 100f).coerceIn(0f, 1f),
+                        height = if (compact) 8.dp else 10.dp
+                    )
+                    Text(
+                        "${metrics.bestStreak}d fire streak · ${metrics.completedTodayCount}/${metrics.totalTodayCount} quests today",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.inkSecondary
+                    )
+                }
+            }
+        }
+
+        UniversalWidgetKind.IRON_REALM_WEEKLY_ACTIVITY -> {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Realm Weekly Activity",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.inkPrimary
+                    )
+                    Text(
+                        "${metrics.weeklyRatePercent}%",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.accent
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(if (compact) 42.dp else 56.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    val bars = metrics.weekDayFractions.ifEmpty { List(7) { 0f } }
+                    bars.forEach { frac ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(frac.coerceIn(0.10f, 1f))
+                                .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                .background(if (frac > 0f) tokens.accent else tokens.trackBg)
+                                .border(1.dp, tokens.accent.copy(alpha = 0.45f), RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                        )
+                    }
+                }
+            }
+        }
+
+        UniversalWidgetKind.IRON_REALM_FOCUS_VIGIL -> {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Shield, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(18.dp))
+                    Text(
+                        "Focus Vigil",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = tokens.inkPrimary
+                    )
+                }
+                Text(
+                    "Enter the citadel deep-focus vigil",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.inkSecondary
                 )
             }
         }

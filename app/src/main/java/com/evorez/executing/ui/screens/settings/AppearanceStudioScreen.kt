@@ -216,6 +216,24 @@ fun AppearanceStudioScreen(
                 badgeBg = Color(0xFF7364F0),
                 badgeText = Color.White,
                 lightInk = true
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.VANGUARD,
+                title = "Vanguard",
+                gradientColors = listOf(Color(0xFFFCF7EE), Color(0xFF1A2952)),
+                borderColor = Color(0xFFD9262E),
+                badgeBg = Color(0xFFD9262E),
+                badgeText = Color.White,
+                lightInk = true
+            ),
+            EditionOptionMeta(
+                edition = AppEdition.IRON_REALM,
+                title = "Iron Realm",
+                gradientColors = listOf(Color(0xFF0E1016), Color(0xFF3E261C)),
+                borderColor = Color(0xFFD4A74A),
+                badgeBg = Color(0xFFD4A74A),
+                badgeText = Color(0xFF14110B),
+                lightInk = false
             )
         )
     }
@@ -652,17 +670,20 @@ fun AppearanceStudioScreen(
                                                     color = colors.textPrimary,
                                                     maxLines = 1
                                                 )
-                                                if (isSelected) {
-                                                    Text(
-                                                        text = "Active",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = option.borderColor
-                                                    )
+                                                    if (isSelected) {
+                                                        Text(
+                                                            text = "Active",
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                            color = option.borderColor
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
+                                        if (rowOptions.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
-                                }
                             }
                         }
 

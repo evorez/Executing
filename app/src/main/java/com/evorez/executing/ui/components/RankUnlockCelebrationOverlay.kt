@@ -66,10 +66,14 @@ fun RankUnlockCelebrationOverlay(
     onContinue: () -> Unit,
     onViewReward: () -> Unit
 ) {
+    val activeEdition = com.evorez.executing.ui.theme.ExecutingTheme.settings.appEdition
+    val isVanguard = activeEdition == com.evorez.executing.domain.model.AppEdition.VANGUARD
+    val isIronRealm = activeEdition == com.evorez.executing.domain.model.AppEdition.IRON_REALM
+    val isDarkTheme = com.evorez.executing.ui.theme.ExecutingTheme.colors.isDark
     val haptics = LocalExecutingHaptics.current
     LaunchedEffect(unlockedRank) {
         if (unlockedRank != null) {
-            haptics.habitComplete()
+            if (isVanguard || isIronRealm) haptics.celebration() else haptics.habitComplete()
         }
     }
 
@@ -95,9 +99,29 @@ fun RankUnlockCelebrationOverlay(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = Color(0xFF0E1118),
-                border = BorderStroke(1.25.dp, palette.highlight.copy(alpha = 0.72f)),
+                shape = RoundedCornerShape(
+                    when {
+                        isVanguard -> 18.dp
+                        isIronRealm -> 16.dp
+                        else -> 26.dp
+                    }
+                ),
+                color = when {
+                    isVanguard && isDarkTheme -> Color(0xFF16203B)
+                    isVanguard -> Color(0xFFFFFCF6)
+                    isIronRealm && isDarkTheme -> Color(0xFF151821)
+                    isIronRealm -> Color(0xFFFAF4E6)
+                    else -> Color(0xFF0E1118)
+                },
+                border = BorderStroke(
+                    width = if (isVanguard || isIronRealm) 2.dp else 1.25.dp,
+                    color = when {
+                        isVanguard && isDarkTheme -> Color(0xFF3E5283)
+                        isVanguard -> Color(0xFF10182E)
+                        isIronRealm -> Color(0xFFD4A74A)
+                        else -> palette.highlight.copy(alpha = 0.72f)
+                    }
+                ),
                 shadowElevation = if (liteMode) 0.dp else 18.dp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -130,6 +154,18 @@ fun RankUnlockCelebrationOverlay(
                         reduceMotion = reducedMotion
                     )
 
+                    val onCardPrimary = if (isVanguard && !isDarkVanguard) Color(0xFF10182E) else Color(0xFFF8FAFC)
+                    val onCardSecondary = if (isVanguard && !isDarkVanguard) Color(0xFF475569) else Color(0xFFCBD5E1)
+                    val innerCardBg = when {
+                        isVanguard && isDarkVanguard -> Color(0xFF1E2B4D)
+                        isVanguard -> Color(0xFFF6EFE0)
+                        else -> Color(0xFF161B26)
+                    }
+                    val innerCardBorder = when {
+                        isVanguard && isDarkVanguard -> Color(0xFF3E5283)
+                        isVanguard -> Color(0xFF10182E)
+                        else -> Color(0xFF263044)
+                    }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -140,13 +176,13 @@ fun RankUnlockCelebrationOverlay(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.6.sp
                             ),
-                            color = Color(0xFFF8FAFC),
+                            color = onCardPrimary,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = model.milestoneLabel,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFCBD5E1),
+                            color = onCardSecondary,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -154,8 +190,8 @@ fun RankUnlockCelebrationOverlay(
                     if (model.earnedRewards.isNotEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF161B26),
-                            border = BorderStroke(1.dp, Color(0xFF263044)),
+                            color = innerCardBg,
+                            border = BorderStroke(if (isVanguard) 1.5.dp else 1.dp, innerCardBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -168,7 +204,7 @@ fun RankUnlockCelebrationOverlay(
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.1.sp
                                     ),
-                                    color = palette.primary
+                                    color = if (isVanguard && !isDarkVanguard) Color(0xFFD9262E) else palette.primary
                                 )
                                 model.earnedRewards.forEach { reward ->
                                     val tag = when (reward.rewardType) {
@@ -184,7 +220,7 @@ fun RankUnlockCelebrationOverlay(
                                         Text(
                                             text = reward.title,
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = Color(0xFFF1F5F9),
+                                            color = onCardPrimary,
                                             modifier = Modifier.weight(1f)
                                         )
                                         Surface(

@@ -297,6 +297,98 @@ object ThemeAccentCatalog {
         )
     )
 
+    private val vanguardOptions = listOf(
+        ThemeAccentOption(
+            id = THEME_DEFAULT_ACCENT_ID,
+            label = "Theme Default",
+            darkPrimary = Color(0xFFFF3644),
+            lightPrimary = Color(0xFFC81D2A),
+            isDefault = true
+        ),
+        ThemeAccentOption(
+            id = "vanguard_crimson",
+            label = "Crimson",
+            darkPrimary = Color(0xFFE11D2E),
+            lightPrimary = Color(0xFFB91C1C)
+        ),
+        ThemeAccentOption(
+            id = "vanguard_royal_blue",
+            label = "Royal Blue",
+            darkPrimary = Color(0xFF3B82F6),
+            lightPrimary = Color(0xFF1D4ED8)
+        ),
+        ThemeAccentOption(
+            id = "vanguard_golden",
+            label = "Golden",
+            darkPrimary = Color(0xFFFFCA28),
+            lightPrimary = Color(0xFFB45309)
+        ),
+        ThemeAccentOption(
+            id = "vanguard_emerald",
+            label = "Emerald",
+            darkPrimary = Color(0xFF22C55E),
+            lightPrimary = Color(0xFF15803D)
+        ),
+        ThemeAccentOption(
+            id = "vanguard_amethyst",
+            label = "Amethyst",
+            darkPrimary = Color(0xFFA855F7),
+            lightPrimary = Color(0xFF7E22CE)
+        ),
+        ThemeAccentOption(
+            id = "vanguard_graphite",
+            label = "Graphite",
+            darkPrimary = Color(0xFF94A3B8),
+            lightPrimary = Color(0xFF334155)
+        )
+    )
+
+    private val ironRealmOptions = listOf(
+        ThemeAccentOption(
+            id = THEME_DEFAULT_ACCENT_ID,
+            label = "Theme Default",
+            darkPrimary = Color(0xFFD4A74A),
+            lightPrimary = Color(0xFF9A6B16),
+            isDefault = true
+        ),
+        ThemeAccentOption(
+            id = "iron_realm_amber_gold",
+            label = "Burnished Gold",
+            darkPrimary = Color(0xFFF0B429),
+            lightPrimary = Color(0xFFB45309)
+        ),
+        ThemeAccentOption(
+            id = "iron_realm_blood_crimson",
+            label = "Blood Crimson",
+            darkPrimary = Color(0xFFD9383E),
+            lightPrimary = Color(0xFF9E1C22)
+        ),
+        ThemeAccentOption(
+            id = "iron_realm_royal_sapphire",
+            label = "Royal Sapphire",
+            darkPrimary = Color(0xFF4F8FF7),
+            lightPrimary = Color(0xFF1D4ED8)
+        ),
+        ThemeAccentOption(
+            id = "iron_realm_forest_emerald",
+            label = "Forest Emerald",
+            darkPrimary = Color(0xFF34D399),
+            lightPrimary = Color(0xFF15803D)
+        ),
+        ThemeAccentOption(
+            id = "iron_realm_imperial_amethyst",
+            label = "Imperial Amethyst",
+            darkPrimary = Color(0xFFB47EFF),
+            lightPrimary = Color(0xFF7E22CE)
+        ),
+        ThemeAccentOption(
+            id = "iron_realm_forged_silver",
+            label = "Forged Silver",
+            darkPrimary = Color(0xFFCBD5E1),
+            lightPrimary = Color(0xFF475569)
+        )
+    )
+
     fun optionsFor(edition: AppEdition): List<ThemeAccentOption> = when (edition) {
         AppEdition.CLASSIC -> classicOptions
         AppEdition.VERTEX -> vertexOptions
@@ -304,6 +396,8 @@ object ThemeAccentCatalog {
         AppEdition.LUMINA -> luminaOptions
         AppEdition.MOCHI -> mochiOptions
         AppEdition.AURA -> auraOptions
+        AppEdition.VANGUARD -> vanguardOptions
+        AppEdition.IRON_REALM -> ironRealmOptions
     }
 
     fun defaultOptionFor(edition: AppEdition): ThemeAccentOption =
@@ -316,6 +410,8 @@ object ThemeAccentCatalog {
         AppEdition.LUMINA -> "Aura Violet"
         AppEdition.MOCHI -> "Ube Lavender"
         AppEdition.AURA -> "Amethyst"
+        AppEdition.VANGUARD -> "Crimson"
+        AppEdition.IRON_REALM -> "Antique Gold"
     }
 
     fun resolveOption(edition: AppEdition, selectedId: String?): ThemeAccentOption {

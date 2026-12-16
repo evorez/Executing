@@ -173,6 +173,46 @@ private fun rememberClockThemePalette(): ClockThemePalette {
                 wheelBgBottom = if (isDark) Color(0xFF101324) else Color(0xFFF4F1FC)
             )
 
+            AppEdition.VANGUARD -> ClockThemePalette(
+                isDark = isDark,
+                bgTop = if (isDark) Color(0xFF0E1629) else Color(0xFFFCF7EE),
+                bgBottom = if (isDark) Color(0xFF090F1E) else Color(0xFFF6EFE0),
+                glowPrimary = dynamicAccent,
+                glowSecondary = Color(0xFFF5B727),
+                cardBg = if (isDark) Color(0xFF16203B) else Color(0xFFFFFCF6),
+                cardSoft = if (isDark) Color(0xFF1E2B4D) else Color(0xFFF6EFE0),
+                cardBorder = if (isDark) Color(0xFF3E5283) else Color(0xFF10182E),
+                accent = dynamicAccent,
+                accentBright = dynamicAccentBright,
+                onAccent = dynamicOnAccent,
+                inkPrimary = colors.textPrimary,
+                inkSecondary = colors.textSecondary,
+                inkMuted = colors.textTertiary,
+                iconTileBg = dynamicAccent.copy(alpha = if (isDark) 0.22f else 0.12f),
+                wheelBgTop = if (isDark) Color(0xFF192442) else Color(0xFFFFFCF6),
+                wheelBgBottom = if (isDark) Color(0xFF11192E) else Color(0xFFF6EFE0)
+            )
+
+            AppEdition.IRON_REALM -> ClockThemePalette(
+                isDark = isDark,
+                bgTop = if (isDark) Color(0xFF0B0C10) else Color(0xFFF3EBD6),
+                bgBottom = if (isDark) Color(0xFF12141B) else Color(0xFFE6D8BA),
+                glowPrimary = dynamicAccent,
+                glowSecondary = Color(0xFFFF8C2A),
+                cardBg = if (isDark) Color(0xFF1C202B) else Color(0xFFFFFDF7),
+                cardSoft = if (isDark) Color(0xFF232836) else Color(0xFFEADBC0),
+                cardBorder = colors.border,
+                accent = dynamicAccent,
+                accentBright = dynamicAccentBright,
+                onAccent = dynamicOnAccent,
+                inkPrimary = colors.textPrimary,
+                inkSecondary = colors.textSecondary,
+                inkMuted = colors.textTertiary,
+                iconTileBg = dynamicAccent.copy(alpha = if (isDark) 0.20f else 0.14f),
+                wheelBgTop = if (isDark) Color(0xFF1C202B) else Color(0xFFFFFDF7),
+                wheelBgBottom = if (isDark) Color(0xFF12141B) else Color(0xFFF3EBD6)
+            )
+
             else -> {
                 val baseAccent = colors.accent
                 val bright = lerp(baseAccent, Color.White, if (isDark) 0.25f else 0.12f)

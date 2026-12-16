@@ -5,6 +5,7 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -118,19 +119,32 @@ fun buildExecutingTypography(
     bodyChoice: FontChoice,
     headingChoice: FontChoice,
     headingOnlyCustomFont: Boolean,
-    scaleMultiplier: Float
+    scaleMultiplier: Float,
+    comicDisplayHeadings: Boolean = false,
+    serifDisplayHeadings: Boolean = false
 ): Typography {
     val s = scaleMultiplier.coerceIn(0.85f, 1.25f)
     val bodyFamily = if (headingOnlyCustomFont) ExecutingFonts.InterFamily else ExecutingFonts.resolve(bodyChoice)
-    val headFamily = ExecutingFonts.resolve(if (headingOnlyCustomFont) headingChoice else bodyChoice)
+    val headFamily = when {
+        serifDisplayHeadings && !headingOnlyCustomFont -> ExecutingFonts.SourceSerif4Family
+        headingOnlyCustomFont -> ExecutingFonts.resolve(headingChoice)
+        else -> ExecutingFonts.resolve(bodyChoice)
+    }
     val isMonoBody = bodyFamily == ExecutingFonts.IbmPlexMonoFamily
+    val headWeight = when {
+        comicDisplayHeadings -> FontWeight.ExtraBold
+        serifDisplayHeadings -> FontWeight.Bold
+        else -> FontWeight.SemiBold
+    }
+    val headStyle = if (comicDisplayHeadings) FontStyle.Italic else FontStyle.Normal
 
     fun spScaled(base: Float) = (base * s).sp
 
     return Typography(
         displayLarge = TextStyle(
             fontFamily = headFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = headWeight,
+            fontStyle = headStyle,
             fontSize = spScaled(46f),
             lineHeight = spScaled(50f),
             letterSpacing = (-1.1).sp,
@@ -138,7 +152,8 @@ fun buildExecutingTypography(
         ),
         displayMedium = TextStyle(
             fontFamily = headFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = headWeight,
+            fontStyle = headStyle,
             fontSize = spScaled(38f),
             lineHeight = spScaled(42f),
             letterSpacing = (-0.9).sp,
@@ -146,28 +161,32 @@ fun buildExecutingTypography(
         ),
         displaySmall = TextStyle(
             fontFamily = headFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = headWeight,
+            fontStyle = headStyle,
             fontSize = spScaled(32f),
             lineHeight = spScaled(38f),
             letterSpacing = (-0.7).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = headFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = headWeight,
+            fontStyle = headStyle,
             fontSize = spScaled(25f),
             lineHeight = spScaled(31f),
             letterSpacing = (-0.45).sp
         ),
         headlineSmall = TextStyle(
             fontFamily = headFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = headWeight,
+            fontStyle = headStyle,
             fontSize = spScaled(21f),
             lineHeight = spScaled(27f),
             letterSpacing = (-0.25).sp
         ),
         titleLarge = TextStyle(
             fontFamily = headFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = headWeight,
+            fontStyle = headStyle,
             fontSize = spScaled(18.5f),
             lineHeight = spScaled(24f),
             letterSpacing = (-0.2).sp

@@ -97,11 +97,6 @@ fun RanksAndRewardsScreen(
     var milestoneRewardsExpanded by rememberSaveable { mutableStateOf(false) }
     var allRanksExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val unlockedRewardsCount = rewardsSnapshot.items.count {
-        it.record.status != RewardLifecycleStatus.LOCKED
-    }
-    val unlockedRanksCount = rankingState.milestoneHistory.count { it.isUnlocked }
-
     val historyItems = rewardsSnapshot.items.filter { item ->
         item.record.status in setOf(
             RewardLifecycleStatus.COMPLETED,
@@ -195,18 +190,6 @@ fun RanksAndRewardsScreen(
                                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                                     color = if (hasMaxAura) Color(0xFFF8FAFC) else colors.textPrimary
                                 )
-                                Text(
-                                    text = currentRank.badgeTitle,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = badgeColors.primary
-                                )
-                                rankingState.rankUnlockDateIso?.let { unlockedIso ->
-                                    Text(
-                                        text = "Earned on $unlockedIso",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (hasMaxAura) Color(0xFFCBD5E1) else colors.textSecondary
-                                    )
-                                }
                             }
                         }
 
@@ -316,16 +299,6 @@ fun RanksAndRewardsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.accent
                             )
-                        } else {
-                            Text(
-                                text = if (rewardsSnapshot.pendingVerificationCount > 0) {
-                                    "Temporary Premium claim is awaiting server verification. No unverified Premium is active."
-                                } else {
-                                    "No active temporary Premium pass."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
                         }
                         ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Surface(
@@ -359,11 +332,6 @@ fun RanksAndRewardsScreen(
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                         color = colors.textPrimary
                                     )
-                                    Text(
-                                        text = "₹49 first month · ₹499/year · ₹799 lifetime",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.accent
-                                    )
                                 }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -378,15 +346,8 @@ fun RanksAndRewardsScreen(
 
             // 3. Compact Collapsible Milestone Rewards Section
             item(key = "available_rewards") {
-                val rewardsSubtitle = buildString {
-                    if (rewardsSnapshot.claimableRewardsCount > 0) {
-                        append("${rewardsSnapshot.claimableRewardsCount} claimable · ")
-                    }
-                    append("$unlockedRewardsCount/${rewardsSnapshot.items.size} unlocked")
-                }
                 CollapsibleSectionCard(
                     title = "Milestone Rewards",
-                    subtitle = rewardsSubtitle,
                     expanded = milestoneRewardsExpanded,
                     reduceMotion = reduceMotion,
                     hasIndicatorDot = rewardsSnapshot.claimableRewardsCount > 0,
@@ -416,7 +377,6 @@ fun RanksAndRewardsScreen(
             item(key = "all_ranks_section") {
                 CollapsibleSectionCard(
                     title = "All Eight Discipline Ranks",
-                    subtitle = "$unlockedRanksCount/${rankingState.milestoneHistory.size} ranks unlocked",
                     expanded = allRanksExpanded,
                     reduceMotion = reduceMotion,
                     hasIndicatorDot = false,
@@ -451,11 +411,6 @@ fun RanksAndRewardsScreen(
                                         text = "${entry.rank.romanNumeral} · ${entry.rank.title}",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                         color = colors.textPrimary
-                                    )
-                                    Text(
-                                        text = "${entry.requiredDays}d · ${entry.rank.badgeTitle}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
                                     )
                                 }
                                 Surface(
@@ -497,17 +452,6 @@ fun RanksAndRewardsScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             historyItems.forEach { item ->
                                 val statusLabel = statusDisplayLabel(item.record.status)
-                                val timestampNote = when {
-                                    item.record.expiresAtMillis != null && item.record.status == RewardLifecycleStatus.EXPIRED ->
-                                        "Expired ${formatEpochDate(item.record.expiresAtMillis)}"
-                                    item.record.expiresAtMillis != null && item.record.status == RewardLifecycleStatus.ACTIVE ->
-                                        "Expires ${formatEpochDate(item.record.expiresAtMillis)}"
-                                    item.record.claimedAtMillis != null ->
-                                        "Claimed ${formatEpochDate(item.record.claimedAtMillis)}"
-                                    item.record.earnedAtMillis != null ->
-                                        "Earned ${formatEpochDate(item.record.earnedAtMillis)}"
-                                    else -> ""
-                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -519,13 +463,6 @@ fun RanksAndRewardsScreen(
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                             color = colors.textPrimary
                                         )
-                                        if (timestampNote.isNotEmpty()) {
-                                            Text(
-                                                text = timestampNote,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = colors.textSecondary
-                                            )
-                                        }
                                     }
                                     Text(
                                         text = statusLabel,
@@ -577,7 +514,6 @@ private fun StatTile(
 @Composable
 private fun CollapsibleSectionCard(
     title: String,
-    subtitle: String,
     expanded: Boolean,
     reduceMotion: Boolean,
     hasIndicatorDot: Boolean,
@@ -609,33 +545,24 @@ private fun CollapsibleSectionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
+                Row(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary
-                        )
-                        if (hasIndicatorDot) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFF59E0B))
-                            )
-                        }
-                    }
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
                     )
+                    if (hasIndicatorDot) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFF59E0B))
+                        )
+                    }
                 }
 
                 Box(
@@ -696,16 +623,6 @@ private fun CompactRewardRow(
                 text = item.definition.title,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
-            )
-            Text(
-                text = item.definition.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary
-            )
-            Text(
-                text = "${item.definition.requiredDays}D Milestone · $statusLabel",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = rankColors?.primary ?: colors.textSecondary
             )
         }
 

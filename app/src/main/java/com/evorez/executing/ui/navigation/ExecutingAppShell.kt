@@ -147,6 +147,8 @@ import com.evorez.executing.ui.screens.mochi.MochiBackdrop
 import com.evorez.executing.ui.screens.mochi.MochiBouncingDots
 import com.evorez.executing.ui.screens.mochi.MochiClayLogo3D
 import com.evorez.executing.ui.screens.mochi.MochiEditionRoot
+import com.evorez.executing.ui.screens.vanguard.VanguardEditionRoot
+import com.evorez.executing.ui.screens.ironrealm.IronRealmEditionRoot
 import com.evorez.executing.ui.screens.mochi.LocalMochiColors
 import com.evorez.executing.ui.screens.mochi.buildMochiPalette
 import com.evorez.executing.ui.screens.neon.NeonEditionRoot
@@ -975,6 +977,80 @@ fun ExecutingAppShell(
                                                 onToggleTask = { viewModel.toggleTask(it) },
                                                 onSaveTask = { viewModel.saveTask(it) },
                                                 onDeleteTask = { viewModel.deleteTask(it) },
+                                                onSavePlannerBlock = { viewModel.savePlannerBlock(it) },
+                                                onDeletePlannerBlock = { viewModel.deletePlannerBlock(it) },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                            )
+
+                                            AppEdition.VANGUARD -> VanguardEditionRoot(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                archivedHabits = liveArchivedHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                allTasks = liveAllTasks,
+                                                allBlocks = liveAllBlocks,
+                                                routines = liveRoutines,
+                                                focusSessions = liveFocusSessions,
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d.toString()) },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d.toString() },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onDeleteHabit = { viewModel.deleteHabit(it.id) },
+                                                onArchiveHabit = { id, archived -> viewModel.setHabitArchived(id, archived) },
+                                                onToggleTask = { viewModel.toggleTask(it) },
+                                                onSavePlannerBlock = { viewModel.savePlannerBlock(it) },
+                                                onDeletePlannerBlock = { viewModel.deletePlannerBlock(it) },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
+                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                rankingState = liveRankingState,
+                                                rewardsSnapshot = liveRewardsSnapshot,
+                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                            )
+
+                                            AppEdition.IRON_REALM -> IronRealmEditionRoot(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                archivedHabits = liveArchivedHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                allTasks = liveAllTasks,
+                                                allBlocks = liveAllBlocks,
+                                                routines = liveRoutines,
+                                                focusSessions = liveFocusSessions,
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d.toString()) },
+                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d.toString() },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onSaveHabit = { viewModel.saveHabit(it) },
+                                                onDeleteHabit = { viewModel.deleteHabit(it.id) },
+                                                onArchiveHabit = { id, archived -> viewModel.setHabitArchived(id, archived) },
+                                                onToggleTask = { viewModel.toggleTask(it) },
                                                 onSavePlannerBlock = { viewModel.savePlannerBlock(it) },
                                                 onDeletePlannerBlock = { viewModel.deletePlannerBlock(it) },
                                                 onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },

@@ -18,6 +18,8 @@ enum class WidgetOriginTheme(val label: String, val edition: AppEdition) {
     VERTEX("Vertex", AppEdition.VERTEX),
     NEON("Neon", AppEdition.NEON),
     LUMINA("Lumina", AppEdition.LUMINA),
+    VANGUARD("Vanguard", AppEdition.VANGUARD),
+    IRON_REALM("Iron Realm", AppEdition.IRON_REALM),
     CLASSIC("Classic", AppEdition.CLASSIC)
 }
 
@@ -214,6 +216,46 @@ enum class UniversalWidgetKind(
         defaultSize = UniversalWidgetSize.WIDE
     ),
 
+    // Vanguard widgets
+    VANGUARD_HERO_STATS(
+        title = "Vanguard Hero Stats",
+        description = "Comic-panel consistency percentage & active streak readout",
+        origin = WidgetOriginTheme.VANGUARD,
+        defaultSize = UniversalWidgetSize.WIDE
+    ),
+    VANGUARD_WEEKLY_BARS(
+        title = "Vanguard Weekly Bars",
+        description = "7-day ink-outlined comic bar chart of execution momentum",
+        origin = WidgetOriginTheme.VANGUARD,
+        defaultSize = UniversalWidgetSize.WIDE
+    ),
+    VANGUARD_FOCUS_MISSION(
+        title = "Vanguard Focus Mission",
+        description = "Launch a Pomodoro mission sprint in comic style",
+        origin = WidgetOriginTheme.VANGUARD,
+        defaultSize = UniversalWidgetSize.MEDIUM
+    ),
+
+    // Iron Realm widgets
+    IRON_REALM_QUEST_PROGRESS(
+        title = "Realm Quest Progress",
+        description = "Engraved antique-gold weekly completion progress bar",
+        origin = WidgetOriginTheme.IRON_REALM,
+        defaultSize = UniversalWidgetSize.WIDE
+    ),
+    IRON_REALM_WEEKLY_ACTIVITY(
+        title = "Realm Weekly Activity",
+        description = "7-day burnished antique-gold bar chart of quest momentum",
+        origin = WidgetOriginTheme.IRON_REALM,
+        defaultSize = UniversalWidgetSize.WIDE
+    ),
+    IRON_REALM_FOCUS_VIGIL(
+        title = "Focus Vigil",
+        description = "Launch a deep-work Pomodoro vigil in engraved iron style",
+        origin = WidgetOriginTheme.IRON_REALM,
+        defaultSize = UniversalWidgetSize.MEDIUM
+    ),
+
     // Classic widgets
     CLASSIC_QUICK_ACTIONS(
         title = "Quick Actions",
@@ -281,6 +323,16 @@ object UniversalWidgetLayoutStore {
         AppEdition.LUMINA -> listOf(
             UniversalWidgetInstance("lum_water", UniversalWidgetKind.MOCHI_HYDRATION_PULSE, UniversalWidgetSize.MEDIUM, UniversalWidgetMode.COMPACT, useOriginStyle = false),
             UniversalWidgetInstance("lum_streak", UniversalWidgetKind.MOCHI_STREAK_FLAME, UniversalWidgetSize.MEDIUM, UniversalWidgetMode.COMPACT, useOriginStyle = false)
+        )
+        AppEdition.VANGUARD -> listOf(
+            UniversalWidgetInstance("van_hero", UniversalWidgetKind.VANGUARD_HERO_STATS, UniversalWidgetSize.WIDE, UniversalWidgetMode.EXPANDED, useOriginStyle = false),
+            UniversalWidgetInstance("van_focus", UniversalWidgetKind.VANGUARD_FOCUS_MISSION, UniversalWidgetSize.MEDIUM, UniversalWidgetMode.COMPACT, useOriginStyle = false),
+            UniversalWidgetInstance("van_water", UniversalWidgetKind.MOCHI_HYDRATION_PULSE, UniversalWidgetSize.MEDIUM, UniversalWidgetMode.COMPACT, useOriginStyle = false)
+        )
+        AppEdition.IRON_REALM -> listOf(
+            UniversalWidgetInstance("ir_progress", UniversalWidgetKind.IRON_REALM_QUEST_PROGRESS, UniversalWidgetSize.WIDE, UniversalWidgetMode.EXPANDED, useOriginStyle = false),
+            UniversalWidgetInstance("ir_focus", UniversalWidgetKind.IRON_REALM_FOCUS_VIGIL, UniversalWidgetSize.MEDIUM, UniversalWidgetMode.COMPACT, useOriginStyle = false),
+            UniversalWidgetInstance("ir_water", UniversalWidgetKind.MOCHI_HYDRATION_PULSE, UniversalWidgetSize.MEDIUM, UniversalWidgetMode.COMPACT, useOriginStyle = false)
         )
         AppEdition.CLASSIC -> listOf(
             UniversalWidgetInstance("cls_weekly", UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY, UniversalWidgetSize.WIDE, UniversalWidgetMode.COMPACT, useOriginStyle = false),

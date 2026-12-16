@@ -882,7 +882,7 @@ private fun AuraHabitsTab(
     val resolved = ExecutingTheme.resolved
     val today = rememberCurrentLocalDate()
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
-    var showTimelineView by rememberSaveable { mutableStateOf(true) }
+    var showTimelineView by rememberSaveable { mutableStateOf(false) }
     val habitsListState = rememberLazyListState()
 
     val categories = remember(activeHabits) {
@@ -1035,51 +1035,91 @@ private fun AuraHabitsTab(
                 keyPrefix = "aura_tl"
             )
         } else {
-            // 7-day strip with < ... >
+            // 7-day strip with < ... > and compact Today toggle on the right
             item {
+                val isTodaySelected = selectedDate == today
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     IconButton(
                         onClick = { onSelectDate(selectedDate.minusWeeks(1)) },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
-                        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous week", tint = palette.inkSecondary)
+                        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous week", tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
                     }
 
                     weekDays.forEach { day ->
                         val isSelected = day == selectedDate
+                        val isToday = day == today
                         Column(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) palette.accent else Color.Transparent)
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    when {
+                                        isSelected -> palette.accent
+                                        isToday -> palette.accentSoft
+                                        else -> Color.Transparent
+                                    }
+                                )
                                 .clickable { onSelectDate(day) }
-                                .padding(horizontal = 9.dp, vertical = 7.dp),
+                                .padding(horizontal = 2.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isSelected) Color.White.copy(alpha = 0.88f) else palette.inkSecondary
+                                color = if (isSelected) Color.White.copy(alpha = 0.88f) else palette.inkSecondary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = day.dayOfMonth.toString(),
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSelected) Color.White else palette.inkPrimary
+                                color = when {
+                                    isSelected -> Color.White
+                                    isToday -> palette.accent
+                                    else -> palette.inkPrimary
+                                },
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
 
                     IconButton(
                         onClick = { onSelectDate(selectedDate.plusWeeks(1)) },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next week", tint = palette.inkSecondary)
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next week", tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (isTodaySelected) palette.accent else auraGlassChipFill(false))
+                            .border(
+                                width = 1.dp,
+                                color = if (isTodaySelected) palette.accent else palette.accent.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                            .clickable { onSelectDate(today) }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Today",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isTodaySelected) Color.White else palette.accent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }

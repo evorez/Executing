@@ -123,6 +123,47 @@ private fun rememberLongPressMenuTheme(): LongPressMenuTheme {
                 iconBg = if (isDark) colors.accent.copy(alpha = 0.18f) else colors.accentSoft
             )
 
+            AppEdition.VANGUARD -> LongPressMenuTheme(
+                containerBrush = Brush.verticalGradient(
+                    if (isDark) listOf(Color(0xFF1A2542), Color(0xFF11192E))
+                    else listOf(Color(0xFFFFFCF6), Color(0xFFF6EFE0))
+                ),
+                containerShape = RoundedCornerShape(18.dp),
+                containerBorder = Brush.verticalGradient(
+                    if (isDark) listOf(Color(0xFF3E5283), Color(0xFF3E5283))
+                    else listOf(Color(0xFF10182E), Color(0xFF10182E))
+                ),
+                optionBg = if (isDark) Color(0xFF202D4F) else Color(0xFFF6EFE0),
+                optionBorder = if (isDark) Color(0xFF3E5283) else Color(0xFF10182E),
+                dangerBg = if (isDark) Color(0xFF361824) else Color(0xFFFEE2E2),
+                dangerBorder = if (isDark) Color(0xFFFB7185).copy(alpha = 0.65f) else Color(0xFFB91C1C),
+                accent = colors.accent,
+                danger = if (isDark) Color(0xFFFF6B7A) else Color(0xFFB91C1C),
+                inkPrimary = colors.textPrimary,
+                inkSecondary = colors.textSecondary,
+                iconBg = colors.accent.copy(alpha = if (isDark) 0.22f else 0.13f)
+            )
+
+            AppEdition.IRON_REALM -> LongPressMenuTheme(
+                containerBrush = Brush.verticalGradient(
+                    if (isDark) listOf(Color(0xFF1C202B), Color(0xFF12141B))
+                    else listOf(Color(0xFFFFFDF7), Color(0xFFF3EBD6))
+                ),
+                containerShape = RoundedCornerShape(16.dp),
+                containerBorder = Brush.verticalGradient(
+                    listOf(colors.accent, colors.border)
+                ),
+                optionBg = if (isDark) Color(0xFF232836) else Color(0xFFEADBC0),
+                optionBorder = colors.border,
+                dangerBg = if (isDark) Color(0xFF35171A) else Color(0xFFFEE2E2),
+                dangerBorder = Color(0xFFD9383E).copy(alpha = 0.65f),
+                accent = colors.accent,
+                danger = if (isDark) Color(0xFFD9383E) else Color(0xFF9E1C22),
+                inkPrimary = colors.textPrimary,
+                inkSecondary = colors.textSecondary,
+                iconBg = colors.accent.copy(alpha = if (isDark) 0.20f else 0.14f)
+            )
+
             else -> {
                 val baseBg = colors.surfaceElevated
                 val accent = colors.accent

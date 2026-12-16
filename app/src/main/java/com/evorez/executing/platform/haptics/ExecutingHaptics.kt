@@ -28,7 +28,9 @@ class ExecutingHapticsController(
     private val context: Context?,
     private var enabled: Boolean = true,
     private var intensity: HapticIntensity = HapticIntensity.STANDARD,
-    private var soundEnabled: Boolean = true
+    private var soundEnabled: Boolean = true,
+    private var comicSoundMode: Boolean = false,
+    private var medievalSoundMode: Boolean = false
 ) {
     private var lastTriggerElapsedMs: Long = 0L
 
@@ -53,17 +55,25 @@ class ExecutingHapticsController(
         }
     }
 
-    fun updateConfig(hapticsEnabled: Boolean, hapticIntensity: HapticIntensity, soundEffectsEnabled: Boolean = soundEnabled) {
+    fun updateConfig(
+        hapticsEnabled: Boolean,
+        hapticIntensity: HapticIntensity,
+        soundEffectsEnabled: Boolean = soundEnabled,
+        comicSoundEnabled: Boolean = comicSoundMode,
+        medievalSoundEnabled: Boolean = medievalSoundMode
+    ) {
         enabled = hapticsEnabled && hapticIntensity != HapticIntensity.OFF
         intensity = hapticIntensity
         soundEnabled = soundEffectsEnabled
+        comicSoundMode = comicSoundEnabled
+        medievalSoundMode = medievalSoundEnabled
         if (context != null && soundEffectsEnabled) {
             ExecutingSoundEngine.ensureInitialized(context)
         }
     }
 
     fun tabSelect() {
-        ExecutingSoundEngine.playSwitch(context, soundEnabled)
+        ExecutingSoundEngine.playSwitch(context, soundEnabled, comicSoundMode, medievalSoundMode)
         trigger(
             viewConst = if (intensity == HapticIntensity.SUBTLE) {
                 HapticFeedbackConstants.CLOCK_TICK
@@ -86,7 +96,7 @@ class ExecutingHapticsController(
     )
 
     fun habitComplete() {
-        ExecutingSoundEngine.playComplete(context, soundEnabled)
+        ExecutingSoundEngine.playComplete(context, soundEnabled, comicSoundMode, medievalSoundMode)
         trigger(
             viewConst = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 HapticFeedbackConstants.CONFIRM
@@ -126,7 +136,7 @@ class ExecutingHapticsController(
     }
 
     fun segmentChange() {
-        ExecutingSoundEngine.playSwitch(context, soundEnabled)
+        ExecutingSoundEngine.playSwitch(context, soundEnabled, comicSoundMode, medievalSoundMode)
         trigger(
             viewConst = HapticFeedbackConstants.CLOCK_TICK,
             durationMs = 9L,
@@ -165,7 +175,7 @@ class ExecutingHapticsController(
     }
 
     fun celebration() {
-        ExecutingSoundEngine.playCelebration(context, soundEnabled)
+        ExecutingSoundEngine.playCelebration(context, soundEnabled, comicSoundMode, medievalSoundMode)
         habitComplete()
     }
 
@@ -239,7 +249,9 @@ val LocalExecutingHaptics = staticCompositionLocalOf<ExecutingHapticsController>
 fun rememberExecutingHaptics(
     hapticsEnabled: Boolean,
     intensity: HapticIntensity,
-    soundEnabled: Boolean = true
+    soundEnabled: Boolean = true,
+    comicSoundEnabled: Boolean = false,
+    medievalSoundEnabled: Boolean = false
 ): ExecutingHapticsController {
     val view = LocalView.current
     val controller = remember(view) {
@@ -248,9 +260,11 @@ fun rememberExecutingHaptics(
             context = view.context.applicationContext,
             enabled = hapticsEnabled && intensity != HapticIntensity.OFF,
             intensity = intensity,
-            soundEnabled = soundEnabled
+            soundEnabled = soundEnabled,
+            comicSoundMode = comicSoundEnabled,
+            medievalSoundMode = medievalSoundEnabled
         )
     }
-    controller.updateConfig(hapticsEnabled, intensity, soundEnabled)
+    controller.updateConfig(hapticsEnabled, intensity, soundEnabled, comicSoundEnabled, medievalSoundEnabled)
     return controller
 }

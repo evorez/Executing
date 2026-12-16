@@ -701,18 +701,19 @@ private fun CalendarWeekRow(
                 }
                 val textColor = when {
                     isSelected -> style.selectedText
-                    isToday -> style.todayText
                     visual.status == CalendarCompletionStatus.ALL_DONE -> style.allDoneText
+                    isToday -> style.todayText
                     isFuture -> style.futureMutedText
                     else -> style.defaultCellText
                 }
                 val borderWidth = when {
                     isSelected -> 1.8.dp
-                    isToday -> 1.4.dp
+                    isToday -> 1.6.dp
                     else -> 0.8.dp
                 }
                 val borderColor = when {
                     isSelected -> style.selectedBorder
+                    isToday && visual.status == CalendarCompletionStatus.ALL_DONE && style.todayBorder == style.allDoneBg -> style.selectedBorder
                     isToday -> style.todayBorder
                     else -> style.defaultCellBorder
                 }
@@ -761,13 +762,18 @@ private fun CalendarWeekRow(
                                 )
                             }
                         } else if (visual.hasPrimaryDot || visual.hasSecondaryDot || visual.hasTertiaryDot) {
+                            val dotInk = when {
+                                isSelected -> style.selectedText
+                                visual.status == CalendarCompletionStatus.ALL_DONE -> style.allDoneText
+                                else -> null
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
                                 if (visual.hasPrimaryDot) {
                                     Box(
                                         modifier = Modifier
                                             .size(4.5.dp)
                                             .clip(CircleShape)
-                                            .background(if (isSelected) style.selectedText else style.primaryDotColor)
+                                            .background(dotInk ?: style.primaryDotColor)
                                     )
                                 }
                                 if (visual.hasSecondaryDot) {
@@ -775,7 +781,7 @@ private fun CalendarWeekRow(
                                         modifier = Modifier
                                             .size(4.5.dp)
                                             .clip(CircleShape)
-                                            .background(if (isSelected) style.selectedText.copy(alpha = 0.78f) else style.secondaryDotColor)
+                                            .background(dotInk?.copy(alpha = 0.78f) ?: style.secondaryDotColor)
                                     )
                                 }
                                 if (visual.hasTertiaryDot) {
@@ -783,7 +789,7 @@ private fun CalendarWeekRow(
                                         modifier = Modifier
                                             .size(4.5.dp)
                                             .clip(CircleShape)
-                                            .background(if (isSelected) style.selectedText.copy(alpha = 0.62f) else style.tertiaryDotColor)
+                                            .background(dotInk?.copy(alpha = 0.62f) ?: style.tertiaryDotColor)
                                     )
                                 }
                             }

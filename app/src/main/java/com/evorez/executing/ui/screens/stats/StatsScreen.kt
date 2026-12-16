@@ -451,7 +451,7 @@ fun StatsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(ExecutingRadii.pill))
-                        .background(colors.surface)
+                        .background(colors.surfaceRecessed)
                         .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -462,7 +462,7 @@ fun StatsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                .background(if (selected) colors.accent else colors.surface)
+                                .background(if (selected) colors.accent else colors.surfaceRecessed)
                                 .clickable {
                                     haptics.segmentSwitch()
                                     periodTab = idx
@@ -473,7 +473,9 @@ fun StatsScreen(
                         ) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
                                 color = if (selected) colors.onAccent else colors.textSecondary
                             )
                         }
@@ -481,23 +483,23 @@ fun StatsScreen(
                 }
             }
 
-            // Borderless Date Navigator Bar (<  7 Dec – 13 Dec, 2026  >  Today)
+            // Minimal Date Navigator Bar (<  7 Dec – 13 Dec, 2026  >  Today)
             item(key = "date_nav") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(onClick = { periodOffset-- }, modifier = Modifier.size(34.dp)) {
+                    IconButton(onClick = { periodOffset-- }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous", tint = colors.textPrimary)
                     }
                     Text(
                         text = rangeLabel,
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (periodOffset < 0) periodOffset++ }, modifier = Modifier.size(34.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconButton(onClick = { if (periodOffset < 0) periodOffset++ }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = "Next",
@@ -507,58 +509,77 @@ fun StatsScreen(
                         if (periodOffset != 0) {
                             Text(
                                 text = "Today",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.accent,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                    .background(colors.accentSoft)
                                     .clickable { periodOffset = 0 }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Borderless Quick Studio Links Dock
+            // Quick Studio Links Dock
             item(key = "quick_dock") {
-                Column {
+                ExecutingCard(customPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         DockTile("Reports", Icons.Outlined.Assessment, onOpenWeeklyReview, Modifier.weight(1f))
-                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(22.dp).background(colors.borderSubtle))
                         DockTile("Focus", Icons.Outlined.Bolt, onOpenFocus, Modifier.weight(1f))
-                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(22.dp).background(colors.borderSubtle))
                         DockTile("Journal", Icons.Outlined.EditNote, onOpenJournal, Modifier.weight(1f))
-                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(24.dp).background(colors.borderSubtle))
+                        Box(modifier = Modifier.width(ExecutingBorders.hairline).height(22.dp).background(colors.borderSubtle))
                         DockTile("Tracker", Icons.Outlined.WaterDrop, onOpenTrackers, Modifier.weight(1f))
                     }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 6.dp))
                 }
             }
 
-            // Execution Score Hero Card (Signature Surface)
+            // Execution Score Hero Card
             item(key = "execution_score") {
                 val displayScore = if (snapshot.sufficientAppHistory) avgScore else null
-                ExecutingCard(elevated = true) {
+                ExecutingCard(elevated = true, customPadding = PaddingValues(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         ExecutingProgressRing(
                             progress = (displayScore ?: 0) / 100f,
                             centerLabel = displayScore?.let { "$it" } ?: "",
                             centerSubLabel = if (!snapshot.sufficientAppHistory || displayScore == null) "No Data" else "/ 100",
-                            size = 96.dp
+                            size = 92.dp,
+                            strokeWidth = 7.dp,
+                            progressColor = if ((displayScore ?: 0) >= 80) colors.success else colors.accent
                         )
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Execution Score", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = "Customize weights",
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier.size(16.dp).clickable { showWeightDialog = true }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Execution Score",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(colors.surfaceRecessed)
+                                        .clickable { showWeightDialog = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Info,
+                                        contentDescription = "Customize weights",
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
                             }
                             val scoreDelta = if (displayScore != null && previousPeriodScore.totalScore != null) {
                                 displayScore - previousPeriodScore.totalScore
@@ -568,61 +589,52 @@ fun StatsScreen(
                             if (scoreDelta != null) {
                                 val sign = if (scoreDelta > 0) "+" else ""
                                 val periodWord = if (periodTab == 0) "last week" else "last month"
+                                val deltaTint = when {
+                                    scoreDelta > 0 -> colors.success
+                                    scoreDelta < 0 -> colors.warning
+                                    else -> colors.textSecondary
+                                }
                                 Text(
                                     text = "$sign$scoreDelta pts vs $periodWord",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = when {
-                                        scoreDelta > 0 -> colors.success
-                                        scoreDelta < 0 -> colors.warning
-                                        else -> colors.textSecondary
-                                    }
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                                    color = deltaTint,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                        .background(deltaTint.copy(alpha = 0.12f))
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }
-                            Text(
-                                text = when {
-                                    !snapshot.sufficientAppHistory -> "Not enough data yet. Check in for at least 4 days to unlock percentages."
-                                    displayScore == null -> "Complete a scheduled task or log to establish your score."
-                                    else -> "Authoritative weighted score across active Tasks, Starred priorities, and Logs."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
                         }
                     }
                 }
             }
 
-            // Score Breakdown (Borderless Section — strictly reconciles with Execution Score Hero!)
+            // Score Breakdown
             item(key = "score_breakdown") {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                ExecutingCard(customPadding = PaddingValues(16.dp)) {
                     StatsSectionTitle("Score breakdown")
-                    Text(
-                        text = "Base weights: Tasks ${normW.habitWeight}% · Top 3 ${normW.priorityWeight}% · Logs ${normW.reflectionWeight}%",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
+                    Spacer(modifier = Modifier.height(10.dp))
+                    BreakdownRow(
+                        label = "Tasks · ${normW.habitWeight}%",
+                        percent = if (snapshot.sufficientAppHistory) periodScore.habitScore else null,
+                        points = if (snapshot.sufficientAppHistory) periodScore.habitPointsContributed else null,
+                        emptyNote = if (!snapshot.sufficientAppHistory) "No data" else "—"
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     BreakdownRow(
-                        label = "Tasks · ${normW.habitWeight}%${if (snapshot.sufficientAppHistory && periodScore.effectiveHabitWeight != normW.habitWeight && periodScore.habitScore != null) " (${periodScore.effectiveHabitWeight}% active)" else ""}",
-                        percent = if (snapshot.sufficientAppHistory) periodScore.habitScore else null,
-                        points = if (snapshot.sufficientAppHistory) periodScore.habitPointsContributed else null,
-                        emptyNote = if (!snapshot.sufficientAppHistory) "Not enough data" else "No tasks scheduled"
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    BreakdownRow(
-                        label = "Top 3 · ${normW.priorityWeight}%${if (periodScore.effectivePriorityWeight != normW.priorityWeight && periodScore.priorityScore != null) " (${periodScore.effectivePriorityWeight}% active)" else ""}",
+                        label = "Top 3 · ${normW.priorityWeight}%",
                         percent = periodScore.priorityScore,
                         points = periodScore.priorityPointsContributed,
-                        emptyNote = "No priorities set (excluded)"
+                        emptyNote = "—"
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     BreakdownRow(
-                        label = "Logs · ${normW.reflectionWeight}%${if (periodScore.effectiveReflectionWeight != normW.reflectionWeight && periodScore.reflectionScore != null) " (${periodScore.effectiveReflectionWeight}% active)" else ""}",
+                        label = "Logs · ${normW.reflectionWeight}%",
                         percent = periodScore.reflectionScore,
                         points = periodScore.reflectionPointsContributed,
-                        emptyNote = "No logs recorded (excluded)"
+                        emptyNote = "—"
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = when (periodTab) {
@@ -635,17 +647,10 @@ fun StatsScreen(
                         )
                         Text(
                             text = avgScore?.let { "$it / 100" } ?: "—",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                             color = colors.accent
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = periodScore.explanation,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textTertiary
-                    )
-                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 14.dp))
                 }
             }
 
@@ -666,10 +671,7 @@ fun StatsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                StatsSectionTitle("$year consistency")
-                                Text("$totalYearCompleted check-ins logged", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                            }
+                            StatsSectionTitle("$year consistency")
                             Text(
                                 text = yearRate?.let { "$it%" } ?: "—",
                                 style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
@@ -813,8 +815,7 @@ fun StatsScreen(
                 var inspectedIdx by remember { mutableStateOf<Int?>(null) }
                 ExecutingCard {
                     StatsSectionTitle("12-week heatmap")
-                    Text("Tap any cell to inspect completion on that day.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     val cols = ((heatmap12Weeks.size + 6) / 7).coerceAtLeast(1)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -920,20 +921,19 @@ fun StatsScreen(
             }
             }
 
-            // Eight-week execution trend (Borderless Section + tap-to-inspect)
+            // Eight-week execution trend
             item(key = "eight_week_trend") {
                 var inspectedWeek by remember { mutableStateOf<Int?>(null) }
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    StatsSectionTitle("Eight-week execution trend")
-                    Text("Weekly task completion across the last 8 weeks.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    Spacer(modifier = Modifier.height(12.dp))
+                ExecutingCard(customPadding = PaddingValues(16.dp)) {
+                    StatsSectionTitle("Eight-week trend")
+                    Spacer(modifier = Modifier.height(10.dp))
                     if (eightWeekTrend.all { it.second == null }) {
-                        Text("Log your first scheduled task to render your trend.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text("No scheduled tasks yet.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else {
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(74.dp)
+                                .height(80.dp)
                                 .pointerInput(eightWeekTrend) {
                                     detectTapGestures { offset ->
                                         val idx = ((offset.x / size.width) * 8).toInt().coerceIn(0, 7)
@@ -942,6 +942,14 @@ fun StatsScreen(
                                     }
                                 }
                         ) {
+                            val targetY = size.height * 0.2f
+                            drawLine(
+                                color = colors.borderSubtle,
+                                start = Offset(0f, targetY),
+                                end = Offset(size.width, targetY),
+                                strokeWidth = 1.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
+                            )
                             val gap = 8.dp.toPx()
                             val barW = (size.width - gap * 7) / 8f
                             eightWeekTrend.forEachIndexed { idx, (_, pct) ->
@@ -960,16 +968,17 @@ fun StatsScreen(
                                         color = when {
                                             inspectedWeek == idx -> colors.textPrimary
                                             pct == 0 -> colors.dangerSoft
+                                            pct >= 80 -> colors.success
                                             else -> colors.accent
                                         },
                                         topLeft = Offset(x, size.height - h),
                                         size = Size(barW, h),
-                                        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
                                     )
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             eightWeekTrend.forEachIndexed { idx, (lbl, _) ->
                                 Text(
@@ -981,58 +990,55 @@ fun StatsScreen(
                         }
                         inspectedWeek?.let { idx ->
                             val (lbl, pct) = eightWeekTrend[idx]
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Week of $lbl · ${pct?.let { "$it%" } ?: "No scheduled tasks"}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                text = "Week of $lbl · ${pct?.let { "$it%" } ?: "—"}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
                                 color = colors.accent
                             )
                         }
                     }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 14.dp))
                 }
             }
 
-            // Period Scorecard (Clean borderless metric grid)
+            // Period Scorecard
             item(key = "scorecard") {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    StatsSectionTitle("Period scorecard")
+                ExecutingCard(customPadding = PaddingValues(16.dp)) {
+                    StatsSectionTitle("Scorecard")
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val execDisplay = if (!snapshot.sufficientAppHistory) "Not enough data" else periodScore.habitScore?.let { "$it%" } ?: "—"
-                        ScoreMetric(execDisplay, "task execution", Modifier.weight(1f))
-                        ScoreMetric("$topStreak d", "top streak", Modifier.weight(1f))
-                        ScoreMetric(avgSleep?.let { "%.1fh".format(it) } ?: "—", "avg sleep", Modifier.weight(1f))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val execDisplay = if (!snapshot.sufficientAppHistory) "—" else periodScore.habitScore?.let { "$it%" } ?: "—"
+                        ScoreMetric(execDisplay, "Execution", Modifier.weight(1f))
+                        ScoreMetric("${topStreak}d", "Top streak", Modifier.weight(1f))
+                        ScoreMetric(avgSleep?.let { "%.1fh".format(it) } ?: "—", "Avg sleep", Modifier.weight(1f))
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ScoreMetric(avgMood?.let { "%.1f/5".format(it) } ?: "—", "avg mood", Modifier.weight(1f))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ScoreMetric(avgMood?.let { "%.1f/5".format(it) } ?: "—", "Avg mood", Modifier.weight(1f))
                         ScoreMetric(
                             value = if (periodScore.prioritiesCount == 0) "—" else "${periodScore.completedPrioritiesCount}/${periodScore.prioritiesCount}",
-                            label = "top priorities",
+                            label = "Top 3",
                             modifier = Modifier.weight(1f)
                         )
-                        ScoreMetric("${waterGoalDays}d", "water goal", Modifier.weight(1f))
+                        ScoreMetric("${waterGoalDays}d", "Water goal", Modifier.weight(1f))
                     }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 14.dp))
                 }
             }
 
-            // Discipline & Streaks (Borderless split strip)
+            // Discipline & Streaks
             item(key = "discipline_streaks") {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                ExecutingCard(customPadding = PaddingValues(16.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         Column(modifier = Modifier.weight(1f)) {
                             StatsSectionTitle("Discipline")
-                            Text("80%+ days & focus", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                 Column {
-                                    Text("$disciplineDaysThisMonth", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.accent)
-                                    Text("month 80%+", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                    Text("$disciplineDaysThisMonth", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), color = colors.accent)
+                                    Text("80%+ days", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 }
                                 Column {
-                                    Text("${periodFocusMinutes}m", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                                    Text("${periodFocusMinutes}m", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                     Text("focus", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 }
                             }
@@ -1041,38 +1047,35 @@ fun StatsScreen(
                             modifier = Modifier
                                 .padding(horizontal = 12.dp)
                                 .width(ExecutingBorders.hairline)
-                                .height(68.dp)
+                                .height(62.dp)
                                 .background(colors.borderSubtle)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             StatsSectionTitle("Streaks")
-                            Text("Skips stay neutral", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                 Column {
-                                    Text("$topStreak", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                                    Text("${topStreak}d", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                     Text("current", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 }
                                 Column {
-                                    Text("$bestStreak365", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = colors.textPrimary)
+                                    Text("${bestStreak365}d", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                     Text("best", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 }
                             }
                         }
                     }
-                    ExecutingHairlineDivider(modifier = Modifier.padding(top = 14.dp))
                 }
             }
 
-            // Task Consistency List (Clean borderless list)
+            // Task Consistency List
             if (activeHabits.isNotEmpty()) {
                 item(key = "task_consistency") {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    ExecutingCard(customPadding = PaddingValues(16.dp)) {
                         StatsSectionTitle("Task consistency")
-                        Text("Completion rate for the selected period.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         activeHabits.forEachIndexed { idx, task ->
-                            if (idx > 0) Spacer(modifier = Modifier.height(10.dp))
+                            if (idx > 0) Spacer(modifier = Modifier.height(12.dp))
                             val sufficient = snapshot.taskHasSufficientHistory[task.id] ?: false
                             val rate = if (sufficient) snapshot.taskRates[task.id] else null
                             Column(
@@ -1099,24 +1102,23 @@ fun StatsScreen(
                                     }
                                     Text(
                                         text = when {
-                                            !sufficient -> "Not enough data"
+                                            !sufficient -> "—"
                                             rate != null -> "$rate%"
                                             else -> "—"
                                         },
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
                                         color = if (sufficient && rate != null) colors.accent else colors.textTertiary
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(5.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 LinearProgressIndicator(
                                     progress = { if (sufficient) (rate ?: 0) / 100f else 0f },
-                                    modifier = Modifier.fillMaxWidth().height(3.5.dp).clip(RoundedCornerShape(99.dp)),
+                                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
                                     color = if (sufficient && rate != null) colors.accent else colors.surfaceMuted,
                                     trackColor = colors.surfaceMuted
                                 )
                             }
                         }
-                        ExecutingHairlineDivider(modifier = Modifier.padding(top = 14.dp))
                     }
                 }
             }
@@ -1129,7 +1131,6 @@ fun StatsScreen(
                             Icon(Icons.Outlined.ShowChart, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.height(6.dp))
                             Text("No Personal Tracker logs in this range", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Log mood, sleep, water, energy, or custom metrics to render period charts.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
                                 onClick = {
@@ -1166,8 +1167,7 @@ fun StatsScreen(
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
-                        Text("Last 14 days · Tap points or bars to inspect", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         enabledTrackers.forEachIndexed { idx, tracker ->
                             val tLogs = rangeTrackerLogs.filter { it.trackerId == tracker.id }
@@ -1383,42 +1383,42 @@ private fun StatsSectionTitle(title: String) {
 @Composable
 private fun BreakdownRow(label: String, percent: Int?, points: Int?, emptyNote: String) {
     val colors = ExecutingTheme.colors
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
         Text(
-            text = if (percent != null && points != null) "$percent% → $points pts" else emptyNote,
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            text = if (percent != null && points != null) "$percent% · $points pts" else emptyNote,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
             color = if (percent != null) colors.textSecondary else colors.textTertiary
         )
     }
-    Spacer(modifier = Modifier.height(5.dp))
+    Spacer(modifier = Modifier.height(6.dp))
     LinearProgressIndicator(
         progress = { (percent ?: 0) / 100f },
-        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
+        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
         color = if (percent != null) colors.accent else colors.surfaceMuted,
-        trackColor = colors.surfaceMuted
+        trackColor = colors.surfaceRecessed
     )
 }
 
 @Composable
 private fun ScoreMetric(value: String, label: String, modifier: Modifier = Modifier) {
     val colors = ExecutingTheme.colors
-    val isInsufficient = value == "Not enough data"
     Column(
-        modifier = modifier.padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.surfaceRecessed)
+            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
             text = value,
-            style = if (isInsufficient) {
-                MaterialTheme.typography.labelMedium
-            } else {
-                MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
-            },
-            color = if (isInsufficient) colors.textTertiary else colors.textPrimary,
-            maxLines = 2
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+            color = if (value == "—") colors.textTertiary else colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
