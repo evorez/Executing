@@ -88,16 +88,14 @@ class RankBadgeAndRewardsAccessTest {
     }
 
     @Test
-    fun `badge palettes stay fixed and distinct per rank across all 8 editions`() {
+    fun `badge palettes stay fixed and distinct per rank across all 6 editions`() {
         assertThat(AppEdition.entries.map { it.name }).containsExactly(
             "CLASSIC",
             "VERTEX",
             "NEON",
             "LUMINA",
             "MOCHI",
-            "AURA",
-            "VANGUARD",
-            "IRON_REALM"
+            "AURA"
         )
         val palettes = DisciplineRank.entries.map { DisciplineBadgePalette.colorsFor(it) }
         assertThat(palettes.toSet().size).isEqualTo(DisciplineRank.entries.size)

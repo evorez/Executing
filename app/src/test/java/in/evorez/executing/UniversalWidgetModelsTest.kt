@@ -16,10 +16,10 @@ import org.junit.Test
 class UniversalWidgetModelsTest {
 
     @Test
-    fun allEightThemesExistInWidgetCatalogAndAuraHasAllCoreWidgetTypes() {
+    fun allSixThemesExistInWidgetCatalogAndAuraHasAllCoreWidgetTypes() {
         val origins = UniversalWidgetKind.entries.map { it.origin }.toSet()
         assertEquals(WidgetOriginTheme.entries.toSet(), origins)
-        assertEquals(32, UniversalWidgetKind.entries.size)
+        assertEquals(26, UniversalWidgetKind.entries.size)
 
         val auraDefaults = UniversalWidgetLayoutStore.defaultLayoutFor(AppEdition.AURA)
         assertTrue(auraDefaults.size >= 10)

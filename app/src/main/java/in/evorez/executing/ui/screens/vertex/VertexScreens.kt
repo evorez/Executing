@@ -3245,8 +3245,6 @@ private fun VertexDesignEditionScreen(
                         AppEdition.LUMINA -> Color(0xFF7C3AED)
                         AppEdition.MOCHI -> Color(0xFF7B5BF2)
                         AppEdition.AURA -> Color(0xFF7364F0)
-                        AppEdition.VANGUARD -> Color(0xFFD9262E)
-                        AppEdition.IRON_REALM -> Color(0xFFD4A74A)
                         AppEdition.VERTEX -> palette.accent
                     }
                 )
@@ -3264,8 +3262,6 @@ private fun VertexDesignEditionScreen(
                             AppEdition.LUMINA -> "Lumina Edition"
                             AppEdition.MOCHI -> "Mochi Edition"
                             AppEdition.AURA -> "Aura Edition"
-                            AppEdition.VANGUARD -> "Vanguard Edition"
-                            AppEdition.IRON_REALM -> "Iron Realm Edition"
                             AppEdition.CLASSIC -> "EXECUTING Basic"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -3278,8 +3274,6 @@ private fun VertexDesignEditionScreen(
                             AppEdition.LUMINA -> "Pastel Sunrise & Clarity"
                             AppEdition.MOCHI -> "Soft 3D Claymorphism"
                             AppEdition.AURA -> "Alabaster Lavender Frost"
-                            AppEdition.VANGUARD -> "Comic-Editorial Crimson & Navy"
-                            AppEdition.IRON_REALM -> "Obsidian Citadel & Antique Gold"
                             AppEdition.CLASSIC -> "Clean Minimalist Workspace"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -3319,9 +3313,7 @@ private fun VertexDesignEditionScreen(
                         Triple(AppEdition.NEON, "Neon", listOf(Color(0xFF00B8D9), Color(0xFF2D1658))),
                         Triple(AppEdition.LUMINA, "Lumina", listOf(Color(0xFF8B5CF6), Color(0xFFFFD8C2))),
                         Triple(AppEdition.MOCHI, "Mochi", listOf(Color(0xFF8B5CF6), Color(0xFFF3EEFC))),
-                        Triple(AppEdition.AURA, "Aura", listOf(Color(0xFF7364F0), Color(0xFFF7F6FC))),
-                        Triple(AppEdition.VANGUARD, "Vanguard", listOf(Color(0xFFD9262E), Color(0xFF1A2952))),
-                        Triple(AppEdition.IRON_REALM, "Iron Realm", listOf(Color(0xFF0E1016), Color(0xFFD4A74A)))
+                        Triple(AppEdition.AURA, "Aura", listOf(Color(0xFF7364F0), Color(0xFFF7F6FC)))
                     )
                     cards.forEach { (edition, label, grad) ->
                         val selected = previewEdition == edition
@@ -3405,20 +3397,6 @@ private fun VertexDesignEditionScreen(
                             "Execution Score & Top 3 Priorities",
                             "5-Day Habit Matrix & Vertical Timeline",
                             "30-Day Heatmap & Category Breakdown",
-                            "All 6 Schedule Frequencies"
-                        )
-                        AppEdition.VANGUARD -> listOf(
-                            "Vintage Comic-Editorial Aesthetic",
-                            "Halftone Sky, Speed Lines & Ink Shadows",
-                            "Comic Impact Animations & SFX",
-                            "Full Dark/Light, Accents & Lite Mode",
-                            "All 6 Schedule Frequencies"
-                        )
-                        AppEdition.IRON_REALM -> listOf(
-                            "Cinematic Medieval Dark-Fantasy UI",
-                            "Obsidian Iron, Parchment & Antique Gold",
-                            "Heraldic Crest Cards & Torchlight Embers",
-                            "Medieval Anvil/Horn SFX & Gold Illumination",
                             "All 6 Schedule Frequencies"
                         )
                         AppEdition.CLASSIC -> listOf(

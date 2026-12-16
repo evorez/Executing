@@ -449,14 +449,7 @@ fun ExecutingCard(
     val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
     val pad = customPadding ?: PaddingValues(defaultPad)
     val isMochiEdition = settings.appEdition == AppEdition.MOCHI
-    val isVanguardEdition = settings.appEdition == AppEdition.VANGUARD
-    val isIronRealmEdition = settings.appEdition == AppEdition.IRON_REALM
-    val cornerDp = when {
-        isMochiEdition -> 24.dp
-        isVanguardEdition -> 16.dp
-        isIronRealmEdition -> 14.dp
-        else -> ExecutingRadii.md
-    }
+    val cornerDp = if (isMochiEdition) 24.dp else ExecutingRadii.md
     val shape = RoundedCornerShape(cornerDp)
 
     val rawContainerColor = when {
@@ -464,9 +457,9 @@ fun ExecutingCard(
         recessed -> colors.surfaceRecessed
         else -> colors.surface
     }
-    val glassActive = resolved.glassEnabled && !resolved.liteMode && !isMochiEdition && !isVanguardEdition && !isIronRealmEdition && !recessed
+    val glassActive = resolved.glassEnabled && !resolved.liteMode && !isMochiEdition && !recessed
     val fillAlpha = when {
-        resolved.liteMode || !resolved.glassEnabled || isMochiEdition || isVanguardEdition || isIronRealmEdition -> 1f
+        resolved.liteMode || !resolved.glassEnabled || isMochiEdition -> 1f
         else -> resolved.effectiveTransparency.coerceIn(0.46f, 0.96f)
     }
     val containerColor = rawContainerColor.copy(alpha = fillAlpha)
@@ -481,21 +474,7 @@ fun ExecutingCard(
     } else null
 
     val isNeonEdition = settings.appEdition == AppEdition.NEON
-    val vanguardInkColor = if (colors.isDark) Color(0xFF3E5283) else Color(0xFF10182E)
     val borderBrush = when {
-        isVanguardEdition -> Brush.verticalGradient(
-            listOf(
-                if (accentBorder) colors.accent else vanguardInkColor,
-                if (accentBorder) colors.accent else vanguardInkColor
-            )
-        )
-        isIronRealmEdition -> Brush.verticalGradient(
-            listOf(
-                if (accentBorder) colors.accent else colors.border,
-                colors.borderSubtle,
-                if (accentBorder) colors.accent else colors.border
-            )
-        )
         resolved.liteMode -> Brush.verticalGradient(
             listOf(
                 if (accentBorder) colors.accentBorder else colors.border,
@@ -555,7 +534,7 @@ fun ExecutingCard(
     } else {
         Color(0xFF0F172A).copy(alpha = 0.08f)
     }
-    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark && !isVanguardEdition) {
+    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark) {
         val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
         (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity
     } else {
@@ -568,30 +547,14 @@ fun ExecutingCard(
         Modifier
     }
 
-    val vanguardShadowDp = if (isVanguardEdition && !resolved.liteMode && resolved.shadowsEnabled) 3.dp else 0.dp
     Column(
         modifier = modifier
             .fillMaxWidth()
             .then(pressMod)
-            .then(
-                if (vanguardShadowDp > 0.dp) {
-                    Modifier.drawBehind {
-                        val o = vanguardShadowDp.toPx()
-                        val r = cornerDp.toPx()
-                        drawRoundRect(
-                            color = if (colors.isDark) Color.Black.copy(alpha = 0.72f) else Color(0xFF10182E),
-                            topLeft = androidx.compose.ui.geometry.Offset(o, o),
-                            size = size,
-                            cornerRadius = CornerRadius(r, r)
-                        )
-                    }
-                } else {
-                    Modifier.outwardGlassShadow(
-                        cornerRadius = cornerDp,
-                        elevation = shadowElev,
-                        shadowColor = shadowTint
-                    )
-                }
+            .outwardGlassShadow(
+                cornerRadius = cornerDp,
+                elevation = shadowElev,
+                shadowColor = shadowTint
             )
             .clip(shape)
             .then(
@@ -619,8 +582,6 @@ fun ExecutingCard(
             )
             .border(
                 width = when {
-                    isVanguardEdition -> 1.8.dp
-                    isIronRealmEdition -> 1.2.dp
                     accentBorder -> ExecutingBorders.standard
                     else -> ExecutingBorders.hairline
                 },

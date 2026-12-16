@@ -80,8 +80,6 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
         "LUMINA" -> AppEdition.LUMINA
         "MOCHI" -> AppEdition.MOCHI
         "AURA" -> AppEdition.AURA
-        "VANGUARD" -> AppEdition.VANGUARD
-        "IRON_REALM", "IRONREALM" -> AppEdition.IRON_REALM
         else -> prefs.appEdition
     }
     val basePalette = when (edition) {
@@ -221,52 +219,6 @@ private fun resolveGlancePalette(context: Context, prefs: AppSettings): GlanceWi
                 brandAccent = ColorProvider(Color(0xFF9487F6)),
                 success = ColorProvider(Color(0xFF0E8F63)),
                 editionTag = "AURA"
-            )
-        }
-        AppEdition.VANGUARD -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF0E1629)),
-                surface = ColorProvider(Color(0xFF16203B)),
-                textPrimary = ColorProvider(Color(0xFFFCF7EE)),
-                textMuted = ColorProvider(Color(0xFFBCC4D8)),
-                accent = ColorProvider(Color(0xFFFF3B42)),
-                brandAccent = ColorProvider(Color(0xFFF5B727)),
-                success = ColorProvider(Color(0xFF2ED493)),
-                editionTag = "VANGUARD"
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFFCF7EE)),
-                surface = ColorProvider(Color(0xFFFFFCF6)),
-                textPrimary = ColorProvider(Color(0xFF10182E)),
-                textMuted = ColorProvider(Color(0xFF475569)),
-                accent = ColorProvider(Color(0xFFD9262E)),
-                brandAccent = ColorProvider(Color(0xFF1A2952)),
-                success = ColorProvider(Color(0xFF0E8F63)),
-                editionTag = "VANGUARD"
-            )
-        }
-        AppEdition.IRON_REALM -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF0B0C10)),
-                surface = ColorProvider(Color(0xFF151821)),
-                textPrimary = ColorProvider(Color(0xFFEFE7D6)),
-                textMuted = ColorProvider(Color(0xFFC7B99D)),
-                accent = ColorProvider(Color(0xFFD4A74A)),
-                brandAccent = ColorProvider(Color(0xFF8F1D24)),
-                success = ColorProvider(Color(0xFF34D399)),
-                editionTag = "IRON REALM"
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFF3EBD6)),
-                surface = ColorProvider(Color(0xFFFAF4E6)),
-                textPrimary = ColorProvider(Color(0xFF1E1A15)),
-                textMuted = ColorProvider(Color(0xFF4A3F30)),
-                accent = ColorProvider(Color(0xFF9A6B16)),
-                brandAccent = ColorProvider(Color(0xFF9E1C22)),
-                success = ColorProvider(Color(0xFF15803D)),
-                editionTag = "IRON REALM"
             )
         }
     }

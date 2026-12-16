@@ -54,7 +54,7 @@ object PremiumPlanCatalog {
     )
 
     val includedFeatures: List<Pair<String, String>> = listOf(
-        "All 8 Design Editions" to "Classic, Iron Realm, Vanguard, Aura, Lumina, Vertex, Mochi & Neon",
+        "All 6 Design Editions" to "Classic, Aura, Lumina, Vertex, Mochi & Neon",
         "25+ Widgets" to "Interactive dashboard widgets & timelines",
         "Google Drive Cloud Sync" to "Encrypted cloud backup & device restore",
         "Unlimited Execution System" to "Unlimited habits, time blocks, focus, trackers & insights"

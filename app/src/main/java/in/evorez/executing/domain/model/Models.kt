@@ -87,9 +87,7 @@ enum class AppEdition(val label: String, val subtitle: String) {
     NEON("Neon", "Special Edition · Electric cyan-violet glass, summit art & streak calendar"),
     LUMINA("Lumina", "Special Edition · Pastel sunrise horizon, streak calendar & smart insights"),
     MOCHI("Mochi", "Special Edition · Soft 3D claymorphism, pastel lavender & tactile surfaces"),
-    AURA("Aura", "Special Edition · Alabaster lavender frost, execution score & 5-day habit matrix"),
-    VANGUARD("Vanguard", "Premium Special Edition · Vintage comic-editorial ivory, crimson-navy panels & hero art"),
-    IRON_REALM("Iron Realm", "Premium Special Edition · Obsidian stone, aged iron & antique gold dark-fantasy UI")
+    AURA("Aura", "Special Edition · Alabaster lavender frost, execution score & 5-day habit matrix")
 }
 
 fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
@@ -98,8 +96,6 @@ fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
     "LUMINA" -> AppEdition.LUMINA
     "MOCHI" -> AppEdition.MOCHI
     "AURA" -> AppEdition.AURA
-    "VANGUARD" -> AppEdition.VANGUARD
-    "IRON_REALM", "IRONREALM" -> AppEdition.IRON_REALM
     else -> AppEdition.CLASSIC
 }
 

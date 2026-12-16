@@ -73,8 +73,6 @@ fun ExecutingTheme(
         AppEdition.LUMINA -> buildLuminaExecutingColors(resolved.isDark, editionAccentOverride)
         AppEdition.MOCHI -> buildMochiExecutingColors(resolved.isDark, editionAccentOverride)
         AppEdition.AURA -> buildAuraExecutingColors(resolved.isDark, editionAccentOverride)
-        AppEdition.VANGUARD -> buildVanguardExecutingColors(resolved.isDark, editionAccentOverride)
-        AppEdition.IRON_REALM -> buildIronRealmExecutingColors(resolved.isDark, editionAccentOverride)
         AppEdition.CLASSIC -> buildExecutingColors(
             baseAppearance = settings.baseAppearance,
             accentPalette = settings.accentPalette,
@@ -87,9 +85,7 @@ fun ExecutingTheme(
     val hapticsController = rememberExecutingHaptics(
         hapticsEnabled = settings.hapticsEnabled,
         intensity = if (settings.hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF,
-        soundEnabled = settings.focusSoundEnabled,
-        comicSoundEnabled = resolved.edition == AppEdition.VANGUARD,
-        medievalSoundEnabled = resolved.edition == AppEdition.IRON_REALM
+        soundEnabled = settings.focusSoundEnabled
     )
 
     val materialScheme = if (colors.isDark) {
@@ -134,9 +130,7 @@ fun ExecutingTheme(
         bodyChoice = settings.fontChoice,
         headingChoice = settings.headingFontChoice,
         headingOnlyCustomFont = settings.headingOnlyCustomFont,
-        scaleMultiplier = settings.fontScaleMultiplier,
-        comicDisplayHeadings = resolved.edition == AppEdition.VANGUARD,
-        serifDisplayHeadings = resolved.edition == AppEdition.IRON_REALM
+        scaleMultiplier = settings.fontScaleMultiplier
     )
 
     val shapes = Shapes(
