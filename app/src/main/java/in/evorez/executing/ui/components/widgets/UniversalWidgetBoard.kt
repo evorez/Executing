@@ -116,6 +116,7 @@ import androidx.compose.ui.zIndex
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
@@ -129,6 +130,7 @@ import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
@@ -137,6 +139,11 @@ import `in`.evorez.executing.ui.screens.aura.AuraCard
 import `in`.evorez.executing.ui.screens.aura.LocalAuraColors
 import `in`.evorez.executing.ui.screens.aura.buildAuraPalette
 import `in`.evorez.executing.ui.screens.lumina.LocalLuminaColors
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import `in`.evorez.executing.widget.LauncherWidgetBindingStore
+import `in`.evorez.executing.widget.PinWidgetStatus
+import `in`.evorez.executing.widget.requestPinGalleryLauncherWidget
 import `in`.evorez.executing.ui.screens.lumina.LuminaGlassCard
 import `in`.evorez.executing.ui.screens.lumina.buildLuminaPalette
 import `in`.evorez.executing.ui.screens.mochi.LocalMochiColors
@@ -177,6 +184,7 @@ data class UniversalWidgetBoardData(
     val focusSessions: List<FocusSessionEntity> = emptyList(),
     val trackers: List<PersonalTrackerEntity> = emptyList(),
     val trackerLogs: List<TrackerLogEntity> = emptyList(),
+    val journalEntries: List<JournalEntryEntity> = emptyList(),
     val today: LocalDate = LocalDate.now()
 )
 
@@ -1571,6 +1579,13 @@ private fun UniversalWidgetContent(
             val logsByDate = remember(data.allLogs) {
                 data.allLogs.groupBy { it.dateIso }.mapValues { (_, l) -> l.associateBy { it.habitId } }
             }
+            val moodTrackerId = remember(data.trackers) { data.trackers.firstOrNull { it.key == "mood" }?.id }
+            val moodByDate = remember(data.trackerLogs, moodTrackerId) {
+                if (moodTrackerId == null) emptyMap()
+                else data.trackerLogs.filter { it.trackerId == moodTrackerId }
+                    .associate { it.dateIso to it.value.roundToInt().coerceIn(1, 5) }
+            }
+            val journalsByDate = remember(data.journalEntries) { data.journalEntries.groupBy { it.dateIso } }
             var completedExpanded by remember { mutableStateOf(false) }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1671,10 +1686,11 @@ private fun UniversalWidgetContent(
                                     )
                                 }
                                 if (sched.isNotEmpty()) {
+                                    val dayPct = ((doneCount * 100f) / sched.size).roundToInt()
                                     Text(
-                                        text = "$doneCount/${sched.size}",
+                                        text = "$doneCount/${sched.size} · $dayPct%",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = tokens.inkSecondary
+                                        color = tokens.accent
                                     )
                                 } else {
                                     Icon(
@@ -1771,6 +1787,44 @@ private fun UniversalWidgetContent(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                    }
+                                }
+                            }
+
+                            val dayMood = moodByDate[iso]
+                            val dayJournals = journalsByDate[iso].orEmpty()
+                            if (dayMood != null || dayJournals.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(tokens.trackBg.copy(alpha = 0.45f))
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (dayMood != null) {
+                                        Text(
+                                            text = "Mood ${MoodEmojis.emojiFor(dayMood)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = tokens.inkSecondary
+                                        )
+                                    }
+                                    if (dayJournals.isNotEmpty() && !data.settings.appLockEnabled) {
+                                        dayJournals.take(1).forEach { entry ->
+                                            Text(
+                                                text = "📝 ${entry.content}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = tokens.inkPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    } else if (dayJournals.isNotEmpty()) {
+                                        Text(
+                                            text = "📝 ${dayJournals.size} protected note(s)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = tokens.inkSecondary
+                                        )
                                     }
                                 }
                             }
@@ -2431,6 +2485,7 @@ fun UniversalWidgetGallerySheet(
     val hostTokens = resolveThemeSurfaceTokens(hostEdition)
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val metrics = rememberComputedMetrics(data)
 
@@ -2627,27 +2682,63 @@ fun UniversalWidgetGallerySheet(
 
                                 Spacer(modifier = Modifier.width(8.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = hostTokens.accent,
-                                    shadowElevation = 0.dp,
-                                    modifier = Modifier.clickable {
-                                        haptics.buttonPress()
-                                        if (replacingWidgetId != null && onReplaceWidget != null) {
-                                            onReplaceWidget(replacingWidgetId, kind, useOriginStyleOnAdd)
-                                        } else if (onAddWidgetToPlacement != null) {
-                                            onAddWidgetToPlacement(kind, useOriginStyleOnAdd, targetPlacement)
-                                        } else {
-                                            onAddWidget(kind, useOriginStyleOnAdd)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (replacingWidgetId == null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = previewTokens.accentSoft,
+                                            border = BorderStroke(1.dp, previewTokens.accent.copy(alpha = 0.35f)),
+                                            shadowElevation = 0.dp,
+                                            modifier = Modifier.clickable {
+                                                haptics.buttonPress()
+                                                val pinThemeKey = if (useOriginStyleOnAdd) {
+                                                    LauncherWidgetBindingStore.THEME_ORIGIN
+                                                } else {
+                                                    hostEdition.name
+                                                }
+                                                val status = requestPinGalleryLauncherWidget(context, kind, pinThemeKey)
+                                                val msg = if (status == PinWidgetStatus.REQUESTED) {
+                                                    "Pin ${kind.title} to your home screen."
+                                                } else {
+                                                    "Add via your launcher's Widgets menu (${kind.origin.label} Widget)."
+                                                }
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        ) {
+                                            Text(
+                                                text = "Home",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = previewTokens.accent,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                            )
                                         }
                                     }
-                                ) {
-                                    Text(
-                                        text = if (replacingWidgetId != null) "Replace" else "+ Add",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                                    )
+
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = hostTokens.accent,
+                                        shadowElevation = 0.dp,
+                                        modifier = Modifier.clickable {
+                                            haptics.buttonPress()
+                                            if (replacingWidgetId != null && onReplaceWidget != null) {
+                                                onReplaceWidget(replacingWidgetId, kind, useOriginStyleOnAdd)
+                                            } else if (onAddWidgetToPlacement != null) {
+                                                onAddWidgetToPlacement(kind, useOriginStyleOnAdd, targetPlacement)
+                                            } else {
+                                                onAddWidget(kind, useOriginStyleOnAdd)
+                                            }
+                                        }
+                                    ) {
+                                        Text(
+                                            text = if (replacingWidgetId != null) "Replace" else "+ Add",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                        )
+                                    }
                                 }
                             }
 

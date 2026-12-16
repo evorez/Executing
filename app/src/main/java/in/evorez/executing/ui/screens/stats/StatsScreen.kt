@@ -81,6 +81,7 @@ import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -157,7 +158,7 @@ fun StatsScreen(
     val statsWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val statsBoardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs) {
+    val statsBoardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -165,7 +166,8 @@ fun StatsScreen(
             allTasks = allTasks,
             focusSessions = focusSessions,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
 
@@ -1014,7 +1016,7 @@ fun StatsScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ScoreMetric(avgMood?.let { "%.1f/5".format(it) } ?: "—", "Avg mood", Modifier.weight(1f))
+                        ScoreMetric(avgMood?.let { MoodEmojis.emojiFor(it.roundToInt()) } ?: "—", "Avg mood", Modifier.weight(1f))
                         ScoreMetric(
                             value = if (periodScore.prioritiesCount == 0) "—" else "${periodScore.completedPrioritiesCount}/${periodScore.prioritiesCount}",
                             label = "Top 3",
@@ -1186,21 +1188,23 @@ fun StatsScreen(
                                     Text("No entries · Log →", style = MaterialTheme.typography.labelSmall, color = colors.accent)
                                 }
                             } else {
+                                val isMood = tracker.key == "mood"
                                 val avgVal = tLogs.map { it.value }.average()
                                 val avgFmt = "%.1f".format(avgVal).trimEnd('0').trimEnd('.')
                                 val tMap = tLogs.associateBy { it.dateIso }
                                 val rangeSpan = (tracker.maxScale - tracker.minScale).coerceAtLeast(1.0)
                                 var inspectedDayIdx by remember(tracker.id, effectiveEnd) { mutableStateOf<Int?>(null) }
 
-                                val unitStr = if (tracker.key == "mood") "/5" else if (tracker.unit.isNotBlank()) " ${tracker.unit}" else ""
-                                val targetStr = tracker.dailyTarget?.let {
+                                val unitStr = if (isMood) "" else if (tracker.unit.isNotBlank()) " ${tracker.unit}" else ""
+                                val targetStr = if (isMood) "" else tracker.dailyTarget?.let {
                                     " · Target ${"%.1f".format(it).trimEnd('0').trimEnd('.')}$unitStr"
                                 }.orEmpty()
+                                val avgDisplay = if (isMood) MoodEmojis.emojiFor(avgVal.roundToInt()) else "$avgFmt$unitStr"
 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(tracker.name, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
                                     Text(
-                                        text = "Avg $avgFmt$unitStr$targetStr · ${tLogs.size}d",
+                                        text = "Avg $avgDisplay$targetStr · ${tLogs.size}d",
                                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                         color = colors.textSecondary
                                     )
@@ -1292,7 +1296,8 @@ fun StatsScreen(
                                     val d = chartDays[dIdx]
                                     val rec = tMap[d.toString()]?.value
                                     val valTxt = rec?.let {
-                                        "${"%.1f".format(it).trimEnd('0').trimEnd('.')}$unitStr"
+                                        if (isMood) MoodEmojis.emojiFor(it.roundToInt())
+                                        else "${"%.1f".format(it).trimEnd('0').trimEnd('.')}$unitStr"
                                     } ?: "Not recorded"
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(

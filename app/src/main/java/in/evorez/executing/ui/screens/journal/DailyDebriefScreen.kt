@@ -32,6 +32,7 @@ import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
@@ -131,8 +132,8 @@ fun DailyDebriefScreen(
                         )
                         Text("EVENING MOOD (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            (1..5).forEach { m ->
-                                ExecutingPillChip("$m / 5", mood == m, { mood = if (mood == m) null else m })
+                            MoodEmojis.entries.forEach { (m, emoji) ->
+                                ExecutingPillChip(emoji, mood == m, { mood = if (mood == m) null else m })
                             }
                         }
                         Spacer(modifier = Modifier.height(4.dp))

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.domain.model.JournalFontStyle
 import `in`.evorez.executing.domain.model.JournalStyle
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -374,11 +375,22 @@ fun JournalScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${formatFriendlyDateIso(entry.dateIso)} · ${entry.style.displayName}".uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textTertiary
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${formatFriendlyDateIso(entry.dateIso)} · ${entry.style.displayName}".uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary
+                                )
+                                entry.moodLevel?.let { lvl ->
+                                    Text(
+                                        text = MoodEmojis.emojiFor(lvl),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
                             IconButton(onClick = { onDeleteEntry(entry.id) }, modifier = Modifier.size(30.dp)) {
                                 Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete entry", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
                             }
@@ -601,9 +613,9 @@ private fun JournalEditorView(
             ) {
                 Text("Mood", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (1..5).forEach { m ->
+                    MoodEmojis.entries.forEach { (m, emoji) ->
                         ExecutingPillChip(
-                            label = "$m",
+                            label = emoji,
                             selected = moodLevel == m,
                             onClick = { moodLevel = if (moodLevel == m) null else m }
                         )

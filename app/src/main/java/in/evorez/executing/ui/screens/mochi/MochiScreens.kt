@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -114,6 +115,7 @@ import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
@@ -134,6 +136,7 @@ import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
@@ -191,6 +194,7 @@ fun MochiEditionRoot(
     allTasks: List<TaskEntity>,
     trackers: List<PersonalTrackerEntity>,
     trackerLogs: List<TrackerLogEntity>,
+    journalEntries: List<JournalEntryEntity> = emptyList(),
     focusSessions: List<FocusSessionEntity>,
     onToggleHabitOnDate: (HabitEntity, String) -> Unit,
     onOpenNumericLog: (HabitEntity, String) -> Unit,
@@ -259,7 +263,7 @@ fun MochiEditionRoot(
     val widgetLayout = remember(settings.universalWidgetLayoutsJson, settings.mochiWidgetLayoutJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.MOCHI)
     }
-    val boardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs) {
+    val boardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -267,7 +271,8 @@ fun MochiEditionRoot(
             allTasks = allTasks,
             focusSessions = focusSessions,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
 
@@ -483,6 +488,7 @@ fun MochiEditionRoot(
                                     focusSessions = focusSessions,
                                     trackers = trackers,
                                     trackerLogs = trackerLogs,
+                                    journalEntries = journalEntries,
                                     widgetCtx = mochiWidgetCtx,
                                     selectedDateIso = selectedDateIso,
                                     onSelectDate = { selectedDateIso = it },
@@ -523,6 +529,8 @@ fun MochiEditionRoot(
                                     activeHabits = activeHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
+                                    journalEntries = journalEntries,
+                                    appLockEnabled = settings.appLockEnabled,
                                     selectedDateIso = selectedDateIso,
                                     widgetCtx = mochiWidgetCtx,
                                     onSelectDate = { selectedDateIso = it },
@@ -697,6 +705,7 @@ private fun MochiHabitsTab(
     focusSessions: List<FocusSessionEntity>,
     trackers: List<PersonalTrackerEntity>,
     trackerLogs: List<TrackerLogEntity>,
+    journalEntries: List<JournalEntryEntity> = emptyList(),
     widgetCtx: MochiWidgetHostContext,
     selectedDateIso: String,
     onSelectDate: (String) -> Unit,
@@ -799,6 +808,13 @@ private fun MochiHabitsTab(
         allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
     val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
+    val mochiMoodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
+    val mochiMoodByDate = remember(trackerLogs, mochiMoodTrackerId) {
+        if (mochiMoodTrackerId == null) emptyMap()
+        else trackerLogs.filter { it.trackerId == mochiMoodTrackerId }
+            .associate { it.dateIso to it.value.roundToInt().coerceIn(1, 5) }
+    }
+    val mochiJournalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
     val showMochiTopWidgets = settings.showClayWidgets ||
         settings.widgetCustomizationEnabled ||
         UniversalWidgetLayoutStore.hasUserSetWidgetsForEdition(settings, AppEdition.MOCHI)
@@ -874,7 +890,11 @@ private fun MochiHabitsTab(
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
                 onQuickAddForDate = onOpenAddForDate,
-                keyPrefix = "mochi_tl"
+                keyPrefix = "mochi_tl",
+                moodByDate = mochiMoodByDate,
+                journalsByDate = mochiJournalsByDate,
+                onOpenJournal = onOpenJournal,
+                appLockEnabled = settings.appLockEnabled
             )
         } else {
 
@@ -1300,6 +1320,8 @@ private fun MochiPlanTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    appLockEnabled: Boolean = false,
     selectedDateIso: String,
     widgetCtx: MochiWidgetHostContext,
     onSelectDate: (String) -> Unit,
@@ -1340,6 +1362,8 @@ private fun MochiPlanTab(
     val dayTasks = remember(allTasks, selectedDateIso) {
         allTasks.filter { it.dateIso == selectedDateIso }
     }
+    val journalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
+    val selJournals = remember(journalsByDate, selectedDateIso) { journalsByDate[selectedDateIso].orEmpty() }
 
     LazyColumn(
         state = planListState,
@@ -1389,6 +1413,7 @@ private fun MochiPlanTab(
                     tertiaryDotColor = palette.purpleBottom,
                     cellCornerRadius = 12.dp
                 ),
+                visualCacheKey = Triple(activeHabits, logsByDate, journalsByDate),
                 dayVisualFor = { day: LocalDate ->
                     val iso = day.toString()
                     val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
@@ -1403,7 +1428,10 @@ private fun MochiPlanTab(
                         day.isBefore(today) -> CalendarCompletionStatus.MISSED
                         else -> CalendarCompletionStatus.SCHEDULED
                     }
-                    CalendarDayCellVisual(status = status)
+                    CalendarDayCellVisual(
+                        status = status,
+                        hasSecondaryDot = journalsByDate.containsKey(iso)
+                    )
                 },
                 onDateSelected = { onSelectDate(it.toString()) }
             )
@@ -1527,6 +1555,75 @@ private fun MochiPlanTab(
                                 onClick = { onToggleTask(task) },
                                 size = 30.dp
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (selJournals.isNotEmpty()) {
+            item(key = "mochi_plan_journals") {
+                MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Journal (${selJournals.size})",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "Open →",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.purpleBottom,
+                                modifier = Modifier.clickable { onOpenJournal() }
+                            )
+                        }
+                        if (appLockEnabled) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = "${selJournals.size} private reflection(s)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        } else {
+                            selJournals.forEach { entry ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(palette.clayWell)
+                                        .clickable { onOpenJournal() }
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = entry.style.displayName,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.purpleBottom
+                                        )
+                                        entry.moodLevel?.let { lvl ->
+                                            Text(text = MoodEmojis.emojiFor(lvl), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Text(
+                                        text = entry.content,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.inkPrimary,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }

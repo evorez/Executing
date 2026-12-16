@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,8 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import kotlinx.coroutines.launch
@@ -65,6 +68,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.roundToInt
 
 val TIMELINE_EPOCH_2026: LocalDate = LocalDate.of(2026, 1, 1)
 
@@ -416,7 +420,11 @@ fun LazyListScope.universalCompactTimelineItems(
     onToggleTask: (TaskEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onQuickAddForDate: (LocalDate) -> Unit,
-    keyPrefix: String = "tl"
+    keyPrefix: String = "tl",
+    moodByDate: Map<String, Int> = emptyMap(),
+    journalsByDate: Map<String, List<JournalEntryEntity>> = emptyMap(),
+    onOpenJournal: (() -> Unit)? = null,
+    appLockEnabled: Boolean = false
 ) {
     items(
         count = state.loadedDayCount,
@@ -431,6 +439,10 @@ fun LazyListScope.universalCompactTimelineItems(
         val dayHabits = habits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
         val dayTasks = tasksByDate[iso].orEmpty()
         val totalCount = dayHabits.size + dayTasks.size
+        val dayMood = moodByDate[iso]
+        val dayJournals = journalsByDate[iso].orEmpty()
+        val hasExtras = dayMood != null || dayJournals.isNotEmpty()
+        val hasDayContent = totalCount > 0 || hasExtras
 
         val doneHabits = if (dayHabits.isEmpty()) emptyList() else dayHabits.filter {
             HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], state.today) == HabitDayState.COMPLETED
@@ -442,6 +454,7 @@ fun LazyListScope.universalCompactTimelineItems(
         val activeTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter { !it.isCompleted }
         val completedCount = doneHabits.size + doneTasks.size
         val activeCount = activeHabits.size + activeTasks.size
+        val completionPercent = if (totalCount > 0) ((completedCount * 100f) / totalCount).roundToInt() else null
         val dayExpanded = state.expandedDays[iso] == true
         val completedExpanded = state.expandedCompletedDays[iso] == true
 
@@ -532,7 +545,7 @@ fun LazyListScope.universalCompactTimelineItems(
                             .size(
                                 when {
                                     isToday -> 11.dp
-                                    totalCount > 0 -> 9.dp
+                                    hasDayContent -> 9.dp
                                     else -> 7.dp
                                 }
                             )
@@ -540,12 +553,12 @@ fun LazyListScope.universalCompactTimelineItems(
                             .background(
                                 when {
                                     isToday -> style.accent
-                                    totalCount > 0 -> Color.Transparent
+                                    hasDayContent -> Color.Transparent
                                     else -> style.railColor
                                 }
                             )
                             .then(
-                                if (!isToday && totalCount > 0) {
+                                if (!isToday && hasDayContent) {
                                     Modifier.border(1.8.dp, style.accent, CircleShape)
                                 } else Modifier
                             )
@@ -564,15 +577,15 @@ fun LazyListScope.universalCompactTimelineItems(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(bottom = if (totalCount > 0) 8.dp else 0.dp),
+                        .padding(bottom = if (hasDayContent) 8.dp else 0.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = if (totalCount == 0) 34.dp else 32.dp)
+                            .heightIn(min = if (!hasDayContent) 34.dp else 32.dp)
                             .then(
-                                if (totalCount > 0) {
+                                if (hasDayContent) {
                                     Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable { state.expandedDays[iso] = !dayExpanded }
@@ -588,11 +601,11 @@ fun LazyListScope.universalCompactTimelineItems(
                         ) {
                             Text(
                                 text = dateLabel,
-                                fontSize = if (totalCount > 0 || isToday) 14.sp else 13.sp,
-                                fontWeight = if (totalCount > 0 || isToday) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = if (hasDayContent || isToday) 14.sp else 13.sp,
+                                fontWeight = if (hasDayContent || isToday) FontWeight.Bold else FontWeight.Medium,
                                 color = when {
                                     isToday -> style.accent
-                                    totalCount > 0 -> style.inkPrimary
+                                    hasDayContent -> style.inkPrimary
                                     else -> style.inkSecondary
                                 }
                             )
@@ -602,6 +615,19 @@ fun LazyListScope.universalCompactTimelineItems(
                                 fontWeight = FontWeight.Medium,
                                 color = style.inkMuted
                             )
+                            if (dayMood != null) {
+                                Text(
+                                    text = MoodEmojis.emojiFor(dayMood),
+                                    fontSize = 12.sp
+                                )
+                            }
+                            if (dayJournals.isNotEmpty()) {
+                                Text(
+                                    text = "📝${dayJournals.size}",
+                                    fontSize = 11.sp,
+                                    color = style.inkSecondary
+                                )
+                            }
                             if (totalCount > 0 && !dayExpanded) {
                                 Text(
                                     text = if (activeCount > 0) "$activeCount active" else "All done",
@@ -618,7 +644,23 @@ fun LazyListScope.universalCompactTimelineItems(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            if (totalCount > 0) {
+                            if (hasDayContent) {
+                                if (completionPercent != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(style.accent.copy(alpha = if (style.isDark) 0.18f else 0.11f))
+                                            .border(1.dp, style.accent.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
+                                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = "$completionPercent%",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = style.accent
+                                        )
+                                    }
+                                }
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
@@ -630,7 +672,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
-                                        text = "$completedCount/$totalCount",
+                                        text = if (totalCount > 0) "$completedCount/$totalCount" else "Notes",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = style.inkSecondary
@@ -648,7 +690,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                     .size(24.dp)
                                     .clip(RoundedCornerShape(7.dp))
                                     .then(
-                                        if (totalCount > 0) {
+                                        if (hasDayContent) {
                                             Modifier
                                                 .background(style.accent.copy(alpha = if (style.isDark) 0.18f else 0.12f))
                                                 .border(1.dp, style.accent.copy(alpha = 0.30f), RoundedCornerShape(7.dp))
@@ -864,6 +906,116 @@ fun LazyListScope.universalCompactTimelineItems(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (dayExpanded && (dayMood != null || dayJournals.isNotEmpty())) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(style.cardBg.copy(alpha = if (style.isLite) 0.96f else 0.80f))
+                                .border(1.dp, style.cardBorder, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (dayMood != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Mood",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.inkSecondary
+                                    )
+                                    Text(
+                                        text = MoodEmojis.emojiFor(dayMood),
+                                        fontSize = 15.sp
+                                    )
+                                }
+                            }
+                            if (dayJournals.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "JOURNAL (${dayJournals.size})",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = style.inkMuted
+                                    )
+                                    if (onOpenJournal != null) {
+                                        Text(
+                                            text = "Open →",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.accent,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable { onOpenJournal() }
+                                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                if (appLockEnabled) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Lock,
+                                            contentDescription = null,
+                                            tint = style.inkMuted,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "${dayJournals.size} private reflection${if (dayJournals.size == 1) "" else "s"}",
+                                            fontSize = 12.sp,
+                                            color = style.inkSecondary
+                                        )
+                                    }
+                                } else {
+                                    dayJournals.forEach { entry ->
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(style.chipBg.copy(alpha = 0.7f))
+                                                .then(if (onOpenJournal != null) Modifier.clickable { onOpenJournal() } else Modifier)
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = entry.style.displayName,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = style.accent
+                                                )
+                                                entry.moodLevel?.let { lvl ->
+                                                    Text(text = MoodEmojis.emojiFor(lvl), fontSize = 12.sp)
+                                                }
+                                            }
+                                            Text(
+                                                text = entry.content,
+                                                fontSize = 12.5.sp,
+                                                color = style.inkPrimary,
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }

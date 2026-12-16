@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SelfImprovement
@@ -102,6 +103,7 @@ import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
@@ -118,6 +120,7 @@ import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
@@ -159,6 +162,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private enum class AuraInsightsRange(val label: String, val days: Long) {
     D7("7D", 7L),
@@ -185,6 +189,7 @@ fun AuraEditionRoot(
     focusSessions: List<FocusSessionEntity>,
     trackers: List<PersonalTrackerEntity> = emptyList(),
     trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
     onLogTrackerValue: (Long, String, Double) -> Unit = { _, _, _ -> },
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit,
     onOpenNumericLog: (HabitEntity, LocalDate) -> Unit,
@@ -260,7 +265,7 @@ fun AuraEditionRoot(
     val widgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.AURA)
     }
-    val boardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs) {
+    val boardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -269,7 +274,8 @@ fun AuraEditionRoot(
             allBlocks = allBlocks,
             focusSessions = focusSessions,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
 
@@ -444,6 +450,10 @@ fun AuraEditionRoot(
                                 activeHabits = activeHabits,
                                 allLogs = allLogs,
                                 allTasks = allTasks,
+                                trackers = trackers,
+                                trackerLogs = trackerLogs,
+                                journalEntries = journalEntries,
+                                appLockEnabled = settings.appLockEnabled,
                                 widgetCtx = widgetCtx,
                                 bottomClearance = bottomClearance,
                                 onToggleHabitOnDate = { h, d ->
@@ -473,6 +483,10 @@ fun AuraEditionRoot(
                                 allLogs = allLogs,
                                 allTasks = allTasks,
                                 allBlocks = allBlocks,
+                                trackers = trackers,
+                                trackerLogs = trackerLogs,
+                                journalEntries = journalEntries,
+                                appLockEnabled = settings.appLockEnabled,
                                 widgetCtx = widgetCtx,
                                 bottomClearance = bottomClearance,
                                 onToggleHabitOnDate = { h, d ->
@@ -870,6 +884,10 @@ private fun AuraHabitsTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    appLockEnabled: Boolean = false,
     widgetCtx: AuraWidgetHostContext,
     bottomClearance: androidx.compose.ui.unit.Dp,
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit,
@@ -904,6 +922,13 @@ private fun AuraHabitsTab(
     val tasksByDate = remember(allTasks) {
         allTasks.groupBy { it.dateIso }
     }
+    val auraMoodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
+    val auraMoodByDate = remember(trackerLogs, auraMoodTrackerId) {
+        if (auraMoodTrackerId == null) emptyMap()
+        else trackerLogs.filter { it.trackerId == auraMoodTrackerId }
+            .associate { it.dateIso to it.value.roundToInt().coerceIn(1, 5) }
+    }
+    val auraJournalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
 
     val filteredHabits = remember(activeHabits, selectedCategory) {
         if (selectedCategory == "All") activeHabits
@@ -1033,7 +1058,11 @@ private fun AuraHabitsTab(
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
                 onQuickAddForDate = onQuickAddForDate,
-                keyPrefix = "aura_tl"
+                keyPrefix = "aura_tl",
+                moodByDate = auraMoodByDate,
+                journalsByDate = auraJournalsByDate,
+                onOpenJournal = onOpenJournal,
+                appLockEnabled = appLockEnabled
             )
         } else {
             // 7-day strip with < ... > and compact Today toggle on the right
@@ -1339,6 +1368,10 @@ private fun AuraPlannerTab(
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     allBlocks: List<PlannerBlockEntity>,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    appLockEnabled: Boolean = false,
     widgetCtx: AuraWidgetHostContext,
     bottomClearance: androidx.compose.ui.unit.Dp,
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit,
@@ -1408,6 +1441,14 @@ private fun AuraPlannerTab(
     val dayTasks = remember(allTasks, selectedIso) {
         allTasks.filter { it.dateIso == selectedIso }
     }
+    val moodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
+    val selectedDayMood = remember(trackerLogs, moodTrackerId, selectedIso) {
+        moodTrackerId?.let { id ->
+            trackerLogs.firstOrNull { it.trackerId == id && it.dateIso == selectedIso }?.value?.roundToInt()?.coerceIn(1, 5)
+        }
+    }
+    val journalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
+    val selectedDayJournals = remember(journalsByDate, selectedIso) { journalsByDate[selectedIso].orEmpty() }
 
     val nowMinutes = remember(selectedDate, today) {
         if (selectedDate == today) {
@@ -1606,13 +1647,29 @@ private fun AuraPlannerTab(
                         ),
                         color = palette.inkSecondary
                     )
-                    if (nowMinutes >= 0) {
-                        Text(
-                            text = "Now · ${formatTime12Hour(nowMinutes)}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.accent
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val totalDayItems = timelineItems.size + dayTasks.size
+                        val doneDayItems = timelineItems.count { it.isCompleted } + dayTasks.count { it.isCompleted }
+                        if (totalDayItems > 0) {
+                            val dayPct = ((doneDayItems * 100f) / totalDayItems).roundToInt()
+                            Text(
+                                text = "$dayPct%",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.accent
+                            )
+                        }
+                        if (nowMinutes >= 0) {
+                            Text(
+                                text = "Now · ${formatTime12Hour(nowMinutes)}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.accent
+                            )
+                        }
                     }
                 }
             }
@@ -1912,6 +1969,101 @@ private fun AuraPlannerTab(
                         }
                     }
                 }
+
+                if (selectedDayMood != null || selectedDayJournals.isNotEmpty()) {
+                    item(key = "aura_day_mood_journal") {
+                        AuraCard(cornerRadius = 20.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (selectedDayMood != null) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Mood",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = palette.inkPrimary
+                                        )
+                                        Text(
+                                            text = MoodEmojis.emojiFor(selectedDayMood),
+                                            fontSize = 18.sp
+                                        )
+                                    }
+                                }
+                                if (selectedDayJournals.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Journal (${selectedDayJournals.size})",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = palette.inkPrimary
+                                        )
+                                        Text(
+                                            text = "Open →",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = palette.accent,
+                                            modifier = Modifier.clickable { onOpenJournal() }
+                                        )
+                                    }
+                                    if (appLockEnabled) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                                            Text(
+                                                text = "${selectedDayJournals.size} private reflection(s)",
+                                                fontSize = 13.sp,
+                                                color = palette.inkSecondary
+                                            )
+                                        }
+                                    } else {
+                                        selectedDayJournals.forEach { entry ->
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(palette.cardSoftBg)
+                                                    .clickable { onOpenJournal() }
+                                                    .padding(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text(
+                                                        text = entry.style.displayName,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = palette.accent
+                                                    )
+                                                    entry.moodLevel?.let { lvl ->
+                                                        Text(text = MoodEmojis.emojiFor(lvl), fontSize = 12.sp)
+                                                    }
+                                                }
+                                                Text(
+                                                    text = entry.content,
+                                                    fontSize = 13.sp,
+                                                    color = palette.inkPrimary,
+                                                    maxLines = 3,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             AuraPlannerMode.WEEK -> {
@@ -1919,8 +2071,15 @@ private fun AuraPlannerTab(
                 val weekDays = (0..6).map { weekStart.plusDays(it.toLong()) }
                 items(weekDays) { day ->
                     val iso = day.toString()
-                    val scheduledCount = activeHabits.count { HabitScheduleEngine.isScheduledOn(it, day) } +
-                        allBlocks.count { it.dateIso == iso }
+                    val schedHabits = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                    val dayLogsMap = allLogs.filter { it.dateIso == iso }.associateBy { it.habitId }
+                    val dayBlocks = allBlocks.filter { it.dateIso == iso }
+                    val scheduledCount = schedHabits.size + dayBlocks.size
+                    val doneCount = schedHabits.count {
+                        HabitScheduleEngine.resolveDayState(it, day, dayLogsMap[it.id], today) == HabitDayState.COMPLETED
+                    } + dayBlocks.count { it.isCompleted }
+                    val dayPct = if (scheduledCount > 0) ((doneCount * 100f) / scheduledCount).roundToInt() else null
+                    val hasJournal = journalsByDate.containsKey(iso)
                     AuraCard(
                         cornerRadius = 18.dp,
                         onClick = {
@@ -1943,13 +2102,13 @@ private fun AuraPlannerTab(
                                     color = if (day == selectedDate) palette.accent else palette.inkPrimary
                                 )
                                 Text(
-                                    text = day.format(DateTimeFormatter.ofPattern("d MMM")),
+                                    text = day.format(DateTimeFormatter.ofPattern("d MMM")) + if (hasJournal) " · 📝" else "",
                                     fontSize = 12.sp,
                                     color = palette.inkSecondary
                                 )
                             }
                             Text(
-                                text = "$scheduledCount scheduled",
+                                text = if (dayPct != null) "$scheduledCount scheduled · $dayPct%" else "$scheduledCount scheduled",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = palette.accent
@@ -1998,12 +2157,14 @@ private fun AuraPlannerTab(
                         UniversalExpandableCalendar(
                             controller = calController,
                             style = auraCalStyle,
+                            visualCacheKey = Triple(allBlocks, activeHabits, journalsByDate),
                             dayVisualFor = { d ->
                                 val dIso = d.toString()
                                 val hasBlock = allBlocks.any { it.dateIso == dIso }
                                 CalendarDayCellVisual(
                                     status = if (hasBlock) CalendarCompletionStatus.PLANNED else CalendarCompletionStatus.NONE,
-                                    hasPrimaryDot = hasBlock
+                                    hasPrimaryDot = hasBlock,
+                                    hasSecondaryDot = journalsByDate.containsKey(dIso)
                                 )
                             },
                             today = today,
@@ -2011,6 +2172,81 @@ private fun AuraPlannerTab(
                                 onSelectDate(it)
                             }
                         )
+                    }
+                }
+
+                if (selectedDayJournals.isNotEmpty()) {
+                    item(key = "aura_month_journals") {
+                        AuraCard(cornerRadius = 20.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Journal (${selectedDayJournals.size})",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = palette.inkPrimary
+                                    )
+                                    Text(
+                                        text = "Open →",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.accent,
+                                        modifier = Modifier.clickable { onOpenJournal() }
+                                    )
+                                }
+                                if (appLockEnabled) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = "${selectedDayJournals.size} private reflection(s)",
+                                            fontSize = 13.sp,
+                                            color = palette.inkSecondary
+                                        )
+                                    }
+                                } else {
+                                    selectedDayJournals.forEach { entry ->
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(palette.cardSoftBg)
+                                                .clickable { onOpenJournal() }
+                                                .padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = entry.style.displayName,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = palette.accent
+                                                )
+                                                entry.moodLevel?.let { lvl ->
+                                                    Text(text = MoodEmojis.emojiFor(lvl), fontSize = 12.sp)
+                                                }
+                                            }
+                                            Text(
+                                                text = entry.content,
+                                                fontSize = 13.sp,
+                                                color = palette.inkPrimary,
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

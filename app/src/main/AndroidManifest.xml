@@ -172,6 +172,82 @@
                 android:resource="@xml/widget_quick_focus_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.AuraGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_aura_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_aura_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MochiGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_mochi_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_mochi_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.VertexGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_vertex_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_vertex_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NeonGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_neon_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_neon_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LuminaGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_lumina_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_lumina_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ClassicGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_classic_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_classic_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LauncherWidgetPinnedReceiver"
+            android:exported="false" />
+
         <!-- Secure FileProvider for local report PNG/PDF sharing -->
         <provider
             android:name="androidx.core.content.FileProvider"

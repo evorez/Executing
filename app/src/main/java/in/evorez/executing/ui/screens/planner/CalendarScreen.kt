@@ -88,6 +88,7 @@ import `in`.evorez.executing.domain.model.ExecutionScoreBreakdown
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
@@ -479,7 +480,7 @@ fun CalendarScreen(
     val plannerWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val plannerBoardData = remember(settings, habits, logs, tasks, blocks, focusSessions, trackers, trackerLogs) {
+    val plannerBoardData = remember(settings, habits, logs, tasks, blocks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = habits.filter { !it.isArchived },
@@ -488,7 +489,8 @@ fun CalendarScreen(
             allBlocks = blocks,
             focusSessions = focusSessions,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
     val calendarController = rememberUniversalCalendarController(initialSelectedDate = today, initialExpanded = false)
@@ -1143,6 +1145,8 @@ fun CalendarScreen(
                                 val log = selTrackerLogs[tracker.id]
                                 val valueText = if (log == null) {
                                     "Not recorded"
+                                } else if (tracker.key == "mood") {
+                                    MoodEmojis.emojiFor(kotlin.math.round(log.value).toInt())
                                 } else {
                                     val numTxt = if (log.value % 1.0 == 0.0) log.value.toInt().toString()
                                     else String.format("%.1f", log.value)
@@ -1198,7 +1202,7 @@ fun CalendarScreen(
             // 5. Journal & Daily Debrief (collapsible, respecting App Lock privacy)
             item(key = "day_journal") {
                 val selJournals = selectedDay?.selJournals.orEmpty()
-                var journalExpanded by rememberSaveable { mutableStateOf(false) }
+                var journalExpanded by rememberSaveable(selIso) { mutableStateOf(true) }
                 ExecutingCard {
                     Row(
                         modifier = Modifier

@@ -140,6 +140,7 @@ import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
@@ -159,6 +160,7 @@ import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
@@ -245,6 +247,7 @@ fun VertexEditionRoot(
     onOpenAppearanceStudio: () -> Unit = {},
     trackers: List<PersonalTrackerEntity> = emptyList(),
     trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
     onLogTrackerValue: (Long, String, Double) -> Unit = { _, _, _ -> },
     onOpenFocus: () -> Unit = {},
     rankingState: DisciplineRankingState = DisciplineRankingState(),
@@ -292,13 +295,14 @@ fun VertexEditionRoot(
     val vertexWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.VERTEX)
     }
-    val vertexBoardData = remember(settings, activeHabits, allLogs, trackers, trackerLogs) {
+    val vertexBoardData = remember(settings, activeHabits, allLogs, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
             allLogs = allLogs,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
     val vertexToday = rememberCurrentLocalDate()
@@ -581,6 +585,10 @@ fun VertexEditionRoot(
                                 statsByHabit = statsByHabit,
                                 allLogs = allLogs,
                                 allTasks = allTasks,
+                                trackers = trackers,
+                                trackerLogs = trackerLogs,
+                                journalEntries = journalEntries,
+                                appLockEnabled = settings.appLockEnabled,
                                 today = today,
                                 widgetCtx = vertexWidgetCtx,
                                 bottomClearance = bottomClearance,
@@ -1339,6 +1347,10 @@ private fun VertexCalendarTab(
     statsByHabit: Map<Long, HabitStatsSummary>,
     allLogs: List<HabitLogEntity> = emptyList(),
     allTasks: List<TaskEntity> = emptyList(),
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    appLockEnabled: Boolean = false,
     today: LocalDate,
     widgetCtx: VertexWidgetHostContext,
     bottomClearance: Dp = 104.dp,
@@ -1409,6 +1421,13 @@ private fun VertexCalendarTab(
         else allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
     val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
+    val moodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
+    val moodByDate = remember(trackerLogs, moodTrackerId) {
+        if (moodTrackerId == null) emptyMap()
+        else trackerLogs.filter { it.trackerId == moodTrackerId }
+            .associate { it.dateIso to it.value.roundToInt().coerceIn(1, 5) }
+    }
+    val journalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
     val vertexTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = calListState,
@@ -1487,7 +1506,11 @@ private fun VertexCalendarTab(
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
                 onQuickAddForDate = onAddForDate,
-                keyPrefix = "vertex_tl"
+                keyPrefix = "vertex_tl",
+                moodByDate = moodByDate,
+                journalsByDate = journalsByDate,
+                onOpenJournal = onOpenJournal,
+                appLockEnabled = appLockEnabled
             )
         } else {
 
@@ -1562,13 +1585,14 @@ private fun VertexCalendarTab(
                 controller = calendarController,
                 style = vertexCalStyle,
                 today = today,
-                visualCacheKey = activeHabits to logsByDate,
+                visualCacheKey = Triple(activeHabits, logsByDate, journalsByDate),
                 onDateLongClick = { d ->
                     haptics.buttonPress()
                     longPressedDate = d
                 },
                 dayVisualFor = { d ->
-                    val dLogs = logsByDate[d.toString()].orEmpty()
+                    val dIso = d.toString()
+                    val dLogs = logsByDate[dIso].orEmpty()
                     val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
                     val done = scheduled.count { dLogs[it.id]?.state == HabitDayState.COMPLETED }
                     val ratio = if (scheduled.isEmpty()) 0f else done.toFloat() / scheduled.size.toFloat()
@@ -1581,10 +1605,84 @@ private fun VertexCalendarTab(
                     }
                     CalendarDayCellVisual(
                         status = status,
-                        hasPrimaryDot = scheduled.isNotEmpty()
+                        hasPrimaryDot = scheduled.isNotEmpty(),
+                        hasSecondaryDot = journalsByDate.containsKey(dIso)
                     )
                 }
             )
+        }
+
+        val selJournals = journalsByDate[selectedIso].orEmpty()
+        if (selJournals.isNotEmpty()) {
+            item(key = "vertex_day_journals") {
+                VertexGlassCard {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "JOURNAL (${selJournals.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkMuted
+                            )
+                            Text(
+                                text = "Open Journal →",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.accent,
+                                modifier = Modifier.clickable { onOpenJournal() }
+                            )
+                        }
+                        if (appLockEnabled) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = "${selJournals.size} private reflection(s)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        } else {
+                            selJournals.forEach { entry ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.cardSoft)
+                                        .clickable { onOpenJournal() }
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = entry.style.displayName,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.accent
+                                        )
+                                        entry.moodLevel?.let { lvl ->
+                                            Text(text = MoodEmojis.emojiFor(lvl), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Text(
+                                        text = entry.content,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.inkPrimary,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Compact Selected Date Summary Header (no duplicate task list; single unified Finished/Unfinished list below)

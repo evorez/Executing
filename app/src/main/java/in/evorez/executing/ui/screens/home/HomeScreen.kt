@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
@@ -164,6 +165,7 @@ fun HomeScreen(
     trackers: List<PersonalTrackerEntity>,
     trackerLogs: List<TrackerLogEntity>,
     reviews: List<ReviewRecordEntity>,
+    journalEntries: List<JournalEntryEntity> = emptyList(),
     onToggleHabit: (HabitEntity) -> Unit,
     onToggleTopThree: (HabitEntity) -> Unit,
     onLogHabitDelta: (HabitEntity, Double) -> Unit,
@@ -446,7 +448,7 @@ fun HomeScreen(
     val classicWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val classicBoardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs) {
+    val classicBoardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -454,7 +456,8 @@ fun HomeScreen(
             allTasks = allTasks,
             allBlocks = allBlocks,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
 
@@ -672,7 +675,8 @@ fun HomeScreen(
                 }
             }
 
-            item(key = "top_3_section") {
+            if (topThreeTasks.isNotEmpty()) {
+                item(key = "top_3_section") {
                     ExecutingCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -701,100 +705,78 @@ fun HomeScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        if (topThreeTasks.isEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
-                                    .background(colors.surfaceRecessed)
-                                    .clickable(onClick = onOpenTasks)
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Star up to 3 tasks in Tasks to lock today's focus.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Open →", style = MaterialTheme.typography.labelMedium, color = colors.accent)
-                            }
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                topThreeTasks.forEachIndexed { idx, task ->
-                                    val log = todayLogsMap[task.id]
-                                    val isDone = HabitScheduleEngine.resolveDayState(task, today, log, today) == HabitDayState.COMPLETED
-                                    val tStreak = todayUnifiedStats.habitStats[task.id]?.currentStreak ?: 0
-                                    val catTint = resolveSemanticCategoryColor(task.iconKey, task.category, colors.isDark, colors.accent)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            topThreeTasks.forEachIndexed { idx, task ->
+                                val log = todayLogsMap[task.id]
+                                val isDone = HabitScheduleEngine.resolveDayState(task, today, log, today) == HabitDayState.COMPLETED
+                                val tStreak = todayUnifiedStats.habitStats[task.id]?.currentStreak ?: 0
+                                val catTint = resolveSemanticCategoryColor(task.iconKey, task.category, colors.isDark, colors.accent)
 
-                                    Row(
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(colors.surfaceElevated.copy(alpha = 0.55f))
+                                        .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
+                                        .clickable { onOpenHabitDetail(task.id) }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "0${idx + 1}",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = if (isDone) colors.textTertiary else catTint
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    TaskIconTile(
+                                        iconKey = task.iconKey,
+                                        category = task.category,
+                                        isCompleted = isDone,
+                                        size = 30.dp,
+                                        habitName = task.name
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = task.name,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            textDecoration = if (isDone) TextDecoration.LineThrough else null
+                                        ),
+                                        color = if (isDone) colors.textTertiary else colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(colors.surfaceElevated.copy(alpha = 0.55f))
-                                            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                            .clickable { onOpenHabitDetail(task.id) }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "0${idx + 1}",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFeatureSettings = "tnum",
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = if (isDone) colors.textTertiary else catTint
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        TaskIconTile(
-                                            iconKey = task.iconKey,
-                                            category = task.category,
-                                            isCompleted = isDone,
-                                            size = 30.dp,
-                                            habitName = task.name
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = task.name,
-                                            style = MaterialTheme.typography.titleSmall.copy(
-                                                textDecoration = if (isDone) TextDecoration.LineThrough else null
-                                            ),
-                                            color = if (isDone) colors.textTertiary else colors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isDone) emeraldTint else colors.surfaceMuted)
-                                                .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
-                                                .clickable {
-                                                    if ((task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) && !isDone) {
-                                                        haptics.buttonPress()
-                                                        onOpenHabitNumericLog(task)
-                                                    } else {
-                                                        val willComplete = !isDone
-                                                        haptics.habitCheck(willComplete)
-                                                        if (willComplete) {
-                                                            tickPulseCounter++
-                                                            streakBannerTarget = task.id to task.name
-                                                        }
-                                                        onToggleHabit(task)
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isDone) emeraldTint else colors.surfaceMuted)
+                                            .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
+                                            .clickable {
+                                                if ((task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) && !isDone) {
+                                                    haptics.buttonPress()
+                                                    onOpenHabitNumericLog(task)
+                                                } else {
+                                                    val willComplete = !isDone
+                                                    haptics.habitCheck(willComplete)
+                                                    if (willComplete) {
+                                                        tickPulseCounter++
+                                                        streakBannerTarget = task.id to task.name
                                                     }
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = "Complete ${task.name}",
-                                                tint = if (isDone) Color.White else colors.textTertiary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
+                                                    onToggleHabit(task)
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = "Complete ${task.name}",
+                                            tint = if (isDone) Color.White else colors.textTertiary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
                                     }
                                 }
                             }
@@ -842,6 +824,43 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+            } else if (nextTimedTask != null && nextTimedTask.startTimeMinutes != null) {
+                item(key = "next_up_only_section") {
+                    val startMin = nextTimedTask.startTimeMinutes
+                    val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
+                    ExecutingCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                .clickable(onClick = onOpenTasks)
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(skyTint.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = skyTint, modifier = Modifier.size(17.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text(
+                                    text = "${nextTimedTask.name} · ${formatTimeRange12Hour(startMin, endMin)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             item(key = "classic_home_middle_widgets") {

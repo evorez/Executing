@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -229,7 +230,7 @@ fun TrackersScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 val targetSubtitle = when {
-                                    isMood -> "1–5 discrete mood scale"
+                                    isMood -> "Emoji mood scale"
                                     tracker.dailyTarget != null -> "Target ${formatTrackerNumber(tracker.dailyTarget)} ${tracker.unit}".trim()
                                     else -> tracker.unit.ifBlank { "Custom unit" }
                                 }
@@ -277,7 +278,7 @@ fun TrackersScreen(
                     if (tracker.isEnabled) {
                         ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
                         if (isMood) {
-                            val moods = listOf(5 to "😄", 4 to "🙂", 3 to "😐", 2 to "🙁", 1 to "😞")
+                            val moods = MoodEmojis.descendingEntries
                             val loggedInt = dateEntry?.value?.toInt()
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -285,7 +286,7 @@ fun TrackersScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (loggedInt == null) "Not recorded" else "Mood: $loggedInt / 5",
+                                    text = if (loggedInt == null) "Not recorded" else "Mood: ${MoodEmojis.emojiFor(loggedInt)}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (loggedInt == null) colors.textTertiary else colors.accent
                                 )
@@ -692,8 +693,10 @@ private fun TrackerPeriodChart(
     val avg = recordedValues.takeIf { it.isNotEmpty() }?.average()
     val summary = if (avg == null) {
         "No entries in ${period.label.lowercase()} view"
+    } else if (isMood) {
+        "Avg ${MoodEmojis.emojiFor(avg.roundToInt())} · ${recordedValues.size}/${buckets.size} recorded"
     } else {
-        val unitLabel = if (isMood) "/5" else if (tracker.unit.isNotBlank()) " ${tracker.unit}" else ""
+        val unitLabel = if (tracker.unit.isNotBlank()) " ${tracker.unit}" else ""
         "Avg ${formatTrackerNumber(avg)}$unitLabel · ${recordedValues.size}/${buckets.size} recorded"
     }
 
@@ -731,8 +734,11 @@ private fun TrackerPeriodChart(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val targetText = tracker.dailyTarget?.let { "Target ${formatTrackerNumber(it)} ${tracker.unit}".trim() }
-                    ?: "Scale ${formatTrackerNumber(tracker.minScale)}–${formatTrackerNumber(tracker.maxScale)}"
+                val targetText = when {
+                    isMood -> "Mood emojis"
+                    tracker.dailyTarget != null -> "Target ${formatTrackerNumber(tracker.dailyTarget!!)} ${tracker.unit}".trim()
+                    else -> "Scale ${formatTrackerNumber(tracker.minScale)}–${formatTrackerNumber(tracker.maxScale)}"
+                }
                 Text(targetText, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Text("Tap bar/dot to inspect", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             }
@@ -855,14 +861,7 @@ private fun TrackerPeriodChart(
                 buckets.getOrNull(idx)?.let { pt ->
                     val valLabel = pt.value?.let { v ->
                         if (isMood) {
-                            val emoji = when (v.roundToInt()) {
-                                5 -> "😄"
-                                4 -> "🙂"
-                                3 -> "😐"
-                                2 -> "🙁"
-                                else -> "😞"
-                            }
-                            "$emoji ${formatTrackerNumber(v)}/5"
+                            MoodEmojis.emojiFor(v.roundToInt())
                         } else {
                             "${formatTrackerNumber(v)} ${tracker.unit}".trim()
                         }

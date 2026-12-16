@@ -61,6 +61,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pause
@@ -132,6 +133,7 @@ import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
@@ -152,6 +154,7 @@ import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
@@ -223,6 +226,7 @@ fun LuminaEditionRoot(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     trackers: List<PersonalTrackerEntity> = emptyList(),
     trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
     onLogTrackerValue: (Long, String, Double) -> Unit = { _, _, _ -> },
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
@@ -250,14 +254,15 @@ fun LuminaEditionRoot(
     val luminaWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.LUMINA)
     }
-    val luminaBoardData = remember(settings, activeHabits, allLogs, focusSessions, trackers, trackerLogs) {
+    val luminaBoardData = remember(settings, activeHabits, allLogs, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
             allLogs = allLogs,
             focusSessions = focusSessions,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
     val luminaWidgetCtx = LuminaWidgetHostContext(
@@ -419,6 +424,10 @@ fun LuminaEditionRoot(
                                     activeHabits = activeHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
+                                    trackers = trackers,
+                                    trackerLogs = trackerLogs,
+                                    journalEntries = journalEntries,
+                                    appLockEnabled = settings.appLockEnabled,
                                     selectedDateIso = selectedDateIso,
                                     widgetCtx = luminaWidgetCtx,
                                     onSelectDate = { selectedDateIso = it },
@@ -1377,6 +1386,10 @@ private fun LuminaCalendarTab(
     activeHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    appLockEnabled: Boolean = false,
     selectedDateIso: String,
     widgetCtx: LuminaWidgetHostContext,
     onSelectDate: (String) -> Unit,
@@ -1475,6 +1488,13 @@ private fun LuminaCalendarTab(
         allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
     val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
+    val luminaMoodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
+    val luminaMoodByDate = remember(trackerLogs, luminaMoodTrackerId) {
+        if (luminaMoodTrackerId == null) emptyMap()
+        else trackerLogs.filter { it.trackerId == luminaMoodTrackerId }
+            .associate { it.dateIso to it.value.roundToInt().coerceIn(1, 5) }
+    }
+    val luminaJournalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
     val luminaTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = calListState,
@@ -1565,7 +1585,11 @@ private fun LuminaCalendarTab(
                     onSelectDate(d.toString())
                     onAddHabitForDate()
                 },
-                keyPrefix = "lumina_tl"
+                keyPrefix = "lumina_tl",
+                moodByDate = luminaMoodByDate,
+                journalsByDate = luminaJournalsByDate,
+                onOpenJournal = onOpenJournal,
+                appLockEnabled = appLockEnabled
             )
         } else {
 
@@ -1607,7 +1631,7 @@ private fun LuminaCalendarTab(
                 controller = luminaCalController,
                 style = luminaCalStyle,
                 today = today,
-                visualCacheKey = activeHabits to logsByDate,
+                visualCacheKey = Triple(activeHabits, logsByDate, luminaJournalsByDate),
                 onDateSelected = { d -> onSelectDate(d.toString()) },
                 onDateLongClick = { d ->
                     haptics.buttonPress()
@@ -1629,10 +1653,84 @@ private fun LuminaCalendarTab(
                     CalendarDayCellVisual(
                         status = status,
                         hasPrimaryDot = dSched.isNotEmpty(),
+                        hasSecondaryDot = luminaJournalsByDate.containsKey(iso),
                         showCheckmarkOnAllDone = true
                     )
                 }
             )
+        }
+
+        val selJournals = luminaJournalsByDate[selectedDateIso].orEmpty()
+        if (selJournals.isNotEmpty()) {
+            item(key = "lumina_cal_journals") {
+                LuminaGlassCard(cornerRadius = 18.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Journal (${selJournals.size})",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "Open →",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.violet,
+                                modifier = Modifier.clickable { onOpenJournal() }
+                            )
+                        }
+                        if (appLockEnabled) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = "${selJournals.size} private reflection(s)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        } else {
+                            selJournals.forEach { entry ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(palette.cardSoft)
+                                        .clickable { onOpenJournal() }
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = entry.style.displayName,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.violet
+                                        )
+                                        entry.moodLevel?.let { lvl ->
+                                            Text(text = MoodEmojis.emojiFor(lvl), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Text(
+                                        text = entry.content,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.inkPrimary,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Inline Selected Date Details (collapsible + unified divider list)

@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,11 +44,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
+import `in`.evorez.executing.ui.components.widgets.WidgetOriginTheme
 import kotlinx.coroutines.launch
 
 /**
- * Automatically launched by the Android Launcher when placing or tapping-to-configure
- * an EXECUTING homescreen widget. No launcher widget clutter inside the main app settings.
+ * Automatically launched by the Android Launcher when placing or reconfiguring
+ * an EXECUTING home screen widget. Supports all 26 themed widgets from the in-app
+ * Widget Gallery as well as choosing any theme override.
  */
 class ExecutingWidgetConfigureActivity : ComponentActivity() {
 
@@ -62,25 +70,52 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
         }
 
         val prefsRepo = PreferencesRepository(applicationContext)
+        val providerClassName = runCatching {
+            AppWidgetManager.getInstance(applicationContext).getAppWidgetInfo(appWidgetId)?.provider?.className
+        }.getOrNull()
+        val existingBinding = LauncherWidgetBindingStore.getBinding(applicationContext, appWidgetId)
+        val defaultProviderBinding = LauncherWidgetBindingStore.defaultBindingForProviderClass(providerClassName)
 
         setContent {
             val scope = rememberCoroutineScope()
-            var selectedTheme by remember { mutableStateOf("FOLLOW_APP") }
-
-            LaunchedEffect(Unit) {
-                selectedTheme = prefsRepo.getSnapshot().launcherWidgetTheme
+            var selectedTheme by remember {
+                mutableStateOf(
+                    existingBinding?.themeKey
+                        ?: defaultProviderBinding?.themeKey
+                        ?: LauncherWidgetBindingStore.THEME_ORIGIN
+                )
+            }
+            var selectedKind by remember {
+                mutableStateOf<UniversalWidgetKind?>(
+                    existingBinding?.kind ?: defaultProviderBinding?.kind
+                )
+            }
+            var originFilter by remember {
+                mutableStateOf<WidgetOriginTheme?>(defaultProviderBinding?.kind?.origin)
             }
 
-            val options = remember {
+            LaunchedEffect(Unit) {
+                if (existingBinding == null && defaultProviderBinding == null) {
+                    selectedTheme = prefsRepo.getSnapshot().launcherWidgetTheme
+                }
+            }
+
+            val themeOptions = remember {
                 listOf(
-                    "FOLLOW_APP" to "Follow App Theme",
-                    "CLASSIC" to "Classic",
+                    LauncherWidgetBindingStore.THEME_ORIGIN to "Widget's Origin Theme",
+                    LauncherWidgetBindingStore.THEME_FOLLOW_APP to "Follow App Theme",
+                    "AURA" to "Aura",
+                    "MOCHI" to "Mochi (Clay)",
                     "VERTEX" to "Vertex",
                     "NEON" to "Neon",
                     "LUMINA" to "Lumina",
-                    "MOCHI" to "Mochi (Clay)",
-                    "AURA" to "Aura"
+                    "CLASSIC" to "Classic"
                 )
+            }
+
+            val visibleKinds = remember(originFilter) {
+                if (originFilter == null) UniversalWidgetKind.entries
+                else UniversalWidgetKind.entries.filter { it.origin == originFilter }
             }
 
             Box(
@@ -88,7 +123,7 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                     .fillMaxSize()
                     .background(Color(0xFF0E1014))
                     .systemBarsPadding()
-                    .padding(20.dp),
+                    .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
@@ -100,28 +135,101 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Launcher Widget Style",
+                            text = "Launcher Widget Gallery",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = Color(0xFFF3F5F8)
                         )
                         Text(
-                            text = "Choose how this widget looks on your home screen.",
+                            text = "Pick any themed widget & visual style for your home screen.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF9EA5B3)
                         )
 
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            options.forEach { (key, label) ->
+                        Text(
+                            text = "THEME STYLE",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF9EA5B3)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            themeOptions.forEach { (key, label) ->
                                 val selected = selectedTheme.equals(key, ignoreCase = true)
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { selectedTheme = key },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) Color(0xFFEF232C).copy(alpha = 0.22f) else Color(0xFF1F242E),
+                                    border = BorderStroke(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) Color(0xFFEF232C) else Color(0xFF2B303C)
+                                    )
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (selected) Color.White else Color(0xFFCBD2DF),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "WIDGET FROM GALLERY",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF9EA5B3)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val filters: List<WidgetOriginTheme?> = listOf(null) + WidgetOriginTheme.entries
+                            filters.forEach { origin ->
+                                val active = originFilter == origin
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { originFilter = origin },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (active) Color(0xFF7364F0).copy(alpha = 0.24f) else Color(0xFF1F242E),
+                                    border = BorderStroke(1.dp, if (active) Color(0xFF7364F0) else Color(0xFF2B303C))
+                                ) {
+                                    Text(
+                                        text = origin?.label ?: "All (${UniversalWidgetKind.entries.size})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (active) Color.White else Color(0xFF9EA5B3),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 280.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(visibleKinds, key = { it.name }) { kind ->
+                                val selected = selectedKind == kind
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
-                                        .clickable { selectedTheme = key },
+                                        .clickable { selectedKind = kind },
                                     shape = RoundedCornerShape(14.dp),
                                     color = if (selected) Color(0xFFEF232C).copy(alpha = 0.16f) else Color(0xFF1F242E),
                                     border = BorderStroke(
@@ -132,17 +240,25 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = Color(0xFFF3F5F8)
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${kind.origin.label.uppercase()} · ${kind.title}",
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = Color(0xFFF3F5F8)
+                                            )
+                                            Text(
+                                                text = kind.description,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFF9EA5B3),
+                                                maxLines = 1
+                                            )
+                                        }
                                         if (selected) {
                                             Text(
                                                 text = "Selected",
@@ -155,7 +271,7 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -170,7 +286,18 @@ class ExecutingWidgetConfigureActivity : ComponentActivity() {
                             Button(
                                 onClick = {
                                     scope.launch {
-                                        prefsRepo.update { it.copy(launcherWidgetTheme = selectedTheme) }
+                                        val chosenKind = selectedKind
+                                        if (chosenKind != null) {
+                                            LauncherWidgetBindingStore.saveBinding(
+                                                applicationContext,
+                                                appWidgetId,
+                                                chosenKind,
+                                                selectedTheme
+                                            )
+                                        }
+                                        if (selectedTheme != LauncherWidgetBindingStore.THEME_ORIGIN) {
+                                            prefsRepo.update { it.copy(launcherWidgetTheme = selectedTheme) }
+                                        }
                                         WidgetRefresher.refreshAll(applicationContext)
                                         val resultValue = Intent().apply {
                                             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

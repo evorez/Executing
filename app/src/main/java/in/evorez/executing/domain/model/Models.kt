@@ -308,3 +308,23 @@ enum class RewardVerificationStatus {
     TRUSTED_VERIFIED,
     REJECTED
 }
+
+object MoodEmojis {
+    val entries: List<Pair<Int, String>> = listOf(
+        1 to "😞",
+        2 to "🙁",
+        3 to "😐",
+        4 to "🙂",
+        5 to "😄"
+    )
+
+    val descendingEntries: List<Pair<Int, String>> = entries.reversed()
+
+    fun emojiFor(level: Int): String = when (level.coerceIn(1, 5)) {
+        5 -> "😄"
+        4 -> "🙂"
+        3 -> "😐"
+        2 -> "🙁"
+        else -> "😞"
+    }
+}

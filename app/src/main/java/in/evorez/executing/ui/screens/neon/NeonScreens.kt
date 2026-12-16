@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -128,6 +129,7 @@ import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
@@ -168,6 +170,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
+import kotlin.math.roundToInt
 
 private enum class NeonHabitsFilter(val label: String) {
     ACTIVE("Active"),
@@ -252,7 +255,8 @@ fun NeonEditionRoot(
             allBlocks = allBlocks,
             focusSessions = focusSessions,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
     val neonWidgetCtx = NeonWidgetHostContext(
@@ -419,6 +423,10 @@ fun NeonEditionRoot(
                                     allHabits = allHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
+                                    trackers = trackers,
+                                    trackerLogs = trackerLogs,
+                                    journalEntries = journalEntries,
+                                    appLockEnabled = settings.appLockEnabled,
                                     selectedDateIso = selectedDateIso,
                                     widgetCtx = neonWidgetCtx,
                                     bottomClearance = bottomClearance,
@@ -451,6 +459,8 @@ fun NeonEditionRoot(
                                     allBlocks = allBlocks,
                                     goals = goals,
                                     routines = routines,
+                                    journalEntries = journalEntries,
+                                    appLockEnabled = settings.appLockEnabled,
                                     selectedDateIso = selectedDateIso,
                                     widgetCtx = neonWidgetCtx,
                                     bottomClearance = bottomClearance,
@@ -1326,6 +1336,10 @@ private fun NeonHabitsTab(
     allHabits: List<HabitEntity>,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    appLockEnabled: Boolean = false,
     selectedDateIso: String,
     widgetCtx: NeonWidgetHostContext,
     bottomClearance: Dp = 104.dp,
@@ -1419,6 +1433,13 @@ private fun NeonHabitsTab(
         if (selectedCategory == "All") activeHabits
         else activeHabits.filter { it.category.equals(selectedCategory, ignoreCase = true) }
     }
+    val neonMoodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
+    val neonMoodByDate = remember(trackerLogs, neonMoodTrackerId) {
+        if (neonMoodTrackerId == null) emptyMap()
+        else trackerLogs.filter { it.trackerId == neonMoodTrackerId }
+            .associate { it.dateIso to it.value.roundToInt().coerceIn(1, 5) }
+    }
+    val neonJournalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
     val neonTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = habitsListState,
@@ -1574,7 +1595,11 @@ private fun NeonHabitsTab(
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
                 onQuickAddForDate = onOpenAddForDate,
-                keyPrefix = "neon_tl"
+                keyPrefix = "neon_tl",
+                moodByDate = neonMoodByDate,
+                journalsByDate = neonJournalsByDate,
+                onOpenJournal = onOpenJournal,
+                appLockEnabled = appLockEnabled
             )
         } else {
         // Active (N) | Completed (N) | Paused (N) Filter Strip
@@ -1828,6 +1853,8 @@ private fun NeonPlanTab(
     allBlocks: List<PlannerBlockEntity>,
     goals: List<GoalWithMilestones>,
     routines: List<RoutineWithHabits>,
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    appLockEnabled: Boolean = false,
     selectedDateIso: String,
     widgetCtx: NeonWidgetHostContext,
     bottomClearance: Dp = 104.dp,
@@ -2001,11 +2028,12 @@ private fun NeonPlanTab(
                 cellHeight = 36.dp,
                 useShortWeekdayLabels = true
             )
+            val neonJournalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
             UniversalExpandableCalendar(
                 controller = neonCalController,
                 style = neonCalStyle,
                 today = today,
-                visualCacheKey = activeHabits to logByHabitAndDate,
+                visualCacheKey = Triple(activeHabits, logByHabitAndDate, neonJournalsByDate),
                 onDateSelected = { d -> onSelectDateIso(d.toString()) },
                 onDateLongClick = { d ->
                     haptics.buttonPress()
@@ -2023,9 +2051,84 @@ private fun NeonPlanTab(
                         scheduled.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
                         else -> CalendarCompletionStatus.NONE
                     }
-                    CalendarDayCellVisual(status = status, hasPrimaryDot = doneCount > 0)
+                    CalendarDayCellVisual(
+                        status = status,
+                        hasPrimaryDot = doneCount > 0,
+                        hasSecondaryDot = neonJournalsByDate.containsKey(iso)
+                    )
                 }
             )
+        }
+
+        val selDayJournals = remember(journalEntries, selectedDateIso) {
+            journalEntries.filter { it.dateIso == selectedDateIso }
+        }
+        if (selDayJournals.isNotEmpty()) {
+            item(key = "neon_plan_day_journals") {
+                NeonGlassCard(cornerRadius = 18.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NeonSectionHeader(title = "JOURNAL (${selDayJournals.size})")
+                            Text(
+                                text = "Open →",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.cyan,
+                                modifier = Modifier.clickable { onOpenJournal() }
+                            )
+                        }
+                        if (appLockEnabled) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
+                                Text(
+                                    text = "${selDayJournals.size} private reflection(s)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkSecondary
+                                )
+                            }
+                        } else {
+                            selDayJournals.forEach { entry ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.cardSoft)
+                                        .clickable { onOpenJournal() }
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = entry.style.displayName,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.cyan
+                                        )
+                                        entry.moodLevel?.let { lvl ->
+                                            Text(text = MoodEmojis.emojiFor(lvl), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Text(
+                                        text = entry.content,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.inkPrimary,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Top 3 Priorities Banner

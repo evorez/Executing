@@ -181,15 +181,31 @@ fun RanksAndRewardsScreen(
                                         )
                                     }
                                 }
-                                Text(
-                                    text = if (currentRank == DisciplineRank.UNRANKED) {
-                                        "UNRANKED"
-                                    } else {
-                                        "RANK ${currentRank.romanNumeral} · ${currentRank.title}"
-                                    },
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = if (hasMaxAura) Color(0xFFF8FAFC) else colors.textPrimary
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (currentRank == DisciplineRank.UNRANKED) {
+                                            "UNRANKED"
+                                        } else {
+                                            "RANK ${currentRank.romanNumeral} · ${currentRank.title}"
+                                        },
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = if (hasMaxAura) Color(0xFFF8FAFC) else colors.textPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = if (currentRank == DisciplineRank.UNRANKED) {
+                                            "0–6d"
+                                        } else {
+                                            "${currentRank.requiredDays}d+"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = badgeColors.primary
+                                    )
+                                }
                             }
                         }
 
@@ -346,8 +362,10 @@ fun RanksAndRewardsScreen(
 
             // 3. Compact Collapsible Milestone Rewards Section
             item(key = "available_rewards") {
+                val unlockedRewardCount = rewardsSnapshot.items.count { it.record.status != RewardLifecycleStatus.LOCKED }
                 CollapsibleSectionCard(
                     title = "Milestone Rewards",
+                    subtitle = "$unlockedRewardCount/${rewardsSnapshot.items.size}",
                     expanded = milestoneRewardsExpanded,
                     reduceMotion = reduceMotion,
                     hasIndicatorDot = rewardsSnapshot.claimableRewardsCount > 0,
@@ -375,8 +393,10 @@ fun RanksAndRewardsScreen(
 
             // 4. Compact Collapsible All 8 Official Ranks Section
             item(key = "all_ranks_section") {
+                val unlockedRankCount = rankingState.milestoneHistory.count { it.isUnlocked }
                 CollapsibleSectionCard(
                     title = "All Eight Discipline Ranks",
+                    subtitle = "$unlockedRankCount/8",
                     expanded = allRanksExpanded,
                     reduceMotion = reduceMotion,
                     hasIndicatorDot = false,
@@ -413,6 +433,11 @@ fun RanksAndRewardsScreen(
                                         color = colors.textPrimary
                                     )
                                 }
+                                Text(
+                                    text = "${entry.rank.requiredDays}d",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textTertiary
+                                )
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = if (entry.isUnlocked) rankColors.secondary else colors.surface,
@@ -514,6 +539,7 @@ private fun StatTile(
 @Composable
 private fun CollapsibleSectionCard(
     title: String,
+    subtitle: String? = null,
     expanded: Boolean,
     reduceMotion: Boolean,
     hasIndicatorDot: Boolean,
@@ -563,6 +589,14 @@ private fun CollapsibleSectionCard(
                                 .background(Color(0xFFF59E0B))
                         )
                     }
+                }
+
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textSecondary
+                    )
                 }
 
                 Box(
@@ -625,6 +659,12 @@ private fun CompactRewardRow(
                 color = colors.textPrimary
             )
         }
+
+        Text(
+            text = "${item.definition.requiredDays}d",
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.textTertiary
+        )
 
         if (item.definition.rewardType == RewardType.TEMPORARY_PREMIUM &&
             status == RewardLifecycleStatus.CLAIMABLE

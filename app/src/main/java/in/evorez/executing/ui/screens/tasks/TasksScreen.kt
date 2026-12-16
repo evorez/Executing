@@ -137,6 +137,7 @@ import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
@@ -262,6 +263,15 @@ fun TasksScreen(
     val classicTasksByDate = remember(allTasks) {
         allTasks.groupBy { it.dateIso }
     }
+    val classicMoodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
+    val classicMoodByDate = remember(trackerLogs, classicMoodTrackerId) {
+        if (classicMoodTrackerId == null) emptyMap()
+        else trackerLogs.filter { it.trackerId == classicMoodTrackerId }
+            .associate { it.dateIso to kotlin.math.round(it.value).toInt().coerceIn(1, 5) }
+    }
+    val classicJournalsByDate = remember(journalEntries) {
+        journalEntries.groupBy { it.dateIso }
+    }
     val classicTimelineState = rememberUniversalCompactTimelineState(
         today = today,
         listState = listState,
@@ -271,13 +281,14 @@ fun TasksScreen(
     val tasksWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val tasksBoardData = remember(settings, activeHabits, allLogs, trackers, trackerLogs) {
+    val tasksBoardData = remember(settings, activeHabits, allLogs, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
             allLogs = allLogs,
             trackers = trackers,
-            trackerLogs = trackerLogs
+            trackerLogs = trackerLogs,
+            journalEntries = journalEntries
         )
     }
     var selectedCategory by remember { mutableStateOf("All") }
@@ -492,7 +503,7 @@ fun TasksScreen(
                     useShortWeekdayLabels = true
                 ),
                 today = today,
-                visualCacheKey = activeHabits to tasksCalLogsByHabitDate,
+                visualCacheKey = Triple(activeHabits, tasksCalLogsByHabitDate, classicJournalsByDate),
                 onDateSelected = { day ->
                     selectedDate = day
                 },
@@ -512,7 +523,11 @@ fun TasksScreen(
                         sched.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
                         else -> CalendarCompletionStatus.NONE
                     }
-                    CalendarDayCellVisual(status = status, hasPrimaryDot = done > 0 || sched.isNotEmpty())
+                    CalendarDayCellVisual(
+                        status = status,
+                        hasPrimaryDot = done > 0 || sched.isNotEmpty(),
+                        hasSecondaryDot = classicJournalsByDate.containsKey(iso)
+                    )
                 }
             )
         }
@@ -671,7 +686,11 @@ fun TasksScreen(
                         selectedDate = d
                         openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null)
                     },
-                    keyPrefix = "classic_tl"
+                    keyPrefix = "classic_tl",
+                    moodByDate = classicMoodByDate,
+                    journalsByDate = classicJournalsByDate,
+                    onOpenJournal = onOpenJournal,
+                    appLockEnabled = settings.appLockEnabled
                 )
             } else {
 
@@ -723,9 +742,9 @@ fun TasksScreen(
                     journalEntries.filter { it.dateIso == selectedIso }
                 }
 
-                var showDetailsExpanded by rememberSaveable { mutableStateOf(false) }
+                var showDetailsExpanded by rememberSaveable(selectedIso) { mutableStateOf(dayJournals.isNotEmpty()) }
                 var expandTrackers by rememberSaveable { mutableStateOf(false) }
-                var expandJournal by rememberSaveable { mutableStateOf(false) }
+                var expandJournal by rememberSaveable(selectedIso) { mutableStateOf(true) }
 
                 ExecutingCard {
                     Row(
@@ -745,8 +764,7 @@ fun TasksScreen(
                                 color = colors.accent
                             )
                             val moodChip = moodValue?.let { v ->
-                                val moodNames = listOf("Low", "Tired", "Steady", "Good", "Peak")
-                                " · Mood ${moodNames.getOrElse(v - 1) { "$v/5" }}"
+                                " · ${MoodEmojis.emojiFor(v)}"
                             }.orEmpty()
                             Text(
                                 text = "${dayCompleted.size} done · ${dayIncomplete.size} remaining${if (dayJournals.isNotEmpty()) " · ${dayJournals.size} note" else ""}$moodChip",
@@ -780,7 +798,9 @@ fun TasksScreen(
                                 ) {
                                     enabledTrackers.forEach { tr ->
                                         val tl = dayTrackerLogsById[tr.id]
-                                        val valTxt = if (tl == null) "Not recorded" else {
+                                        val valTxt = if (tl == null) "Not recorded" else if (tr.key == "mood") {
+                                            MoodEmojis.emojiFor(kotlin.math.round(tl.value).toInt())
+                                        } else {
                                             val n = if (tl.value % 1.0 == 0.0) tl.value.toInt().toString() else String.format("%.1f", tl.value)
                                             if (tr.unit.isNotBlank()) "$n ${tr.unit}" else n
                                         }
