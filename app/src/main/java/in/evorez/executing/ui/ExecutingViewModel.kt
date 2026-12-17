@@ -220,6 +220,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         viewModelScope.launch(Dispatchers.Default) {
+            app.pendingRestoreRecovery.await()
             combine(
                 repo.observeAllHabits(),
                 repo.observeAllLogs(),
@@ -518,27 +519,58 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         val highest = currentHighestObservedDate()
         viewModelScope.launch {
             mutationMutex.withLock {
+                var skippedBecauseModified = false
                 action.habitOutcome?.let { hOut ->
                     action.habitId?.let { hid ->
-                        repo.restoreHabitLog(
+                        val restored = repo.restoreHabitLog(
                             habitId = hid,
                             dateIso = action.dateIso,
                             previous = hOut.previousLog,
                             highestObservedDate = highest,
                             linkedTrackerId = hOut.linkedTrackerId,
                             previousTrackerLog = hOut.previousTrackerLog,
-                            previousSiblingHabitLogs = hOut.previousSiblingHabitLogs
+                            previousSiblingHabitLogs = hOut.previousSiblingHabitLogs,
+                            expectedRecordedValue = hOut.newRecordedValue
                         )
+                        if (!restored) skippedBecauseModified = true
                     }
                 }
                 action.trackerOutcome?.let { tOut ->
-                    repo.restoreTrackerAndHabitLogs(tOut, highest)
+                    val restored = repo.restoreTrackerAndHabitLogs(
+                        outcome = tOut,
+                        highestObservedDate = highest,
+                        requireUnmodifiedSinceOutcome = true
+                    )
+                    if (!restored) skippedBecauseModified = true
                 }
                 action.previousTask?.let { prevTask ->
-                    repo.saveTask(prevTask)
+                    val current = db.taskDao().getTask(prevTask.id)
+                    if (current != null &&
+                        current.title == prevTask.title &&
+                        current.notes == prevTask.notes &&
+                        current.dateIso == prevTask.dateIso &&
+                        current.isCompleted != prevTask.isCompleted
+                    ) {
+                        repo.saveTask(prevTask)
+                    } else {
+                        skippedBecauseModified = true
+                    }
                 }
                 action.previousBlock?.let { prevBlock ->
-                    repo.savePlannerBlock(prevBlock)
+                    val current = db.plannerBlockDao().getBlock(prevBlock.id)
+                    if (current != null &&
+                        current.title == prevBlock.title &&
+                        current.notes == prevBlock.notes &&
+                        current.dateIso == prevBlock.dateIso &&
+                        current.isCompleted != prevBlock.isCompleted
+                    ) {
+                        repo.savePlannerBlock(prevBlock)
+                    } else {
+                        skippedBecauseModified = true
+                    }
+                }
+                if (skippedBecauseModified) {
+                    _messages.tryEmit("Undo skipped: newer edit already saved")
                 }
                 refreshPlatform()
             }
@@ -1279,17 +1311,25 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Backup & Restore ---
     suspend fun buildBackupJson(): String = withContext(Dispatchers.IO) {
+        app.pendingRestoreRecovery.await()
         BackupManager.createBackupJson(db, prefs)
     }
 
     suspend fun buildCsvExport(): String = withContext(Dispatchers.IO) {
+        app.pendingRestoreRecovery.await()
         CsvExporter.exportHabitsAndLogsCsv(db)
     }
 
     fun validateBackup(rawJson: String): BackupValidationResult = BackupManager.validateAndPreview(rawJson)
 
     suspend fun restoreBackup(rawJson: String): Result<BackupPreview> = withContext(Dispatchers.IO) {
-        BackupManager.restoreFromJson(rawJson, db, prefs).also {
+        app.pendingRestoreRecovery.await()
+        BackupManager.restoreFromJson(
+            rawJson = rawJson,
+            db = db,
+            prefs = prefs,
+            journalFile = BackupManager.defaultRestoreJournalFile(app)
+        ).also {
             if (it.isSuccess) refreshPlatform()
         }
     }
@@ -1297,6 +1337,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun clearAllData() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
+                app.pendingRestoreRecovery.await()
                 BackupManager.clearAllUserData(db, prefs)
             }
             refreshPlatform()

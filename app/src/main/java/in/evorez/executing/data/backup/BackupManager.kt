@@ -1,5 +1,6 @@
 package `in`.evorez.executing.data.backup
 
+import android.content.Context
 import androidx.room.withTransaction
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -31,6 +32,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 
 @Serializable
@@ -87,7 +90,25 @@ sealed class BackupValidationResult {
     data class Invalid(val reason: String) : BackupValidationResult()
 }
 
+@Serializable
+data class PendingRestoreJournal(
+    val phase: String,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val preRestoreSnapshot: BackupDataBody,
+    val targetSettings: AppSettings
+) {
+    companion object {
+        const val PHASE_PENDING_DB_COMMIT = "PENDING_DB_COMMIT"
+        const val PHASE_DB_COMMITTED_PREFS_PENDING = "DB_COMMITTED_PREFS_PENDING"
+    }
+}
+
 object BackupManager {
+
+    private const val RESTORE_JOURNAL_FILE_NAME = "executing_pending_restore.json"
+
+    fun defaultRestoreJournalFile(context: Context): File =
+        File(context.noBackupFilesDir, RESTORE_JOURNAL_FILE_NAME)
 
     private val json = Json {
         prettyPrint = true
@@ -232,6 +253,9 @@ object BackupManager {
         rawJson: String,
         db: ExecutingDatabase,
         prefs: PreferencesRepository,
+        journalFile: File? = null,
+        onAfterDbCommit: suspend () -> Unit = {},
+        onAfterJournalPhaseFlip: suspend () -> Unit = {},
         onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) }
     ): Result<BackupPreview> {
         val validation = validateAndPreview(rawJson)
@@ -325,6 +349,24 @@ object BackupManager {
                 rewards = existingRewards,
                 settings = existingSettings
             )
+            val restoredHasSyncUri = body.settings.cloudSyncUri.isNotBlank()
+            val sanitizedSettings = body.settings.copy(
+                consumedRewardClaims = mergedConsumedClaims,
+                celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
+                cloudSyncEnabled = body.settings.cloudSyncEnabled && restoredHasSyncUri,
+                lastCloudSyncAtMillis = if (restoredHasSyncUri) body.settings.lastCloudSyncAtMillis else 0L
+            )
+
+            if (journalFile != null) {
+                writeJournalAtomically(
+                    journalFile,
+                    PendingRestoreJournal(
+                        phase = PendingRestoreJournal.PHASE_PENDING_DB_COMMIT,
+                        preRestoreSnapshot = preRestoreSnapshot,
+                        targetSettings = sanitizedSettings
+                    )
+                )
+            }
 
             db.withTransaction {
                 db.clearAllTables()
@@ -470,41 +512,106 @@ object BackupManager {
                 if (body.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(body.reviewRecords)
                 if (sanitizedRewards.isNotEmpty()) db.rewardDao().upsertAll(sanitizedRewards)
             }
-            val restoredHasSyncUri = body.settings.cloudSyncUri.isNotBlank()
-            val sanitizedSettings = body.settings.copy(
-                consumedRewardClaims = mergedConsumedClaims,
-                celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
-                cloudSyncEnabled = body.settings.cloudSyncEnabled && restoredHasSyncUri,
-                lastCloudSyncAtMillis = if (restoredHasSyncUri) body.settings.lastCloudSyncAtMillis else 0L
-            )
+            onAfterDbCommit()
+            if (journalFile != null) {
+                writeJournalAtomically(
+                    journalFile,
+                    PendingRestoreJournal(
+                        phase = PendingRestoreJournal.PHASE_DB_COMMITTED_PREFS_PENDING,
+                        preRestoreSnapshot = preRestoreSnapshot,
+                        targetSettings = sanitizedSettings
+                    )
+                )
+            }
+            onAfterJournalPhaseFlip()
             try {
                 onReplaceSettings(sanitizedSettings)
+                journalFile?.delete()
             } catch (prefsErr: Throwable) {
-                runCatching {
-                    db.withTransaction {
-                        db.clearAllTables()
-                        // Insert parent tables first to satisfy foreign keys on rollback
-                        preRestoreSnapshot.goals.forEach { db.goalDao().insertGoal(it) }
-                        if (preRestoreSnapshot.milestones.isNotEmpty()) db.goalDao().insertMilestones(preRestoreSnapshot.milestones)
-                        preRestoreSnapshot.personalTrackers.forEach { db.personalTrackerDao().upsertTracker(it) }
-                        ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
-                        if (preRestoreSnapshot.habits.isNotEmpty()) db.habitDao().insertAll(preRestoreSnapshot.habits)
-                        if (preRestoreSnapshot.habitLogs.isNotEmpty()) db.habitLogDao().insertAll(preRestoreSnapshot.habitLogs)
-                        preRestoreSnapshot.routines.forEach { db.routineDao().insertRoutine(it) }
-                        if (preRestoreSnapshot.routineCrossRefs.isNotEmpty()) db.routineDao().insertCrossRefs(preRestoreSnapshot.routineCrossRefs)
-                        if (preRestoreSnapshot.tasks.isNotEmpty()) db.taskDao().insertAll(preRestoreSnapshot.tasks)
-                        if (preRestoreSnapshot.plannerBlocks.isNotEmpty()) db.plannerBlockDao().insertAll(preRestoreSnapshot.plannerBlocks)
-                        if (preRestoreSnapshot.journalEntries.isNotEmpty()) db.journalDao().insertAll(preRestoreSnapshot.journalEntries)
-                        if (preRestoreSnapshot.trackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(preRestoreSnapshot.trackerLogs)
-                        if (preRestoreSnapshot.focusSessions.isNotEmpty()) db.focusSessionDao().insertAll(preRestoreSnapshot.focusSessions)
-                        if (preRestoreSnapshot.customTemplates.isNotEmpty()) db.customTemplateDao().insertAll(preRestoreSnapshot.customTemplates)
-                        if (preRestoreSnapshot.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(preRestoreSnapshot.reviewRecords)
-                        if (preRestoreSnapshot.rewards.isNotEmpty()) db.rewardDao().upsertAll(preRestoreSnapshot.rewards)
-                    }
-                }
+                runCatching { restoreSnapshotToDb(db, preRestoreSnapshot) }
+                journalFile?.delete()
                 throw prefsErr
             }
             valid.preview
+        }
+    }
+
+    /**
+     * Completes or rolls back an interrupted backup restore after unexpected process termination
+     * between Room commit and DataStore replacement. Safe to run on startup; returns true when
+     * an interrupted restore journal was found and reconciled.
+     */
+    suspend fun recoverPendingRestoreIfNeeded(
+        db: ExecutingDatabase,
+        prefs: PreferencesRepository,
+        journalFile: File
+    ): Boolean {
+        if (!journalFile.exists()) return false
+        val journal = runCatching {
+            json.decodeFromString<PendingRestoreJournal>(journalFile.readText())
+        }.getOrNull()
+        if (journal == null) {
+            journalFile.delete()
+            return false
+        }
+        return when (journal.phase) {
+            PendingRestoreJournal.PHASE_DB_COMMITTED_PREFS_PENDING -> {
+                val applied = runCatching { prefs.replaceAll(journal.targetSettings) }.isSuccess
+                if (!applied) {
+                    runCatching { restoreSnapshotToDb(db, journal.preRestoreSnapshot) }
+                    runCatching { prefs.replaceAll(journal.preRestoreSnapshot.settings) }
+                }
+                journalFile.delete()
+                true
+            }
+            else -> {
+                runCatching { restoreSnapshotToDb(db, journal.preRestoreSnapshot) }
+                runCatching { prefs.replaceAll(journal.preRestoreSnapshot.settings) }
+                journalFile.delete()
+                true
+            }
+        }
+    }
+
+    private suspend fun restoreSnapshotToDb(db: ExecutingDatabase, snapshot: BackupDataBody) {
+        db.withTransaction {
+            db.clearAllTables()
+            // Insert parent tables first to satisfy foreign keys on rollback
+            snapshot.goals.forEach { db.goalDao().insertGoal(it) }
+            if (snapshot.milestones.isNotEmpty()) db.goalDao().insertMilestones(snapshot.milestones)
+            snapshot.personalTrackers.forEach { db.personalTrackerDao().upsertTracker(it) }
+            ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
+            if (snapshot.habits.isNotEmpty()) db.habitDao().insertAll(snapshot.habits)
+            if (snapshot.habitLogs.isNotEmpty()) db.habitLogDao().insertAll(snapshot.habitLogs)
+            snapshot.routines.forEach { db.routineDao().insertRoutine(it) }
+            if (snapshot.routineCrossRefs.isNotEmpty()) db.routineDao().insertCrossRefs(snapshot.routineCrossRefs)
+            if (snapshot.tasks.isNotEmpty()) db.taskDao().insertAll(snapshot.tasks)
+            if (snapshot.plannerBlocks.isNotEmpty()) db.plannerBlockDao().insertAll(snapshot.plannerBlocks)
+            if (snapshot.journalEntries.isNotEmpty()) db.journalDao().insertAll(snapshot.journalEntries)
+            if (snapshot.trackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(snapshot.trackerLogs)
+            if (snapshot.focusSessions.isNotEmpty()) db.focusSessionDao().insertAll(snapshot.focusSessions)
+            if (snapshot.customTemplates.isNotEmpty()) db.customTemplateDao().insertAll(snapshot.customTemplates)
+            if (snapshot.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(snapshot.reviewRecords)
+            if (snapshot.rewards.isNotEmpty()) db.rewardDao().upsertAll(snapshot.rewards)
+        }
+    }
+
+    private fun writeJournalAtomically(file: File, journal: PendingRestoreJournal) {
+        file.parentFile?.mkdirs()
+        val bytes = canonicalJson.encodeToString(journal).toByteArray(Charsets.UTF_8)
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        FileOutputStream(tmp).use { fos ->
+            fos.write(bytes)
+            fos.flush()
+            runCatching { fos.fd.sync() }
+        }
+        if (!tmp.renameTo(file)) {
+            FileOutputStream(file).use { fos ->
+                fos.write(bytes)
+                fos.flush()
+                runCatching { fos.fd.sync() }
+            }
+            tmp.delete()
         }
     }
 
@@ -528,22 +635,42 @@ object BackupManager {
     ): Boolean {
         if (schemaVersion != 1) return false
         if (data.tasks.isEmpty() && data.plannerBlocks.isEmpty()) return false
+        if (data.rewards.isNotEmpty()) return false
+
         val habitsJson = (rootDataObj?.get("habits") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
-        val unifiedHabitKeys = setOf("startTimeMinutes", "durationMinutes", "reminderMode", "isTopThree")
-        if (habitsJson.isNotEmpty()) {
-            return habitsJson.none { obj -> unifiedHabitKeys.any { it in obj } }
+        val unifiedHabitKeys = setOf("startTimeMinutes", "durationMinutes", "reminderMode", "isTopThree", "linkedTrackerId")
+        if (habitsJson.any { obj -> unifiedHabitKeys.any { it in obj } }) {
+            return false
         }
-        val settingsObj = rootDataObj?.get("settings") as? JsonObject ?: return false
+
+        val focusJson = (rootDataObj?.get("focusSessions") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        if (focusJson.any { obj -> "linkedTaskId" in obj || "linkedBlockId" in obj }) {
+            return false
+        }
+
+        val settingsObj = rootDataObj?.get("settings") as? JsonObject
         val postV1SettingKeys = setOf(
             "appEdition",
+            "vertexDarkMode",
+            "neonDarkMode",
+            "luminaDarkMode",
+            "mochiDarkMode",
             "streakHighestObservedDateIso",
             "rankUnlockRecords",
             "waterCupSizeMl",
             "dayClosingCompletedDateIso",
             "activeFocusMode",
-            "showSmartNextAction"
+            "showSmartNextAction",
+            "consumedRewardClaims",
+            "celebratedRankIds"
         )
-        return postV1SettingKeys.none { it in settingsObj }
+        if (settingsObj != null && postV1SettingKeys.any { it in settingsObj }) {
+            return false
+        }
+
+        // Only convert when habits are present and demonstrably lack unified v2+ fields;
+        // ambiguous 0-habit schemaVersion=1 payloads preserve tasks/plannerBlocks losslessly.
+        return habitsJson.isNotEmpty()
     }
 
     private fun collectPreviewWarnings(

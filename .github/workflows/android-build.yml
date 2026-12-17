@@ -65,12 +65,12 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.publish_prerelease }}" = "true" ]; then
             EXTRA_TASK="assembleRelease"
           fi
-          gradle kspDebugKotlin compileDebugKotlin testDebugUnitTest lintDebug assembleDebug $EXTRA_TASK --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          gradle kspDebugKotlin compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest lintDebug assembleDebug $EXTRA_TASK --no-daemon --console=plain 2>&1 | tee gradle_build.log
           if [ ! -f "$HOME/.executing-ci/debug.keystore" ] && [ -f "$HOME/.android/debug.keystore" ]; then
             cp "$HOME/.android/debug.keystore" "$HOME/.executing-ci/debug.keystore"
           fi
 
-      - name: Inspect Debug APK Size, Checksum & Signing Certificate
+      - name: Inspect Debug APK Size, Checksum, Signing Certificate & Room Schemas
         id: inspect_debug_apk
         run: |
           DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
@@ -80,15 +80,17 @@ jobs:
           ls -lh "$DEBUG_APK"
           sha256sum "$DEBUG_APK"
           "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$DEBUG_APK" | tee debug_cert_info.txt
+          ls -la app/schemas/in.evorez.executing.data.db.ExecutingDatabase/ || true
 
       - name: Upload Verification Debug APK & Reports Artifact (No Public Release)
         uses: actions/upload-artifact@v4
         with:
-          name: executing-phase3k-debug-apk
+          name: executing-phase4k-debug-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/reports/lint-results-debug.xml
             debug_cert_info.txt
+            app/schemas/
           retention-days: 14
           if-no-files-found: error
 
@@ -152,26 +154,31 @@ jobs:
               lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
 
           lint_errors = lint_warnings = 0
+          lint_by_id = {}
           if os.path.exists("app/build/reports/lint-results-debug.xml"):
               lroot = ET.parse("app/build/reports/lint-results-debug.xml").getroot()
               for issue in lroot.findall("issue"):
                   sev = issue.attrib.get("severity", "")
+                  iid = issue.attrib.get("id", "unknown")
                   if sev in ("Error", "Fatal"):
                       lint_errors += 1
+                      lint_by_id[f"ERR:{iid}"] = lint_by_id.get(f"ERR:{iid}", 0) + 1
                   elif sev == "Warning":
                       lint_warnings += 1
+                      lint_by_id[iid] = lint_by_id.get(iid, 0) + 1
 
           apk_path = "app/build/outputs/apk/debug/app-debug.apk"
           apk_bytes = open(apk_path, "rb").read()
           apk_sha = hashlib.sha256(apk_bytes).hexdigest()
           cert_info = open("debug_cert_info.txt").read().strip() if os.path.exists("debug_cert_info.txt") else "unavailable"
+          lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
 
           summary = (
-              f"### Phase 3K Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
+              f"### Phase 4K Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
-              f"- Tasks: `kspDebugKotlin`, `compileDebugKotlin`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`\n"
+              f"- Tasks: `kspDebugKotlin`, `compileDebugKotlin`, `compileDebugUnitTestKotlin`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`\n"
               f"- Unit tests: **{total_tests}** total (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
-              f"- Android Lint: **{lint_errors}** errors/fatal, **{lint_warnings}** warnings\n"
+              f"- Android Lint: **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
               f"- Debug APK (`app-debug.apk`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
               f"- Signing Cert:\n```\n{cert_info}\n```\n\n"
               + "\n".join(lines)

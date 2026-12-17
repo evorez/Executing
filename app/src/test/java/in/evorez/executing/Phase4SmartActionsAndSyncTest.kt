@@ -47,6 +47,9 @@ import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -1162,5 +1165,204 @@ class Phase4SmartActionsAndSyncTest {
         assertThat(repo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true)).isFalse()
         assertThat(db.focusSessionDao().getAllSessions().count { it.startedAtMillis == stableAnchorMs }).isEqualTo(1)
         assertThat(db.habitLogDao().getLog(focusHabitId, day2Iso)?.recordedValue).isWithin(0.01).of(25.0)
+    }
+
+    @Test
+    fun `durable restore journal recovers both pre-flip and post-flip process death after app restart`() = runTest {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dbFile = File(ctx.cacheDir, "durable_restore_test_${System.currentTimeMillis()}.db")
+        val journalFile = File(ctx.cacheDir, "pending_restore_${System.currentTimeMillis()}.json")
+        if (dbFile.exists()) dbFile.delete()
+        if (journalFile.exists()) journalFile.delete()
+
+        try {
+            // Seed pre-restore state on a real file-backed Room database + DataStore
+            val initialDb = Room.databaseBuilder(ctx, ExecutingDatabase::class.java, dbFile.absolutePath)
+                .allowMainThreadQueries()
+                .build()
+            val initialRepo = ExecutingRepository(initialDb)
+            ExecutingDatabase.seedBuiltInTrackers(initialDb.personalTrackerDao())
+            val origGoalId = initialRepo.saveGoal(GoalEntity(title = "Original Marathon"))
+            val origHabitId = initialRepo.saveHabit(
+                HabitEntity(name = "Original Run", startDateIso = "2026-12-10", linkedGoalId = origGoalId)
+            )
+            val origTaskId = initialRepo.saveTask(
+                TaskEntity(title = "Original Top 3", notes = "Intact", dateIso = "2026-12-12", isTopThree = true)
+            )
+            prefs.update { it.copy(onboardingCompleted = true, waterCupSizeMl = 300, userName = "PreCrashUser") }
+
+            val incomingData = """{"habits":[{"id":77,"name":"Incoming Habit","startDateIso":"2026-12-11"}],"tasks":[{"id":88,"title":"Incoming Task","dateIso":"2026-12-12","isTopThree":true}],"settings":{"onboardingCompleted":true,"waterCupSizeMl":500,"userName":"RestoredUser"}}"""
+            val incomingSha = MessageDigest.getInstance("SHA-256")
+                .digest(incomingData.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            val incomingJson = """{"app":"EXECUTING","vendor":"EVOREZ LABS","schemaVersion":2,"exportedAtMillis":1765000000000,"checksumSha256":"$incomingSha","data":$incomingData}"""
+
+            // Case A: Simulated process death right AFTER Room commit, BEFORE journal phase flip
+            val crashPreFlip = BackupManager.restoreFromJson(
+                rawJson = incomingJson,
+                db = initialDb,
+                prefs = prefs,
+                journalFile = journalFile,
+                onAfterDbCommit = { throw IllegalStateException("Simulated process death after Room commit") }
+            )
+            assertThat(crashPreFlip.isFailure).isTrue()
+            assertThat(journalFile.exists()).isTrue()
+            initialDb.close()
+
+            // Simulate application restart with reopened DB & PreferencesRepository
+            val restartedDb1 = Room.databaseBuilder(ctx, ExecutingDatabase::class.java, dbFile.absolutePath)
+                .allowMainThreadQueries()
+                .build()
+            val restartedPrefs1 = PreferencesRepository(ctx)
+            assertThat(BackupManager.recoverPendingRestoreIfNeeded(restartedDb1, restartedPrefs1, journalFile)).isTrue()
+            assertThat(journalFile.exists()).isFalse()
+            assertThat(restartedDb1.goalDao().getAllGoals().map { it.title }).containsExactly("Original Marathon")
+            assertThat(restartedDb1.habitDao().getHabit(origHabitId)?.name).isEqualTo("Original Run")
+            assertThat(restartedDb1.taskDao().getTask(origTaskId)?.notes).isEqualTo("Intact")
+            assertThat(restartedPrefs1.getSnapshot().userName).isEqualTo("PreCrashUser")
+            assertThat(restartedPrefs1.getSnapshot().waterCupSizeMl).isEqualTo(300)
+
+            // Case B: Simulated process death AFTER journal flip to DB_COMMITTED_PREFS_PENDING, BEFORE DataStore completes
+            val crashPostFlip = BackupManager.restoreFromJson(
+                rawJson = incomingJson,
+                db = restartedDb1,
+                prefs = restartedPrefs1,
+                journalFile = journalFile,
+                onAfterJournalPhaseFlip = { throw IllegalStateException("Simulated process death before DataStore replace") }
+            )
+            assertThat(crashPostFlip.isFailure).isTrue()
+            assertThat(journalFile.exists()).isTrue()
+            restartedDb1.close()
+
+            // Reopen again -> recovery completes DataStore replacement so DB and DataStore match restored backup
+            val restartedDb2 = Room.databaseBuilder(ctx, ExecutingDatabase::class.java, dbFile.absolutePath)
+                .allowMainThreadQueries()
+                .build()
+            val restartedPrefs2 = PreferencesRepository(ctx)
+            assertThat(BackupManager.recoverPendingRestoreIfNeeded(restartedDb2, restartedPrefs2, journalFile)).isTrue()
+            assertThat(journalFile.exists()).isFalse()
+            assertThat(restartedDb2.habitDao().getAllHabits().map { it.name }).containsExactly("Incoming Habit")
+            assertThat(restartedDb2.taskDao().getAllTasks().map { it.title }).containsExactly("Incoming Task")
+            assertThat(restartedPrefs2.getSnapshot().userName).isEqualTo("RestoredUser")
+            assertThat(restartedPrefs2.getSnapshot().waterCupSizeMl).isEqualTo(500)
+            restartedDb2.close()
+        } finally {
+            if (dbFile.exists()) dbFile.delete()
+            if (journalFile.exists()) journalFile.delete()
+        }
+    }
+
+    @Test
+    fun `ambiguous and trimmed schemaVersion 1 backups preserve tasks without silent conversion`() = runTest {
+        // 1. Trimmed habit (defaults omitted) + modern settings -> MUST NOT trigger legacy conversion
+        val trimmedModernData = """{"habits":[{"id":1,"name":"Trimmed Habit","startDateIso":"2026-12-10"}],"tasks":[{"id":2,"title":"Top 3 Priority","notes":"Keep intact","dateIso":"2026-12-12","isTopThree":true}],"settings":{"appEdition":"CLASSIC","onboardingCompleted":true}}"""
+        val trimmedSha = MessageDigest.getInstance("SHA-256")
+            .digest(trimmedModernData.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val trimmedJson = """{"app":"EXECUTING","vendor":"EVOREZ LABS","schemaVersion":1,"exportedAtMillis":1765000000000,"checksumSha256":"$trimmedSha","data":$trimmedModernData}"""
+
+        val trimmedPreview = (BackupManager.validateAndPreview(trimmedJson) as BackupValidationResult.Valid).preview
+        assertThat(trimmedPreview.isLegacyV1Migration).isFalse()
+        assertThat(BackupManager.restoreFromJson(trimmedJson, db, prefs).isSuccess).isTrue()
+        assertThat(db.habitDao().getAllHabits()).hasSize(1)
+        assertThat(db.taskDao().getAllTasks().single().title).isEqualTo("Top 3 Priority")
+
+        // 2. Ambiguous 0-habit schemaVersion=1 fixture -> preserves tasks & plannerBlocks losslessly without silent conversion
+        val ambiguousData = """{"habits":[],"tasks":[{"id":10,"title":"Ambiguous Task","dateIso":"2026-12-12","isTopThree":true}],"plannerBlocks":[{"id":11,"title":"Ambiguous Block","dateIso":"2026-12-11","startMinutes":540,"endMinutes":600}],"settings":{"onboardingCompleted":true}}"""
+        val ambiguousSha = MessageDigest.getInstance("SHA-256")
+            .digest(ambiguousData.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val ambiguousJson = """{"app":"EXECUTING","vendor":"EVOREZ LABS","schemaVersion":1,"exportedAtMillis":1765000000000,"checksumSha256":"$ambiguousSha","data":$ambiguousData}"""
+
+        val ambiguousPreview = (BackupManager.validateAndPreview(ambiguousJson) as BackupValidationResult.Valid).preview
+        assertThat(ambiguousPreview.isLegacyV1Migration).isFalse()
+        assertThat(BackupManager.restoreFromJson(ambiguousJson, db, prefs).isSuccess).isTrue()
+        assertThat(db.habitDao().getAllHabits()).isEmpty()
+        assertThat(db.taskDao().getAllTasks().single().title).isEqualTo("Ambiguous Task")
+        assertThat(db.plannerBlockDao().getAllBlocks().single().title).isEqualTo("Ambiguous Block")
+    }
+
+    @Test
+    fun `concurrent rapid increments, stale undo protection after subsequent edit, and concurrent focus dedup hold`() = runTest {
+        ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
+        val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
+        val todayIso = LocalDate.now().toString()
+        val habitId = repo.saveHabit(
+            HabitEntity(
+                name = "Hydration Sync",
+                type = HabitType.NUMERICAL,
+                targetValue = 2500.0,
+                unit = "ml",
+                startDateIso = todayIso,
+                linkedTrackerId = waterTracker.id
+            )
+        )
+
+        // 1. Concurrent rapid increments (6 parallel +250 ml increments = 1500 ml / 1.5 L, zero lost updates)
+        coroutineScope {
+            (1..6).map {
+                async {
+                    repo.incrementHabitValueGuarded(habitId, todayIso, 250.0, waterCupSizeMl = 250)
+                }
+            }.awaitAll()
+        }
+        assertThat(db.habitLogDao().getLog(habitId, todayIso)?.recordedValue).isWithin(0.01).of(1500.0)
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, todayIso)?.value).isWithin(0.001).of(1.5)
+
+        // 2. Stale undo protection after subsequent edit
+        val staleHabitOutcome = repo.incrementHabitValueGuarded(habitId, todayIso, 250.0, waterCupSizeMl = 250) // 1750 ml
+        val subsequentHabitOutcome = repo.logHabitValueGuarded(db.habitDao().getHabit(habitId)!!, todayIso, 2250.0, waterCupSizeMl = 250)
+        assertThat(subsequentHabitOutcome.applied).isTrue()
+
+        // Attempting to undo the stale 1500->1750 action must NOT clobber 2250 ml
+        val staleHabitUndoApplied = repo.restoreHabitLog(
+            habitId = habitId,
+            dateIso = todayIso,
+            previous = staleHabitOutcome.previousLog,
+            linkedTrackerId = staleHabitOutcome.linkedTrackerId,
+            previousTrackerLog = staleHabitOutcome.previousTrackerLog,
+            previousSiblingHabitLogs = staleHabitOutcome.previousSiblingHabitLogs,
+            expectedRecordedValue = staleHabitOutcome.newRecordedValue
+        )
+        assertThat(staleHabitUndoApplied).isFalse()
+        assertThat(db.habitLogDao().getLog(habitId, todayIso)?.recordedValue).isWithin(0.01).of(2250.0)
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, todayIso)?.value).isWithin(0.001).of(2.25)
+
+        // Stale tracker undo after subsequent tracker edit must also be rejected cleanly
+        val staleTrackerOutcome = repo.incrementTrackerValueWithLinkedHabits(waterTracker.id, todayIso, 0.25, waterCupSizeMl = 250) // 2.5 L
+        repo.logTrackerValueWithLinkedHabits(waterTracker.id, todayIso, 3.0, waterCupSizeMl = 250)
+        assertThat(repo.restoreTrackerAndHabitLogs(staleTrackerOutcome, requireUnmodifiedSinceOutcome = true)).isFalse()
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, todayIso)?.value).isWithin(0.001).of(3.0)
+        assertThat(db.habitLogDao().getLog(habitId, todayIso)?.recordedValue).isWithin(0.01).of(3000.0)
+
+        // Latest tracker edit CAN still be undone cleanly
+        val latestTrackerOutcome = repo.incrementTrackerValueWithLinkedHabits(waterTracker.id, todayIso, 0.25, waterCupSizeMl = 250) // 3.25 L
+        assertThat(repo.restoreTrackerAndHabitLogs(latestTrackerOutcome, requireUnmodifiedSinceOutcome = true)).isTrue()
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, todayIso)?.value).isWithin(0.001).of(3.0)
+
+        // 3. Concurrent Focus duplicate-credit protection
+        val focusHabitId = repo.saveHabit(
+            HabitEntity(name = "Concurrent Focus", type = HabitType.DURATION, targetValue = 30.0, unit = "min", startDateIso = todayIso)
+        )
+        val anchorMs = 1765470000000L
+        val session = FocusSessionEntity(
+            dateIso = todayIso,
+            mode = FocusModeType.POMODORO,
+            phase = FocusSessionPhase.WORK,
+            plannedSeconds = 1500,
+            elapsedSeconds = 1500,
+            startedAtMillis = anchorMs,
+            endedAtMillis = anchorMs + 1_500_000L,
+            completed = true,
+            linkedHabitId = focusHabitId
+        )
+        val focusResults = coroutineScope {
+            (1..4).map {
+                async { repo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true) }
+            }.awaitAll()
+        }
+        assertThat(focusResults.count { it }).isEqualTo(1)
+        assertThat(db.focusSessionDao().getAllSessions().count { it.startedAtMillis == anchorMs }).isEqualTo(1)
+        assertThat(db.habitLogDao().getLog(focusHabitId, todayIso)?.recordedValue).isWithin(0.01).of(25.0)
     }
 }

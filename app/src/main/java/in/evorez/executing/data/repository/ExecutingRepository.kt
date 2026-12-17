@@ -493,12 +493,19 @@ class ExecutingRepository(
         highestObservedDate: LocalDate? = null,
         linkedTrackerId: Long? = null,
         previousTrackerLog: TrackerLogEntity? = null,
-        previousSiblingHabitLogs: Map<Long, HabitLogEntity?> = emptyMap()
+        previousSiblingHabitLogs: Map<Long, HabitLogEntity?> = emptyMap(),
+        expectedRecordedValue: Double? = null
     ): Boolean {
         if (!HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate).allowed) {
             return false
         }
-        db.withTransaction {
+        return db.withTransaction {
+            if (expectedRecordedValue != null) {
+                val currentVal = habitLogDao.getLog(habitId, dateIso)?.recordedValue ?: 0.0
+                if (kotlin.math.abs(currentVal - expectedRecordedValue) > 0.001) {
+                    return@withTransaction false
+                }
+            }
             if (previous == null) {
                 habitLogDao.deleteForHabitOnDate(habitId, dateIso)
             } else {
@@ -518,8 +525,8 @@ class ExecutingRepository(
                     habitLogDao.upsert(prevSib)
                 }
             }
+            true
         }
-        return true
     }
 
     suspend fun addFocusProgressToHabit(
@@ -1177,10 +1184,17 @@ class ExecutingRepository(
 
     suspend fun restoreTrackerAndHabitLogs(
         outcome: TrackerMutationOutcome,
-        highestObservedDate: LocalDate? = null
+        highestObservedDate: LocalDate? = null,
+        requireUnmodifiedSinceOutcome: Boolean = true
     ): Boolean {
         if (!outcome.applied) return false
-        db.withTransaction {
+        return db.withTransaction {
+            if (requireUnmodifiedSinceOutcome) {
+                val currentTrackerVal = trackerDao.getLog(outcome.trackerId, outcome.dateIso)?.value ?: 0.0
+                if (kotlin.math.abs(currentTrackerVal - outcome.newTrackerValue) > 0.001) {
+                    return@withTransaction false
+                }
+            }
             if (outcome.previousTrackerLog == null) {
                 trackerDao.deleteLog(outcome.trackerId, outcome.dateIso)
             } else {
@@ -1195,8 +1209,8 @@ class ExecutingRepository(
                     }
                 }
             }
+            true
         }
-        return true
     }
 
     suspend fun linkHabitToTracker(
