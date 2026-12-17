@@ -156,71 +156,71 @@ object ReportExporter {
 
     internal fun generatePdfReportFile(context: Context, data: ExecutionReportData): File {
         val pdf = PdfDocument()
-        val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-        val page = pdf.startPage(pageInfo)
-        val c = page.canvas
-
-        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            textSize = 22f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        }
-        val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.DKGRAY
-            textSize = 13f
-        }
-        val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.GRAY
-            textSize = 11f
-        }
-
-        var y = 60f
-        val brandRed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EF232C")
-            textSize = 22f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        }
-        var px = 48f
-        c.drawText("E", px, y, title); px += title.measureText("E")
-        c.drawText("X", px, y, brandRed); px += brandRed.measureText("X")
-        c.drawText("ECUTING — Execution Report", px, y, title)
-        y += 22f
-        c.drawText("EVOREZ LABS  ·  ${data.periodLabel}", 48f, y, muted)
-        y += 34f
-
-        if (data.includeHabits) {
-            c.drawText("Habit Completion: ${data.habitCompletionPercent}% (${data.completedHabits}/${data.scheduledHabits} scheduled)", 48f, y, body)
-            y += 24f
-        }
-        if (data.includeFocus) {
-            c.drawText("Focus Sessions Logged: ${data.focusMinutes} minutes", 48f, y, body)
-            y += 24f
-        }
-        if (data.includePriorities) {
-            c.drawText("Top Priorities Completed: ${data.prioritiesCompleted} / ${data.prioritiesTotal}", 48f, y, body)
-            y += 24f
-        }
-        y += 12f
-        c.drawText("Strongest Area: ${data.strongestArea}", 48f, y, body)
-        y += 22f
-        c.drawText("Focus for Improvement: ${data.growthArea}", 48f, y, body)
-        y += 28f
-
-        if (data.includeReflection && !data.reflectionSummary.isNullOrBlank()) {
-            c.drawText("Reflection Notes:", 48f, y, title.apply { textSize = 14f })
-            y += 20f
-            data.reflectionSummary.lines().take(12).forEach { line ->
-                c.drawText(line.take(80), 48f, y, body)
-                y += 18f
-            }
-        }
-
-        c.drawText("Generated locally offline · Less intention. More execution.", 48f, 800f, muted)
-        pdf.finishPage(page)
-
-        val dir = File(context.cacheDir, "reports").apply { mkdirs() }
-        val file = File(dir, "executing_report_${System.currentTimeMillis()}.pdf")
         try {
+            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+            val page = pdf.startPage(pageInfo)
+            val c = page.canvas
+
+            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK
+                textSize = 22f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.DKGRAY
+                textSize = 13f
+            }
+            val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.GRAY
+                textSize = 11f
+            }
+
+            var y = 60f
+            val brandRed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#EF232C")
+                textSize = 22f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            var px = 48f
+            c.drawText("E", px, y, title); px += title.measureText("E")
+            c.drawText("X", px, y, brandRed); px += brandRed.measureText("X")
+            c.drawText("ECUTING — Execution Report", px, y, title)
+            y += 22f
+            c.drawText("EVOREZ LABS  ·  ${data.periodLabel}", 48f, y, muted)
+            y += 34f
+
+            if (data.includeHabits) {
+                c.drawText("Habit Completion: ${data.habitCompletionPercent}% (${data.completedHabits}/${data.scheduledHabits} scheduled)", 48f, y, body)
+                y += 24f
+            }
+            if (data.includeFocus) {
+                c.drawText("Focus Sessions Logged: ${data.focusMinutes} minutes", 48f, y, body)
+                y += 24f
+            }
+            if (data.includePriorities) {
+                c.drawText("Top Priorities Completed: ${data.prioritiesCompleted} / ${data.prioritiesTotal}", 48f, y, body)
+                y += 24f
+            }
+            y += 12f
+            c.drawText("Strongest Area: ${data.strongestArea}", 48f, y, body)
+            y += 22f
+            c.drawText("Focus for Improvement: ${data.growthArea}", 48f, y, body)
+            y += 28f
+
+            if (data.includeReflection && !data.reflectionSummary.isNullOrBlank()) {
+                c.drawText("Reflection Notes:", 48f, y, title.apply { textSize = 14f })
+                y += 20f
+                data.reflectionSummary.lines().take(12).forEach { line ->
+                    c.drawText(line.take(80), 48f, y, body)
+                    y += 18f
+                }
+            }
+
+            c.drawText("Generated locally offline · Less intention. More execution.", 48f, 800f, muted)
+            pdf.finishPage(page)
+
+            val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+            val file = File(dir, "executing_report_${System.currentTimeMillis()}.pdf")
             FileOutputStream(file).use { out ->
                 pdf.writeTo(out)
                 out.flush()

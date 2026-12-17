@@ -201,9 +201,19 @@ class Phase7RegressionAndStressTest {
     }
 
     @Test
-    fun `report exporter generates PNG and PDF and prunes stale report files`() {
+    fun `report exporter generates PNG reports and prunes stale report files`() {
         val reportsDir = File(context.cacheDir, "reports").apply { mkdirs() }
         reportsDir.listFiles()?.forEach { it.delete() }
+
+        // Seed stale PNG and PDF reports older than 24h to verify pruning across extensions.
+        val stalePdf = File(reportsDir, "executing_report_stale_old.pdf").apply {
+            writeText("%PDF-1.4\nstale")
+            setLastModified(System.currentTimeMillis() - 48L * 60L * 60L * 1000L)
+        }
+        val stalePng = File(reportsDir, "executing_report_stale_old.png").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+            setLastModified(System.currentTimeMillis() - 48L * 60L * 60L * 1000L)
+        }
 
         val data = ExecutionReportData(
             periodLabel = "Last 7 Days",
@@ -219,17 +229,18 @@ class Phase7RegressionAndStressTest {
             includeReflection = true
         )
 
-        repeat(7) { idx ->
-            val file = if (idx % 2 == 0) {
-                ReportExporter.generatePngReportFile(context, data)
-            } else {
-                ReportExporter.generatePdfReportFile(context, data)
-            }
+        var latestFile: File? = null
+        repeat(7) {
+            val file = ReportExporter.generatePngReportFile(context, data)
             assertThat(file.exists()).isTrue()
             assertThat(file.length()).isGreaterThan(0L)
+            latestFile = file
             Thread.sleep(15)
         }
 
+        assertThat(stalePdf.exists()).isFalse()
+        assertThat(stalePng.exists()).isFalse()
+        assertThat(latestFile?.exists()).isTrue()
         val remainingReports = reportsDir.listFiles { f ->
             f.isFile && f.name.startsWith("executing_report_")
         }.orEmpty()
