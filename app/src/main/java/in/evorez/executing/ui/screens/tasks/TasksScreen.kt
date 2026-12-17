@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Edit
@@ -1447,11 +1448,13 @@ private fun TasksTemplatesSheet(
     onRestoreDefaultTemplates: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val phase4Actions = LocalPhase4Actions.current
     var showCreateCustom by remember { mutableStateOf(false) }
 
     val parsedCustom = remember(customTemplates) {
+        val parserJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         customTemplates.mapNotNull { entity ->
-            runCatching { entity to Json.decodeFromString<StarterTemplate>(entity.payloadJson) }.getOrNull()
+            runCatching { entity to parserJson.decodeFromString<StarterTemplate>(entity.payloadJson) }.getOrNull()
         }
     }
     val visibleBuiltIns = remember(deletedBuiltInIds) {
@@ -1478,13 +1481,31 @@ private fun TasksTemplatesSheet(
                     Text("Day Templates", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                     Text("Apply or manage blueprints for ${formatFriendlyDateIso(selectedIso)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
-                Button(
-                    onClick = { showCreateCustom = true },
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text("+ Add Template", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (phase4Actions != null) {
+                        Button(
+                            onClick = {
+                                onDismiss()
+                                phase4Actions.openSmartPaste(selectedIso)
+                            },
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.surface, contentColor = colors.accent),
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Outlined.ContentPaste, contentDescription = "Smart Paste", modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Smart Paste", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Button(
+                        onClick = { showCreateCustom = true },
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text("+ Add", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
 

@@ -1,6 +1,7 @@
 package `in`.evorez.executing.data.templates
 
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 
@@ -14,7 +15,12 @@ data class TemplateHabitItem(
     val targetValue: Double = 1.0,
     val unit: String = "",
     val scheduleType: ScheduleType = ScheduleType.DAILY,
-    val scheduleDaysMask: Int = 0b1111111
+    val scheduleDaysMask: Int = 0b1111111,
+    val startTimeMinutes: Int? = null,
+    val durationMinutes: Int = 30,
+    val reminderMode: ReminderMode = ReminderMode.NONE,
+    val reminderTimeMinutes: Int? = null,
+    val isTopThree: Boolean = false
 )
 
 @Serializable

@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -211,7 +212,7 @@ fun MochiCreateHabitScreen(
             cornerRadius = 30.dp,
             padding = PaddingValues(18.dp)
         ) {
-            // Top Sheet Header: New Habit + X clay circle
+            // Top Sheet Header: New Habit + Paste Multiple + X clay circle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -220,27 +221,63 @@ fun MochiCreateHabitScreen(
                 Text(
                     text = if (initial == null) "New Habit" else "Edit Habit",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = palette.inkPrimary
+                    color = palette.inkPrimary,
+                    modifier = Modifier.weight(1f)
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = palette.clayWell,
-                    border = BorderStroke(1.dp, palette.divider),
-                    shadowElevation = 0.dp,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clickable {
-                            haptics.buttonPress()
-                            onBack()
-                        }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
-                            tint = palette.inkPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    if (initial == null && phase4Actions != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = palette.clayWell,
+                            border = BorderStroke(1.dp, palette.purpleBottom.copy(alpha = 0.45f)),
+                            modifier = Modifier.clickable {
+                                haptics.buttonPress()
+                                onBack()
+                                phase4Actions.openSmartPaste(defaultDateIso)
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentPaste,
+                                    contentDescription = "Paste Multiple",
+                                    tint = palette.purpleBottom,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Paste Multiple",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.purpleBottom
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.clayWell,
+                        border = BorderStroke(1.dp, palette.divider),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                onBack()
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -19,6 +19,7 @@ import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.templates.StarterTemplate
+import `in`.evorez.executing.data.templates.TemplateHabitItem
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.EntitlementAuthority
 import `in`.evorez.executing.domain.engine.EntitlementFeatureConfig
@@ -69,6 +70,48 @@ data class TrackerMutationOutcome(
     val previousTrackerLog: TrackerLogEntity? = null,
     val previousHabitLogs: Map<Long, HabitLogEntity?> = emptyMap(),
     val blockReason: HabitScheduleEngine.CompletionDateBlockReason = HabitScheduleEngine.CompletionDateBlockReason.ALLOWED
+)
+
+data class SmartPasteBulkSettings(
+    val category: String = "General",
+    val scheduleType: ScheduleType = ScheduleType.ONCE,
+    val dateIso: String,
+    val startTimeMinutes: Int? = null,
+    val durationMinutes: Int = 30,
+    val reminderMode: ReminderMode = ReminderMode.NONE,
+    val reminderTimeMinutes: Int? = null,
+    val isTopThree: Boolean = false
+)
+
+data class SmartPasteImportEntry(
+    val title: String,
+    val iconKey: String = "check"
+)
+
+sealed class SmartPasteBatchOutcome {
+    data class Success(
+        val insertedHabits: List<HabitEntity>,
+        val savedTemplateId: Long? = null
+    ) : SmartPasteBatchOutcome()
+
+    data class LimitExceeded(
+        val maxActiveTasks: Int,
+        val currentActiveTasks: Int,
+        val requestedCount: Int
+    ) : SmartPasteBatchOutcome()
+
+    data class TopThreeLimitExceeded(
+        val maxTopThree: Int,
+        val currentTopThree: Int,
+        val requestedCount: Int
+    ) : SmartPasteBatchOutcome()
+
+    data class InvalidInput(val reason: String) : SmartPasteBatchOutcome()
+}
+
+data class SmartPasteUndoOutcome(
+    val removedCount: Int,
+    val protectedCount: Int
 )
 
 class ExecutingRepository(
@@ -1309,6 +1352,258 @@ class ExecutingRepository(
     suspend fun saveCustomTemplate(t: CustomTemplateEntity): Long = templateDao.insert(t)
     suspend fun deleteCustomTemplate(id: Long) = templateDao.delete(id)
 
+    suspend fun duplicateCustomTemplate(id: Long): Long? {
+        val existing = templateDao.getTemplate(id) ?: return null
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        val decoded = runCatching { json.decodeFromString<StarterTemplate>(existing.payloadJson) }.getOrNull()
+        val copyName = "${existing.name.trim()} (Copy)"
+        val copyPayload = if (decoded != null) {
+            json.encodeToString(
+                StarterTemplate.serializer(),
+                decoded.copy(
+                    id = "custom_${clock.nowMillis()}",
+                    name = copyName
+                )
+            )
+        } else {
+            existing.payloadJson
+        }
+        return templateDao.insert(
+            CustomTemplateEntity(
+                id = 0,
+                name = copyName,
+                description = existing.description,
+                category = existing.category,
+                payloadJson = copyPayload,
+                isBuiltInOverride = false,
+                createdAtMillis = clock.nowMillis()
+            )
+        )
+    }
+
+    suspend fun saveSmartPasteTemplate(
+        templateName: String,
+        templateDescription: String,
+        entries: List<SmartPasteImportEntry>,
+        bulkSettings: SmartPasteBulkSettings
+    ): Long {
+        val cleanName = templateName.trim()
+        require(cleanName.isNotEmpty()) { "Template name must not be blank" }
+        val cleanEntries = entries.mapNotNull { entry ->
+            val t = entry.title.trim()
+            if (t.isEmpty()) null else entry.copy(title = t)
+        }
+        require(cleanEntries.isNotEmpty()) { "Template must contain at least one task" }
+
+        val effectiveReminderTime = if (bulkSettings.reminderMode != ReminderMode.NONE) {
+            bulkSettings.reminderTimeMinutes ?: bulkSettings.startTimeMinutes
+        } else {
+            null
+        }
+        val effectiveReminderMode = if (bulkSettings.reminderMode != ReminderMode.NONE && effectiveReminderTime != null) {
+            bulkSettings.reminderMode
+        } else {
+            ReminderMode.NONE
+        }
+
+        val tpl = StarterTemplate(
+            id = "smart_paste_${clock.nowMillis()}",
+            name = cleanName,
+            category = bulkSettings.category.trim().ifBlank { "General" },
+            description = templateDescription.trim().ifBlank { "Saved from Smart Paste (${cleanEntries.size} tasks)" },
+            habits = cleanEntries.map { entry ->
+                TemplateHabitItem(
+                    name = entry.title,
+                    description = "",
+                    category = bulkSettings.category.trim().ifBlank { "General" },
+                    iconKey = entry.iconKey.ifBlank { "check" },
+                    type = HabitType.BOOLEAN,
+                    targetValue = 1.0,
+                    unit = "",
+                    scheduleType = bulkSettings.scheduleType,
+                    scheduleDaysMask = 0b1111111,
+                    startTimeMinutes = bulkSettings.startTimeMinutes,
+                    durationMinutes = bulkSettings.durationMinutes.coerceIn(5, 720),
+                    reminderMode = effectiveReminderMode,
+                    reminderTimeMinutes = effectiveReminderTime,
+                    isTopThree = bulkSettings.isTopThree
+                )
+            }
+        )
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+        return templateDao.insert(
+            CustomTemplateEntity(
+                name = tpl.name,
+                description = tpl.description,
+                category = tpl.category,
+                payloadJson = json.encodeToString(StarterTemplate.serializer(), tpl),
+                isBuiltInOverride = false,
+                createdAtMillis = clock.nowMillis()
+            )
+        )
+    }
+
+    /**
+     * Imports a Smart Paste batch in a single Room transaction.
+     * Never grants completion, streak, rank, reward, or score credit.
+     */
+    suspend fun importSmartPasteBatch(
+        entries: List<SmartPasteImportEntry>,
+        bulkSettings: SmartPasteBulkSettings,
+        maxActiveTasksLimit: Int? = null,
+        alsoSaveTemplate: Pair<String, String>? = null,
+        beforeCommitHook: (suspend () -> Unit)? = null
+    ): SmartPasteBatchOutcome {
+        val parsedDate = runCatching { LocalDate.parse(bulkSettings.dateIso) }.getOrNull()
+            ?: return SmartPasteBatchOutcome.InvalidInput("Invalid target date")
+        val cleanEntries = entries.mapNotNull { entry ->
+            val trimmed = entry.title.trim()
+            if (trimmed.isEmpty()) null else entry.copy(title = trimmed)
+        }
+        if (cleanEntries.isEmpty()) {
+            return SmartPasteBatchOutcome.InvalidInput("No tasks selected to import")
+        }
+
+        val cleanCategory = bulkSettings.category.trim().ifBlank { "General" }
+        val effectiveReminderTime = if (bulkSettings.reminderMode != ReminderMode.NONE) {
+            bulkSettings.reminderTimeMinutes ?: bulkSettings.startTimeMinutes
+        } else {
+            null
+        }
+        val effectiveReminderMode = if (bulkSettings.reminderMode != ReminderMode.NONE && effectiveReminderTime != null) {
+            bulkSettings.reminderMode
+        } else {
+            ReminderMode.NONE
+        }
+        val reminderEnabled = effectiveReminderMode != ReminderMode.NONE && effectiveReminderTime != null
+
+        return db.withTransaction {
+            val activeHabits = habitDao.getActiveHabits()
+            if (maxActiveTasksLimit != null && activeHabits.size + cleanEntries.size > maxActiveTasksLimit) {
+                return@withTransaction SmartPasteBatchOutcome.LimitExceeded(
+                    maxActiveTasks = maxActiveTasksLimit,
+                    currentActiveTasks = activeHabits.size,
+                    requestedCount = cleanEntries.size
+                )
+            }
+
+            val targetDateIso = parsedDate.toString()
+            if (bulkSettings.isTopThree) {
+                val existingTopHabits = activeHabits.count {
+                    it.isTopThree && HabitScheduleEngine.isScheduledOn(it, parsedDate)
+                }
+                val existingTopStandaloneTasks = taskDao.getTasksForDate(targetDateIso).count {
+                    it.isTopThree && it.linkedHabitId == null
+                }
+                val existingTopCount = existingTopHabits + existingTopStandaloneTasks
+                if (existingTopCount + cleanEntries.size > 3) {
+                    return@withTransaction SmartPasteBatchOutcome.TopThreeLimitExceeded(
+                        maxTopThree = 3,
+                        currentTopThree = existingTopCount,
+                        requestedCount = cleanEntries.size
+                    )
+                }
+            }
+
+            val savedTemplateId = if (alsoSaveTemplate != null) {
+                val (tplName, tplDesc) = alsoSaveTemplate
+                if (tplName.trim().isEmpty()) {
+                    return@withTransaction SmartPasteBatchOutcome.InvalidInput("Template name cannot be blank")
+                }
+                saveSmartPasteTemplate(
+                    templateName = tplName,
+                    templateDescription = tplDesc,
+                    entries = cleanEntries,
+                    bulkSettings = bulkSettings
+                )
+            } else {
+                null
+            }
+
+            val baseOrder = (activeHabits.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            val nowMillis = clock.nowMillis()
+            val inserted = ArrayList<HabitEntity>(cleanEntries.size)
+
+            cleanEntries.forEachIndexed { idx, entry ->
+                val toInsert = HabitEntity(
+                    name = entry.title,
+                    description = "",
+                    category = cleanCategory,
+                    iconKey = entry.iconKey.ifBlank { "check" },
+                    colorKey = "ACCENT",
+                    type = HabitType.BOOLEAN,
+                    targetValue = 1.0,
+                    unit = "",
+                    scheduleType = bulkSettings.scheduleType,
+                    scheduleDaysMask = 0b1111111,
+                    startDateIso = targetDateIso,
+                    startTimeMinutes = bulkSettings.startTimeMinutes,
+                    durationMinutes = bulkSettings.durationMinutes.coerceIn(5, 720),
+                    reminderEnabled = reminderEnabled,
+                    reminderTimeMinutes = effectiveReminderTime,
+                    reminderMode = effectiveReminderMode,
+                    isTopThree = bulkSettings.isTopThree,
+                    linkedGoalId = null,
+                    linkedTrackerId = null,
+                    sortOrder = baseOrder + idx,
+                    isArchived = false,
+                    createdAtMillis = nowMillis
+                )
+                val insertedId = habitDao.insert(toInsert)
+                inserted.add(toInsert.copy(id = insertedId))
+            }
+
+            beforeCommitHook?.invoke()
+
+            SmartPasteBatchOutcome.Success(
+                insertedHabits = inserted,
+                savedTemplateId = savedTemplateId
+            )
+        }
+    }
+
+    /**
+     * Undoes a specific Smart Paste batch import while strictly protecting any task
+     * that was subsequently edited or logged/completed.
+     */
+    suspend fun undoSmartPasteBatch(snapshots: List<HabitEntity>): SmartPasteUndoOutcome {
+        if (snapshots.isEmpty()) return SmartPasteUndoOutcome(0, 0)
+        return db.withTransaction {
+            var removed = 0
+            var protected = 0
+            for (snap in snapshots) {
+                val current = habitDao.getHabit(snap.id) ?: continue
+                val logsCount = habitLogDao.countLogsForHabit(snap.id)
+                val isUnmodified = current.name == snap.name &&
+                    current.description == snap.description &&
+                    current.category == snap.category &&
+                    current.type == snap.type &&
+                    current.targetValue == snap.targetValue &&
+                    current.unit == snap.unit &&
+                    current.scheduleType == snap.scheduleType &&
+                    current.scheduleDaysMask == snap.scheduleDaysMask &&
+                    current.startDateIso == snap.startDateIso &&
+                    current.startTimeMinutes == snap.startTimeMinutes &&
+                    current.durationMinutes == snap.durationMinutes &&
+                    current.reminderEnabled == snap.reminderEnabled &&
+                    current.reminderTimeMinutes == snap.reminderTimeMinutes &&
+                    current.reminderMode == snap.reminderMode &&
+                    current.isTopThree == snap.isTopThree &&
+                    current.isArchived == snap.isArchived &&
+                    current.linkedGoalId == snap.linkedGoalId &&
+                    current.linkedTrackerId == snap.linkedTrackerId &&
+                    current.notes == snap.notes
+                if (isUnmodified && logsCount == 0) {
+                    habitDao.deleteById(snap.id)
+                    removed++
+                } else {
+                    protected++
+                }
+            }
+            SmartPasteUndoOutcome(removedCount = removed, protectedCount = protected)
+        }
+    }
+
     /**
      * Imports selected items from a template with duplicate prevention by case-insensitive name.
      */
@@ -1345,6 +1640,12 @@ class ExecutingRepository(
                                 scheduleType = item.scheduleType,
                                 scheduleDaysMask = item.scheduleDaysMask,
                                 startDateIso = targetDateIso,
+                                startTimeMinutes = item.startTimeMinutes,
+                                durationMinutes = item.durationMinutes.coerceIn(5, 720),
+                                reminderEnabled = item.reminderMode != ReminderMode.NONE && item.reminderTimeMinutes != null,
+                                reminderTimeMinutes = item.reminderTimeMinutes,
+                                reminderMode = item.reminderMode,
+                                isTopThree = item.isTopThree,
                                 sortOrder = order++
                             )
                         )

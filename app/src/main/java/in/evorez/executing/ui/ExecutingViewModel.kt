@@ -31,6 +31,9 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.repository.HabitMutationOutcome
+import `in`.evorez.executing.data.repository.SmartPasteBatchOutcome
+import `in`.evorez.executing.data.repository.SmartPasteBulkSettings
+import `in`.evorez.executing.data.repository.SmartPasteImportEntry
 import `in`.evorez.executing.data.repository.TrackerMutationOutcome
 import `in`.evorez.executing.domain.engine.DisabledStreakRescuePolicy
 import `in`.evorez.executing.domain.engine.DisciplineRank
@@ -96,7 +99,8 @@ data class PendingUndoAction(
     val habitOutcome: HabitMutationOutcome? = null,
     val trackerOutcome: TrackerMutationOutcome? = null,
     val previousTask: TaskEntity? = null,
-    val previousBlock: PlannerBlockEntity? = null
+    val previousBlock: PlannerBlockEntity? = null,
+    val smartPasteSnapshots: List<HabitEntity>? = null
 )
 
 class ExecutingViewModel(application: Application) : AndroidViewModel(application) {
@@ -680,6 +684,16 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         repo.savePlannerBlock(prevBlock)
                     } else {
                         skippedBecauseModified = true
+                    }
+                }
+                action.smartPasteSnapshots?.let { snapshots ->
+                    val outcome = repo.undoSmartPasteBatch(snapshots)
+                    if (outcome.protectedCount > 0 && outcome.removedCount == 0) {
+                        skippedBecauseModified = true
+                    } else if (outcome.protectedCount > 0) {
+                        _messages.tryEmit(
+                            "Undid ${outcome.removedCount} task${if (outcome.removedCount == 1) "" else "s"} (${outcome.protectedCount} edited or completed kept)"
+                        )
                     }
                 }
                 if (skippedBecauseModified) {
@@ -1405,8 +1419,121 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun duplicateCustomTemplate(id: Long) {
+        viewModelScope.launch {
+            val newId = repo.duplicateCustomTemplate(id)
+            if (newId != null) {
+                _messages.tryEmit("Template duplicated")
+            }
+        }
+    }
+
     fun deleteCustomTemplate(id: Long) {
         viewModelScope.launch { repo.deleteCustomTemplate(id) }
+    }
+
+    // --- Smart Paste Batch Import ---
+    fun submitSmartPaste(
+        titles: List<String>,
+        bulkSettings: SmartPasteBulkSettings,
+        saveAsTemplate: Boolean,
+        importAsTasks: Boolean,
+        templateName: String = "",
+        templateDescription: String = "",
+        onCompleted: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
+        val opKey = "smart_paste_submit"
+        if (!activeActionKeys.add(opKey)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val entries = titles.mapNotNull { raw ->
+                        val t = raw.trim()
+                        if (t.isEmpty()) null else SmartPasteImportEntry(
+                            title = t,
+                            iconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
+                                name = t,
+                                category = bulkSettings.category,
+                                currentKey = "check"
+                            )
+                        )
+                    }
+                    if (entries.isEmpty()) {
+                        onCompleted(false, "Select at least one task")
+                        return@withLock
+                    }
+
+                    if (!importAsTasks && saveAsTemplate) {
+                        if (templateName.trim().isEmpty()) {
+                            onCompleted(false, "Enter a template name")
+                            return@withLock
+                        }
+                        repo.saveSmartPasteTemplate(
+                            templateName = templateName,
+                            templateDescription = templateDescription,
+                            entries = entries,
+                            bulkSettings = bulkSettings
+                        )
+                        _messages.tryEmit("Template \"${templateName.trim()}\" saved")
+                        onCompleted(true, null)
+                        return@withLock
+                    }
+
+                    if (bulkSettings.reminderMode != ReminderMode.NONE) {
+                        prefs.update {
+                            if (it.notificationsEnabled && it.habitRemindersEnabled && it.plannerRemindersEnabled) it
+                            else it.copy(
+                                notificationsEnabled = true,
+                                habitRemindersEnabled = true,
+                                plannerRemindersEnabled = true
+                            )
+                        }
+                    }
+
+                    val outcome = repo.importSmartPasteBatch(
+                        entries = entries,
+                        bulkSettings = bulkSettings,
+                        maxActiveTasksLimit = entitlementState.value.maxActiveTasks,
+                        alsoSaveTemplate = if (saveAsTemplate) templateName to templateDescription else null
+                    )
+
+                    when (outcome) {
+                        is SmartPasteBatchOutcome.Success -> {
+                            refreshPlatform()
+                            val count = outcome.insertedHabits.size
+                            val confirmMsg = if (count == 1) "1 task added successfully" else "$count tasks added successfully"
+                            _undoEvents.tryEmit(
+                                PendingUndoAction(
+                                    id = undoSeq.incrementAndGet(),
+                                    label = confirmMsg,
+                                    dateIso = bulkSettings.dateIso,
+                                    smartPasteSnapshots = outcome.insertedHabits
+                                )
+                            )
+                            onCompleted(true, null)
+                        }
+                        is SmartPasteBatchOutcome.LimitExceeded -> {
+                            val remaining = (outcome.maxActiveTasks - outcome.currentActiveTasks).coerceAtLeast(0)
+                            val msg = "Active task limit reached (${outcome.currentActiveTasks}/${outcome.maxActiveTasks}). Only $remaining slot${if (remaining == 1) "" else "s"} available."
+                            _messages.tryEmit(msg)
+                            onCompleted(false, msg)
+                        }
+                        is SmartPasteBatchOutcome.TopThreeLimitExceeded -> {
+                            val remaining = (outcome.maxTopThree - outcome.currentTopThree).coerceAtLeast(0)
+                            val msg = "Top 3 limit reached (${outcome.currentTopThree}/${outcome.maxTopThree} on ${bulkSettings.dateIso}). Only $remaining priority slot${if (remaining == 1) "" else "s"} available."
+                            _messages.tryEmit(msg)
+                            onCompleted(false, msg)
+                        }
+                        is SmartPasteBatchOutcome.InvalidInput -> {
+                            _messages.tryEmit(outcome.reason)
+                            onCompleted(false, outcome.reason)
+                        }
+                    }
+                }
+            } finally {
+                activeActionKeys.remove(opKey)
+            }
+        }
     }
 
     // --- Weekly Review & Reports ---

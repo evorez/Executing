@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.HourglassEmpty
@@ -248,6 +249,38 @@ fun NeonCreateHabitScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
+                }
+                if (initial == null && phase4Actions != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.cardSoft,
+                        border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                onCancelEdit?.invoke()
+                                phase4Actions.openSmartPaste(defaultDateIso)
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentPaste,
+                                contentDescription = "Paste Multiple",
+                                tint = palette.cyan,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Paste Multiple",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.cyan
+                            )
+                        }
+                    }
                 }
                 if (onCancelEdit != null) {
                     Text(

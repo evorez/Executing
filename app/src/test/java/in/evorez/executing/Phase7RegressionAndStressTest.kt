@@ -18,7 +18,11 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
+import `in`.evorez.executing.data.repository.SmartPasteBatchOutcome
+import `in`.evorez.executing.data.repository.SmartPasteBulkSettings
+import `in`.evorez.executing.data.repository.SmartPasteImportEntry
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
+import `in`.evorez.executing.domain.engine.SmartPasteParser
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
@@ -318,5 +322,37 @@ class Phase7RegressionAndStressTest {
         val receiver = BootTimezoneReceiver()
         receiver.onReceive(context, Intent("in.evorez.executing.SPOOFED_BROADCAST"))
         receiver.onReceive(context, Intent())
+    }
+
+    @Test
+    fun `smart paste combined phase 7 integration preserves defaults undo isolation and backup roundtrip`() = runTest {
+        val today = LocalDate.now()
+        val todayIso = today.toString()
+        val parsed = SmartPasteParser.parse(
+            """
+            Exercise, Study ₹10,000 budget, Study at 8 PM
+            - [x] Morning walk
+            1. Read book
+            """.trimIndent()
+        )
+        assertThat(parsed.items).hasSize(5)
+
+        val outcome = repo.importSmartPasteBatch(
+            entries = parsed.items.map { SmartPasteImportEntry(it.title) },
+            bulkSettings = SmartPasteBulkSettings(dateIso = todayIso),
+            alsoSaveTemplate = "Phase 7 Smart Template" to "Integration blueprint"
+        ) as SmartPasteBatchOutcome.Success
+
+        assertThat(outcome.insertedHabits).hasSize(5)
+        assertThat(db.habitLogDao().getAllLogs()).isEmpty()
+        assertThat(db.customTemplateDao().getAllTemplates()).hasSize(1)
+
+        val backup = BackupManager.createBackupJson(db, prefs)
+        val preview = BackupManager.validateAndPreview(backup)
+        assertThat(preview).isInstanceOf(BackupValidationResult.Valid::class.java)
+
+        val undo = repo.undoSmartPasteBatch(outcome.insertedHabits)
+        assertThat(undo.removedCount).isEqualTo(5)
+        assertThat(db.habitDao().getAllHabits()).isEmpty()
     }
 }

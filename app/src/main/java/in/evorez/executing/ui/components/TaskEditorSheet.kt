@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -186,38 +187,72 @@ fun TaskEditorSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = if (initial == null) "New Task" else "Edit Task",
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary
                 )
-                Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    color = if (isTopThree) colors.accentSoft else colors.surface,
-                    border = BorderStroke(1.dp, if (isTopThree) colors.accent.copy(alpha = 0.6f) else colors.border),
-                    modifier = Modifier.clickable { isTopThree = !isTopThree }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    if (initial == null && phase4Actions != null) {
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = colors.surface,
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
+                            modifier = Modifier.clickable {
+                                onDismiss()
+                                phase4Actions.openSmartPaste(startDateIso)
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentPaste,
+                                    contentDescription = "Paste Multiple",
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Paste Multiple",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.accent
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (isTopThree) colors.accentSoft else colors.surface,
+                        border = BorderStroke(1.dp, if (isTopThree) colors.accent.copy(alpha = 0.6f) else colors.border),
+                        modifier = Modifier.clickable { isTopThree = !isTopThree }
                     ) {
-                        Icon(
-                            imageVector = if (isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                            contentDescription = "Top 3",
-                            tint = if (isTopThree) colors.accent else colors.textSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Top 3",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isTopThree) colors.textPrimary else colors.textSecondary
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                contentDescription = "Top 3",
+                                tint = if (isTopThree) colors.accent else colors.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Top 3",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isTopThree) colors.textPrimary else colors.textSecondary
+                            )
+                        }
                     }
                 }
             }

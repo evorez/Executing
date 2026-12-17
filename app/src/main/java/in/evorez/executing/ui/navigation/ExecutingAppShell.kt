@@ -129,6 +129,8 @@ import `in`.evorez.executing.ui.components.LocalExecutingSafeInsets
 import `in`.evorez.executing.ui.components.LocalSharedTransitionScope
 import `in`.evorez.executing.ui.components.SafeAreaInsets
 import `in`.evorez.executing.ui.components.TaskEditorSheet
+import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
+import `in`.evorez.executing.ui.components.smartpaste.SmartPasteSheet
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.widgets.LocalUniversalWidgetSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
@@ -304,6 +306,8 @@ fun ExecutingAppShell(
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
     var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
     var showDayClosingSheet by remember { mutableStateOf(false) }
+    var smartPasteRequest by remember { mutableStateOf<String?>(null) }
+    var smartPasteDraft by remember { mutableStateOf<SmartPasteDraft?>(null) }
     var deepLinkStatsTab by remember { mutableStateOf<Int?>(null) }
     var deepLinkStatsSection by remember { mutableStateOf<String?>(null) }
     var deepLinkCalendarDateIso by remember { mutableStateOf<String?>(null) }
@@ -451,7 +455,7 @@ fun ExecutingAppShell(
                 message = undo.label,
                 actionLabel = "Undo",
                 withDismissAction = true,
-                duration = SnackbarDuration.Short
+                duration = if (undo.smartPasteSnapshots != null) SnackbarDuration.Long else SnackbarDuration.Short
             )
             if (res == SnackbarResult.ActionPerformed) {
                 viewModel.performUndo(undo)
@@ -929,6 +933,9 @@ fun ExecutingAppShell(
                                 navController.navigate(Routes.STREAK_DETAILS) {
                                     launchSingleTop = true
                                 }
+                            },
+                            openSmartPaste = { dateIso ->
+                                smartPasteRequest = dateIso ?: currentDateState.value.toString()
                             },
                             featuredBadgeRank = liveFeaturedBadgeRank,
                             highestEarnedRank = liveRankingState.highestEarnedRank,
@@ -1705,6 +1712,7 @@ fun ExecutingAppShell(
                                             onBack = { navController.popBackStack() },
                                             onImportTemplate = { tpl, h, b, r -> viewModel.importTemplate(tpl, h, b, r) },
                                             onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
+                                            onDuplicateCustomTemplate = { viewModel.duplicateCustomTemplate(it) },
                                             onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
                                             onDeleteBuiltInTemplate = { id ->
                                                 viewModel.updateSettings { s ->
@@ -2460,6 +2468,29 @@ fun ExecutingAppShell(
                 }
                 viewModel.markDayClosingCompleted(summary.dateIso)
                 showDayClosingSheet = false
+            }
+        )
+    }
+
+    smartPasteRequest?.let { initialDateIso ->
+        SmartPasteSheet(
+            activeHabits = activeHabits,
+            allTasks = allTasks,
+            initialDateIso = initialDateIso,
+            maxActiveTasksLimit = entitlementState.maxActiveTasks,
+            initialDraft = smartPasteDraft,
+            onDraftChanged = { smartPasteDraft = it },
+            onDismiss = { smartPasteRequest = null },
+            onSubmit = { titles, bulkSettings, saveAsTemplate, importAsTasks, templateName, templateDescription, onDone ->
+                viewModel.submitSmartPaste(
+                    titles = titles,
+                    bulkSettings = bulkSettings,
+                    saveAsTemplate = saveAsTemplate,
+                    importAsTasks = importAsTasks,
+                    templateName = templateName,
+                    templateDescription = templateDescription,
+                    onCompleted = onDone
+                )
             }
         )
     }

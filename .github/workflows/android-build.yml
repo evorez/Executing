@@ -1,4 +1,4 @@
-name: Verify EXECUTING Release APK
+name: Verify EXECUTING Release Candidate
 
 on:
   push:
@@ -37,6 +37,7 @@ jobs:
           gradle-version: "8.10.2"
 
       - name: Configure Official Release Signing (Secrets Only — Never Generate Replacement Keys)
+        id: signing_check
         env:
           REL_KS_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
           REL_KS_PW: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -44,7 +45,12 @@ jobs:
           REL_KEY_PW: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -n "${REL_KS_B64:-}" ] && [ -n "${REL_KS_PW:-}" ] && [ -n "${REL_KEY_ALIAS:-}" ]; then
+          MISSING=()
+          [ -n "${REL_KS_B64:-}" ] || MISSING+=("ANDROID_RELEASE_KEYSTORE_BASE64 (or ANDROID_KEYSTORE_BASE64)")
+          [ -n "${REL_KS_PW:-}" ] || MISSING+=("ANDROID_RELEASE_KEYSTORE_PASSWORD (or ANDROID_KEYSTORE_PASSWORD)")
+          [ -n "${REL_KEY_ALIAS:-}" ] || MISSING+=("ANDROID_RELEASE_KEY_ALIAS (or ANDROID_KEY_ALIAS)")
+
+          if [ "${#MISSING[@]}" -eq 0 ]; then
             SIGNING_DIR="$RUNNER_TEMP/release-signing"
             mkdir -p "$SIGNING_DIR"
             chmod 700 "$SIGNING_DIR"
@@ -59,9 +65,15 @@ jobs:
               echo "EXECUTING_RELEASE_KEY_ALIAS=$REL_KEY_ALIAS"
               echo "EXECUTING_RELEASE_KEY_PASSWORD=$KEY_PW"
             } >> "$GITHUB_ENV"
-            echo "Release signing mode: official-secret (alias: $REL_KEY_ALIAS)"
+            echo "signing_configured=true" >> "$GITHUB_OUTPUT"
+            echo "missing_secrets=none" >> "$GITHUB_OUTPUT"
+            echo "Release signing mode: official-secret (alias configured)"
           else
-            echo "Release signing mode: unsigned (official release keystore secrets not configured; no replacement production key generated)"
+            MISSING_JOINED=$(IFS=', '; echo "${MISSING[*]}")
+            echo "signing_configured=false" >> "$GITHUB_OUTPUT"
+            echo "missing_secrets=$MISSING_JOINED" >> "$GITHUB_OUTPUT"
+            echo "SIGNING BLOCKER: Missing official GitHub Secrets: $MISSING_JOINED"
+            echo "Optional secret if key password differs from store password: ANDROID_RELEASE_KEY_PASSWORD (or ANDROID_KEY_PASSWORD)"
           fi
 
       - name: Cache Robolectric Android runtime jar
@@ -93,7 +105,7 @@ jobs:
           fi
           ls -lh "$DEST"
 
-      - name: Run Release KSP, Release Compilation, Unit Tests, Release Lint & Release APK Assembly
+      - name: Run Combined Gradle Verification (KSP, Release Compile, Lint, Release Build, Debug & Release Unit Tests)
         id: gradle_build
         env:
           ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.home }}/.robolectric-deps
@@ -101,117 +113,115 @@ jobs:
           set -o pipefail
           gradle kspReleaseKotlin compileReleaseKotlin lintRelease assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_build.log
           gradle compileDebugUnitTestKotlin testDebugUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee -a gradle_build.log
+          if gradle compileReleaseUnitTestKotlin testReleaseUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee -a gradle_build.log; then
+            echo "RELEASE_UNIT_TEST_STATUS=passed" > release_unit_test_status.txt
+          else
+            echo "RELEASE_UNIT_TEST_STATUS=unsupported_or_failed" > release_unit_test_status.txt
+          fi
 
       - name: Clean Up Temporary Release Signing Keystore
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/release-signing"
 
-      - name: Inspect Release APK, R8 Mapping, Signing Status & Room Schemas
-        id: inspect_release_apk
+      - name: Verify Signed Release APK & Compare Trusted Release Certificate
+        id: verify_signed_apk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGNING_CONFIGURED: ${{ steps.signing_check.outputs.signing_configured }}
+          MISSING_SECRETS: ${{ steps.signing_check.outputs.missing_secrets }}
         run: |
+          set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
           RELEASE_SIGNED="app/build/outputs/apk/release/app-release.apk"
           RELEASE_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
-          if [ -f "$RELEASE_SIGNED" ]; then
-            APK_PATH="$RELEASE_SIGNED"
-            SIGNED_STATUS="signed"
-          elif [ -f "$RELEASE_UNSIGNED" ]; then
-            APK_PATH="$RELEASE_UNSIGNED"
-            SIGNED_STATUS="unsigned"
-          else
-            echo "No release APK found!"
+
+          if [ "$SIGNING_CONFIGURED" != "true" ] || [ ! -f "$RELEASE_SIGNED" ]; then
+            echo "RELEASE SIGNING GATE FAILED"
+            echo "Missing GitHub Secrets: $MISSING_SECRETS"
+            echo "unsigned_fallback_blocked=true" > release_meta.txt
+            echo "SIGNED_STATUS=missing_credentials" >> release_meta.txt
+            echo "MISSING_SECRETS=$MISSING_SECRETS" >> release_meta.txt
+            if [ -f "$RELEASE_UNSIGNED" ]; then
+              "$BUILD_TOOLS_DIR/aapt2" dump badging "$RELEASE_UNSIGNED" | head -n 5 | tee release_badging.txt
+            fi
+            echo "Refusing to fall back to unsigned APK or generate replacement signing keys." > release_cert_info.txt
             exit 1
           fi
-          echo "APK_PATH=$APK_PATH" > release_meta.txt
-          echo "SIGNED_STATUS=$SIGNED_STATUS" >> release_meta.txt
-          ls -lh "$APK_PATH"
-          sha256sum "$APK_PATH" | tee release_sha256.txt
-          if [ "$SIGNED_STATUS" = "signed" ]; then
-            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$APK_PATH" | tee release_cert_info.txt
-          else
-            echo "Unsigned release APK (no release keystore secrets configured; no replacement key generated)" > release_cert_info.txt
-          fi
-          "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | head -n 5 | tee release_badging.txt
-          ls -la app/build/outputs/mapping/release/ || true
-          ls -la app/schemas/in.evorez.executing.data.db.ExecutingDatabase/ || true
 
-      - name: Upload Verification Release APK & Reports Artifact (Private CI Artifact Only — No Public Release)
+          cp "$RELEASE_SIGNED" Executing-release.apk
+          echo "APK_PATH=Executing-release.apk" > release_meta.txt
+          echo "SIGNED_STATUS=signed" >> release_meta.txt
+          ls -lh Executing-release.apk
+          sha256sum Executing-release.apk | tee release_sha256.txt
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs Executing-release.apk | tee release_cert_info.txt
+          "$BUILD_TOOLS_DIR/aapt2" dump badging Executing-release.apk | head -n 5 | tee release_badging.txt
+
+          echo "=== Previous Release Certificate Comparison ===" >> release_cert_info.txt
+          if gh release download v1.0.0 -p "EXECUTING-release.apk" -O prev-v100.apk 2>/dev/null; then
+            echo "[v1.0.0]" >> release_cert_info.txt
+            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs prev-v100.apk >> release_cert_info.txt || true
+            rm -f prev-v100.apk
+          else
+            echo "[v1.0.0] unavailable for download" >> release_cert_info.txt
+          fi
+          if gh release download preview-210 -p "EXECUTING-release.apk" -O prev-preview210.apk 2>/dev/null; then
+            echo "[preview-210]" >> release_cert_info.txt
+            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs prev-preview210.apk >> release_cert_info.txt || true
+            rm -f prev-preview210.apk
+          fi
+
+      - name: Upload Verification Reports & Signed Release APK (Private CI Artifact Only)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: executing-phase7-release-apk
+          name: executing-release-candidate
           path: |
-            app/build/outputs/apk/release/*.apk
+            Executing-release.apk
             app/build/outputs/mapping/release/mapping.txt
             app/build/reports/lint-results-release.xml
             app/build/test-results/testDebugUnitTest/
+            app/build/test-results/testReleaseUnitTest/
             release_cert_info.txt
             release_sha256.txt
             release_badging.txt
             release_meta.txt
+            release_unit_test_status.txt
             app/schemas/
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
 
-      - name: Report Failure Details to Commit Comment
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 - <<'PY'
-          import glob, json, os, urllib.request, xml.etree.ElementTree as ET
-          failed_tests = []
-          for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
-              try:
-                  root = ET.parse(f).getroot()
-                  for tc in root.findall("testcase"):
-                      for tag in ("failure", "error"):
-                          el = tc.find(tag)
-                          if el is not None:
-                              failed_tests.append(f"- `{tc.attrib.get('classname','')}.{tc.attrib.get('name','')}` ({tag}): {(el.attrib.get('message','') or '')[:300]}\n```\n{(el.text or '')[:1200]}\n```")
-              except Exception:
-                  pass
-          fail_section = ("### Failed Unit Tests\n" + "\n".join(failed_tests) + "\n\n") if failed_tests else ""
-          raw_lines = open("gradle_build.log").read().splitlines() if os.path.exists("gradle_build.log") else ["No gradle_build.log"]
-          filtered = [ln for ln in raw_lines if "WARNING: Missing analysis API method" not in ln]
-          err_lines = [ln for ln in filtered if ln.startswith("e: ") or "FAILURE:" in ln or "Execution failed for task" in ln or "error:" in ln.lower()]
-          err_block = "\n".join(err_lines[:60]) if err_lines else ""
-          tail_block = "\n".join(filtered[-100:])
-          log_text = (f"### Extracted Errors\n```\n{err_block}\n```\n\n" if err_block else "") + f"### CI Build Log Tail\n```\n{tail_block[-8000:]}\n```"
-          body = {"body": f"{fail_section}{log_text}"}
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
-              data=json.dumps(body).encode(),
-              headers={
-                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-                  "Accept": "application/vnd.github+json",
-                  "Content-Type": "application/json"
-              },
-              method="POST"
-          )
-          urllib.request.urlopen(req)
-          PY
-
-      - name: Report Phase 7 Release Verification Summary to Commit Comment
-        if: success()
+      - name: Report Combined Verification Summary to Commit Comment
+        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
           import glob, hashlib, os, json, urllib.request, xml.etree.ElementTree as ET
-          files = sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml"))
-          total_tests = total_fail = total_err = total_skip = 0
-          lines = []
-          for f in files:
-              root = ET.parse(f).getroot()
-              name = root.attrib.get("name", os.path.basename(f))
-              t = int(root.attrib.get("tests", 0))
-              fl = int(root.attrib.get("failures", 0))
-              er = int(root.attrib.get("errors", 0))
-              sk = int(root.attrib.get("skipped", 0))
-              total_tests += t; total_fail += fl; total_err += er; total_skip += sk
-              lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
+          def collect_tests(pattern):
+              files = sorted(glob.glob(pattern))
+              total_tests = total_fail = total_err = total_skip = 0
+              lines = []
+              failed = []
+              for f in files:
+                  root = ET.parse(f).getroot()
+                  name = root.attrib.get("name", os.path.basename(f))
+                  t = int(root.attrib.get("tests", 0))
+                  fl = int(root.attrib.get("failures", 0))
+                  er = int(root.attrib.get("errors", 0))
+                  sk = int(root.attrib.get("skipped", 0))
+                  total_tests += t; total_fail += fl; total_err += er; total_skip += sk
+                  lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
+                  for tc in root.findall("testcase"):
+                      for tag in ("failure", "error"):
+                          el = tc.find(tag)
+                          if el is not None:
+                              failed.append(f"- `{tc.attrib.get('classname','')}.{tc.attrib.get('name','')}` ({tag}): {(el.attrib.get('message','') or '')[:300]}\n```\n{(el.text or '')[:1200]}\n```")
+              return total_tests, total_fail, total_err, total_skip, lines, failed
+
+          dt, df, de, ds, dlines, dfailed = collect_tests("app/build/test-results/testDebugUnitTest/*.xml")
+          rt, rf, re_, rs, rlines, rfailed = collect_tests("app/build/test-results/testReleaseUnitTest/*.xml")
 
           lint_errors = lint_warnings = 0
           lint_by_id = {}
@@ -233,25 +243,35 @@ jobs:
                   if "=" in ln:
                       k, v = ln.split("=", 1)
                       meta[k] = v
+
+          rel_test_status = open("release_unit_test_status.txt").read().strip() if os.path.exists("release_unit_test_status.txt") else "not_run"
           apk_path = meta.get("APK_PATH", "")
           apk_bytes = open(apk_path, "rb").read() if apk_path and os.path.exists(apk_path) else b""
-          apk_sha = hashlib.sha256(apk_bytes).hexdigest() if apk_bytes else "unavailable"
+          apk_sha = hashlib.sha256(apk_bytes).hexdigest() if apk_bytes else "unavailable (unsigned fallback blocked)"
           cert_info = open("release_cert_info.txt").read().strip() if os.path.exists("release_cert_info.txt") else "unavailable"
           badging = open("release_badging.txt").read().strip() if os.path.exists("release_badging.txt") else "unavailable"
           mapping_size = os.path.getsize("app/build/outputs/mapping/release/mapping.txt") if os.path.exists("app/build/outputs/mapping/release/mapping.txt") else 0
           lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
 
+          raw_lines = open("gradle_build.log").read().splitlines() if os.path.exists("gradle_build.log") else []
+          filtered = [ln for ln in raw_lines if "WARNING: Missing analysis API method" not in ln]
+          err_lines = [ln for ln in filtered if ln.startswith("e: ") or "FAILURE:" in ln or "Execution failed for task" in ln or "error:" in ln.lower()]
+          err_block = ("\n### Extracted Build Errors\n```\n" + "\n".join(err_lines[:60]) + "\n```\n") if err_lines else ""
+          fail_block = ("\n### Failed Unit Tests\n" + "\n".join(dfailed + rfailed) + "\n") if (dfailed or rfailed) else ""
+
           summary = (
-              f"### Phase 7 Release APK Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
+              f"### Release Candidate Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
-              f"- Tasks: `kspReleaseKotlin`, `compileReleaseKotlin`, `compileDebugUnitTestKotlin`, `testDebugUnitTest`, `lintRelease`, `assembleRelease`\n"
-              f"- Unit tests: **{total_tests}** total (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
+              f"- Signing status: `{meta.get('SIGNED_STATUS', 'unknown')}` (missing secrets: `{meta.get('MISSING_SECRETS', 'none')}`)\n"
+              f"- Debug unit tests (`testDebugUnitTest`): **{dt}** total (failures: {df}, errors: {de}, skipped: {ds})\n"
+              f"- Release unit tests (`testReleaseUnitTest`, {rel_test_status}): **{rt}** total (failures: {rf}, errors: {re_}, skipped: {rs})\n"
               f"- Android Lint (`lintRelease`): **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
-              f"- Release APK (`{os.path.basename(apk_path)}`, status: `{meta.get('SIGNED_STATUS', 'unknown')}`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
+              f"- Signed APK (`Executing-release.apk`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
               f"- R8 Mapping (`mapping.txt`): **{mapping_size} bytes**\n"
               f"- Badging:\n```\n{badging}\n```\n"
-              f"- Signing Cert:\n```\n{cert_info}\n```\n\n"
-              + "\n".join(lines)
+              f"- Signing Cert:\n```\n{cert_info}\n```\n"
+              f"{fail_block}{err_block}\n"
+              + "\n".join(dlines)
           )
           req = urllib.request.Request(
               f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",

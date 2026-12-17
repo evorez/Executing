@@ -126,6 +126,9 @@ interface HabitLogDao {
 
     @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND dateIso = :dateIso")
     suspend fun deleteForHabitOnDate(habitId: Long, dateIso: String)
+
+    @Query("SELECT COUNT(*) FROM habit_logs WHERE habitId = :habitId")
+    suspend fun countLogsForHabit(habitId: Long): Int
 }
 
 @Dao
@@ -481,6 +484,9 @@ interface CustomTemplateDao {
 
     @Query("SELECT * FROM custom_templates")
     suspend fun getAllTemplates(): List<CustomTemplateEntity>
+
+    @Query("SELECT * FROM custom_templates WHERE id = :id LIMIT 1")
+    suspend fun getTemplate(id: Long): CustomTemplateEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(template: CustomTemplateEntity): Long

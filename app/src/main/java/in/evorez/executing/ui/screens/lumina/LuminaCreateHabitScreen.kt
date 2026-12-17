@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.HourglassEmpty
@@ -280,33 +281,40 @@ fun LuminaCreateHabitScreen(
         // Back + Title Header
         item {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                LuminaGlassCard(
-                    modifier = Modifier.size(36.dp),
-                    cornerRadius = 999.dp,
-                    onClick = {
-                        haptics.buttonPress()
-                        onBack()
-                    }
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                            contentDescription = "Back",
-                            tint = palette.inkPrimary,
-                            modifier = Modifier.size(22.dp)
-                        )
+                    LuminaGlassCard(
+                        modifier = Modifier.size(36.dp),
+                        cornerRadius = 999.dp,
+                        onClick = {
+                            haptics.buttonPress()
+                            onBack()
+                        }
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                                contentDescription = "Back",
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
-                }
-                Column {
-                    Text(
-                        text = if (initial != null) "Edit Habit" else "New Habit",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 26.sp
+                    Column {
+                        Text(
+                            text = if (initial != null) "Edit Habit" else "New Habit",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 26.sp
                         ),
                         color = palette.inkPrimary
                     )
@@ -315,6 +323,39 @@ fun LuminaCreateHabitScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
+                }
+                }
+                if (initial == null && phase4Actions != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.cardBg,
+                        border = BorderStroke(1.dp, palette.violet.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                onBack()
+                                phase4Actions.openSmartPaste(defaultDateIso)
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ContentPaste,
+                                contentDescription = "Paste Multiple",
+                                tint = palette.violet,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Paste Multiple",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.violet
+                            )
+                        }
+                    }
                 }
             }
         }
