@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -660,8 +661,9 @@ private fun NeonHomeTab(
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
 
-    val weekDays = remember(selectedDate) {
-        val monday = selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+    val weekDays = remember(selectedDate, firstDayOfWeek) {
+        val monday = selectedDate.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
         (0..6).map { monday.plusDays(it.toLong()) }
     }
 
@@ -996,6 +998,30 @@ private fun NeonHomeTab(
                         }
                     }
                 }
+            } else if (scheduledForDate.isNotEmpty()) {
+                item(key = "neon_missions_all_done") {
+                    NeonGlassCard(cornerRadius = 16.dp) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = palette.lime,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "All missions complete for this day",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.lime
+                            )
+                        }
+                    }
+                }
             }
 
             if (tasksForDate.isNotEmpty()) {
@@ -1022,7 +1048,7 @@ private fun NeonHomeTab(
                                             textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                                         ),
                                         color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -1302,7 +1328,7 @@ private fun NeonMissionRow(
                     textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
                 ),
                 color = if (done) palette.inkSecondary else palette.inkPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (showDetails) {
@@ -1524,49 +1550,51 @@ private fun NeonHabitsTab(
                 onSelectTimeline = { showTimelineView = it }
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                categories.forEach { cat ->
-                    val selected = selectedCategory.equals(cat, ignoreCase = true)
-                    val chipShape = CyberChamferShape(cutDp = 6.dp)
-                    Row(
-                        modifier = Modifier
-                            .clip(chipShape)
-                            .background(
-                                if (selected) palette.lime.copy(alpha = 0.18f) else palette.cardSoft
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (selected) palette.lime else palette.cardBorder,
-                                shape = chipShape
-                            )
-                            .clickable {
-                                haptics.segmentSwitch()
-                                selectedCategory = cat
+            if (categories.size > 2) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { cat ->
+                        val selected = selectedCategory.equals(cat, ignoreCase = true)
+                        val chipShape = CyberChamferShape(cutDp = 6.dp)
+                        Row(
+                            modifier = Modifier
+                                .clip(chipShape)
+                                .background(
+                                    if (selected) palette.lime.copy(alpha = 0.18f) else palette.cardSoft
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) palette.lime else palette.cardBorder,
+                                    shape = chipShape
+                                )
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    selectedCategory = cat
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (cat != "All") {
+                                Icon(
+                                    imageVector = neonIconForKey("", cat),
+                                    contentDescription = null,
+                                    tint = if (selected) palette.lime else palette.cyan,
+                                    modifier = Modifier.size(13.dp)
+                                )
                             }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        if (cat != "All") {
-                            Icon(
-                                imageVector = neonIconForKey("", cat),
-                                contentDescription = null,
-                                tint = if (selected) palette.lime else palette.cyan,
-                                modifier = Modifier.size(13.dp)
+                            Text(
+                                text = cat,
+                                fontFamily = ExecutingFonts.ManropeFamily,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp,
+                                color = if (selected) palette.lime else palette.inkSecondary
                             )
                         }
-                        Text(
-                            text = cat,
-                            fontFamily = ExecutingFonts.ManropeFamily,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 12.sp,
-                            color = if (selected) palette.lime else palette.inkSecondary
-                        )
                     }
                 }
             }
@@ -1621,7 +1649,8 @@ private fun NeonHabitsTab(
                 moodByDate = neonMoodByDate,
                 journalsByDate = neonJournalsByDate,
                 onOpenJournal = onOpenJournal,
-                appLockEnabled = appLockEnabled
+                appLockEnabled = appLockEnabled,
+                showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
             )
         } else {
         // Active (N) | Completed (N) | Paused (N) Filter Strip
@@ -1754,7 +1783,7 @@ private fun NeonHabitsTab(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = palette.inkPrimary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             val targetStr = when (habit.type) {
@@ -2073,6 +2102,7 @@ private fun NeonPlanTab(
                         HabitScheduleEngine.resolveDayState(it, d, dayLogMap[it.id], today) == HabitDayState.COMPLETED
                     }
                     val status = when {
+                        d.isAfter(today) && scheduled.isNotEmpty() -> CalendarCompletionStatus.PLANNED
                         scheduled.isNotEmpty() && doneCount == scheduled.size -> CalendarCompletionStatus.ALL_DONE
                         doneCount > 0 -> CalendarCompletionStatus.PARTIAL
                         scheduled.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
@@ -2108,11 +2138,15 @@ private fun NeonPlanTab(
                                 modifier = Modifier.clickable { onOpenJournal() }
                             )
                         }
-                        if (appLockEnabled) {
+                        if (appLockEnabled || !ExecutingTheme.settings.showJournalPreviews) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
                                 Text(
-                                    text = "${selDayJournals.size} private reflection(s)",
+                                    text = if (appLockEnabled) {
+                                        "${selDayJournals.size} private reflection(s)"
+                                    } else {
+                                        "${selDayJournals.size} journal ${if (selDayJournals.size == 1) "entry" else "entries"} · Tap Open to read"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSecondary
                                 )
@@ -2184,7 +2218,7 @@ private fun NeonPlanTab(
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.inkPrimary,
                                     modifier = Modifier.weight(1f),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 IconButton(
@@ -2209,17 +2243,12 @@ private fun NeonPlanTab(
             }
         }
 
-        // Daily Timeline & Scheduled Missions
+        // Daily Timeline & Scheduled Missions (flat pending list + single collapsed completed expansion)
         item(key = "neon_plan_timeline") {
             NeonGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                haptics.buttonPress()
-                                dayDetailsExpanded = !dayDetailsExpanded
-                            },
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -2235,39 +2264,30 @@ private fun NeonPlanTab(
                                 color = palette.inkSecondary
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (manageTaskActions) palette.cyan.copy(alpha = 0.16f) else palette.cardSoft,
-                                border = BorderStroke(1.dp, if (manageTaskActions) palette.cyan else palette.cardBorder),
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        haptics.buttonPress()
-                                        manageTaskActions = !manageTaskActions
-                                    }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Settings,
-                                        contentDescription = "Manage",
-                                        tint = if (manageTaskActions) palette.cyan else palette.inkSecondary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (manageTaskActions) palette.cyan.copy(alpha = 0.16f) else palette.cardSoft,
+                            border = BorderStroke(1.dp, if (manageTaskActions) palette.cyan else palette.cardBorder),
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    haptics.buttonPress()
+                                    manageTaskActions = !manageTaskActions
                                 }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = "Manage",
+                                    tint = if (manageTaskActions) palette.cyan else palette.inkSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
                             }
-                            Icon(
-                                imageVector = if (dayDetailsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = null,
-                                tint = palette.inkSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
                         }
                     }
 
-                    AnimatedVisibility(visible = dayDetailsExpanded) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (selectedDayBlocks.isNotEmpty()) {
                                 selectedDayBlocks.forEach { block ->
                                     Row(
@@ -2332,13 +2352,13 @@ private fun NeonPlanTab(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = habit.name,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = palette.inkPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (timeMin != null) {
+                                            text = habit.name,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = palette.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (timeMin != null) {
                                                 Text(
                                                     text = formatTime12Hour(timeMin),
                                                     fontFamily = ExecutingFonts.IbmPlexMonoFamily,
@@ -2397,7 +2417,7 @@ private fun NeonPlanTab(
                                             ),
                                             color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary,
                                             modifier = Modifier.weight(1f),
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         NeonMissionCheckbox(done = task.isCompleted, enabled = canCompleteSel, onToggle = { onToggleTask(task) })
@@ -2445,7 +2465,7 @@ private fun NeonPlanTab(
                                                         style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
                                                         color = palette.inkSecondary,
                                                         modifier = Modifier.weight(1f),
-                                                        maxLines = 1,
+                                                        maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     NeonMissionCheckbox(done = true, enabled = canCompleteSel, onToggle = {
@@ -2460,7 +2480,6 @@ private fun NeonPlanTab(
                                 }
                             }
                         }
-                    }
                 }
             }
         }
@@ -2580,6 +2599,7 @@ private fun NeonStatusTab(
     val statusListState = rememberLazyListState()
     var period by rememberSaveable { mutableStateOf(NeonStatusPeriod.WEEK) }
     var showScoreInfoDialog by remember { mutableStateOf(false) }
+    var moreInsightsExpanded by rememberSaveable { mutableStateOf(false) }
 
     val startDate = remember(today, period) { today.minusDays(period.days - 1) }
     val prevStartDate = remember(startDate, period) { startDate.minusDays(period.days) }
@@ -2646,8 +2666,9 @@ private fun NeonStatusTab(
         ExecutionStatsCalculator.summarizeFocus(focusSessions, startDate, today).totalMinutes
     }
 
-    // Weekly / 7-bucket bar chart values (Mon..Sun for WEEK, or 7 chronological buckets for 30d/90d)
-    val monday = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+    // Weekly / 7-bucket bar chart values
+    val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+    val monday = remember(today, firstDayOfWeek) { today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek)) }
     val chartBars = remember(period, monday, today, allHabits, allLogs, logsByDateMap) {
         if (period == NeonStatusPeriod.WEEK) {
             val fmt = DateTimeFormatter.ofPattern("EEE")
@@ -2761,11 +2782,11 @@ private fun NeonStatusTab(
                         contentAlignment = Alignment.Center
                     ) {
                         NeonProgressRing(
-                            percent = if (hasHistory) (stats.completionSummary.ratePercent ?: 0) else 0,
+                            percent = stats.completionSummary.ratePercent ?: 0,
                             subtitle = "COMPLETION",
                             size = 104.dp,
                             strokeDp = 10.dp,
-                            hasData = hasHistory && stats.completionSummary.scheduledCount > 0
+                            hasData = stats.completionSummary.scheduledCount > 0
                         )
                     }
                 }
@@ -2871,14 +2892,21 @@ private fun NeonStatusTab(
             }
         }
 
-        // 3-Column KPI Strip (Streak | Completed | Focus Logged)
+        // 3-Column KPI Strip (Current Streak | Best Streak | Completed)
         item(key = "neon_status_kpis") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NeonStatusKpiTile(
                     icon = Icons.Outlined.LocalFireDepartment,
                     accent = palette.flameOrange,
-                    value = "$currentBestStreak",
-                    label = "Day Streak",
+                    value = "${currentBestStreak}d",
+                    label = "Current Streak",
+                    modifier = Modifier.weight(1f)
+                )
+                NeonStatusKpiTile(
+                    icon = Icons.Outlined.EmojiEvents,
+                    accent = palette.lime,
+                    value = "${allTimeBestStreak}d",
+                    label = "Best Streak",
                     modifier = Modifier.weight(1f)
                 )
                 NeonStatusKpiTile(
@@ -2886,13 +2914,6 @@ private fun NeonStatusTab(
                     accent = palette.cyan,
                     value = "$totalCompletedCount",
                     label = "Completed",
-                    modifier = Modifier.weight(1f)
-                )
-                NeonStatusKpiTile(
-                    icon = Icons.Outlined.Schedule,
-                    accent = palette.lime,
-                    value = "${focusMinutesInPeriod / 60}h ${focusMinutesInPeriod % 60}m",
-                    label = "Focus Time",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -2953,92 +2974,7 @@ private fun NeonStatusTab(
             }
         }
 
-        // 30-Day Streak Heat + Goals & Trackers Split Row
-        item(key = "neon_status_heat_and_goals") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NeonGlassCard(cornerRadius = 18.dp, modifier = Modifier.weight(1.25f)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "STREAK HEAT (30D)",
-                            fontFamily = ExecutingFonts.IbmPlexMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            color = palette.inkPrimary
-                        )
-                        // 3 rows of 10 cells = 30 days
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            for (r in 0 until 3) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    for (c in 0 until 10) {
-                                        val idx = r * 10 + c
-                                        val v = heat30Days[idx]
-                                        val cellColor = when {
-                                            v >= 0.99f -> palette.lime
-                                            v >= 0.50f -> palette.cyan
-                                            v > 0f -> palette.violet.copy(alpha = 0.72f)
-                                            else -> palette.cardSoft
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(12.dp)
-                                                .clip(RoundedCornerShape(3.dp))
-                                                .background(cellColor)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        Text(
-                            text = "Best streak: $allTimeBestStreak days",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.inkSecondary
-                        )
-                    }
-                }
-
-                NeonGlassCard(
-                    cornerRadius = 18.dp,
-                    modifier = Modifier.weight(0.95f),
-                    onClick = onOpenGoals
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "GOALS",
-                            fontFamily = ExecutingFonts.IbmPlexMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            color = palette.inkPrimary
-                        )
-                        val doneGoals = goals.count { it.goal.isCompleted }
-                        Text(
-                            text = "$doneGoals / ${goals.size}",
-                            fontFamily = ExecutingFonts.ManropeFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 22.sp,
-                            color = palette.cyan
-                        )
-                        Text(
-                            text = "Completed",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.inkSecondary
-                        )
-                        Text(
-                            text = "${trackers.count { it.isEnabled }} trackers >",
-                            fontFamily = ExecutingFonts.IbmPlexMonoFamily,
-                            fontSize = 10.sp,
-                            color = palette.magenta,
-                            modifier = Modifier.clickable { onOpenTrackers() }
-                        )
-                    }
-                }
-            }
-        }
-
-        // Genuine Habit Consistency Highlights + Weekly Review + Focus Studio
+        // Genuine Habit Consistency Highlights
         item(key = "neon_status_insights") {
             val qualifiedRates = activeHabits.mapNotNull { h ->
                 val hLogs = allLogs.filter { it.habitId == h.id }
@@ -3051,7 +2987,7 @@ private fun NeonStatusTab(
             val topHabit = qualifiedRates.maxByOrNull { it.second }
             val lowHabit = qualifiedRates.filter { it.second < 85 }.minByOrNull { it.second }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                NeonSectionHeader(title = "PERFORMANCE SIGNALS")
+                NeonSectionHeader(title = "HABIT BREAKDOWN")
                 if (topHabit == null) {
                     NeonInsightBanner(
                         icon = Icons.Outlined.AutoAwesome,
@@ -3075,6 +3011,126 @@ private fun NeonStatusTab(
                         )
                     }
                 }
+            }
+        }
+
+        // Secondary stats & deep links collapsed under MORE INSIGHTS
+        item(key = "neon_more_insights_toggle") {
+            NeonGlassCard(
+                cornerRadius = 16.dp,
+                onClick = {
+                    haptics.buttonPress()
+                    moreInsightsExpanded = !moreInsightsExpanded
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "MORE INSIGHTS",
+                        fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.8.sp,
+                        color = palette.cyan
+                    )
+                    Icon(
+                        imageVector = if (moreInsightsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = palette.cyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        if (moreInsightsExpanded) {
+            item(key = "neon_status_heat_and_goals") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NeonGlassCard(cornerRadius = 18.dp, modifier = Modifier.weight(1.25f)) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "STREAK HEAT (30D)",
+                                fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = palette.inkPrimary
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for (r in 0 until 3) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        for (c in 0 until 10) {
+                                            val idx = r * 10 + c
+                                            val v = heat30Days[idx]
+                                            val cellColor = when {
+                                                v >= 0.99f -> palette.lime
+                                                v >= 0.50f -> palette.cyan
+                                                v > 0f -> palette.violet.copy(alpha = 0.72f)
+                                                else -> palette.cardSoft
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(12.dp)
+                                                    .clip(RoundedCornerShape(3.dp))
+                                                    .background(cellColor)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "Focus time: ${focusMinutesInPeriod / 60}h ${focusMinutesInPeriod % 60}m",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                        }
+                    }
+
+                    NeonGlassCard(
+                        cornerRadius = 18.dp,
+                        modifier = Modifier.weight(0.95f),
+                        onClick = onOpenGoals
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "GOALS",
+                                fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = palette.inkPrimary
+                            )
+                            val doneGoals = goals.count { it.goal.isCompleted }
+                            Text(
+                                text = "$doneGoals / ${goals.size}",
+                                fontFamily = ExecutingFonts.ManropeFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 22.sp,
+                                color = palette.cyan
+                            )
+                            Text(
+                                text = "Completed",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                            Text(
+                                text = "${trackers.count { it.isEnabled }} trackers >",
+                                fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                fontSize = 10.sp,
+                                color = palette.magenta,
+                                modifier = Modifier.clickable { onOpenTrackers() }
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "neon_status_deep_links") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenWeeklyReview) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3357,42 +3413,92 @@ private fun NeonProfileTab(
             }
         }
 
-        // Profile Navigation & Toggles
-        item(key = "neon_profile_controls") {
+        // Appearance
+        item(key = "neon_settings_appearance") {
+            NeonSectionHeader(title = "APPEARANCE")
+            Spacer(Modifier.height(6.dp))
             NeonGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NeonProfileNavRow(
-                        icon = Icons.Outlined.AutoAwesome,
-                        accent = palette.lime,
-                        title = "Premium Plans",
-                        trailingText = "From ₹41.58/mo",
-                        onClick = onOpenPremiumPlans
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, contentDescription = null, tint = palette.cyan)
+                            Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                        }
+                        Switch(
+                            checked = palette.isDark,
+                            onCheckedChange = { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.withUnifiedDarkMode(v) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
+                        )
+                    }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     NeonProfileNavRow(
-                        icon = Icons.Outlined.EmojiEvents,
-                        accent = palette.cyan,
-                        title = "Ranks & Rewards",
-                        trailingText = "",
-                        onClick = onOpenRanksAndRewards
-                    )
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    NeonProfileNavRow(
-                        icon = Icons.Outlined.TrackChanges,
+                        icon = Icons.Outlined.Palette,
                         accent = palette.magenta,
-                        title = "Goals",
+                        title = "Theme & Appearance",
                         trailingText = "",
-                        onClick = onOpenGoals
+                        onClick = onOpenAppearanceStudio
                     )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    NeonProfileNavRow(
-                        icon = Icons.Outlined.FlashOn,
-                        accent = palette.lime,
-                        title = "Focus Studio",
-                        trailingText = "",
-                        onClick = onOpenFocus
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.cyan)
+                            Column {
+                                Text("Lite Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("Simplify glow & glass for speed", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.liteMode,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(liteMode = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
+                        )
+                    }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.cyan)
+                            Column {
+                                Text("Widget Customization", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("Show widget gallery & slot controls", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                        }
+                        Switch(
+                            checked = settings.widgetCustomizationEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Notifications
+        item(key = "neon_settings_notifications") {
+            NeonSectionHeader(title = "NOTIFICATIONS")
+            Spacer(Modifier.height(6.dp))
+            NeonGlassCard(cornerRadius = 18.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -3412,25 +3518,23 @@ private fun NeonProfileTab(
                             colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050814), checkedTrackColor = palette.lime)
                         )
                     }
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, contentDescription = null, tint = palette.cyan)
-                            Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                        }
-                        Switch(
-                            checked = palette.isDark,
-                            onCheckedChange = { v ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.withUnifiedDarkMode(v) }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
-                        )
-                    }
+                }
+            }
+        }
+
+        // Focus & Behavior
+        item(key = "neon_settings_focus_behavior") {
+            NeonSectionHeader(title = "FOCUS & BEHAVIOR")
+            Spacer(Modifier.height(6.dp))
+            NeonGlassCard(cornerRadius = 18.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeonProfileNavRow(
+                        icon = Icons.Outlined.FlashOn,
+                        accent = palette.lime,
+                        title = "Focus Studio",
+                        trailingText = "",
+                        onClick = onOpenFocus
+                    )
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3478,58 +3582,23 @@ private fun NeonProfileTab(
                         )
                     }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.cyan)
-                            Column {
-                                Text("Lite Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Simplify glow & glass for speed", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = settings.liteMode,
-                            onCheckedChange = { enabled ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(liteMode = enabled) }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
-                        )
-                    }
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.cyan)
-                            Column {
-                                Text("Widget Customization", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Show widget gallery & slot controls", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = settings.widgetCustomizationEnabled,
-                            onCheckedChange = { enabled ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
-                        )
-                    }
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     NeonProfileNavRow(
-                        icon = Icons.Outlined.Palette,
+                        icon = Icons.Outlined.TrackChanges,
                         accent = palette.magenta,
-                        title = "Theme",
+                        title = "Goals",
                         trailingText = "",
-                        onClick = onOpenAppearanceStudio
+                        onClick = onOpenGoals
                     )
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                }
+            }
+        }
+
+        // Data, Backup & About
+        item(key = "neon_settings_data_about") {
+            NeonSectionHeader(title = "DATA, BACKUP & ABOUT")
+            Spacer(Modifier.height(6.dp))
+            NeonGlassCard(cornerRadius = 18.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NeonProfileNavRow(
                         icon = Icons.Outlined.Backup,
                         accent = palette.cyan,
@@ -3541,9 +3610,25 @@ private fun NeonProfileTab(
                     NeonProfileNavRow(
                         icon = Icons.Outlined.Settings,
                         accent = palette.inkSecondary,
-                        title = "App Preferences",
+                        title = "All Preferences & About",
                         trailingText = "",
                         onClick = onOpenSettings
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    NeonProfileNavRow(
+                        icon = Icons.Outlined.EmojiEvents,
+                        accent = palette.cyan,
+                        title = "Ranks & Rewards",
+                        trailingText = "",
+                        onClick = onOpenRanksAndRewards
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
+                    NeonProfileNavRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        accent = palette.lime,
+                        title = "Premium Plans",
+                        trailingText = "From ₹41.58/mo",
+                        onClick = onOpenPremiumPlans
                     )
                 }
             }

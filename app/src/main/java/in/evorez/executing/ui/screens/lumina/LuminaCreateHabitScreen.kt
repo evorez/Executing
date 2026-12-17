@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -257,7 +258,8 @@ fun LuminaCreateHabitScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .executingTopSafePadding(),
+            .executingTopSafePadding()
+            .imePadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
@@ -337,7 +339,7 @@ fun LuminaCreateHabitScreen(
                             text = displayTitle,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -1175,7 +1177,7 @@ fun LuminaCreateHabitScreen(
                             frequencyTarget = resolvedFreqTarget,
                             intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
                             startDateIso = base.startDateIso,
-                            startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
+                            startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
                             durationMinutes = if (resolvedType == HabitType.DURATION) targetValue else base.durationMinutes,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,

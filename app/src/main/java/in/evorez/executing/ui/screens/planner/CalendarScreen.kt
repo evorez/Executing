@@ -1248,14 +1248,18 @@ fun CalendarScreen(
                         Text("Loading journal entries…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selJournals.isEmpty()) {
                         Text("No journal or debrief entries recorded on this date.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    } else if (appLockEnabled) {
+                    } else if (appLockEnabled || !settings.showJournalPreviews) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                             Text(
-                                text = "${selJournals.size} private reflection${if (selJournals.size == 1) "" else "s"} recorded (protected by App Lock).",
+                                text = if (appLockEnabled) {
+                                    "${selJournals.size} private reflection${if (selJournals.size == 1) "" else "s"} recorded (protected by App Lock)."
+                                } else {
+                                    "${selJournals.size} journal ${if (selJournals.size == 1) "entry" else "entries"} recorded. Open Journal to view."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )

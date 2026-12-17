@@ -422,7 +422,7 @@ private suspend fun loadUniversalGlanceSnapshot(
         today = today
     ).totalScore ?: completionPct
 
-    val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val weekStart = today.with(TemporalAdjusters.previousOrSame(prefs.resolvedFirstDayOfWeek()))
     val weekDays = (0..6).map { weekStart.plusDays(it.toLong()) }
     val weekDayLabels = weekDays.map { it.dayOfWeek.name.take(1) }
     val weekDayFractions = weekDays.map { d ->
@@ -447,7 +447,7 @@ private suspend fun loadUniversalGlanceSnapshot(
         trackerLogs.firstOrNull { it.trackerId == m.id && it.dateIso == todayIso }?.value?.roundToInt()?.coerceIn(1, 5)
     }
 
-    val bestTimeLabel = ExecutionStatsCalculator.computeBestTimeWindow(allLogs, focusSessions) ?: "Building"
+    val bestTimeLabel = ExecutionStatsCalculator.computeBestTimeWindow(allHabits, allLogs, focusSessions) ?: "Building"
 
     return UniversalGlanceSnapshot(
         prefs = prefs,
@@ -742,7 +742,7 @@ private fun UniversalGlanceWidgetContent(
                         val moodPart = s.todayMood?.let { "Mood ${MoodEmojis.emojiFor(it)}" }.orEmpty()
                         val journalPart = when {
                             s.todayJournals.isEmpty() -> ""
-                            s.prefs.appLockEnabled -> "📝 ${s.todayJournals.size} note(s)"
+                            !s.prefs.canShowJournalPreviews() || s.prefs.hideSensitiveWidgets -> "📝 ${s.todayJournals.size} ${if (s.todayJournals.size == 1) "entry" else "entries"}"
                             else -> "📝 ${s.todayJournals.first().content}"
                         }
                         val combined = listOf(moodPart, journalPart).filter { it.isNotBlank() }.joinToString(" · ")

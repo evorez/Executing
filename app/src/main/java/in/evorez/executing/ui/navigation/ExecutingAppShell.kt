@@ -548,10 +548,18 @@ fun ExecutingAppShell(
                     }
                     LaunchedEffect(scheduledTodayCount, habitCurrentStreaks, liveSettings.onboardingCompleted) {
                         val prev = prevProgressPair
+                        val alreadyCelebratedToday = liveSettings.lastCelebratedAllDoneDateIso == celebrationTodayIso
                         val allCompleteHit = CompletionCelebrationPolicy.shouldTrigger(
                             onboardingCompleted = liveSettings.onboardingCompleted,
                             previous = prev,
-                            current = scheduledTodayCount
+                            current = scheduledTodayCount,
+                            alreadyCelebratedToday = alreadyCelebratedToday
+                        )
+                        val reCompletedToday = alreadyCelebratedToday && CompletionCelebrationPolicy.shouldTrigger(
+                            onboardingCompleted = liveSettings.onboardingCompleted,
+                            previous = prev,
+                            current = scheduledTodayCount,
+                            alreadyCelebratedToday = false
                         )
                         val seventhDayHit = StreakMilestonePolicy.highestNewlyReachedSeventhDayMilestone(
                             onboardingCompleted = liveSettings.onboardingCompleted,
@@ -559,6 +567,9 @@ fun ExecutingAppShell(
                             currentStreaks = habitCurrentStreaks
                         )
                         if (seventhDayHit != null || allCompleteHit) {
+                            if (allCompleteHit) {
+                                viewModel.updateSettings { it.copy(lastCelebratedAllDoneDateIso = celebrationTodayIso) }
+                            }
                             shellHaptics.habitComplete()
                             celebrationBurstId++
                             val resolvedStreak = seventhDayHit ?: currentBestStreak
@@ -566,6 +577,9 @@ fun ExecutingAppShell(
                             celebrationFireMilestone = StreakMilestonePolicy.isSeventhDayMilestone(resolvedStreak)
                             celebrationAllComplete = allCompleteHit
                             showCompletionCelebration = true
+                        } else if (reCompletedToday) {
+                            // Subtle feedback only when unchecking & re-completing on the same day
+                            shellHaptics.segmentSwitch()
                         } else if (!allTodayComplete && !celebrationFireMilestone && showCompletionCelebration) {
                             showCompletionCelebration = false
                         }

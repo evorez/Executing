@@ -583,6 +583,20 @@ fun TasksScreen(
             IconButton(
                 onClick = {
                     haptics.buttonPress()
+                    manageTaskActions = !manageTaskActions
+                },
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = if (manageTaskActions) "Done managing tasks" else "Manage tasks",
+                    tint = if (manageTaskActions) colors.accent else colors.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            IconButton(
+                onClick = {
+                    haptics.buttonPress()
                     openNewTaskSheet(schedule = ScheduleType.DAILY, startMinutes = null)
                 },
                 modifier = Modifier.size(34.dp)
@@ -704,242 +718,16 @@ fun TasksScreen(
                     moodByDate = classicMoodByDate,
                     journalsByDate = classicJournalsByDate,
                     onOpenJournal = onOpenJournal,
-                    appLockEnabled = settings.appLockEnabled
+                    appLockEnabled = settings.appLockEnabled,
+                    showJournalPreviews = settings.canShowJournalPreviews()
                 )
             } else {
 
-            if (isFutureSelected) {
-                item(key = "future_date_banner") {
-                    ExecutingCard(onClick = { showFutureDateSheet = true }, accentBorder = true) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Upcoming · ${formatFriendlyDateWithDay(selectedDate, today)}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = "Long-press any date or tap here to add a task or apply a template.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-                            Text("+ Add", style = MaterialTheme.typography.labelLarge, color = colors.accent)
-                        }
-                    }
-                }
-            }
-
-            // Full Day Details Card for selectedDate (completed, incomplete, mood, trackers, journal) with collapsible sections
-            item(key = "selected_day_details") {
-                val dayCompleted = remember(dayTasks, logsForSelectedDate, selectedDate, today) {
-                    dayTasks.filter {
-                        HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today) == HabitDayState.COMPLETED
-                    }
-                }
-                val dayIncomplete = remember(dayTasks, logsForSelectedDate, selectedDate, today) {
-                    dayTasks.filter {
-                        HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today) != HabitDayState.COMPLETED
-                    }
-                }
-                val dayTrackerLogsById = remember(trackerLogs, selectedIso) {
-                    trackerLogs.filter { it.dateIso == selectedIso }.associateBy { it.trackerId }
-                }
-                val enabledTrackers = remember(trackers) { trackers.filter { it.isEnabled } }
-                val moodTracker = remember(trackers) { trackers.firstOrNull { it.key == "mood" } }
-                val moodValue = moodTracker?.let { dayTrackerLogsById[it.id]?.value?.toInt() }
-                val dayJournals = remember(journalEntries, selectedIso) {
-                    journalEntries.filter { it.dateIso == selectedIso }
-                }
-
-                var showDetailsExpanded by rememberSaveable(selectedIso) { mutableStateOf(dayJournals.isNotEmpty()) }
-                var expandTrackers by rememberSaveable { mutableStateOf(false) }
-                var expandJournal by rememberSaveable(selectedIso) { mutableStateOf(true) }
-
-                ExecutingCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                haptics.buttonPress()
-                                showDetailsExpanded = !showDetailsExpanded
-                            },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "DAY SUMMARY · ${formatFriendlyDateWithDay(selectedDate, today).uppercase()}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.accent
-                            )
-                            val moodChip = moodValue?.let { v ->
-                                " · ${MoodEmojis.emojiFor(v)}"
-                            }.orEmpty()
-                            Text(
-                                text = "${dayCompleted.size} done · ${dayIncomplete.size} remaining${if (dayJournals.isNotEmpty()) " · ${dayJournals.size} note" else ""}$moodChip",
-                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (enabledTrackers.isNotEmpty() || dayTrackerLogsById.isNotEmpty() || dayJournals.isNotEmpty()) {
-                            Icon(
-                                imageVector = if (showDetailsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                                contentDescription = if (showDetailsExpanded) "Collapse day details" else "Expand day details",
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(visible = showDetailsExpanded) {
-                        Column(
-                            modifier = Modifier.padding(top = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Personal Trackers & Mood
-                            if (enabledTrackers.isNotEmpty() || dayTrackerLogsById.isNotEmpty()) {
-                                TasksCollapsibleSection(
-                                    title = "Trackers & Mood (${dayTrackerLogsById.size}/${enabledTrackers.size.coerceAtLeast(dayTrackerLogsById.size)})",
-                                    expanded = expandTrackers,
-                                    onToggle = { expandTrackers = !expandTrackers }
-                                ) {
-                                    enabledTrackers.forEach { tr ->
-                                        val tl = dayTrackerLogsById[tr.id]
-                                        val valTxt = if (tl == null) "Not recorded" else if (tr.key == "mood") {
-                                            MoodEmojis.emojiFor(kotlin.math.round(tl.value).toInt())
-                                        } else {
-                                            val n = if (tl.value % 1.0 == 0.0) tl.value.toInt().toString() else String.format("%.1f", tl.value)
-                                            if (tr.unit.isNotBlank()) "$n ${tr.unit}" else n
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(tr.name, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
-                                            Text(valTxt, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = if (tl != null) colors.accent else colors.textTertiary)
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Journal entries
-                            if (dayJournals.isNotEmpty()) {
-                                TasksCollapsibleSection(
-                                    title = "Journal & Debrief (${dayJournals.size})",
-                                    expanded = expandJournal,
-                                    onToggle = { expandJournal = !expandJournal }
-                                ) {
-                                    if (appLockEnabled) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
-                                            Text("Protected by App Lock", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                                        }
-                                    } else {
-                                        dayJournals.forEach { entry ->
-                                            Text(
-                                                text = entry.content,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = colors.textPrimary,
-                                                maxLines = 3,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (pastIncompleteOnceTasks.isNotEmpty()) {
-                item(key = "rollover_banner") {
-                    ExecutingCard(onClick = { showRolloverDialog = true }, accentBorder = true) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Unfinished Past Tasks (${pastIncompleteOnceTasks.size})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    "Review and move selected items to ${formatFriendlyDate(selectedDate, today)}.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-                            Text("Review →", color = colors.accent, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-            }
-
-            // Task List Section (Active/Archived + Category Filters + Star Auto-Sort + Drag-to-Reorder)
+            // Task List Section (Active/Archived + Simplified Category Filters, prioritized right below calendar)
             item(key = "tasks_list_controls") {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                        color = colors.accentSoft,
-                        border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(ExecutingRadii.pill))
-                            .clickable {
-                                haptics.buttonPress()
-                                openNewTaskSheet(schedule = ScheduleType.DAILY, startMinutes = null)
-                            }
-                    ) {
-                        Text(
-                            text = "+ New",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.accent,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        shape = CircleShape,
-                        color = if (manageTaskActions) colors.accentSoft else colors.surface,
-                        border = BorderStroke(
-                            ExecutingBorders.hairline,
-                            if (manageTaskActions) colors.accentBorder else colors.borderSubtle
-                        ),
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                haptics.buttonPress()
-                                manageTaskActions = !manageTaskActions
-                            }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = if (manageTaskActions) "Done managing tasks" else "Manage tasks",
-                                tint = if (manageTaskActions) colors.accent else colors.textSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -967,15 +755,9 @@ fun TasksScreen(
                             }
                         )
                     }
-
-                    ExecutingPillChip(
-                        label = "Templates",
-                        selected = false,
-                        onClick = { showTemplatesSheet = true }
-                    )
                 }
 
-                if (categories.size > 1) {
+                if (categories.size > 2) {
                     Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1101,7 +883,7 @@ fun TasksScreen(
 
                 if (completedTasks.isNotEmpty()) {
                     item(key = "completed_tasks_unified_card") {
-                        var completedSectionExpanded by rememberSaveable { mutableStateOf(true) }
+                        var completedSectionExpanded by rememberSaveable { mutableStateOf(false) }
                         ExecutingCard(customPadding = PaddingValues(0.dp)) {
                             Row(
                                 modifier = Modifier
@@ -1173,6 +955,180 @@ fun TasksScreen(
                                             }
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isFutureSelected) {
+                item(key = "future_date_banner") {
+                    ExecutingCard(onClick = { showFutureDateSheet = true }, accentBorder = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Upcoming · ${formatFriendlyDateWithDay(selectedDate, today)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = "Long-press any date or tap here to add a task or apply a template.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Text("+ Add", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                        }
+                    }
+                }
+            }
+
+            if (pastIncompleteOnceTasks.isNotEmpty()) {
+                item(key = "rollover_banner") {
+                    ExecutingCard(onClick = { showRolloverDialog = true }, accentBorder = true) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Unfinished Past Tasks (${pastIncompleteOnceTasks.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    "Review and move selected items to ${formatFriendlyDate(selectedDate, today)}.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Text("Review →", color = colors.accent, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+
+            // Detailed Day Summary collapsed by default, flat without nested expandables
+            item(key = "selected_day_details") {
+                val dayCompleted = remember(dayTasks, logsForSelectedDate, selectedDate, today) {
+                    dayTasks.filter {
+                        HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today) == HabitDayState.COMPLETED
+                    }
+                }
+                val dayIncomplete = remember(dayTasks, logsForSelectedDate, selectedDate, today) {
+                    dayTasks.filter {
+                        HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today) != HabitDayState.COMPLETED
+                    }
+                }
+                val dayTrackerLogsById = remember(trackerLogs, selectedIso) {
+                    trackerLogs.filter { it.dateIso == selectedIso }.associateBy { it.trackerId }
+                }
+                val enabledTrackers = remember(trackers) { trackers.filter { it.isEnabled } }
+                val moodTracker = remember(trackers) { trackers.firstOrNull { it.key == "mood" } }
+                val moodValue = moodTracker?.let { dayTrackerLogsById[it.id]?.value?.toInt() }
+                val dayJournals = remember(journalEntries, selectedIso) {
+                    journalEntries.filter { it.dateIso == selectedIso }
+                }
+
+                var showDetailsExpanded by rememberSaveable(selectedIso) { mutableStateOf(false) }
+
+                ExecutingCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                showDetailsExpanded = !showDetailsExpanded
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "DAY SUMMARY · ${formatFriendlyDateWithDay(selectedDate, today).uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent
+                            )
+                            val moodChip = moodValue?.let { v ->
+                                " · ${MoodEmojis.emojiFor(v)}"
+                            }.orEmpty()
+                            Text(
+                                text = "${dayCompleted.size} done · ${dayIncomplete.size} remaining${if (dayJournals.isNotEmpty()) " · ${dayJournals.size} note" else ""}$moodChip",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (enabledTrackers.isNotEmpty() || dayTrackerLogsById.isNotEmpty() || dayJournals.isNotEmpty()) {
+                            Icon(
+                                imageVector = if (showDetailsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = if (showDetailsExpanded) "Collapse day details" else "Expand day details",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showDetailsExpanded) {
+                        Column(
+                            modifier = Modifier.padding(top = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (enabledTrackers.isNotEmpty() || dayTrackerLogsById.isNotEmpty()) {
+                                enabledTrackers.forEach { tr ->
+                                    val tl = dayTrackerLogsById[tr.id]
+                                    val valTxt = if (tl == null) "Not recorded" else if (tr.key == "mood") {
+                                        MoodEmojis.emojiFor(kotlin.math.round(tl.value).toInt())
+                                    } else {
+                                        val n = if (tl.value % 1.0 == 0.0) tl.value.toInt().toString() else String.format("%.1f", tl.value)
+                                        if (tr.unit.isNotBlank()) "$n ${tr.unit}" else n
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(tr.name, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                                        Text(valTxt, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = if (tl != null) colors.accent else colors.textTertiary)
+                                    }
+                                }
+                            }
+
+                            if (dayJournals.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                        .background(colors.surfaceRecessed)
+                                        .clickable { onOpenJournal() }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (appLockEnabled) {
+                                            Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
+                                        }
+                                        Text(
+                                            text = "${dayJournals.size} journal ${if (dayJournals.size == 1) "entry" else "entries"}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                    Text(
+                                        text = "View →",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.accent
+                                    )
                                 }
                             }
                         }
@@ -2076,7 +2032,6 @@ private fun TasksScreenHabitRowInner(
                     add("${valNow.toInt()}/${habit.targetValue.toInt()} ${habit.unit}".trim())
                 }
                 if (stats != null) {
-                    add("${stats.currentStreak}d")
                     add("${stats.completionRatePercent}%")
                 }
             }
@@ -2084,7 +2039,7 @@ private fun TasksScreenHabitRowInner(
                 text = metaParts.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = colors.textSecondary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

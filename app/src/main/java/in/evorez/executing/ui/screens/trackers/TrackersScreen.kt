@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,10 +103,12 @@ fun TrackersScreen(
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
-    var selectedDate by remember { mutableStateOf(today) }
-    val selectedDateIso = selectedDate.toString()
+    var selectedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
+    val selectedDate = remember(selectedDateIso, today) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+    }
 
-    var chartPeriod by remember { mutableStateOf(TrackerChartPeriod.DAILY) }
+    var chartPeriod by rememberSaveable { mutableStateOf(TrackerChartPeriod.DAILY) }
     var showCreateCustom by remember { mutableStateOf(false) }
     var directInputTracker by remember { mutableStateOf<PersonalTrackerEntity?>(null) }
     var editTargetTracker by remember { mutableStateOf<PersonalTrackerEntity?>(null) }
@@ -146,7 +149,7 @@ fun TrackersScreen(
                         IconButton(
                             onClick = {
                                 haptics.calendarSelect()
-                                selectedDate = selectedDate.minusDays(1)
+                                selectedDateIso = selectedDate.minusDays(1).toString()
                             },
                             modifier = Modifier.size(34.dp)
                         ) {
@@ -169,7 +172,7 @@ fun TrackersScreen(
                                 IconButton(
                                     onClick = {
                                         haptics.calendarSelect()
-                                        selectedDate = today
+                                        selectedDateIso = today.toString()
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
@@ -180,7 +183,7 @@ fun TrackersScreen(
                                 onClick = {
                                     if (selectedDate.isBefore(today)) {
                                         haptics.calendarSelect()
-                                        selectedDate = selectedDate.plusDays(1)
+                                        selectedDateIso = selectedDate.plusDays(1).toString()
                                     }
                                 },
                                 enabled = selectedDate.isBefore(today),
@@ -365,13 +368,8 @@ fun TrackersScreen(
                                 ) {
                                     if (shownValue == null) {
                                         Text(
-                                            text = "Not recorded",
+                                            text = "Tap to log",
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = colors.textTertiary
-                                        )
-                                        Text(
-                                            text = "Tap to enter or slide",
-                                            style = MaterialTheme.typography.labelSmall,
                                             color = colors.accent
                                         )
                                     } else {
@@ -692,7 +690,7 @@ private fun TrackerPeriodChart(
     val recordedValues = buckets.mapNotNull { it.value }
     val avg = recordedValues.takeIf { it.isNotEmpty() }?.average()
     val summary = if (avg == null) {
-        "No entries in ${period.label.lowercase()} view"
+        null
     } else if (isMood) {
         "Avg ${MoodEmojis.emojiFor(avg.roundToInt())} · ${recordedValues.size}/${buckets.size} recorded"
     } else {
@@ -703,31 +701,23 @@ private fun TrackerPeriodChart(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("${period.label.uppercase()} TREND", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            Text(summary, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
+            if (summary != null) {
+                Text(summary, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = colors.textSecondary)
+            }
         }
 
         if (recordedValues.isEmpty()) {
-            Row(
+            Text(
+                text = "No entries in ${period.label.lowercase()} view · Tap to log",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.surfaceRecessed)
                     .clickable(onClick = onRequestLog)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "No ${tracker.name.lowercase()} logs in this window.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textTertiary
-                )
-                Text(
-                    text = "Log entry →",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.accent
-                )
-            }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            )
         } else {
             val range = (tracker.maxScale - tracker.minScale).coerceAtLeast(1.0)
             Row(

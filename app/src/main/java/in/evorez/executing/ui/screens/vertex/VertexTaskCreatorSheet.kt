@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -215,6 +216,7 @@ fun VertexTaskCreatorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -282,7 +284,7 @@ fun VertexTaskCreatorSheet(
                                 text = title.trim().ifEmpty { "Habit or task name" },
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (title.isBlank()) palette.inkMuted else palette.inkPrimary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             val scheduleSummary = when (scheduleChoice) {
@@ -807,7 +809,7 @@ fun VertexTaskCreatorSheet(
                                 intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
                                 frequencyTarget = resolvedFrequencyTarget,
                                 startDateIso = resolvedStartDate,
-                                startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
+                                startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
                                 reminderEnabled = reminderEnabled,
                                 reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                                 reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE

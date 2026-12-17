@@ -340,10 +340,11 @@ fun UniversalExpandableCalendar(
 ) {
     val haptics = LocalExecutingHaptics.current
     val resolved = ExecutingTheme.resolved
-    val reduceMotion = resolved.reducedMotion || ExecutingTheme.settings.liteMode
+    val settings = ExecutingTheme.settings
+    val reduceMotion = resolved.reducedMotion || settings.liteMode
     val density = LocalDensity.current
     val swipeThresholdPx = with(density) { 36.dp.toPx() }
-    val firstDayOfWeek = remember(locale) { CalendarWeekMonthEngine.localeFirstDayOfWeek(locale) }
+    val firstDayOfWeek = remember(locale, settings.weekStartDay) { settings.resolvedFirstDayOfWeek(locale) }
     val weekdays = remember(firstDayOfWeek) { CalendarWeekMonthEngine.orderedWeekdays(firstDayOfWeek) }
     val weekStart = remember(controller.visibleWeekAnchor, firstDayOfWeek) {
         CalendarWeekMonthEngine.weekStartFor(controller.visibleWeekAnchor, firstDayOfWeek)

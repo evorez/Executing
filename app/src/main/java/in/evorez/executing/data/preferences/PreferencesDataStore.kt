@@ -138,6 +138,9 @@ data class AppSettings(
     val appLockEnabled: Boolean = false,
     val hideSensitiveWidgets: Boolean = true,
     val hideNotificationContent: Boolean = false,
+    val showJournalPreviews: Boolean = false,
+    // Calendar & Weekly Schedule Preferences (1 = Monday, 7 = Sunday, 0 = System default)
+    val weekStartDay: Int = 1,
     // Active Focus Timer Persistence (survives minimize/rotation/process kill)
     val activeFocusRunning: Boolean = false,
     val activeFocusMode: String = "POMODORO",
@@ -163,11 +166,21 @@ data class AppSettings(
     val consumedRewardClaims: Set<String> = emptySet(),
     // Project Legacy Phase 04: Rank unlock celebration deduplication across restarts
     val celebratedRankIds: Set<String> = emptySet(),
+    // Phase 2C: Full daily completion celebration shown at most once per qualifying date
+    val lastCelebratedAllDoneDateIso: String = "",
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
     val lastCloudSyncAtMillis: Long = 0L
-)
+) {
+    fun resolvedFirstDayOfWeek(locale: java.util.Locale = java.util.Locale.getDefault()): java.time.DayOfWeek = when (weekStartDay) {
+        1 -> java.time.DayOfWeek.MONDAY
+        7 -> java.time.DayOfWeek.SUNDAY
+        else -> java.time.temporal.WeekFields.of(locale).firstDayOfWeek
+    }
+
+    fun canShowJournalPreviews(): Boolean = showJournalPreviews && !appLockEnabled
+}
 
 class PreferencesRepository(private val context: Context) {
     private object Keys {
@@ -250,6 +263,8 @@ class PreferencesRepository(private val context: Context) {
         val HIDE_WIDGET_SENSITIVE = booleanPreferencesKey("hide_widget_sensitive")
         val HIDE_NOTIF_CONTENT = booleanPreferencesKey("hide_notif_content")
         val HIDE_NOTIF_CONTENT_V2_MIGRATED = booleanPreferencesKey("hide_notif_content_v2_migrated")
+        val SHOW_JOURNAL_PREVIEWS = booleanPreferencesKey("show_journal_previews")
+        val WEEK_START_DAY = intPreferencesKey("week_start_day")
 
         val AF_RUNNING = booleanPreferencesKey("af_running")
         val AF_MODE = stringPreferencesKey("af_mode")
@@ -390,6 +405,8 @@ class PreferencesRepository(private val context: Context) {
             } else {
                 false
             },
+            showJournalPreviews = p[Keys.SHOW_JOURNAL_PREVIEWS] ?: false,
+            weekStartDay = p[Keys.WEEK_START_DAY] ?: 1,
 
             activeFocusRunning = p[Keys.AF_RUNNING] ?: false,
             activeFocusMode = p[Keys.AF_MODE] ?: "POMODORO",
@@ -410,6 +427,7 @@ class PreferencesRepository(private val context: Context) {
             rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS]),
             consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
             celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS]),
+            lastCelebratedAllDoneDateIso = p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] ?: "",
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
             lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L
@@ -556,6 +574,8 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.HIDE_WIDGET_SENSITIVE] = s.hideSensitiveWidgets
         p[Keys.HIDE_NOTIF_CONTENT] = s.hideNotificationContent
         p[Keys.HIDE_NOTIF_CONTENT_V2_MIGRATED] = true
+        p[Keys.SHOW_JOURNAL_PREVIEWS] = s.showJournalPreviews
+        p[Keys.WEEK_START_DAY] = s.weekStartDay
 
         p[Keys.AF_RUNNING] = s.activeFocusRunning
         p[Keys.AF_MODE] = s.activeFocusMode
@@ -576,6 +596,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.RANK_UNLOCK_RECORDS] = encodeRankUnlockRecords(s.rankUnlockRecords)
         p[Keys.CONSUMED_REWARD_CLAIMS] = s.consumedRewardClaims.sorted().joinToString(",")
         p[Keys.CELEBRATED_RANK_IDS] = s.celebratedRankIds.sorted().joinToString(",")
+        p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] = s.lastCelebratedAllDoneDateIso
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
         p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis

@@ -84,9 +84,10 @@ object CompletionCelebrationPolicy {
     fun shouldTrigger(
         onboardingCompleted: Boolean,
         previous: Pair<Int, Int>?,
-        current: Pair<Int, Int>
+        current: Pair<Int, Int>,
+        alreadyCelebratedToday: Boolean = false
     ): Boolean {
-        if (!onboardingCompleted || previous == null) return false
+        if (!onboardingCompleted || previous == null || alreadyCelebratedToday) return false
         val (prevDone, prevTotal) = previous
         val (done, total) = current
         return prevTotal > 0 &&

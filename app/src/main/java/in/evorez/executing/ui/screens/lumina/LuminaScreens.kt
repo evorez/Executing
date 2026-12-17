@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DarkMode
@@ -610,8 +611,9 @@ private fun LuminaTodayTab(
         runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
     }
 
-    val weekDays = remember(selectedDate) {
-        val monday = selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+    val weekDays = remember(selectedDate, firstDayOfWeek) {
+        val monday = selectedDate.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
         (0..6).map { monday.plusDays(it.toLong()) }
     }
 
@@ -685,8 +687,8 @@ private fun LuminaTodayTab(
         thisWeekSummary.ratePercent - prevWeekSummary.ratePercent
     } else null
 
-    val bestTimeLabel: String? = remember(allLogs, focusSessions) {
-        ExecutionStatsCalculator.computeBestTimeWindow(allLogs, focusSessions)
+    val bestTimeLabel: String? = remember(allHabits, allLogs, focusSessions) {
+        ExecutionStatsCalculator.computeBestTimeWindow(allHabits, allLogs, focusSessions)
     }
 
     val listState = rememberLazyListState()
@@ -1029,6 +1031,28 @@ private fun LuminaTodayTab(
                                             }
                                         }
                                     }
+                                } else {
+                                    LuminaGlassCard(cornerRadius = 18.dp) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.CheckCircle,
+                                                contentDescription = null,
+                                                tint = palette.emerald,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = "All $completedCount habits completed",
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = palette.emerald
+                                            )
+                                        }
+                                    }
                                 }
 
                                 if (completedHabits.isNotEmpty()) {
@@ -1225,7 +1249,7 @@ private fun LuminaCompactHabitRow(
             ),
             color = if (isDone) palette.inkSecondary else palette.inkPrimary,
             modifier = Modifier.weight(1f),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
         if (canComplete) {
@@ -1289,8 +1313,9 @@ private fun LuminaTodayHabitRow(
     }
 
     val chipText = when {
-        habit.type == HabitType.DURATION -> "${habit.durationMinutes} min"
-        (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
+        habit.type == HabitType.DURATION && (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
+            formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
+        habit.type == HabitType.NUMERICAL && (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
             formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
         else -> null
     }
@@ -1332,14 +1357,14 @@ private fun LuminaTodayHabitRow(
                     textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
                 ),
                 color = if (isDone) palette.inkSecondary else palette.inkPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.inkSecondary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1445,9 +1470,8 @@ private fun LuminaCalendarTab(
         }
     }
     val visibleMonth = luminaCalController.visibleMonth
-    var dayDetailsExpanded by rememberSaveable { mutableStateOf(true) }
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
-    var completedExpanded by rememberSaveable { mutableStateOf(true) }
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
     var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
@@ -1616,7 +1640,8 @@ private fun LuminaCalendarTab(
                 moodByDate = luminaMoodByDate,
                 journalsByDate = luminaJournalsByDate,
                 onOpenJournal = onOpenJournal,
-                appLockEnabled = appLockEnabled
+                appLockEnabled = appLockEnabled,
+                showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
             )
         } else {
 
@@ -1672,6 +1697,7 @@ private fun LuminaCalendarTab(
                         HabitScheduleEngine.resolveDayState(h, date, dLogs[h.id], today) == HabitDayState.COMPLETED
                     }
                     val status = when {
+                        date.isAfter(today) && dSched.isNotEmpty() -> CalendarCompletionStatus.PLANNED
                         dSched.isNotEmpty() && doneCount == dSched.size -> CalendarCompletionStatus.ALL_DONE
                         doneCount > 0 -> CalendarCompletionStatus.PARTIAL
                         dSched.isNotEmpty() -> CalendarCompletionStatus.SCHEDULED
@@ -1712,11 +1738,15 @@ private fun LuminaCalendarTab(
                                 modifier = Modifier.clickable { onOpenJournal() }
                             )
                         }
-                        if (appLockEnabled) {
+                        if (appLockEnabled || !ExecutingTheme.settings.showJournalPreviews) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
                                 Text(
-                                    text = "${selJournals.size} private reflection(s)",
+                                    text = if (appLockEnabled) {
+                                        "${selJournals.size} private reflection(s)"
+                                    } else {
+                                        "${selJournals.size} journal ${if (selJournals.size == 1) "entry" else "entries"} · Tap Open to read"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSecondary
                                 )
@@ -1760,17 +1790,12 @@ private fun LuminaCalendarTab(
             }
         }
 
-        // Inline Selected Date Details (collapsible + unified divider list)
+        // Selected Date Tasks (flat pending list + single collapsed completed expansion, no nested expandables)
         item {
             LuminaGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                haptics.buttonPress()
-                                dayDetailsExpanded = !dayDetailsExpanded
-                            },
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1824,23 +1849,16 @@ private fun LuminaCalendarTab(
                                     Text("Add Habit", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.violet)
                                 }
                             }
-                            Icon(
-                                imageVector = if (dayDetailsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = null,
-                                tint = palette.inkSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
                         }
                     }
 
-                    AnimatedVisibility(visible = dayDetailsExpanded) {
-                        if (selectedDayHabits.isEmpty()) {
-                            Text(
-                                text = "No habits scheduled on this date.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkSecondary
-                            )
-                        } else {
+                    if (selectedDayHabits.isEmpty()) {
+                        Text(
+                            text = "No habits scheduled on this date.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                    } else {
                             val remainingDayHabits = selectedDayHabits.filter { habit ->
                                 val log = selectedDayLogs[habit.id]
                                 HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) != HabitDayState.COMPLETED
@@ -2003,7 +2021,6 @@ private fun LuminaCalendarTab(
                                     }
                                 }
                             }
-                        }
                     }
                 }
             }
@@ -2220,6 +2237,10 @@ private fun LuminaInsightsTab(
     val bestStreak = remember(activeHabits, logsByHabit, today) {
         activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak } ?: 0
     }
+    val bestAllTimeStreak = remember(activeHabits, logsByHabit, today) {
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak } ?: 0
+    }
+    var moreInsightsExpanded by rememberSaveable { mutableStateOf(false) }
     val periodFocusMinutes = remember(focusSessions, periodStart, today) {
         ExecutionStatsCalculator.summarizeFocus(focusSessions, periodStart, today).totalMinutes
     }
@@ -2368,12 +2389,16 @@ private fun LuminaInsightsTab(
                     cornerRadius = 22.dp
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val hasPeriodData = hasHistory && currentRate != null
+                        val hasPeriodData = currentRate != null
                         LuminaProgressRing(
                             progress = if (hasPeriodData) (currentRate ?: 0) / 100f else 0f,
                             percentText = if (hasPeriodData) "${currentRate}%" else "—",
-                            subtitleText = if (hasPeriodData) "Completion" else "Collecting data",
-                            deltaText = if (hasPeriodData && rateDelta != null) {
+                            subtitleText = when {
+                                !hasPeriodData -> "No tasks yet"
+                                !hasHistory -> "${currentSummary.completedCount}/${currentSummary.scheduledCount} done"
+                                else -> "Completion"
+                            },
+                            deltaText = if (hasHistory && hasPeriodData && rateDelta != null) {
                                 when {
                                     rateDelta > 0 -> "↑ +$rateDelta%"
                                     rateDelta < 0 -> "↓ $rateDelta%"
@@ -2401,11 +2426,11 @@ private fun LuminaInsightsTab(
                         )
                         LuminaInsightsMiniStat(
                             modifier = Modifier.weight(1f),
-                            icon = Icons.Outlined.Bolt,
+                            icon = Icons.Outlined.EmojiEvents,
                             tint = palette.sky,
                             bg = Color(0xFFE0F2FE),
-                            value = "$periodFocusMinutes min",
-                            label = "Focus Minutes"
+                            value = "$bestAllTimeStreak days",
+                            label = "Best Streak"
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2490,239 +2515,330 @@ private fun LuminaInsightsTab(
             }
         }
 
-        // Habit Categories + Consistency Heatmap Row (equal height)
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                LuminaGlassCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    cornerRadius = 20.dp
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Concise Habit Breakdown
+        if (activeHabits.isNotEmpty()) {
+            item(key = "lumina_habit_breakdown") {
+                LuminaGlassCard(cornerRadius = 20.dp) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Habit Categories",
+                            text = "Habit Breakdown",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
-                        Text(
-                            text = "Completion Rate",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.inkSecondary
-                        )
-                        if (categoryRates.isEmpty()) {
-                            Text("Add habits to see category rates.", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
-                        } else {
-                            categoryRates.forEach { (cat, sampleHabit, rate) ->
-                                val catIconRes = fluentHabitIconRes(sampleHabit.iconKey, sampleHabit.category, sampleHabit.name)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        activeHabits.take(6).forEach { habit ->
+                            val hLogs = logsByHabit[habit.id].orEmpty()
+                            val hasEnough = ExecutionStatsCalculator.hasSufficientHistory(habit, hLogs, today)
+                            val hRate = if (hasEnough) {
+                                ExecutionStatsCalculator.summarizeRange(listOf(habit), hLogs, periodStart, today, today).ratePercent
+                            } else null
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenHabitDetail(habit.id) },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = habit.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(84.dp)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.violetSoft)
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = catIconRes),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = cat.take(10),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.inkPrimary,
-                                        modifier = Modifier.width(56.dp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                     Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .height(7.dp)
+                                            .fillMaxWidth(((hRate ?: 0) / 100f).coerceIn(0f, 1f))
+                                            .fillMaxHeight()
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(palette.violetSoft)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(((rate ?: 0) / 100f).coerceIn(0f, 1f))
-                                                .fillMaxHeight()
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(palette.violet)
-                                        )
-                                    }
-                                    Text(
-                                        text = rate?.let { "$it%" } ?: "—",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
-                                        color = palette.inkSecondary
+                                            .background(palette.violet)
                                     )
                                 }
+                                Text(
+                                    text = hRate?.let { "$it%" } ?: "—",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (hRate != null) palette.violet else palette.inkMuted,
+                                    modifier = Modifier.width(34.dp)
+                                )
                             }
                         }
                     }
                 }
+            }
+        }
 
-                LuminaGlassCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    cornerRadius = 20.dp
+        // Secondary Insights collapsed under More Insights
+        item(key = "lumina_more_insights_toggle") {
+            LuminaGlassCard(
+                cornerRadius = 18.dp,
+                onClick = {
+                    haptics.buttonPress()
+                    moreInsightsExpanded = !moreInsightsExpanded
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Consistency",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
-                        )
-                        Text(
-                            text = "Your habit activity by day",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.inkSecondary
-                        )
-                        LuminaConsistencyHeatmap(
-                            activeHabits = allHabits,
-                            allLogs = allLogs,
-                            today = today
-                        )
-                    }
+                    Text(
+                        text = "More Insights",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = palette.inkPrimary
+                    )
+                    Icon(
+                        imageVector = if (moreInsightsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = palette.violet,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }
 
-        // Smart Insights Row
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Smart Insights",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = palette.inkPrimary
-                )
+        if (moreInsightsExpanded) {
+            // Habit Categories + Consistency Heatmap Row (equal height)
+            item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     LuminaGlassCard(
-                        modifier = Modifier.width(176.dp).fillMaxHeight(),
-                        cornerRadius = 18.dp,
-                        tint = palette.emeraldSoft,
-                        borderColor = palette.emerald.copy(alpha = 0.25f),
-                        onClick = { mostConsistent?.first?.let { onOpenHabitDetail(it.id) } }
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        cornerRadius = 20.dp
                     ) {
-                        Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Most consistent", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = mostConsistent?.first?.name ?: "Collecting data",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.emerald,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "Habit Categories",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
                             )
                             Text(
-                                text = mostConsistent?.let { "${it.second}% completion rate" }
-                                    ?: "Complete ${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE}+ active days",
+                                text = "Completion Rate",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = palette.inkSecondary
                             )
+                            if (categoryRates.isEmpty()) {
+                                Text("Add habits to see category rates.", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                            } else {
+                                categoryRates.forEach { (cat, sampleHabit, rate) ->
+                                    val catIconRes = fluentHabitIconRes(sampleHabit.iconKey, sampleHabit.category, sampleHabit.name)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = catIconRes),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = cat.take(10),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.inkPrimary,
+                                            modifier = Modifier.width(56.dp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(7.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(palette.violetSoft)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(((rate ?: 0) / 100f).coerceIn(0f, 1f))
+                                                    .fillMaxHeight()
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(palette.violet)
+                                            )
+                                        }
+                                        Text(
+                                            text = rate?.let { "$it%" } ?: "—",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                            color = palette.inkSecondary
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
                     LuminaGlassCard(
-                        modifier = Modifier.width(176.dp).fillMaxHeight(),
-                        cornerRadius = 18.dp,
-                        tint = palette.violetSoft.copy(alpha = 0.7f),
-                        borderColor = palette.violet.copy(alpha = 0.22f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        cornerRadius = 20.dp
                     ) {
-                        Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Focus momentum", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "$periodFocusMinutes minutes",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.violet,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "Consistency",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
                             )
                             Text(
-                                text = "${focusSessions.size} total deep sessions logged",
+                                text = "Your habit activity by day",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = palette.inkSecondary
                             )
-                        }
-                    }
-
-                    LuminaGlassCard(
-                        modifier = Modifier.width(176.dp).fillMaxHeight(),
-                        cornerRadius = 18.dp,
-                        tint = palette.peachSoft,
-                        borderColor = palette.orange.copy(alpha = 0.25f),
-                        onClick = { needsAttention?.first?.let { onOpenHabitDetail(it.id) } }
-                    ) {
-                        Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("Needs attention", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text(
-                                text = needsAttention?.first?.name ?: "All steady!",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.orange,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = needsAttention?.let { "At ${it.second}% — try an easier target" }
-                                    ?: if (mostConsistent == null) "More history needed" else "No lagging habits right now",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                            LuminaConsistencyHeatmap(
+                                activeHabits = allHabits,
+                                allLogs = allLogs,
+                                today = today
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Insights Summary Card with Mountain Summit Flag Art (matches 1165.png)
-        item {
-            LuminaGlassCard(cornerRadius = 22.dp) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    LuminaMiniMountainFlagArt(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .width(120.dp)
-                            .height(74.dp)
+            // Smart Insights Row
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Smart Insights",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.inkPrimary
                     )
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 92.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
+                        LuminaGlassCard(
+                            modifier = Modifier.width(176.dp).fillMaxHeight(),
+                            cornerRadius = 18.dp,
+                            tint = palette.emeraldSoft,
+                            borderColor = palette.emerald.copy(alpha = 0.25f),
+                            onClick = { mostConsistent?.first?.let { onOpenHabitDetail(it.id) } }
+                        ) {
+                            Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Most consistent", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(
+                                    text = mostConsistent?.first?.name ?: "Collecting data",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.emerald,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = mostConsistent?.let { "${it.second}% completion rate" }
+                                        ?: "Complete ${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE}+ active days",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.inkSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        LuminaGlassCard(
+                            modifier = Modifier.width(176.dp).fillMaxHeight(),
+                            cornerRadius = 18.dp,
+                            tint = palette.violetSoft.copy(alpha = 0.7f),
+                            borderColor = palette.violet.copy(alpha = 0.22f)
+                        ) {
+                            Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Focus momentum", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(
+                                    text = "$periodFocusMinutes minutes",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.violet,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${focusSessions.size} total deep sessions logged",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.inkSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        LuminaGlassCard(
+                            modifier = Modifier.width(176.dp).fillMaxHeight(),
+                            cornerRadius = 18.dp,
+                            tint = palette.peachSoft,
+                            borderColor = palette.orange.copy(alpha = 0.25f),
+                            onClick = { needsAttention?.first?.let { onOpenHabitDetail(it.id) } }
+                        ) {
+                            Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("Needs attention", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(
+                                    text = needsAttention?.first?.name ?: "All steady!",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.orange,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = needsAttention?.let { "At ${it.second}% — try an easier target" }
+                                        ?: if (mostConsistent == null) "More history needed" else "No lagging habits right now",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.inkSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Insights Summary Card with Mountain Summit Flag Art
+            item {
+                LuminaGlassCard(cornerRadius = 22.dp) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        LuminaMiniMountainFlagArt(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .width(120.dp)
+                                .height(74.dp)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 92.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Insights Summary",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.inkPrimary
+                                )
+                            }
                             Text(
-                                text = "Insights Summary",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary
+                                text = if ((currentRate ?: 0) >= 70) "You're building strong, consistent habits!" else "Small daily steps build lasting momentum.",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.violet
+                            )
+                            val deltaStr = rateDelta?.let { if (it >= 0) "+$it%" else "$it%" } ?: "—"
+                            Text(
+                                text = "Completion rate is ${currentRate?.let { "$it%" } ?: "—"} ($deltaStr vs previous period) with $periodFocusMinutes focus minutes.",
+                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
+                                color = palette.inkSecondary
                             )
                         }
-                        Text(
-                            text = if (currentRate >= 70) "You're building strong, consistent habits!" else "Small daily steps build lasting momentum.",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.violet
-                        )
-                        Text(
-                            text = "Completion rate is $currentRate% (${if (rateDelta >= 0) "+$rateDelta%" else "$rateDelta%"} vs previous period) with $periodFocusMinutes focus minutes.",
-                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 16.sp),
-                            color = palette.inkSecondary
-                        )
                     }
                 }
             }
@@ -2743,14 +2859,31 @@ private fun LuminaFocusTab(
 ) {
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
-    var selectedPresetMin by rememberSaveable { mutableIntStateOf(25) }
-    var linkedHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedPresetMin by rememberSaveable { mutableIntStateOf(settings.defaultPomodoroWorkMin.coerceIn(5, 120)) }
+    var linkedHabitId by rememberSaveable(settings.activeFocusLinkedHabitId) {
+        mutableStateOf(settings.activeFocusLinkedHabitId.takeIf { it > 0L })
+    }
     var tickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var autoFinishSentForEpoch by remember(settings.activeFocusStartEpochMs) { mutableStateOf(false) }
 
-    LaunchedEffect(settings.activeFocusRunning) {
+    LaunchedEffect(settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
         while (settings.activeFocusRunning) {
             tickMs = System.currentTimeMillis()
-            delay(500L)
+            val elapsed = FocusTimerEngine.computeElapsedMillis(
+                isRunning = true,
+                startEpochMs = settings.activeFocusStartEpochMs,
+                accumulatedMs = settings.activeFocusAccumulatedMs,
+                nowEpochMs = tickMs
+            )
+            if (FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, settings.activeFocusPlannedSeconds, elapsed)) {
+                if (!autoFinishSentForEpoch) {
+                    autoFinishSentForEpoch = true
+                    haptics.saveSuccess()
+                    onFinishFocus(true, true)
+                }
+                break
+            }
+            delay(250L)
         }
     }
 
@@ -2803,10 +2936,10 @@ private fun LuminaFocusTab(
         // Preset Pills
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(15 to "Sprint 15m", 25 to "Pomodoro 25m", 50 to "Deep 50m").forEach { (mins, label) ->
+                listOf(15, 25, 45, 60).forEach { mins ->
                     val sel = selectedPresetMin == mins && !isRunning && settings.activeFocusAccumulatedMs == 0L
                     Surface(
-                        modifier = Modifier.weight(1f).clickable(enabled = !isRunning) {
+                        modifier = Modifier.weight(1f).clickable(enabled = !isRunning && settings.activeFocusAccumulatedMs == 0L) {
                             haptics.segmentSwitch()
                             selectedPresetMin = mins
                         },
@@ -2815,7 +2948,7 @@ private fun LuminaFocusTab(
                         border = BorderStroke(1.dp, if (sel) palette.violet else palette.cardBorder)
                     ) {
                         Text(
-                            text = label,
+                            text = "${mins}m",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = if (sel) Color.White else palette.inkPrimary,
                             textAlign = TextAlign.Center,
@@ -2835,9 +2968,9 @@ private fun LuminaFocusTab(
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     LuminaProgressRing(
-                        progress = if (isRunning || settings.activeFocusAccumulatedMs > 0L) progress else 0.85f,
+                        progress = if (isRunning || settings.activeFocusAccumulatedMs > 0L) progress else 0f,
                         percentText = FocusTimerEngine.formatMmSs(remainingSec),
-                        subtitleText = if (isRunning) "Focusing now" else "Ready",
+                        subtitleText = if (isRunning) "Focusing now" else if (settings.activeFocusAccumulatedMs > 0L) "Paused" else "Ready",
                         ringSize = 186.dp,
                         strokeWidth = 14.dp
                     )
@@ -3063,8 +3196,15 @@ private fun LuminaProfileTab(
             }
         }
 
-        // Lumina Theme & Notifications Toggles
-        item {
+        // Appearance
+        item(key = "lumina_settings_appearance") {
+            Text(
+                text = "APPEARANCE",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                color = palette.inkSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             LuminaGlassCard(cornerRadius = 20.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -3078,7 +3218,7 @@ private fun LuminaProfileTab(
                                 contentDescription = null,
                                 tint = palette.violet
                             )
-                            Text("Lumina Theme", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = palette.isDark,
@@ -3091,84 +3231,7 @@ private fun LuminaProfileTab(
                     }
 
                     HorizontalDivider(color = palette.divider)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = palette.violet)
-                            Text("Habit Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        }
-                        Switch(
-                            checked = settings.notificationsEnabled,
-                            onCheckedChange = { enabled ->
-                                haptics.segmentSwitch()
-                                if (enabled) {
-                                    if (notifController.hasSystemPermission) {
-                                        onEnsureRemindersEnabled()
-                                    } else {
-                                        notifController.requestEnable()
-                                    }
-                                } else {
-                                    onUpdateSettings { s -> s.copy(notificationsEnabled = false) }
-                                }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
-                        )
-                    }
-
-                    HorizontalDivider(color = palette.divider)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.violet)
-                            Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        }
-                        Switch(
-                            checked = settings.focusSoundEnabled,
-                            onCheckedChange = { enabled ->
-                                haptics.buttonPress()
-                                onUpdateSettings { s -> s.copy(focusSoundEnabled = enabled) }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
-                        )
-                    }
-
-                    HorizontalDivider(color = palette.divider)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
-                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        }
-                        Switch(
-                            checked = settings.hapticsEnabled,
-                            onCheckedChange = { enabled ->
-                                onUpdateSettings { s ->
-                                    s.copy(
-                                        hapticsEnabled = enabled,
-                                        hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
-                                    )
-                                }
-                                if (enabled) {
-                                    haptics.updateConfig(true, HapticIntensity.STANDARD)
-                                    haptics.buttonPress()
-                                }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
-                        )
-                    }
-
+                    LuminaNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Customize theme & visual style", onOpenAppearanceStudio)
                     HorizontalDivider(color = palette.divider)
 
                     Row(
@@ -3220,27 +3283,135 @@ private fun LuminaProfileTab(
             }
         }
 
-        // Hub Links
-        item {
+        // Notifications
+        item(key = "lumina_settings_notifications") {
+            Text(
+                text = "NOTIFICATIONS",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                color = palette.inkSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            LuminaGlassCard(cornerRadius = 20.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = palette.violet)
+                            Text("Habit Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        }
+                        Switch(
+                            checked = settings.notificationsEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.segmentSwitch()
+                                if (enabled) {
+                                    if (notifController.hasSystemPermission) {
+                                        onEnsureRemindersEnabled()
+                                    } else {
+                                        notifController.requestEnable()
+                                    }
+                                } else {
+                                    onUpdateSettings { s -> s.copy(notificationsEnabled = false) }
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
+                        )
+                    }
+                    HorizontalDivider(color = palette.divider)
+                    LuminaNavListRow(Icons.Outlined.NotificationsActive, "Reminder Schedule", "Daily briefing, quiet hours & alerts", onOpenNotifications)
+                }
+            }
+        }
+
+        // Focus & Behavior
+        item(key = "lumina_settings_behavior") {
+            Text(
+                text = "FOCUS & BEHAVIOR",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                color = palette.inkSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            LuminaGlassCard(cornerRadius = 20.dp) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.violet)
+                            Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        }
+                        Switch(
+                            checked = settings.focusSoundEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { s -> s.copy(focusSoundEnabled = enabled) }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
+                        )
+                    }
+
+                    HorizontalDivider(color = palette.divider)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
+                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        }
+                        Switch(
+                            checked = settings.hapticsEnabled,
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings { s ->
+                                    s.copy(
+                                        hapticsEnabled = enabled,
+                                        hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                                    )
+                                }
+                                if (enabled) {
+                                    haptics.updateConfig(true, HapticIntensity.STANDARD)
+                                    haptics.buttonPress()
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
+                        )
+                    }
+                    HorizontalDivider(color = palette.divider)
+                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse starter templates", onOpenTemplates)
+                    HorizontalDivider(color = palette.divider)
+                    LuminaNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
+                    HorizontalDivider(color = palette.divider)
+                    LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
+                }
+            }
+        }
+
+        // Data, Backup & About
+        item(key = "lumina_settings_data_about") {
+            Text(
+                text = "DATA, BACKUP & ABOUT",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                color = palette.inkSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             LuminaGlassCard(cornerRadius = 20.dp) {
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    LuminaNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
+                    LuminaNavListRow(Icons.Outlined.Backup, "Backup & Restore", "Back up and restore your data", onOpenBackup)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
-                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹499/yr · ₹799 lifetime", onOpenPremiumPlans)
+                    LuminaNavListRow(Icons.Outlined.Settings, "All Settings & About", "Manage preferences and app info", onOpenSettings)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse starter templates", onOpenTemplates)
-                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.NotificationsActive, "Notifications", "Manage reminder alerts", onOpenNotifications)
-                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Customize theme & visual style", onOpenAppearanceStudio)
-                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Backup, "Backup & Restore", "Back up and restore your data", onOpenBackup)
-                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Settings, "All Settings", "Manage app preferences", onOpenSettings)
+                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹499/yr · ₹799 lifetime", onOpenPremiumPlans)
                 }
             }
         }

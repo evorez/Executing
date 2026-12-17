@@ -463,17 +463,11 @@ fun RanksAndRewardsScreen(
                 }
             }
 
-            // 5. Claimed & Expired Reward History
-            item(key = "reward_history") {
-                SectionHeader("Reward History")
-                ExecutingCard(modifier = Modifier.padding(top = 6.dp)) {
-                    if (historyItems.isEmpty()) {
-                        Text(
-                            text = "No unlocked, claimed, or expired reward history yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
-                    } else {
+            // 5. Claimed & Expired Reward History (hidden when empty)
+            if (historyItems.isNotEmpty()) {
+                item(key = "reward_history") {
+                    SectionHeader("Reward History")
+                    ExecutingCard(modifier = Modifier.padding(top = 6.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             historyItems.forEach { item ->
                                 val statusLabel = statusDisplayLabel(item.record.status)

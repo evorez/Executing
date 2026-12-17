@@ -8,14 +8,18 @@ import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
+import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.ui.components.CompletionCelebrationPolicy
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -24,9 +28,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.MessageDigest
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 
 class Phase1ConsistencyAndStatsTest {
 
@@ -36,7 +42,10 @@ class Phase1ConsistencyAndStatsTest {
         scheduleType: ScheduleType = ScheduleType.DAILY,
         archived: Boolean = false,
         type: HabitType = HabitType.BOOLEAN,
-        target: Double = 1.0
+        target: Double = 1.0,
+        startTimeMinutes: Int? = null,
+        reminderTimeMinutes: Int? = null,
+        reminderMode: ReminderMode = ReminderMode.NONE
     ) = HabitEntity(
         id = id,
         name = "Habit $id",
@@ -45,9 +54,38 @@ class Phase1ConsistencyAndStatsTest {
         scheduleType = scheduleType,
         scheduleDaysMask = 0b1111111,
         startDateIso = startDateIso,
+        startTimeMinutes = startTimeMinutes,
+        reminderTimeMinutes = reminderTimeMinutes,
+        reminderMode = reminderMode,
+        reminderEnabled = reminderMode != ReminderMode.NONE && (reminderTimeMinutes ?: startTimeMinutes) != null,
         isArchived = archived,
         createdAtMillis = 0L
     )
+
+    @Test
+    fun normalizeHabitForSave_preservesIndependentStartTimeAndReminderTime() {
+        val input = habit(
+            id = 1L,
+            startTimeMinutes = 9 * 60,
+            reminderTimeMinutes = 8 * 60 + 45,
+            reminderMode = ReminderMode.NOTIFICATION
+        )
+        val saved = ExecutingRepository.normalizeHabitForSave(input)
+        assertEquals(9 * 60, saved.startTimeMinutes)
+        assertEquals(8 * 60 + 45, saved.reminderTimeMinutes)
+        assertTrue(saved.reminderEnabled)
+
+        val reminderOnly = habit(
+            id = 2L,
+            startTimeMinutes = null,
+            reminderTimeMinutes = 19 * 60,
+            reminderMode = ReminderMode.ALARM
+        )
+        val savedReminderOnly = ExecutingRepository.normalizeHabitForSave(reminderOnly)
+        assertNull(savedReminderOnly.startTimeMinutes)
+        assertEquals(19 * 60, savedReminderOnly.reminderTimeMinutes)
+        assertTrue(savedReminderOnly.reminderEnabled)
+    }
 
     @Test
     fun habitsForDate_includesFutureStartDateOnTargetDay_andArchivedWithHistoricalLog() {
@@ -77,6 +115,21 @@ class Phase1ConsistencyAndStatsTest {
     }
 
     @Test
+    fun summarizeDay_exposesActualCompletionOnDayOne_evenWhenHistoryThresholdNotMet() {
+        val today = LocalDate.of(2026, 12, 11)
+        val h1 = habit(1L, startDateIso = "2026-12-11")
+        val h2 = habit(2L, startDateIso = "2026-12-11")
+        val logs = listOf(
+            HabitLogEntity(habitId = 1L, dateIso = "2026-12-11", state = HabitDayState.COMPLETED, recordedValue = 1.0)
+        )
+        assertFalse(ExecutionStatsCalculator.hasSufficientAppHistory(listOf(h1, h2), logs, today))
+        val daySummary = ExecutionStatsCalculator.summarizeDay(listOf(h1, h2), logs, today, today)
+        assertEquals(2, daySummary.scheduledCount)
+        assertEquals(1, daySummary.completedCount)
+        assertEquals(50, daySummary.ratePercent)
+    }
+
+    @Test
     fun summarizeDay_matchesSummarizeRangeForSingleDay_includingArchivedLogs() {
         val today = LocalDate.of(2026, 12, 11)
         val target = LocalDate.of(2026, 12, 9)
@@ -98,7 +151,7 @@ class Phase1ConsistencyAndStatsTest {
     }
 
     @Test
-    fun summarizeFocus_countsOnlyWorkPhaseAndExactWholeMinutes() {
+    fun summarizeFocus_aggregatesMultipleShortWorkSessionsBeforeDividingBy60() {
         val d1 = LocalDate.of(2026, 12, 10)
         val d2 = LocalDate.of(2026, 12, 11)
         val sessions = listOf(
@@ -108,9 +161,9 @@ class Phase1ConsistencyAndStatsTest {
                 mode = FocusModeType.POMODORO,
                 phase = FocusSessionPhase.WORK,
                 plannedSeconds = 1500,
-                elapsedSeconds = 1500,
+                elapsedSeconds = 40,
                 startedAtMillis = 1000L,
-                endedAtMillis = 1501000L,
+                endedAtMillis = 41000L,
                 completed = true
             ),
             FocusSessionEntity(
@@ -130,25 +183,27 @@ class Phase1ConsistencyAndStatsTest {
                 mode = FocusModeType.POMODORO,
                 phase = FocusSessionPhase.WORK,
                 plannedSeconds = 1500,
-                elapsedSeconds = 30,
+                elapsedSeconds = 40,
                 startedAtMillis = 3000L,
-                endedAtMillis = 33000L,
+                endedAtMillis = 43000L,
                 completed = true
             )
         )
 
         val total = ExecutionStatsCalculator.summarizeFocus(sessions, d1, d2)
-        // 1500s + 30s = 1530s -> 25 whole minutes (breaks excluded, 30s not inflated to 1m)
-        assertEquals(25, total.totalMinutes)
-        assertEquals(2, total.sessionCount)
-        assertEquals(2, total.completedSessionCount)
+        // 40s + 40s = 80s -> 1 whole minute (breaks excluded; short sessions aggregated before / 60)
+        assertEquals(1, total.totalMinutes)
+        assertEquals(2, total.totalSessions)
+        assertEquals(2, total.completedSessions)
     }
 
     @Test
     fun computeBestTimeWindow_returnsNullWithoutEvidence_andComputesBucketWithEvidence() {
         val zone = ZoneId.of("UTC")
+        val habits = listOf(habit(1L), habit(2L), habit(3L))
         assertNull(
             ExecutionStatsCalculator.computeBestTimeWindow(
+                habits = habits,
                 logs = listOf(
                     HabitLogEntity(
                         habitId = 1L,
@@ -174,6 +229,7 @@ class Phase1ConsistencyAndStatsTest {
         assertEquals(
             "Afternoons",
             ExecutionStatsCalculator.computeBestTimeWindow(
+                habits = habits,
                 logs = afternoonLogs,
                 focusSessions = emptyList(),
                 minEvidenceCount = 3,
@@ -203,7 +259,6 @@ class Phase1ConsistencyAndStatsTest {
             )
         )
         val comparison = AnalyticsCalculator.compareWeekly(listOf(h), logs, sessions, today)
-        // Must be 20 focus minutes from FocusSessionEntity, not 20 + 60 duration habit minutes
         assertEquals(20, comparison.currentFocusMinutes)
     }
 
@@ -231,5 +286,117 @@ class Phase1ConsistencyAndStatsTest {
             .joinToString("") { "%02x".format(it) }
         val dupEnvelope = BackupEnvelope(checksumSha256 = dupDigest, data = duplicateBody)
         assertTrue(BackupManager.validateAndPreview(pretty.encodeToString(dupEnvelope)) is BackupValidationResult.Invalid)
+    }
+
+    @Test
+    fun completionCelebrationPolicy_triggersOnlyOncePerDay() {
+        // Initial transition from incomplete -> all done triggers celebration
+        assertTrue(
+            CompletionCelebrationPolicy.shouldTrigger(
+                onboardingCompleted = true,
+                previous = 2 to 3,
+                current = 3 to 3,
+                alreadyCelebratedToday = false
+            )
+        )
+        // Re-completing after unchecking on the same day does NOT re-trigger full celebration
+        assertFalse(
+            CompletionCelebrationPolicy.shouldTrigger(
+                onboardingCompleted = true,
+                previous = 2 to 3,
+                current = 3 to 3,
+                alreadyCelebratedToday = true
+            )
+        )
+    }
+
+    @Test
+    fun focusTimerEngine_detectsCountdownCompletionInPomodoroAndCountdown() {
+        assertFalse(FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, 1500, 1499))
+        assertTrue(FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, 1500, 1500))
+        assertTrue(FocusTimerEngine.isCountdownFinished(FocusModeType.COUNTDOWN, 900, 901))
+        assertFalse(FocusTimerEngine.isCountdownFinished(FocusModeType.STOPWATCH, 900, 900))
+    }
+
+    @Test
+    fun defaultAppSettings_hidesJournalPreviewsByDefault_andResolvesWeekStart() {
+        val defaults = AppSettings()
+        assertFalse(defaults.showJournalPreviews)
+        assertFalse(defaults.canShowJournalPreviews())
+        assertEquals(DayOfWeek.MONDAY, defaults.resolvedFirstDayOfWeek())
+
+        // Respects App Lock even when preview toggle is enabled
+        val lockedWithToggle = AppSettings(showJournalPreviews = true, appLockEnabled = true)
+        assertFalse(lockedWithToggle.canShowJournalPreviews())
+
+        val unlockedWithToggle = AppSettings(showJournalPreviews = true, appLockEnabled = false)
+        assertTrue(unlockedWithToggle.canShowJournalPreviews())
+
+        assertEquals(DayOfWeek.SUNDAY, AppSettings(weekStartDay = 7).resolvedFirstDayOfWeek())
+        assertEquals(DayOfWeek.SUNDAY, AppSettings(weekStartDay = 0).resolvedFirstDayOfWeek(Locale.US))
+    }
+
+    @Test
+    fun focusSummary_aggregatesShortFocusSessionsCorrectly() {
+        val today = LocalDate.of(2026, 12, 11)
+        val sessions = listOf(
+            FocusSessionEntity(
+                id = 1L,
+                dateIso = "2026-12-11",
+                mode = FocusModeType.POMODORO,
+                phase = FocusSessionPhase.WORK,
+                plannedSeconds = 900,
+                elapsedSeconds = 45,
+                startedAtMillis = 1000L,
+                endedAtMillis = 46000L,
+                completed = false
+            ),
+            FocusSessionEntity(
+                id = 2L,
+                dateIso = "2026-12-11",
+                mode = FocusModeType.STOPWATCH,
+                phase = FocusSessionPhase.WORK,
+                plannedSeconds = 0,
+                elapsedSeconds = 45,
+                startedAtMillis = 50000L,
+                endedAtMillis = 95000L,
+                completed = true
+            )
+        )
+        val summary = ExecutionStatsCalculator.summarizeFocus(sessions, today, today)
+        assertEquals(2, summary.sessionCount)
+        assertEquals(90, summary.totalSeconds)
+        assertEquals(1, summary.totalMinutes)
+    }
+
+    @Test
+    fun completionCelebrationPolicy_suppressesAfterPersistedRestart() {
+        val persisted = AppSettings(lastCelebratedAllDoneDateIso = "2026-12-11")
+        assertFalse(
+            CompletionCelebrationPolicy.shouldTrigger(
+                onboardingCompleted = true,
+                previous = 2 to 3,
+                current = 3 to 3,
+                alreadyCelebratedToday = persisted.lastCelebratedAllDoneDateIso == "2026-12-11"
+            )
+        )
+        assertTrue(
+            CompletionCelebrationPolicy.shouldTrigger(
+                onboardingCompleted = true,
+                previous = 2 to 3,
+                current = 3 to 3,
+                alreadyCelebratedToday = persisted.lastCelebratedAllDoneDateIso == "2026-12-12"
+            )
+        )
+    }
+
+    @Test
+    fun futureDates_doNotCountAsMissedOrZeroPercentFailure() {
+        val today = LocalDate.of(2026, 12, 11)
+        val future = LocalDate.of(2026, 12, 14)
+        val h = habit(1L, startDateIso = "2026-12-01")
+        val state = HabitScheduleEngine.resolveDayState(h, future, null, today)
+        assertEquals(HabitDayState.SCHEDULED, state)
+        assertNull(AnalyticsCalculator.completionRateForRange(listOf(h), emptyList(), future, future, today))
     }
 }

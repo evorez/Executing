@@ -119,6 +119,7 @@ fun FocusScreen(
         mutableStateOf(settings.activeFocusLinkedGoalId.takeIf { it > 0 })
     }
     var updateLinkedHabitOnComplete by remember { mutableStateOf(true) }
+    var showRecentSessions by rememberSaveable { mutableStateOf(false) }
     var completionSummary by remember { mutableStateOf<FocusCompletionSummary?>(null) }
 
     val plannedSeconds = remember(selectedMode, selectedPhase, customMinutes, settings) {
@@ -126,7 +127,7 @@ fun FocusScreen(
             FocusModeType.STOPWATCH -> 0
             FocusModeType.COUNTDOWN -> customMinutes * 60
             FocusModeType.POMODORO -> when (selectedPhase) {
-                FocusSessionPhase.WORK -> settings.defaultPomodoroWorkMin * 60
+                FocusSessionPhase.WORK -> customMinutes * 60
                 FocusSessionPhase.SHORT_BREAK -> settings.defaultShortBreakMin * 60
                 FocusSessionPhase.LONG_BREAK -> settings.defaultLongBreakMin * 60
             }
@@ -157,7 +158,8 @@ fun FocusScreen(
     }
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(settings.activeFocusRunning) {
+    var autoFinishDispatchedForEpoch by remember(settings.activeFocusStartEpochMs) { mutableStateOf(false) }
+    LaunchedEffect(settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
         while (settings.activeFocusRunning) {
             nowMs = System.currentTimeMillis()
             val elapsed = FocusTimerEngine.computeElapsedMillis(
@@ -167,7 +169,10 @@ fun FocusScreen(
                 nowEpochMs = nowMs
             )
             if (FocusTimerEngine.isCountdownFinished(selectedMode, settings.activeFocusPlannedSeconds, elapsed)) {
-                finishAndSummarize(true, elapsed)
+                if (!autoFinishDispatchedForEpoch) {
+                    autoFinishDispatchedForEpoch = true
+                    finishAndSummarize(true, elapsed)
+                }
                 break
             }
             delay(250L)
@@ -343,16 +348,25 @@ fun FocusScreen(
 
                     if (selectedMode == FocusModeType.POMODORO) {
                         item(key = "pomodoro_phases") {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ExecutingPillChip("Work (${settings.defaultPomodoroWorkMin}m)", selectedPhase == FocusSessionPhase.WORK, { selectedPhase = FocusSessionPhase.WORK })
-                                ExecutingPillChip("Short Break (${settings.defaultShortBreakMin}m)", selectedPhase == FocusSessionPhase.SHORT_BREAK, { selectedPhase = FocusSessionPhase.SHORT_BREAK })
-                                ExecutingPillChip("Long Break (${settings.defaultLongBreakMin}m)", selectedPhase == FocusSessionPhase.LONG_BREAK, { selectedPhase = FocusSessionPhase.LONG_BREAK })
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ExecutingPillChip("Work (${customMinutes}m)", selectedPhase == FocusSessionPhase.WORK, { selectedPhase = FocusSessionPhase.WORK })
+                                    ExecutingPillChip("Short Break (${settings.defaultShortBreakMin}m)", selectedPhase == FocusSessionPhase.SHORT_BREAK, { selectedPhase = FocusSessionPhase.SHORT_BREAK })
+                                    ExecutingPillChip("Long Break (${settings.defaultLongBreakMin}m)", selectedPhase == FocusSessionPhase.LONG_BREAK, { selectedPhase = FocusSessionPhase.LONG_BREAK })
+                                }
+                                if (selectedPhase == FocusSessionPhase.WORK) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(15, 25, 45, 60).forEach { mins ->
+                                            ExecutingPillChip("${mins}m", customMinutes == mins, { customMinutes = mins })
+                                        }
+                                    }
+                                }
                             }
                         }
                     } else if (selectedMode == FocusModeType.COUNTDOWN) {
                         item(key = "countdown_durations") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(15, 25, 45, 60, 90).forEach { mins ->
+                                listOf(15, 25, 45, 60).forEach { mins ->
                                     ExecutingPillChip("${mins}m", customMinutes == mins, { customMinutes = mins })
                                 }
                             }
@@ -620,50 +634,62 @@ fun FocusScreen(
                         }
                     }
 
-                    item(key = "history_header") {
-                        SectionHeader("Recent Sessions")
-                    }
-                    if (sessions.isEmpty()) {
-                        item(key = "history_empty") {
-                            ExecutingCard(recessed = true) {
-                                Text(
-                                    text = "Completed deep work sessions will be logged here automatically.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
+                    if (sessions.isNotEmpty()) {
+                        item(key = "history_toggle") {
+                            ExecutingCard(
+                                customPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                                onClick = { showRecentSessions = !showRecentSessions }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Recent Sessions (${sessions.size.coerceAtMost(10)})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = if (showRecentSessions) "Hide" else "Show",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.accent
+                                    )
+                                }
                             }
                         }
-                    } else {
-                        item(key = "history_list") {
-                            ExecutingCard {
-                                Column {
-                                    val recent = sessions.take(10)
-                                    recent.forEachIndexed { idx, s ->
-                                        if (idx > 0) {
-                                            ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column {
+                        if (showRecentSessions) {
+                            item(key = "history_list") {
+                                ExecutingCard {
+                                    Column {
+                                        val recent = sessions.take(10)
+                                        recent.forEachIndexed { idx, s ->
+                                            if (idx > 0) {
+                                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column {
+                                                    Text(
+                                                        text = s.label.ifBlank { s.mode.name },
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = colors.textPrimary
+                                                    )
+                                                    Text(
+                                                        text = "${s.dateIso} · ${s.phase.name.lowercase().replace('_', ' ')}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colors.textTertiary
+                                                    )
+                                                }
                                                 Text(
-                                                    text = s.label.ifBlank { s.mode.name },
-                                                    style = MaterialTheme.typography.titleSmall,
+                                                    text = "${(s.elapsedSeconds / 60).coerceAtLeast(1)} min",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                                     color = colors.textPrimary
                                                 )
-                                                Text(
-                                                    text = "${s.dateIso} · ${s.phase.name.lowercase().replace('_', ' ')}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.textTertiary
-                                                )
                                             }
-                                            Text(
-                                                text = "${(s.elapsedSeconds / 60).coerceAtLeast(1)} min",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.textPrimary
-                                            )
                                         }
                                     }
                                 }

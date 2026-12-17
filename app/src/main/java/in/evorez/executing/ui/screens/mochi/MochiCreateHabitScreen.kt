@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -186,6 +187,7 @@ fun MochiCreateHabitScreen(
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding()
+            .imePadding()
             .graphicsLayer { translationY = slideOffset.value }
             .verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
@@ -718,7 +720,7 @@ fun MochiCreateHabitScreen(
                         customDatesCsv = scheduleSpec.customDatesIso.sorted().joinToString(","),
                         reminderEnabled = reminderEnabled,
                         reminderMode = resolvedMode,
-                        startTimeMinutes = if (reminderEnabled) reminderMinutes else initial?.startTimeMinutes,
+                        startTimeMinutes = initial?.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         isTopThree = isTopThree,
                         iconKey = if (iconManuallyPicked) {
@@ -802,7 +804,7 @@ private fun MochiPillToggle(
                 fontSize = 12.sp
             ),
             color = if (selected) Color.White else palette.inkPrimary,
-            maxLines = 1
+            maxLines = 2
         )
     }
 }

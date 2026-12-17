@@ -89,26 +89,10 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "appearance_and_interface") {
+            item(key = "appearance_group") {
+                SettingsGroupLabel("APPEARANCE")
+                Spacer(modifier = Modifier.height(6.dp))
                 ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                    SettingsNavRow(
-                        icon = Icons.Outlined.AutoAwesome,
-                        title = "Premium Plans",
-                        onClick = {
-                            haptics.buttonPress()
-                            onOpenPremiumPlans()
-                        }
-                    )
-                    ExecutingHairlineDivider(indentStart = 34.dp)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.EmojiEvents,
-                        title = "Ranks & Rewards",
-                        onClick = {
-                            haptics.buttonPress()
-                            onOpenRanksAndRewards()
-                        }
-                    )
-                    ExecutingHairlineDivider(indentStart = 34.dp)
                     SettingsNavRow(
                         icon = Icons.Outlined.Palette,
                         title = "Appearance",
@@ -169,19 +153,29 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "execution_and_focus") {
+            item(key = "notifications_group") {
+                SettingsGroupLabel("NOTIFICATIONS")
+                Spacer(modifier = Modifier.height(6.dp))
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = "Notifications & Reminders",
+                        value = if (settings.notificationsEnabled) "On" else "Off",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenNotifications()
+                        }
+                    )
+                }
+            }
+
+            item(key = "focus_and_behavior_group") {
                 var pomoDraft by remember(settings.defaultPomodoroWorkMin) {
                     mutableFloatStateOf(settings.defaultPomodoroWorkMin.toFloat())
                 }
+                SettingsGroupLabel("FOCUS & BEHAVIOR")
+                Spacer(modifier = Modifier.height(6.dp))
                 ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
-                    SettingsSwitchRow(
-                        title = "Discipline Mode",
-                        checked = settings.disciplineModeEnabled
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(disciplineModeEnabled = v) }
-                    }
-                    ExecutingHairlineDivider()
                     SliderRowHeader("Focus Block", "${pomoDraft.roundToInt()} min")
                     Slider(
                         value = pomoDraft,
@@ -199,19 +193,14 @@ fun SettingsScreen(
                         modifier = Modifier.height(34.dp)
                     )
                     ExecutingHairlineDivider()
-                    SettingsNavRow(
-                        icon = Icons.Outlined.ViewModule,
-                        title = "Templates",
-                        onClick = {
-                            haptics.buttonPress()
-                            onOpenTemplates()
-                        }
-                    )
-                }
-            }
-
-            item(key = "feedback_group") {
-                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)) {
+                    SettingsSwitchRow(
+                        title = "Discipline Mode",
+                        checked = settings.disciplineModeEnabled
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(disciplineModeEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow(
                         title = "Sound Effects",
                         checked = settings.focusSoundEnabled
@@ -236,17 +225,56 @@ fun SettingsScreen(
                             haptics.buttonPress()
                         }
                     }
+                    ExecutingHairlineDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Week Starts On",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(1 to "Mon", 7 to "Sun", 0 to "Auto").forEach { (dayVal, label) ->
+                                val selected = settings.weekStartDay == dayVal
+                                `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                    label = label,
+                                    selected = selected,
+                                    onClick = {
+                                        haptics.segmentSwitch()
+                                        onUpdateSettings { it.copy(weekStartDay = dayVal) }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsNavRow(
+                        icon = Icons.Outlined.ViewModule,
+                        title = "Templates",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenTemplates()
+                        }
+                    )
                 }
             }
 
-            item(key = "system_and_data") {
+            item(key = "data_and_backup_group") {
+                SettingsGroupLabel("DATA & BACKUP")
+                Spacer(modifier = Modifier.height(6.dp))
                 ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                     SettingsNavRow(
-                        icon = Icons.Outlined.Notifications,
-                        title = "Notifications",
+                        icon = Icons.Outlined.Backup,
+                        title = "Backup & Restore",
                         onClick = {
                             haptics.buttonPress()
-                            onOpenNotifications()
+                            onOpenBackupRestore()
                         }
                     )
                     ExecutingHairlineDivider(indentStart = 34.dp)
@@ -258,16 +286,13 @@ fun SettingsScreen(
                             onOpenPrivacySecurity()
                         }
                     )
-                    ExecutingHairlineDivider(indentStart = 34.dp)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.Backup,
-                        title = "Backup & Export",
-                        onClick = {
-                            haptics.buttonPress()
-                            onOpenBackupRestore()
-                        }
-                    )
-                    ExecutingHairlineDivider(indentStart = 34.dp)
+                }
+            }
+
+            item(key = "about_and_extras_group") {
+                SettingsGroupLabel("ABOUT")
+                Spacer(modifier = Modifier.height(6.dp))
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
                     SettingsNavRow(
                         icon = Icons.Outlined.Info,
                         title = "About",
@@ -276,10 +301,42 @@ fun SettingsScreen(
                             onOpenAbout()
                         }
                     )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.EmojiEvents,
+                        title = "Ranks & Rewards",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenRanksAndRewards()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = "Premium Plans",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenPremiumPlans()
+                        }
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SettingsGroupLabel(title: String) {
+    val colors = ExecutingTheme.colors
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.9.sp
+        ),
+        color = colors.textTertiary,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
 }
 
 @Composable
@@ -368,7 +425,7 @@ internal fun SettingsSwitchRow(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = colors.textPrimary,
-                maxLines = if (subtitle.isNullOrBlank()) 1 else 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {

@@ -182,8 +182,8 @@ enum class UniversalWidgetKind(
         defaultSize = UniversalWidgetSize.MEDIUM
     ),
     NEON_TELEMETRY_STACK(
-        title = "Cyber Telemetry",
-        description = "Live Score, Streak & Done telemetry readout",
+        title = "Cyber Summary",
+        description = "Live Score, Streak & Done summary card",
         origin = WidgetOriginTheme.NEON,
         defaultSize = UniversalWidgetSize.MEDIUM
     ),

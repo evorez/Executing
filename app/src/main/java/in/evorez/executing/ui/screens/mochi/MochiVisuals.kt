@@ -1541,8 +1541,9 @@ fun MochiClayWeekStrip(
     val palette = LocalMochiColors.current
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
-    val weekStart = remember(selectedDate) {
-        selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+    val weekStart = remember(selectedDate, firstDayOfWeek) {
+        selectedDate.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
     }
     val days = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
 

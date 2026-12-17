@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,8 +108,12 @@ fun TaskEditorSheet(
         mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12))
     }
     var startTimeMinutes by remember(initial, defaultStartMinutes) {
-        mutableStateOf(initial?.startTimeMinutes ?: initial?.reminderTimeMinutes ?: defaultStartMinutes)
+        mutableStateOf(initial?.startTimeMinutes ?: defaultStartMinutes)
     }
+    var reminderTimeMinutes by remember(initial) {
+        mutableStateOf(initial?.reminderTimeMinutes)
+    }
+    var reminderTimeModified by remember(initial) { mutableStateOf(false) }
     var durationMinutes by remember(initial) {
         mutableIntStateOf((initial?.durationMinutes ?: 30).coerceIn(15, 720))
     }
@@ -161,6 +167,8 @@ fun TaskEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -555,10 +563,11 @@ fun TaskEditorSheet(
         val rawTarget = targetStr.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
         val resolvedType = type
         val target = if (resolvedType == HabitType.BOOLEAN || resolvedType == HabitType.AVOIDANCE) 1.0 else rawTarget
-                        val effectiveStartTime = if (reminderMode != ReminderMode.NONE) {
-                            startTimeMinutes ?: 9 * 60
-                        } else {
-                            startTimeMinutes
+                        val effectiveStartTime = startTimeMinutes
+                        val effectiveReminderTime = when {
+                            reminderMode == ReminderMode.NONE -> null
+                            reminderTimeModified -> reminderTimeMinutes ?: effectiveStartTime ?: 9 * 60
+                            else -> reminderTimeMinutes ?: effectiveStartTime ?: 9 * 60
                         }
                         if (reminderMode != ReminderMode.NONE) {
                             onEnsureRemindersEnabled?.invoke()
@@ -585,8 +594,8 @@ fun TaskEditorSheet(
                                 startDateIso = if (scheduleType == ScheduleType.ONCE || scheduleType == ScheduleType.YEARLY || initial == null) startDateIso else base.startDateIso,
                                 startTimeMinutes = effectiveStartTime,
                                 durationMinutes = durationMinutes,
-                                reminderEnabled = reminderMode != ReminderMode.NONE && effectiveStartTime != null,
-                                reminderTimeMinutes = if (reminderMode != ReminderMode.NONE) effectiveStartTime else null,
+                                reminderEnabled = reminderMode != ReminderMode.NONE && effectiveReminderTime != null,
+                                reminderTimeMinutes = effectiveReminderTime,
                                 reminderMode = reminderMode,
                                 isTopThree = isTopThree,
                                 linkedGoalId = linkedGoalId
@@ -606,7 +615,7 @@ fun TaskEditorSheet(
     }
 
     if (showTimePicker) {
-        val initMins = startTimeMinutes ?: 9 * 60
+        val initMins = reminderTimeMinutes ?: startTimeMinutes ?: 9 * 60
         ExecutingTimePickerDialog(
             initialMinutes = initMins,
             title = if (reminderMode == ReminderMode.ALARM) "Set Alarm Time" else "Set Reminder Time",
@@ -628,11 +637,17 @@ fun TaskEditorSheet(
             initialReminderMode = if (reminderMode == ReminderMode.NONE) ReminderMode.NOTIFICATION else reminderMode,
             onDismiss = { showTimePicker = false },
             onConfirm = { h, m ->
-                startTimeMinutes = h * 60 + m
+                val picked = h * 60 + m
+                if (startTimeMinutes == null) startTimeMinutes = picked
+                reminderTimeMinutes = picked
+                reminderTimeModified = true
                 showTimePicker = false
             },
             onConfirmWithOptions = { h, m, enabled, mode ->
-                startTimeMinutes = h * 60 + m
+                val picked = h * 60 + m
+                if (startTimeMinutes == null) startTimeMinutes = picked
+                reminderTimeMinutes = if (enabled) picked else null
+                reminderTimeModified = true
                 reminderMode = if (enabled) mode else ReminderMode.NONE
                 if (enabled) {
                     notifController.requestEnable()
@@ -675,7 +690,7 @@ private fun ReminderModeChip(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (selected) colors.textPrimary else colors.textSecondary,
-                maxLines = 1
+                maxLines = 2
             )
         }
     }

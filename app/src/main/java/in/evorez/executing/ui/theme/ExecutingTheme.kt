@@ -126,11 +126,20 @@ fun ExecutingTheme(
         )
     }
 
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val scaledDensity = androidx.compose.runtime.remember(baseDensity, settings.fontScaleMultiplier) {
+        androidx.compose.ui.unit.Density(
+            density = baseDensity.density,
+            fontScale = (baseDensity.fontScale * settings.fontScaleMultiplier.coerceIn(0.85f, 1.25f))
+                .coerceIn(0.8f, 2.2f)
+        )
+    }
+
     val typography = buildExecutingTypography(
         bodyChoice = settings.fontChoice,
         headingChoice = settings.headingFontChoice,
         headingOnlyCustomFont = settings.headingOnlyCustomFont,
-        scaleMultiplier = settings.fontScaleMultiplier
+        scaleMultiplier = 1.0f
     )
 
     val shapes = Shapes(
@@ -141,6 +150,7 @@ fun ExecutingTheme(
     )
 
     CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides scaledDensity,
         LocalExecutingColors provides colors,
         LocalAppSettings provides settings,
         LocalResolvedAppearance provides resolved,

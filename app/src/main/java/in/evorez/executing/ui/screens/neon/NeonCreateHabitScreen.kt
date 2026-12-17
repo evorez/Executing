@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -211,7 +212,8 @@ fun NeonCreateHabitScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .executingTopSafePadding(),
+            .executingTopSafePadding()
+            .imePadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -284,14 +286,14 @@ fun NeonCreateHabitScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = title.trim().ifEmpty { "Deep Work" },
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                    Text(
+                                        text = title.trim().ifEmpty { "Deep Work" },
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.inkPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = palette.cardSoft,
@@ -858,7 +860,7 @@ fun NeonCreateHabitScreen(
                                 intervalDays = resolvedInterval,
                                 frequencyTarget = resolvedFrequencyTarget,
                                 startDateIso = resolvedStartDate,
-                                startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
+                                startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
                                 reminderEnabled = reminderEnabled,
                                 reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                                 reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
@@ -956,7 +958,7 @@ private fun NeonSettingRowCard(
             NeonRowLeadIcon(icon)
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             trailing()
         }

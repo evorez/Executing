@@ -424,7 +424,8 @@ fun LazyListScope.universalCompactTimelineItems(
     moodByDate: Map<String, Int> = emptyMap(),
     journalsByDate: Map<String, List<JournalEntryEntity>> = emptyMap(),
     onOpenJournal: (() -> Unit)? = null,
-    appLockEnabled: Boolean = false
+    appLockEnabled: Boolean = false,
+    showJournalPreviews: Boolean = false
 ) {
     items(
         count = state.loadedDayCount,
@@ -744,7 +745,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = style.inkPrimary,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -784,7 +785,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = style.inkPrimary,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -864,7 +865,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                             fontSize = 13.sp,
                                             color = style.inkMuted,
                                             textDecoration = TextDecoration.LineThrough,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -902,7 +903,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                             fontSize = 13.sp,
                                             color = style.inkMuted,
                                             textDecoration = TextDecoration.LineThrough,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -965,7 +966,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                         )
                                     }
                                 }
-                                if (appLockEnabled) {
+                                if (appLockEnabled || !showJournalPreviews) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -977,7 +978,11 @@ fun LazyListScope.universalCompactTimelineItems(
                                             modifier = Modifier.size(13.dp)
                                         )
                                         Text(
-                                            text = "${dayJournals.size} private reflection${if (dayJournals.size == 1) "" else "s"}",
+                                            text = if (appLockEnabled) {
+                                                "${dayJournals.size} private reflection${if (dayJournals.size == 1) "" else "s"}"
+                                            } else {
+                                                "${dayJournals.size} journal ${if (dayJournals.size == 1) "entry" else "entries"} · Tap Open to read"
+                                            },
                                             fontSize = 12.sp,
                                             color = style.inkSecondary
                                         )

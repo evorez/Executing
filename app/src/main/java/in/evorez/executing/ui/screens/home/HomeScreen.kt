@@ -247,14 +247,21 @@ fun HomeScreen(
         }
     }
 
-    val nextTimedTask = remember(scheduledToday, nowMinutes) {
+    val nextTimedTask = remember(scheduledToday, todayLogsMap, today, nowMinutes) {
         scheduledToday
-            .filter {
-                val start = it.startTimeMinutes ?: return@filter false
-                (start + it.durationMinutes) >= nowMinutes
+            .filter { habit ->
+                val isDone = HabitScheduleEngine.resolveDayState(habit, today, todayLogsMap[habit.id], today) == HabitDayState.COMPLETED
+                val start = habit.startTimeMinutes ?: return@filter false
+                !isDone && (start + habit.durationMinutes) >= nowMinutes
             }
             .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.startTimeMinutes ?: Int.MAX_VALUE })
             .firstOrNull()
+            ?: scheduledToday
+                .filter { habit ->
+                    HabitScheduleEngine.resolveDayState(habit, today, todayLogsMap[habit.id], today) != HabitDayState.COMPLETED
+                }
+                .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.startTimeMinutes ?: Int.MAX_VALUE })
+                .firstOrNull()
     }
 
     val weekDays = remember(today) {
@@ -492,7 +499,7 @@ fun HomeScreen(
             top = 4.dp,
             bottom = bottomClearance
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
             item(key = "classic_home_top_widgets") {
                 UniversalWidgetBoardSection(
@@ -749,7 +756,7 @@ fun HomeScreen(
                                             textDecoration = if (isDone) TextDecoration.LineThrough else null
                                         ),
                                         color = if (isDone) colors.textTertiary else colors.textPrimary,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -808,11 +815,13 @@ fun HomeScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                if (nextTimedTask != null && nextTimedTask.startTimeMinutes != null) {
-                                    val startMin = nextTimedTask.startTimeMinutes
-                                    val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
+                                if (nextTimedTask != null) {
+                                    val timeLabel = nextTimedTask.startTimeMinutes?.let { startMin ->
+                                        val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
+                                        " · ${formatTimeRange12Hour(startMin, endMin)}"
+                                    }.orEmpty()
                                     Text(
-                                        text = "${nextTimedTask.name} · ${formatTimeRange12Hour(startMin, endMin)}",
+                                        text = "${nextTimedTask.name}$timeLabel",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = colors.textPrimary,
                                         maxLines = 1,
@@ -820,19 +829,21 @@ fun HomeScreen(
                                     )
                                 } else {
                                     Text(
-                                        text = "Nothing scheduled next · Open Tasks",
+                                        text = if (scheduledToday.isEmpty()) "No tasks scheduled · Open Tasks" else "All tasks complete for today",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
+                                        color = if (scheduledToday.isEmpty()) colors.textSecondary else emeraldTint
                                     )
                                 }
                             }
                         }
                     }
                 }
-            } else if (nextTimedTask != null && nextTimedTask.startTimeMinutes != null) {
+            } else if (nextTimedTask != null) {
                 item(key = "next_up_only_section") {
-                    val startMin = nextTimedTask.startTimeMinutes
-                    val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
+                    val timeLabel = nextTimedTask.startTimeMinutes?.let { startMin ->
+                        val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
+                        " · ${formatTimeRange12Hour(startMin, endMin)}"
+                    }.orEmpty()
                     ExecutingCard {
                         Row(
                             modifier = Modifier
@@ -855,13 +866,46 @@ fun HomeScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 Text(
-                                    text = "${nextTimedTask.name} · ${formatTimeRange12Hour(startMin, endMin)}",
+                                    text = "${nextTimedTask.name}$timeLabel",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                        }
+                    }
+                }
+            } else if (scheduledToday.isEmpty()) {
+                item(key = "home_empty_today_card") {
+                    ExecutingCard(onClick = onOpenTasks) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Nothing scheduled today", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text("Open Tasks to plan your day", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            }
+                            Text("Open Tasks →", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                        }
+                    }
+                }
+            } else {
+                item(key = "home_all_done_today_card") {
+                    ExecutingCard(onClick = onOpenTasks) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Outlined.Check, contentDescription = null, tint = emeraldTint, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "All $completedToday tasks completed for today",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = emeraldTint
+                            )
                         }
                     }
                 }
@@ -976,7 +1020,7 @@ fun HomeScreen(
                                                         text = task.name,
                                                         style = MaterialTheme.typography.titleSmall,
                                                         color = colors.textPrimary,
-                                                        maxLines = 1,
+                                                        maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.weight(1f)
                                                     )
@@ -1064,7 +1108,7 @@ fun HomeScreen(
                                                             style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
                                                             color = colors.textTertiary,
                                                             modifier = Modifier.weight(1f),
-                                                            maxLines = 1,
+                                                            maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                         Box(

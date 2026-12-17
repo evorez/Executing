@@ -251,9 +251,28 @@ fun BackupRestoreScreen(
     var isWorking by remember { mutableStateOf(false) }
     var workingLabel by remember { mutableStateOf<String?>(null) }
     var cloudSyncFailed by remember { mutableStateOf(false) }
+    var hasVerifiedDriveAccess by remember(settings.cloudSyncUri) { mutableStateOf<Boolean?>(null) }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var pendingPreview by remember { mutableStateOf<BackupPreview?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(settings.cloudSyncUri, settings.lastCloudSyncAtMillis) {
+        val uriStr = settings.cloudSyncUri
+        if (uriStr.isBlank()) {
+            hasVerifiedDriveAccess = null
+            return@LaunchedEffect
+        }
+        hasVerifiedDriveAccess = withContext(Dispatchers.IO) {
+            runCatching {
+                val targetUri = Uri.parse(uriStr)
+                val hasPersistedWrite = context.contentResolver.persistedUriPermissions.any {
+                    it.uri == targetUri && it.isWritePermission
+                }
+                val canOpen = context.contentResolver.openFileDescriptor(targetUri, "r")?.use { true } ?: false
+                hasPersistedWrite && canOpen
+            }.getOrDefault(false)
+        }
+    }
 
     val cloudSyncSaver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -265,7 +284,7 @@ fun BackupRestoreScreen(
         }
         scope.launch {
             isWorking = true
-            workingLabel = "Linking & exporting JSON to Google Drive..."
+            workingLabel = "Linking & exporting backup to Google Drive..."
             cloudSyncFailed = false
             runCatching {
                 runCatching {
@@ -316,7 +335,7 @@ fun BackupRestoreScreen(
         } else {
             scope.launch {
                 isWorking = true
-                workingLabel = "Exporting JSON to linked Google Drive file..."
+                workingLabel = "Exporting backup to linked Google Drive file..."
                 cloudSyncFailed = false
                 runCatching {
                     val uri = Uri.parse(uriStr)
@@ -354,12 +373,12 @@ fun BackupRestoreScreen(
     ) { uri ->
         if (uri == null) {
             statusIsError = false
-            statusMsg = "JSON backup export cancelled."
+            statusMsg = "Backup export cancelled."
             return@rememberLauncherForActivityResult
         }
         scope.launch {
             isWorking = true
-            workingLabel = "Generating full JSON backup..."
+            workingLabel = "Generating full backup file..."
             runCatching {
                 val jsonStr = onCreateBackupJson()
                 withContext(Dispatchers.IO) {
@@ -373,7 +392,7 @@ fun BackupRestoreScreen(
                 }
             }.onSuccess {
                 statusIsError = false
-                statusMsg = "Full JSON backup saved successfully."
+                statusMsg = "Full backup saved successfully."
             }.onFailure { err ->
                 statusIsError = true
                 statusMsg = "Backup export failed: ${err.readableMessage()}"
@@ -513,21 +532,28 @@ fun BackupRestoreScreen(
             item {
                 val isDriveLinked = settings.cloudSyncUri.isNotBlank()
                 val isSyncActive = settings.cloudSyncEnabled && isDriveLinked
+                val accessLost = isDriveLinked && hasVerifiedDriveAccess == false
+                val hasConfirmedBackup = isSyncActive && hasVerifiedDriveAccess == true && settings.lastCloudSyncAtMillis > 0L
                 val badgeText = when {
                     isWorking -> "SYNCING"
                     cloudSyncFailed -> "FAILED"
                     !isDriveLinked -> "UNLINKED"
-                    isSyncActive -> "LINKED"
-                    else -> "OFF"
+                    accessLost -> "ACCESS LOST"
+                    !isSyncActive -> "OFF"
+                    hasVerifiedDriveAccess == null -> "CHECKING"
+                    !hasConfirmedBackup -> "NOT BACKED UP"
+                    else -> "LINKED"
                 }
                 val badgeBg = when {
-                    cloudSyncFailed -> colors.danger.copy(alpha = 0.14f)
-                    isSyncActive -> colors.success.copy(alpha = 0.14f)
+                    cloudSyncFailed || accessLost -> colors.danger.copy(alpha = 0.14f)
+                    hasConfirmedBackup -> colors.success.copy(alpha = 0.14f)
+                    isSyncActive && hasVerifiedDriveAccess == true -> colors.accentSoft
                     else -> colors.surfaceMuted
                 }
                 val badgeFg = when {
-                    cloudSyncFailed -> colors.danger
-                    isSyncActive -> colors.success
+                    cloudSyncFailed || accessLost -> colors.danger
+                    hasConfirmedBackup -> colors.success
+                    isSyncActive && hasVerifiedDriveAccess == true -> colors.accent
                     else -> colors.textSecondary
                 }
                 ExecutingCard(elevated = true) {
@@ -569,14 +595,28 @@ fun BackupRestoreScreen(
                     when {
                         !isDriveLinked -> {
                             Text(
-                                text = "Google Drive file is not linked yet. Link a Drive document below for manual JSON export.",
+                                text = "Google Drive file is not linked yet. Link a Drive document below for manual backup export.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
+                            )
+                        }
+                        accessLost -> {
+                            Text(
+                                text = "Saved Drive link lost file permission or the file was removed. Re-link a Drive file to export.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.danger
                             )
                         }
                         !isSyncActive -> {
                             Text(
                                 text = "Linked Google Drive export is paused. Turn it on above to export to your linked file.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        hasVerifiedDriveAccess == null -> {
+                            Text(
+                                text = "Checking Drive file access…",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -594,7 +634,7 @@ fun BackupRestoreScreen(
                         }
                         else -> {
                             Text(
-                                text = "Google Drive file linked. Tap below to run your first manual JSON export.",
+                                text = "Drive file link verified, but no backup has been exported yet. Tap below to create one.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -602,8 +642,15 @@ fun BackupRestoreScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
-                        onClick = { syncLinkedCloudNow() },
-                        enabled = !isWorking && (!isDriveLinked || isSyncActive),
+                        onClick = {
+                            if (accessLost) {
+                                AppLockManager.suppressNextRelockForSystemActivity()
+                                cloudSyncSaver.launch("executing_gdrive_sync.json")
+                            } else {
+                                syncLinkedCloudNow()
+                            }
+                        },
+                        enabled = !isWorking && (!isDriveLinked || accessLost || isSyncActive),
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
@@ -611,6 +658,7 @@ fun BackupRestoreScreen(
                         Text(
                             when {
                                 !isDriveLinked -> "Link Google Drive File & Export"
+                                accessLost -> "Re-link Google Drive File"
                                 cloudSyncFailed -> "Retry Google Drive Export"
                                 else -> "Export to Google Drive Now"
                             }
@@ -648,7 +696,7 @@ fun BackupRestoreScreen(
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                    ) { Text("Create Full JSON Backup") }
+                    ) { Text("Save Full Backup File") }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = {
@@ -671,7 +719,7 @@ fun BackupRestoreScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Backups are verified with SHA-256 checksums and previewed before replacing local records.",
+                        text = "Backups are checked for integrity and previewed before replacing your local records.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -710,13 +758,13 @@ fun BackupRestoreScreen(
     if (pendingPreview != null && pendingRestoreJson != null) {
         val p = pendingPreview!!
         ExecutingConfirmDialog(
-            title = "Restore Validated Backup?",
-            message = "Schema v${p.schemaVersion}\n" +
+            title = "Restore Backup?",
+            message = "Backup format v${p.schemaVersion}\n" +
                 "Tasks: ${p.habitCount} · Logs: ${p.habitLogCount}\n" +
                 "Goals: ${p.goalCount} · Priorities: ${p.taskCount}\n" +
                 "Planner Blocks: ${p.blockCount} · Journal: ${p.journalCount}\n" +
                 "Focus Sessions: ${p.focusSessionCount}\n\n" +
-                "This replaces your current local database atomically.",
+                "This safely replaces your current local records.",
             confirmLabel = "Restore Now",
             isDestructive = true,
             onConfirm = {
@@ -788,7 +836,7 @@ fun PrivacySecurityScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "• No accounts, ads, third-party telemetry, or analytics SDKs.\n• Journal entries never appear in notifications.\n• Google Drive cloud backup is user-controlled in Backup & Restore.",
+                        text = "• No accounts, ads, third-party tracking, or analytics.\n• Journal entries never appear in notifications.\n• Journal text previews stay hidden outside the journal unless you enable them below.\n• Google Drive cloud backup is user-controlled in Backup & Restore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -836,8 +884,25 @@ fun PrivacySecurityScreen(
                         onUpdateSettings { it.copy(hideSensitiveWidgets = v) }
                     }
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    SettingsSwitchRow("Hide Reminder Details on Lockscreen", settings.hideNotificationContent) { v ->
+                    SettingsSwitchRow(
+                        title = "Hide Reminder Details on Lockscreen",
+                        checked = settings.hideNotificationContent
+                    ) { v ->
                         onUpdateSettings { it.copy(hideNotificationContent = v) }
+                    }
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    SettingsSwitchRow(
+                        title = "Show Journal Previews",
+                        checked = settings.showJournalPreviews && !settings.appLockEnabled,
+                        subtitle = if (settings.appLockEnabled) {
+                            "Disabled automatically while App Lock is enabled"
+                        } else {
+                            "Allow short entry previews on calendar, timeline, and widgets"
+                        }
+                    ) { v ->
+                        if (!settings.appLockEnabled) {
+                            onUpdateSettings { it.copy(showJournalPreviews = v) }
+                        }
                     }
                 }
             }

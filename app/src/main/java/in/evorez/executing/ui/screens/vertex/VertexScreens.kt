@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
@@ -55,14 +56,13 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
@@ -281,6 +281,9 @@ fun VertexEditionRoot(
 
     var selectedTab by rememberSaveable { mutableStateOf(VertexTab.HOME) }
     var activeSubScreen by rememberSaveable { mutableStateOf(VertexSettingsSubScreen.NONE) }
+    val vertexToday = rememberCurrentLocalDate()
+    val vertexTodayIso = remember(vertexToday) { vertexToday.toString() }
+    var calendarSelectedDateIso by rememberSaveable { mutableStateOf(vertexTodayIso) }
     val dismissSnackbar = LocalDismissSnackbar.current
     LaunchedEffect(selectedTab, activeSubScreen) {
         dismissSnackbar()
@@ -308,8 +311,6 @@ fun VertexEditionRoot(
             journalEntries = journalEntries
         )
     }
-    val vertexToday = rememberCurrentLocalDate()
-    val vertexTodayIso = remember(vertexToday) { vertexToday.toString() }
     val vertexTodayLogs = remember(allLogs, vertexTodayIso) {
         allLogs.filter { it.dateIso == vertexTodayIso }.associateBy { it.habitId }
     }
@@ -631,6 +632,8 @@ fun VertexEditionRoot(
                                 trackerLogs = trackerLogs,
                                 journalEntries = journalEntries,
                                 appLockEnabled = settings.appLockEnabled,
+                                selectedDateIso = calendarSelectedDateIso,
+                                onSelectDate = { calendarSelectedDateIso = it },
                                 today = today,
                                 widgetCtx = vertexWidgetCtx,
                                 bottomClearance = bottomClearance,
@@ -841,9 +844,10 @@ private fun VertexHomeTab(
     val pct = (progress * 100).toInt()
     val topStreak = statsByHabit.values.maxOfOrNull { it.currentStreak } ?: 0
 
-    val weekDays = remember(today) {
-        val monday = today.with(DayOfWeek.MONDAY)
-        (0..6).map { monday.plusDays(it.toLong()) }
+    val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+    val weekDays = remember(today, firstDayOfWeek) {
+        val start = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(firstDayOfWeek))
+        (0..6).map { start.plusDays(it.toLong()) }
     }
     val listState = rememberLazyListState()
 
@@ -851,7 +855,7 @@ private fun VertexHomeTab(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "vertex_home_top_widgets") {
             VertexWidgetSlot(
@@ -935,14 +939,6 @@ private fun VertexHomeTab(
                                         )
                                     }
                                 }
-                                HabitRhythmPulsePill(
-                                    completed = doneCount,
-                                    total = totalCount,
-                                    accent = palette.accent,
-                                    surfaceColor = palette.cardSoft,
-                                    borderColor = palette.cardBorder,
-                                    textColor = palette.inkPrimary
-                                )
                         }
                     }
                 }
@@ -1121,6 +1117,28 @@ private fun VertexHomeTab(
                                     }
                                 }
                             }
+                        } else {
+                            VertexGlassCard {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "All $doneCount scheduled items completed for today",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.inkPrimary
+                                    )
+                                }
+                            }
                         }
 
                         if (completedItems.isNotEmpty()) {
@@ -1282,7 +1300,7 @@ private fun VertexHabitRow(
                     textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
                 ),
                 color = if (isCompleted) palette.inkMuted else palette.inkPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (showDetails) {
@@ -1290,7 +1308,7 @@ private fun VertexHabitRow(
                     text = subLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1402,6 +1420,8 @@ private fun VertexCalendarTab(
     trackerLogs: List<TrackerLogEntity> = emptyList(),
     journalEntries: List<JournalEntryEntity> = emptyList(),
     appLockEnabled: Boolean = false,
+    selectedDateIso: String = LocalDate.now().toString(),
+    onSelectDate: (String) -> Unit = {},
     today: LocalDate,
     widgetCtx: VertexWidgetHostContext,
     bottomClearance: Dp = 104.dp,
@@ -1419,8 +1439,14 @@ private fun VertexCalendarTab(
     val calListState = rememberLazyListState()
     var showTimelineView by rememberSaveable { mutableStateOf(false) }
 
-    val calendarController = rememberUniversalCalendarController(initialSelectedDate = today, initialExpanded = false)
+    val initialCalDate = remember(selectedDateIso, today) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+    }
+    val calendarController = rememberUniversalCalendarController(initialSelectedDate = initialCalDate, initialExpanded = false)
     val selectedDate = calendarController.selectedDate
+    LaunchedEffect(selectedDate) {
+        onSelectDate(selectedDate.toString())
+    }
 
     val selectedIso = remember(selectedDate) { selectedDate.toString() }
     val selectedDayLogs = logsByDate[selectedIso].orEmpty()
@@ -1434,7 +1460,7 @@ private fun VertexCalendarTab(
     }
     var filter by rememberSaveable { mutableStateOf(VertexTaskFilter.ALL) }
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
-    var completedTasksExpanded by rememberSaveable { mutableStateOf(true) }
+    var completedTasksExpanded by rememberSaveable { mutableStateOf(false) }
     val filteredAllTasks = remember(activeHabits, allHabits, filter, selectedDate, selectedDayLogs) {
         when (filter) {
             VertexTaskFilter.ALL -> activeHabits
@@ -1563,43 +1589,10 @@ private fun VertexCalendarTab(
                 moodByDate = moodByDate,
                 journalsByDate = journalsByDate,
                 onOpenJournal = onOpenJournal,
-                appLockEnabled = appLockEnabled
+                appLockEnabled = appLockEnabled,
+                showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
             )
         } else {
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                VertexGlassCard(modifier = Modifier.weight(1f)) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("CURRENT STREAK", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
-                        Text(
-                            text = "$currentOverallStreak days",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = palette.flameOrange
-                        )
-                    }
-                }
-                VertexGlassCard(modifier = Modifier.weight(1f)) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text("LONGEST STREAK", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
-                        Text(
-                            text = "$longestStreak days",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = palette.accent
-                        )
-                    }
-                }
-            }
-        }
 
         // Compact weekly calendar by default; expands smoothly into full monthly heatmap
         item {
@@ -1692,11 +1685,15 @@ private fun VertexCalendarTab(
                                 modifier = Modifier.clickable { onOpenJournal() }
                             )
                         }
-                        if (appLockEnabled) {
+                        if (appLockEnabled || !ExecutingTheme.settings.showJournalPreviews) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = palette.inkSecondary, modifier = Modifier.size(14.dp))
                                 Text(
-                                    text = "${selJournals.size} private reflection(s)",
+                                    text = if (appLockEnabled) {
+                                        "${selJournals.size} private reflection(s)"
+                                    } else {
+                                        "${selJournals.size} journal ${if (selJournals.size == 1) "entry" else "entries"} · Tap Open Journal to view"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSecondary
                                 )
@@ -1974,6 +1971,40 @@ private fun VertexCalendarTab(
             }
         }
 
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                VertexGlassCard(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("CURRENT STREAK", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(
+                            text = "$currentOverallStreak days",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = palette.flameOrange
+                        )
+                    }
+                }
+                VertexGlassCard(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text("LONGEST STREAK", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(
+                            text = "$longestStreak days",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = palette.accent
+                        )
+                    }
+                }
+            }
+        }
+
         item(key = "vertex_bottom_spacer") {
             Spacer(Modifier.height(4.dp))
         }
@@ -2090,6 +2121,9 @@ private fun VertexStatsTab(
     }
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
+    val currentTopStreak = remember(statsByHabit) { statsByHabit.values.maxOfOrNull { it.currentStreak } ?: 0 }
+    val bestStreak = remember(statsByHabit) { statsByHabit.values.maxOfOrNull { it.longestStreak } ?: 0 }
+    var moreInsightsExpanded by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         state = statsListState,
@@ -2117,14 +2151,6 @@ private fun VertexStatsTab(
                 sectionTitle = "Insights Widgets",
                 lazyListState = statsListState,
                 showHeaderWhenEmpty = false
-            )
-        }
-
-        item {
-            VertexExecutionScoreCard(
-                scorePercent = executionSummary.first,
-                deltaLabel = executionSummary.second,
-                barHeights = executionSummary.third
             )
         }
 
@@ -2171,31 +2197,41 @@ private fun VertexStatsTab(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                VertexGlassCard(modifier = Modifier.weight(1f)) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val displayRate = if (hasHistory) periodStats.second else null
+                VertexGlassCard(modifier = Modifier.weight(1.1f)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val displayRate = periodStats.second
                         Text(
                             text = displayRate?.let { "$it%" } ?: "—",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = if (displayRate != null) palette.accent else palette.inkSecondary
                         )
                         Text(
-                            text = if (hasHistory) "Completion Rate" else "Collecting data",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = if (displayRate != null) "Completion Rate" else "No tasks yet",
+                            style = MaterialTheme.typography.labelSmall,
                             color = palette.inkSecondary
                         )
                     }
                 }
                 VertexGlassCard(modifier = Modifier.weight(1f)) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "${periodStats.first}",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            text = "${currentTopStreak}d",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.flameOrange
+                        )
+                        Text("Current Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                    }
+                }
+                VertexGlassCard(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "${bestStreak}d",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
-                        Text("Completed", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                        Text("Best Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                     }
                 }
             }
@@ -2333,6 +2369,45 @@ private fun VertexStatsTab(
                             }
                         }
                     }
+                }
+            }
+
+            item(key = "vertex_more_insights_toggle") {
+                VertexGlassCard(
+                    onClick = {
+                        haptics.buttonPress()
+                        moreInsightsExpanded = !moreInsightsExpanded
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "More Insights",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary
+                        )
+                        Icon(
+                            imageVector = if (moreInsightsExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (moreInsightsExpanded) {
+                item(key = "vertex_more_score") {
+                    VertexExecutionScoreCard(
+                        scorePercent = executionSummary.first,
+                        deltaLabel = executionSummary.second,
+                        barHeights = executionSummary.third
+                    )
                 }
             }
 
@@ -2534,10 +2609,41 @@ private fun VertexMainSettingsTab(
             )
         }
 
-        // Sound Effects, Haptic Feedback & Lite Mode card
+        // Appearance Toggles + Navigation
         item {
+            Text(
+                text = "APPEARANCE",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                color = palette.inkSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             VertexGlassCard {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.Bolt,
+                        tint = palette.accent,
+                        title = "Lite Mode",
+                        subtitle = "Simplify glass & motion for speed",
+                        checked = settings.liteMode,
+                        onCheckedChange = { enabled ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(liteMode = enabled) }
+                        }
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.Widgets,
+                        tint = palette.accent,
+                        title = "Widget Customization",
+                        subtitle = "Show widget gallery & slot controls",
+                        checked = settings.widgetCustomizationEnabled,
+                        onCheckedChange = { enabled ->
+                            haptics.buttonPress()
+                            onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
+                        }
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
                     VertexSwitchRow(
                         icon = Icons.Outlined.VolumeUp,
                         tint = palette.accent,
@@ -2549,10 +2655,7 @@ private fun VertexMainSettingsTab(
                             onUpdateSettings { it.copy(focusSoundEnabled = enabled) }
                         }
                     )
-                    HorizontalDivider(
-                        color = palette.cardBorder.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
                     VertexSwitchRow(
                         icon = Icons.Outlined.Vibration,
                         tint = palette.accent,
@@ -2572,106 +2675,145 @@ private fun VertexMainSettingsTab(
                             }
                         }
                     )
-                    HorizontalDivider(
-                        color = palette.cardBorder.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    )
-                    VertexSwitchRow(
-                        icon = Icons.Outlined.Bolt,
-                        tint = palette.accent,
-                        title = "Lite Mode",
-                        subtitle = "Simplify glass & motion for speed",
-                        checked = settings.liteMode,
-                        onCheckedChange = { enabled ->
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(liteMode = enabled) }
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Week Starts On", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text("Calendar & weekly charts", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
-                    )
-                    HorizontalDivider(
-                        color = palette.cardBorder.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    )
-                    VertexSwitchRow(
-                        icon = Icons.Outlined.Widgets,
-                        tint = palette.accent,
-                        title = "Widget Customization",
-                        subtitle = "Show widget gallery & slot controls",
-                        checked = settings.widgetCustomizationEnabled,
-                        onCheckedChange = { enabled ->
-                            haptics.buttonPress()
-                            onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(1 to "Mon", 7 to "Sun", 0 to "Auto").forEach { (dayVal, label) ->
+                                val selected = settings.weekStartDay == dayVal
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) palette.accent else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (selected) palette.accent else palette.cardBorder),
+                                    modifier = Modifier.clickable {
+                                        haptics.segmentSwitch()
+                                        onUpdateSettings { it.copy(weekStartDay = dayVal) }
+                                    }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (selected) palette.onAccent else palette.inkSecondary,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
                         }
-                    )
+                    }
                 }
             }
         }
 
-        // Settings List Card (1172.png Screen 1)
-        item {
-            VertexGlassCard {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    filteredItems.forEachIndexed { idx, item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    haptics.buttonPress()
-                                    item.onClick()
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(item.tint.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = item.tint,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (item.badge != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(99.dp),
-                                    color = palette.accent
+        // Grouped Settings List
+        val groupedSections = if (searchQuery.isNotBlank()) {
+            listOf("RESULTS" to filteredItems)
+        } else {
+            val byTitle = settingsItems.associateBy { it.title }
+            listOf(
+                "APPEARANCE & NOTIFICATIONS" to listOfNotNull(
+                    byTitle["Appearance"],
+                    byTitle["Design Edition"],
+                    byTitle["Notifications"]
+                ),
+                "WORKSPACE" to listOfNotNull(
+                    byTitle["Templates Library"],
+                    byTitle["Goals & Milestones"],
+                    byTitle["Journal"]
+                ),
+                "DATA, BACKUP & ABOUT" to listOfNotNull(
+                    byTitle["Data & Backup"],
+                    byTitle["Privacy & Security"],
+                    byTitle["About Executing"],
+                    byTitle["Ranks & Rewards"],
+                    byTitle["Premium Plans"]
+                )
+            )
+        }
+        groupedSections.forEach { (sectionTitle, sectionItems) ->
+            if (sectionItems.isNotEmpty()) {
+                item(key = "vertex_settings_group_$sectionTitle") {
+                    Text(
+                        text = sectionTitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                        color = palette.inkSecondary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    VertexGlassCard {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            sectionItems.forEachIndexed { idx, item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            item.onClick()
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(item.tint.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = null,
+                                            tint = item.tint,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                     Text(
-                                        text = item.badge,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp
-                                        ),
-                                        color = palette.onAccent,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (item.badge != null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(99.dp),
+                                            color = palette.accent
+                                        ) {
+                                            Text(
+                                                text = item.badge,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = palette.onAccent,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Outlined.ChevronRight,
+                                        contentDescription = null,
+                                        tint = palette.inkMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (idx < sectionItems.lastIndex) {
+                                    HorizontalDivider(
+                                        color = palette.cardBorder.copy(alpha = 0.5f),
+                                        modifier = Modifier.padding(horizontal = 16.dp)
                                     )
                                 }
                             }
-                            Icon(
-                                imageVector = Icons.Outlined.ChevronRight,
-                                contentDescription = null,
-                                tint = palette.inkMuted,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        if (idx < filteredItems.lastIndex) {
-                            HorizontalDivider(
-                                color = palette.cardBorder.copy(alpha = 0.5f),
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
                         }
                     }
                 }
@@ -3782,6 +3924,19 @@ private fun VertexPrivacySecurityScreen(
                         checked = settings.hideNotificationContent,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(hideNotificationContent = v) } }
                     )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.EditNote,
+                        tint = palette.accent,
+                        title = "Show Journal Previews",
+                        subtitle = if (settings.appLockEnabled) "Disabled while App Lock is active" else "Preview journal snippets on calendar & timeline",
+                        checked = settings.showJournalPreviews && !settings.appLockEnabled,
+                        onCheckedChange = { v ->
+                            if (!settings.appLockEnabled) {
+                                onUpdateSettings { it.copy(showJournalPreviews = v) }
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -3789,22 +3944,14 @@ private fun VertexPrivacySecurityScreen(
         item {
             VertexGlassCard {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
                     VertexActionRow(
                         icon = Icons.Outlined.Policy,
                         tint = Color(0xFF84CC16),
                         title = "100% Local-First Storage",
-                        subtitle = "No cloud tracking or external telemetry"
+                        subtitle = "No cloud tracking or analytics"
                     ) {
                         Toast.makeText(context, "All data stays stored locally on your device.", Toast.LENGTH_SHORT).show()
-                    }
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
-                    VertexActionRow(
-                        icon = Icons.Outlined.Fingerprint,
-                        tint = Color(0xFF3B82F6),
-                        title = "Biometric & Device Lock",
-                        subtitle = if (settings.appLockEnabled) "Enabled via App Lock" else "Enable App Lock above"
-                    ) {
-                        onUpdateSettings { it.copy(appLockEnabled = !it.appLockEnabled) }
                     }
                 }
             }
@@ -3859,16 +4006,7 @@ private fun VertexDataBackupScreen(
                         border = BorderStroke(1.5.dp, palette.accent),
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.accentSoft, contentColor = palette.inkPrimary)
                     ) {
-                        Text("Backup Now", fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = onOpenBackup,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, palette.cardBorder)
-                    ) {
-                        Text("Restore from Backup", color = palette.inkPrimary)
+                        Text("Open Backup & Restore", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -3880,16 +4018,8 @@ private fun VertexDataBackupScreen(
                     VertexActionRow(
                         icon = Icons.Outlined.CloudUpload,
                         tint = palette.accent,
-                        title = "Export Data",
-                        subtitle = "Save JSON or CSV backup file",
-                        onClick = onOpenBackup
-                    )
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
-                    VertexActionRow(
-                        icon = Icons.Outlined.Download,
-                        tint = Color(0xFF06B6D4),
-                        title = "Import Data",
-                        subtitle = "Restore from a saved backup file",
+                        title = "Backup File, Spreadsheet & Google Drive",
+                        subtitle = "Create local backups or link Google Drive export",
                         onClick = onOpenBackup
                     )
                 }

@@ -187,6 +187,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private val focusFinishMutex = Mutex()
 
     private val refreshMutex = Mutex()
 
@@ -753,61 +754,68 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun finishFocusSession(completed: Boolean, updateLinkedHabit: Boolean) {
         viewModelScope.launch {
-            val cur = prefs.getSnapshot()
-            val elapsedMs = FocusTimerEngine.computeElapsedMillis(
-                isRunning = cur.activeFocusRunning,
-                startEpochMs = cur.activeFocusStartEpochMs,
-                accumulatedMs = cur.activeFocusAccumulatedMs
-            )
-            val elapsedSec = (elapsedMs / 1000L).toInt()
-            val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
-            val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK)
-            val now = clock.nowMillis()
-            val todayIso = clock.today().toString()
-            val highest = parseIsoDateOrNull(cur.streakHighestObservedDateIso)
-
-            if (elapsedSec >= 10 || completed) {
-                repo.recordFocusSession(
-                    FocusSessionEntity(
-                        dateIso = todayIso,
-                        mode = mode,
-                        phase = phase,
-                        plannedSeconds = cur.activeFocusPlannedSeconds,
-                        elapsedSeconds = elapsedSec,
-                        startedAtMillis = now - elapsedMs,
-                        endedAtMillis = now,
-                        completed = completed,
-                        linkedHabitId = cur.activeFocusLinkedHabitId.takeIf { it > 0 },
-                        linkedTaskId = cur.activeFocusLinkedTaskId.takeIf { it > 0 },
-                        linkedGoalId = cur.activeFocusLinkedGoalId.takeIf { it > 0 },
-                        label = cur.activeFocusLabel
-                    )
+            focusFinishMutex.withLock {
+                val cur = prefs.getSnapshot()
+                if (!cur.activeFocusRunning && cur.activeFocusAccumulatedMs <= 0L && cur.activeFocusStartEpochMs <= 0L) {
+                    return@withLock
+                }
+                val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+                    isRunning = cur.activeFocusRunning,
+                    startEpochMs = cur.activeFocusStartEpochMs,
+                    accumulatedMs = cur.activeFocusAccumulatedMs
                 )
-                if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0 && phase == FocusSessionPhase.WORK) {
-                    val mins = (elapsedSec / 60).coerceAtLeast(1)
-                    if (repo.addFocusProgressToHabit(cur.activeFocusLinkedHabitId, todayIso, mins, highest)) {
-                        prefs.recordObservedDateIfHigher(todayIso)
+                val elapsedSec = (elapsedMs / 1000L).toInt()
+                val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+                val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK)
+                val now = clock.nowMillis()
+                val todayIso = clock.today().toString()
+                val highest = parseIsoDateOrNull(cur.streakHighestObservedDateIso)
+
+                // Clear active timer state atomically before async refresh to prevent duplicate completion
+                prefs.update {
+                    it.copy(
+                        activeFocusRunning = false,
+                        activeFocusStartEpochMs = 0L,
+                        activeFocusAccumulatedMs = 0L
+                    )
+                }
+
+                if (elapsedSec >= 10 || completed) {
+                    repo.recordFocusSession(
+                        FocusSessionEntity(
+                            dateIso = todayIso,
+                            mode = mode,
+                            phase = phase,
+                            plannedSeconds = cur.activeFocusPlannedSeconds,
+                            elapsedSeconds = elapsedSec,
+                            startedAtMillis = now - elapsedMs,
+                            endedAtMillis = now,
+                            completed = completed,
+                            linkedHabitId = cur.activeFocusLinkedHabitId.takeIf { it > 0 },
+                            linkedTaskId = cur.activeFocusLinkedTaskId.takeIf { it > 0 },
+                            linkedGoalId = cur.activeFocusLinkedGoalId.takeIf { it > 0 },
+                            label = cur.activeFocusLabel
+                        )
+                    )
+                    if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0 && phase == FocusSessionPhase.WORK) {
+                        val mins = (elapsedSec / 60).coerceAtLeast(1)
+                        if (repo.addFocusProgressToHabit(cur.activeFocusLinkedHabitId, todayIso, mins, highest)) {
+                            prefs.recordObservedDateIfHigher(todayIso)
+                        }
                     }
                 }
-            }
 
-            if (completed && cur.focusSoundEnabled) {
-                runCatching {
-                    val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                    RingtoneManager.getRingtone(app, uri)?.play()
+                if (completed && cur.focusSoundEnabled) {
+                    runCatching {
+                        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                        RingtoneManager.getRingtone(app, uri)?.play()
+                    }
                 }
-            }
 
-            prefs.update {
-                it.copy(
-                    activeFocusRunning = false,
-                    activeFocusStartEpochMs = 0L,
-                    activeFocusAccumulatedMs = 0L
-                )
+                FocusForegroundService.stop(app)
+                refreshPlatform()
+                _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
             }
-            FocusForegroundService.stop(app)
-            refreshPlatform()
-            _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
         }
     }
 

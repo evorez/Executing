@@ -277,7 +277,8 @@ private fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoa
             today = today
         ).totalScore ?: completionPct
     }
-    val weekStart = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+    val firstDayOfWeek = data.settings.resolvedFirstDayOfWeek()
+    val weekStart = remember(today, firstDayOfWeek) { today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek)) }
     val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
     val weekFractions = remember(data.allHabits, logsByDate, weekDays, today) {
         weekDays.map { d ->
@@ -304,8 +305,8 @@ private fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoa
         if (waterTracker == null) 0
         else data.trackerLogs.firstOrNull { it.trackerId == waterTracker.id && it.dateIso == todayIso }?.value?.toInt() ?: 0
     }
-    val bestTimeLabel = remember(data.allLogs, data.focusSessions) {
-        ExecutionStatsCalculator.computeBestTimeWindow(data.allLogs, data.focusSessions) ?: "Building"
+    val bestTimeLabel = remember(data.allHabits, data.allLogs, data.focusSessions) {
+        ExecutionStatsCalculator.computeBestTimeWindow(data.allHabits, data.allLogs, data.focusSessions) ?: "Building"
     }
     return ComputedBoardMetrics(
         today = today,
@@ -1811,7 +1812,7 @@ private fun UniversalWidgetContent(
                                             color = tokens.inkSecondary
                                         )
                                     }
-                                    if (dayJournals.isNotEmpty() && !data.settings.appLockEnabled) {
+                                    if (dayJournals.isNotEmpty() && data.settings.canShowJournalPreviews() && !data.settings.hideSensitiveWidgets) {
                                         dayJournals.take(1).forEach { entry ->
                                             Text(
                                                 text = "📝 ${entry.content}",
@@ -1823,7 +1824,11 @@ private fun UniversalWidgetContent(
                                         }
                                     } else if (dayJournals.isNotEmpty()) {
                                         Text(
-                                            text = "📝 ${dayJournals.size} protected note(s)",
+                                            text = if (data.settings.appLockEnabled) {
+                                                "📝 ${dayJournals.size} protected note(s)"
+                                            } else {
+                                                "📝 ${dayJournals.size} journal ${if (dayJournals.size == 1) "entry" else "entries"}"
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = tokens.inkSecondary
                                         )
