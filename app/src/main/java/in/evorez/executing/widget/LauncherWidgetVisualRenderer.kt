@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.ThemeMode
+import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.ui.components.DisciplineEmblemCanvasRenderer
 import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
 import kotlin.math.PI
@@ -76,10 +76,10 @@ object LauncherWidgetVisualRenderer {
             LauncherWidgetAppearanceMode.LIGHT -> false
             LauncherWidgetAppearanceMode.DARK -> true
             LauncherWidgetAppearanceMode.SYSTEM -> systemNight
-            LauncherWidgetAppearanceMode.FOLLOW_APP -> when (settings.themeMode) {
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-                ThemeMode.SYSTEM -> systemNight
+            LauncherWidgetAppearanceMode.FOLLOW_APP -> when (settings.baseAppearance) {
+                BaseAppearance.WHITE -> false
+                BaseAppearance.AMOLED -> true
+                BaseAppearance.SYSTEM -> systemNight
             }
         }
     }

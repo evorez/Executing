@@ -495,7 +495,7 @@ private suspend fun loadUniversalGlanceSnapshot(
         StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).currentStreak
     } ?: 0
     val bestStreak = activeHabits.maxOfOrNull {
-        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).bestStreak
+        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).longestStreak
     } ?: currentStreak
     val consistency30Pct = ExecutionStatsCalculator.summarizeRange(
         allHabits, allLogs, today.minusDays(29), today, today
@@ -1299,7 +1299,7 @@ private fun GlanceChecklistContent(
         ) {
             Text(
                 text = "Nothing scheduled yet",
-                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1
             )
             Text(

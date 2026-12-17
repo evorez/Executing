@@ -123,22 +123,27 @@ class Phase7RegressionAndStressTest {
         assertThat(allHabits).hasSize(30)
         assertThat(allLogs).hasSize(300)
 
-        val streak = StreakCalculator.computeCurrentAndBestStreak(
+        val streak = StreakCalculator.calculateExecutionStreak(
             habits = allHabits,
             logs = allLogs,
             today = today
         )
-        assertThat(streak.currentStreak).isAtLeast(10)
-        assertThat(streak.bestStreak).isAtLeast(10)
+        assertThat(streak.currentExecutionStreak).isAtLeast(10)
+        assertThat(streak.longestExecutionStreak).isAtLeast(10)
 
-        val score = ExecutionScoreCalculator.compute(
-            habitCompletionRatio = 1f,
-            priorityCompletionRatio = 15f / 25f,
-            focusMinutes = 90,
-            journalLogged = true,
-            weights = ExecutionScoreWeights()
+        val todayLogs = allLogs.filter { it.dateIso == today.toString() }
+        val todayTasks = db.taskDao().getTasksForDate(today.toString())
+        val score = ExecutionScoreCalculator.calculateForDate(
+            date = today,
+            habits = allHabits,
+            logsForDate = todayLogs,
+            tasksForDate = todayTasks,
+            journalEntriesForDate = emptyList(),
+            trackerLogsForDate = emptyList(),
+            weights = ExecutionScoreWeights(),
+            today = today
         )
-        assertThat(score).isIn(0..100)
+        assertThat(score.totalScore ?: 0).isIn(0..100)
     }
 
     @Test
@@ -155,7 +160,7 @@ class Phase7RegressionAndStressTest {
                 config = config,
                 settings = settings
             )
-            LauncherWidgetVisualRenderer.renderRingBitmap(
+            LauncherWidgetVisualRenderer.renderProgressRingBitmap(
                 fraction = 0.75f,
                 palette = palette,
                 sizePx = 128

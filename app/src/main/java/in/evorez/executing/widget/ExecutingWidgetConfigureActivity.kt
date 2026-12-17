@@ -1112,7 +1112,7 @@ private fun WidgetDetailCustomizationScreen(
                             modifier = Modifier
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(Color(opt.lightHex))
+                                .background(opt.colorFor(colors.isDark))
                                 .border(
                                     width = if (selected) 2.5.dp else 1.dp,
                                     color = if (selected) colors.textPrimary else colors.border,

@@ -18,11 +18,11 @@ import `in`.evorez.executing.domain.engine.FixedExecutingClock
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.LinkResolutionStrategy
-import `in`.evorez.executing.domain.model.ThemeMode
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import `in`.evorez.executing.widget.AuraGalleryWidgetReceiver
 import `in`.evorez.executing.widget.ClassicGalleryWidgetReceiver
@@ -238,7 +238,7 @@ class Phase6LauncherWidgetTest {
 
     @Test
     fun zeroPercentTransparencyStripsBackgroundAndBorderAndAppliesContrastOverrides() {
-        val settings = AppSettings(themeMode = ThemeMode.DARK)
+        val settings = AppSettings(baseAppearance = BaseAppearance.AMOLED)
         val transparentCfg = LauncherWidgetConfig(
             kind = UniversalWidgetKind.AURA_EXECUTION_SCORE,
             backgroundOpacity = 0.0f,
@@ -275,7 +275,7 @@ class Phase6LauncherWidgetTest {
     @Test
     fun translucentSurfaceBitmapAndByteBudgetedLruCacheStayWithinMemoryLimit() {
         LauncherWidgetVisualRenderer.clearBitmapCache()
-        val settings = AppSettings(themeMode = ThemeMode.DARK)
+        val settings = AppSettings(baseAppearance = BaseAppearance.AMOLED)
         val cfg = LauncherWidgetConfig(
             kind = UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
             backgroundOpacity = 0.72f,
@@ -355,7 +355,7 @@ class Phase6LauncherWidgetTest {
 
     @Test
     fun sixEditionsAndDarkLightLiteRenderDistinctPalettesAndBoundedBitmaps() {
-        val settings = AppSettings(themeMode = ThemeMode.DARK, liteMode = false)
+        val settings = AppSettings(baseAppearance = BaseAppearance.AMOLED, liteMode = false)
         val palettes = AppEdition.entries.map { edition ->
             val cfg = LauncherWidgetConfig.defaultFor(UniversalWidgetKind.AURA_EXECUTION_SCORE, edition.name)
             LauncherWidgetVisualRenderer.resolvePalette(edition, isDark = true, config = cfg, settings = settings)
