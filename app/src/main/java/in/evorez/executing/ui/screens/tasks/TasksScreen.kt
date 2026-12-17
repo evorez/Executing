@@ -282,7 +282,7 @@ fun TasksScreen(
         active = showTimelineView
     )
     val allKnownHabits = remember(activeHabits, archivedHabits) {
-        activeHabits + archivedHabits
+        (activeHabits + archivedHabits).distinctBy { it.id }
     }
     val tasksWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
@@ -331,9 +331,6 @@ fun TasksScreen(
         allLogs.filter { it.state == HabitDayState.COMPLETED }.map { it.habitId }.toSet()
     }
 
-    val allKnownHabits = remember(activeHabits, archivedHabits) {
-        (activeHabits + archivedHabits).distinctBy { it.id }
-    }
     val dayTasks = remember(allKnownHabits, logsForSelectedDate, selectedDate) {
         HabitScheduleEngine.habitsForDate(allKnownHabits, logsForSelectedDate, selectedDate)
     }

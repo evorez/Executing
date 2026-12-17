@@ -408,10 +408,6 @@ fun VertexEditionRoot(
         ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
 
-    val logsByDate = remember(allLogs) {
-        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
-    }
-
     val executionSummary = remember(
         allHabits,
         allLogs,
