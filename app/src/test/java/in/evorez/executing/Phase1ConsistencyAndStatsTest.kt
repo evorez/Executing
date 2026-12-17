@@ -123,7 +123,7 @@ class Phase1ConsistencyAndStatsTest {
             HabitLogEntity(habitId = 1L, dateIso = "2026-12-11", state = HabitDayState.COMPLETED, recordedValue = 1.0)
         )
         assertFalse(ExecutionStatsCalculator.hasSufficientAppHistory(listOf(h1, h2), logs, today))
-        val daySummary = ExecutionStatsCalculator.summarizeDay(listOf(h1, h2), logs, today, today)
+        val daySummary = ExecutionStatsCalculator.summarizeDay(listOf(h1, h2), logs.associateBy { it.habitId }, today, today)
         assertEquals(2, daySummary.scheduledCount)
         assertEquals(1, daySummary.completedCount)
         assertEquals(50, daySummary.ratePercent)
@@ -140,7 +140,7 @@ class Phase1ConsistencyAndStatsTest {
             HabitLogEntity(habitId = 2L, dateIso = "2026-12-09", state = HabitDayState.COMPLETED, recordedValue = 1.0)
         )
 
-        val daySummary = ExecutionStatsCalculator.summarizeDay(listOf(h1, h2), logs, target, today)
+        val daySummary = ExecutionStatsCalculator.summarizeDay(listOf(h1, h2), logs.associateBy { it.habitId }, target, today)
         val rangeSummary = ExecutionStatsCalculator.summarizeRange(listOf(h1, h2), logs, target, target, today)
 
         assertEquals(2, daySummary.scheduledCount)
@@ -259,7 +259,7 @@ class Phase1ConsistencyAndStatsTest {
             )
         )
         val comparison = AnalyticsCalculator.compareWeekly(listOf(h), logs, sessions, today)
-        assertEquals(20, comparison.currentFocusMinutes)
+        assertEquals(20, comparison.focusMinutesCurrent)
     }
 
     @Test
@@ -364,7 +364,7 @@ class Phase1ConsistencyAndStatsTest {
             )
         )
         val summary = ExecutionStatsCalculator.summarizeFocus(sessions, today, today)
-        assertEquals(2, summary.sessionCount)
+        assertEquals(2, summary.totalSessions)
         assertEquals(90, summary.totalSeconds)
         assertEquals(1, summary.totalMinutes)
     }

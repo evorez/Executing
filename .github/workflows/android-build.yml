@@ -97,7 +97,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tail -n 120 gradle_build.log > tail.log || echo "No gradle_build.log" > tail.log
           python3 - <<'PY'
           import glob, json, os, urllib.request, xml.etree.ElementTree as ET
           failed_tests = []
@@ -112,8 +111,13 @@ jobs:
               except Exception:
                   pass
           fail_section = ("### Failed Unit Tests\n" + "\n".join(failed_tests) + "\n\n") if failed_tests else ""
-          log_text = open("tail.log").read()[-10000:]
-          body = {"body": f"{fail_section}### CI Build Log Tail\n```\n{log_text}\n```"}
+          raw_lines = open("gradle_build.log").read().splitlines() if os.path.exists("gradle_build.log") else ["No gradle_build.log"]
+          filtered = [ln for ln in raw_lines if "WARNING: Missing analysis API method" not in ln]
+          err_lines = [ln for ln in filtered if ln.startswith("e: ") or "FAILURE:" in ln or "Execution failed for task" in ln or "error:" in ln.lower()]
+          err_block = "\n".join(err_lines[:60]) if err_lines else ""
+          tail_block = "\n".join(filtered[-100:])
+          log_text = (f"### Extracted Errors\n```\n{err_block}\n```\n\n" if err_block else "") + f"### CI Build Log Tail\n```\n{tail_block[-8000:]}\n```"
+          body = {"body": f"{fail_section}{log_text}"}
           req = urllib.request.Request(
               f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
               data=json.dumps(body).encode(),
