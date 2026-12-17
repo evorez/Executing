@@ -1599,6 +1599,8 @@ private fun LuminaCalendarTab(
             }
         }
 
+        val showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+
         LazyColumn(
             state = calListState,
             modifier = Modifier
@@ -1655,7 +1657,7 @@ private fun LuminaCalendarTab(
                 journalsByDate = luminaJournalsByDate,
                 onOpenJournal = onOpenJournal,
                 appLockEnabled = appLockEnabled,
-                showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+                showJournalPreviews = showJournalPreviews
             )
         } else {
 

@@ -1072,6 +1072,42 @@ private fun UniversalGlanceWidgetContent(
                     maxLines = 2
                 )
             }
+
+            UniversalWidgetKind.GOALS_PROGRESS -> {
+                val doneTasks = s.todayTasks.count { it.isCompleted }
+                GlanceWidgetHeader("Goals & Tasks", palette.editionTag, palette, openIntent)
+                Spacer(modifier = GlanceModifier.height(6.dp))
+                Row(modifier = GlanceModifier.fillMaxWidth()) {
+                    GlanceMetricTile("${s.completionPct}%", "HABITS", palette, GlanceModifier.defaultWeight())
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    GlanceMetricTile("$doneTasks/${s.todayTasks.size}", "TASKS", palette, GlanceModifier.defaultWeight())
+                }
+            }
+
+            UniversalWidgetKind.JOURNAL_REFLECTION -> {
+                val latestEntry = s.todayJournals.firstOrNull()
+                GlanceWidgetHeader("Journal Reflection", palette.editionTag, palette, openIntent)
+                Spacer(modifier = GlanceModifier.height(6.dp))
+                Text(
+                    text = when {
+                        hideDetails -> "${s.todayJournals.size} reflection(s) logged today"
+                        latestEntry != null && latestEntry.content.isNotBlank() -> latestEntry.content.trim()
+                        else -> "Capture a quick reflection for today."
+                    },
+                    style = TextStyle(color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 2
+                )
+            }
+
+            UniversalWidgetKind.STREAK_REWARDS_BADGE -> {
+                GlanceWidgetHeader("Streaks & Rewards", palette.editionTag, palette, openIntent)
+                Spacer(modifier = GlanceModifier.height(6.dp))
+                Row(modifier = GlanceModifier.fillMaxWidth()) {
+                    GlanceMetricTile("${s.bestStreak}d", "STREAK", palette, GlanceModifier.defaultWeight())
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    GlanceMetricTile("${s.totalCompletedAllTime}", "COMPLETED", palette, GlanceModifier.defaultWeight())
+                }
+            }
         }
     }
 }

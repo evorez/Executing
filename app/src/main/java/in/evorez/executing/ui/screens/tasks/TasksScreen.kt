@@ -281,6 +281,9 @@ fun TasksScreen(
         timelineStartIndex = 1,
         active = showTimelineView
     )
+    val allKnownHabits = remember(activeHabits, archivedHabits) {
+        activeHabits + archivedHabits
+    }
     val tasksWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }

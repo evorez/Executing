@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -351,7 +352,7 @@ internal fun resolveThemeSurfaceTokens(
         AppEdition.AURA -> {
             val p = buildAuraPalette(isDark, accentOverride)
             WidgetSurfaceTokens(
-                surface = p.cardSurface,
+                surface = p.cardBg,
                 border = p.cardBorder,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
@@ -372,7 +373,7 @@ internal fun resolveThemeSurfaceTokens(
             val p = buildMochiPalette(isDark, accentOverride)
             WidgetSurfaceTokens(
                 surface = p.claySurface,
-                border = p.clayShadowLight,
+                border = p.cardBorder,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
                 inkMuted = p.inkMuted,
@@ -412,7 +413,7 @@ internal fun resolveThemeSurfaceTokens(
             val p = neonColorsFor(isDark, accentOverride)
             WidgetSurfaceTokens(
                 surface = p.cardBg,
-                border = p.borderSubtle,
+                border = p.cardBorder,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
                 inkMuted = p.inkMuted,
@@ -471,6 +472,7 @@ internal fun resolveThemeSurfaceTokens(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UniversalWidgetBoardSection(
     hostEdition: AppEdition,

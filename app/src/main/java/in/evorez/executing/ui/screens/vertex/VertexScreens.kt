@@ -408,9 +408,14 @@ fun VertexEditionRoot(
         ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
 
+    val logsByDate = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+
     val executionSummary = remember(
         allHabits,
         allLogs,
+        logsByDate,
         allTasks,
         journalEntries,
         trackerLogs,
@@ -420,7 +425,7 @@ fun VertexEditionRoot(
     ) {
         val dailyBars = (4 downTo 0).map { offset ->
             val d = today.minusDays(offset.toLong())
-            ExecutionStatsCalculator.summarizeDay(allHabits, allLogs, d, today).fraction
+            ExecutionStatsCalculator.summarizeDay(allHabits, logsByDate[d.toString()].orEmpty(), d, today).fraction
         }
         if (!hasHistory) {
             Triple<Int?, String, List<Float>>(null, "Collecting data", dailyBars)
@@ -1542,6 +1547,8 @@ private fun VertexCalendarTab(
             }
         }
 
+        val showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+
         LazyColumn(
             state = calListState,
             modifier = Modifier
@@ -1594,7 +1601,7 @@ private fun VertexCalendarTab(
                 journalsByDate = journalsByDate,
                 onOpenJournal = onOpenJournal,
                 appLockEnabled = appLockEnabled,
-                showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+                showJournalPreviews = showJournalPreviews
             )
         } else {
 
@@ -2115,11 +2122,15 @@ private fun VertexStatsTab(
         ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
 
-    val periodStats = remember(allHabits, allLogs, rangeDates, today, period) {
+    val logsByDate = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+
+    val periodStats = remember(allHabits, allLogs, logsByDate, rangeDates, today, period) {
         val startDate = today.minusDays(period.days - 1L)
         val rangeSummary = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, startDate, today, today)
         val dailyRatios = rangeDates.map { d ->
-            ExecutionStatsCalculator.summarizeDay(allHabits, allLogs, d, today).fraction
+            ExecutionStatsCalculator.summarizeDay(allHabits, logsByDate[d.toString()].orEmpty(), d, today).fraction
         }
         Triple(rangeSummary.completedCount, rangeSummary.ratePercent, dailyRatios)
     }

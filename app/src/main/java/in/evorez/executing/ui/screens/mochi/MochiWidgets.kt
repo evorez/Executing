@@ -724,8 +724,8 @@ private fun MochiWidgetContent(
             val logsMap = remember(data.allLogs, todayIso) {
                 data.allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
             }
-            val topList = remember(data.allHabits, logsMap, today) {
-                HabitScheduleEngine.habitsForDate(data.allHabits, logsMap, today)
+            val topList = remember(data.activeHabits, logsMap, today) {
+                HabitScheduleEngine.habitsForDate(data.activeHabits, logsMap, today)
                     .sortedByDescending { it.isTopThree }
                     .take(if (compact) 2 else 3)
             }

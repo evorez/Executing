@@ -1611,6 +1611,8 @@ private fun NeonHabitsTab(
             }
         }
 
+        val showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+
         LazyColumn(
             state = habitsListState,
             modifier = Modifier
@@ -1654,7 +1656,7 @@ private fun NeonHabitsTab(
                 journalsByDate = neonJournalsByDate,
                 onOpenJournal = onOpenJournal,
                 appLockEnabled = appLockEnabled,
-                showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+                showJournalPreviews = showJournalPreviews
             )
         } else {
         // Active (N) | Completed (N) | Paused (N) Filter Strip

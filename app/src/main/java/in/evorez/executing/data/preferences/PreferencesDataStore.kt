@@ -287,6 +287,7 @@ class PreferencesRepository(private val context: Context) {
         val WIDGET_FAVORITE_KINDS = stringPreferencesKey("widget_favorite_kinds")
         val WIDGET_RECENT_KINDS = stringPreferencesKey("widget_recent_kinds")
         val WIDGET_LAYOUT_LOCKED = booleanPreferencesKey("widget_layout_locked")
+        val LAST_CELEBRATED_ALL_DONE_DATE = stringPreferencesKey("last_celebrated_all_done_date")
         val STREAK_RESCUED_DATES = stringPreferencesKey("streak_rescued_dates")
         val STREAK_HIGHEST_DATE = stringPreferencesKey("streak_highest_observed_date")
         val STREAK_RESCUE_ENABLED = booleanPreferencesKey("streak_rescue_enabled")

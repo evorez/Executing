@@ -1046,6 +1046,9 @@ private fun AuraHabitsTab(
             }
         }
 
+        val showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+        var auraCompletedExpanded by rememberSaveable { mutableStateOf(false) }
+
         LazyColumn(
             state = habitsListState,
             modifier = Modifier
@@ -1082,7 +1085,7 @@ private fun AuraHabitsTab(
                 journalsByDate = auraJournalsByDate,
                 onOpenJournal = onOpenJournal,
                 appLockEnabled = appLockEnabled,
-                showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
+                showJournalPreviews = showJournalPreviews
             )
         } else {
             // 7-day strip with < ... > and compact Today toggle on the right
@@ -1207,7 +1210,6 @@ private fun AuraHabitsTab(
                 val completedAuraHabits = filteredHabits.filter { h ->
                     HabitScheduleEngine.resolveDayState(h, selectedDate, selDayLogs[h.id], today) == HabitDayState.COMPLETED
                 }
-                var auraCompletedExpanded by rememberSaveable { mutableStateOf(false) }
 
                 items(pendingAuraHabits, key = { "aura_pending_${it.id}" }) { habit ->
                     AuraHabitMatrixCard(
