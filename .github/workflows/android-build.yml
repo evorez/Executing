@@ -60,28 +60,36 @@ jobs:
       - name: Cache Robolectric Android runtime jar
         uses: actions/cache@v4
         with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-m2-v1-15-12650502-i7
+          path: ~/.robolectric-deps
+          key: robolectric-deps-v1-15-12650502-i7
 
       - name: Pre-fetch Robolectric Android 15 artifact with retries
         run: |
-          DEST="$HOME/.m2/repository/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7"
+          DEST="$HOME/.robolectric-deps"
           JAR="$DEST/android-all-instrumented-15-robolectric-12650502-i7.jar"
-          POM="$DEST/android-all-instrumented-15-robolectric-12650502-i7.pom"
           mkdir -p "$DEST"
-          if [ ! -s "$JAR" ] || [ ! -s "$POM" ]; then
-            BASE="org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7"
-            for EXT in jar jar.sha1 pom pom.sha1; do
-              curl -fSL --retry 6 --retry-delay 5 --connect-timeout 20 \
-                "https://repo1.maven.org/maven2/${BASE}.${EXT}" -o "$DEST/android-all-instrumented-15-robolectric-12650502-i7.${EXT}" || \
-              curl -fSL --retry 6 --retry-delay 5 --connect-timeout 20 \
-                "https://repo.maven.apache.org/maven2/${BASE}.${EXT}" -o "$DEST/android-all-instrumented-15-robolectric-12650502-i7.${EXT}"
+          if [ ! -s "$JAR" ]; then
+            PATH_PART="org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar"
+            for BASE_URL in \
+              "https://maven-central.storage-download.googleapis.com/maven2" \
+              "https://repo1.maven.org/maven2" \
+              "https://repo.maven.apache.org/maven2"; do
+              echo "Trying $BASE_URL/$PATH_PART"
+              CODE=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 15 -A "Executing-CI/1.0" -w "%{http_code}" -o "$JAR.tmp" "$BASE_URL/$PATH_PART" || echo "000")
+              echo "HTTP status from $BASE_URL: $CODE"
+              if [ "$CODE" = "200" ] && [ -s "$JAR.tmp" ]; then
+                mv "$JAR.tmp" "$JAR"
+                break
+              fi
+              rm -f "$JAR.tmp"
             done
           fi
           ls -lh "$DEST"
 
       - name: Run KSP, Kotlin Compilation, Unit Tests, Lint & Debug APK Assembly
         id: gradle_build
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.home }}/.robolectric-deps
         run: |
           set -o pipefail
           EXTRA_TASK=""

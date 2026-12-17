@@ -59,6 +59,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all { test ->
+                val roboDir = System.getenv("ROBOLECTRIC_DEPENDENCY_DIR")
+                if (!roboDir.isNullOrBlank() &&
+                    file("$roboDir/android-all-instrumented-15-robolectric-12650502-i7.jar").exists()
+                ) {
+                    test.systemProperty("robolectric.offline", "true")
+                    test.systemProperty("robolectric.dependency.dir", roboDir)
+                }
+            }
         }
     }
 }
