@@ -24,13 +24,26 @@ android {
     val debugStorePath = System.getenv("EXECUTING_DEBUG_STORE_FILE")?.takeIf {
         it.isNotBlank() && file(it).exists()
     }
-    if (debugStorePath != null) {
+    val releaseStorePath = System.getenv("EXECUTING_RELEASE_STORE_FILE")?.takeIf {
+        it.isNotBlank() && file(it).exists()
+    }
+    if (debugStorePath != null || releaseStorePath != null) {
         signingConfigs {
-            create("ciDebug") {
-                storeFile = file(debugStorePath)
-                storePassword = System.getenv("EXECUTING_DEBUG_STORE_PASSWORD") ?: "android"
-                keyAlias = System.getenv("EXECUTING_DEBUG_KEY_ALIAS") ?: "androiddebugkey"
-                keyPassword = System.getenv("EXECUTING_DEBUG_KEY_PASSWORD") ?: storePassword
+            if (debugStorePath != null) {
+                create("ciDebug") {
+                    storeFile = file(debugStorePath)
+                    storePassword = System.getenv("EXECUTING_DEBUG_STORE_PASSWORD") ?: "android"
+                    keyAlias = System.getenv("EXECUTING_DEBUG_KEY_ALIAS") ?: "androiddebugkey"
+                    keyPassword = System.getenv("EXECUTING_DEBUG_KEY_PASSWORD") ?: storePassword
+                }
+            }
+            if (releaseStorePath != null) {
+                create("ciRelease") {
+                    storeFile = file(releaseStorePath)
+                    storePassword = System.getenv("EXECUTING_RELEASE_STORE_PASSWORD") ?: ""
+                    keyAlias = System.getenv("EXECUTING_RELEASE_KEY_ALIAS") ?: ""
+                    keyPassword = System.getenv("EXECUTING_RELEASE_KEY_PASSWORD") ?: storePassword
+                }
             }
         }
     }
@@ -43,6 +56,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (releaseStorePath != null) {
+                signingConfig = signingConfigs.getByName("ciRelease")
+            }
         }
         debug {
             applicationIdSuffix = ".debug"

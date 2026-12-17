@@ -27,6 +27,7 @@ import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.widget.WidgetRefreshScheduler
 import `in`.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -680,13 +681,28 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
 class BootTimezoneReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action !in ALLOWED_ACTIONS) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 ReminderScheduler.rescheduleAll(context)
+                WidgetRefresher.refreshAll(context)
+                WidgetRefreshScheduler.scheduleNextMidnightRefresh(context, forceReplace = true)
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    companion object {
+        private val ALLOWED_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED
+        )
     }
 }

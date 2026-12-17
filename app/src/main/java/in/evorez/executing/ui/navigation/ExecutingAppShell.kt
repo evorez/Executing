@@ -88,6 +88,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import `in`.evorez.executing.widget.HomescreenWidgetsSettingsScreen
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
@@ -113,6 +114,7 @@ import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.ui.components.CompletionCelebrationOverlay
 import `in`.evorez.executing.ui.components.CompletionCelebrationPolicy
 import `in`.evorez.executing.ui.components.DayClosingSheet
+import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.Phase4Actions
 import `in`.evorez.executing.ui.components.QuickLogBottomSheet
@@ -247,7 +249,8 @@ private fun ScreenTransitionContainer(
 @Composable
 fun ExecutingAppShell(
     viewModel: ExecutingViewModel,
-    initialDeepLinkRoute: String? = null
+    initialDeepLinkRoute: String? = null,
+    onConsumeDeepLinkRoute: () -> Unit = {}
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val currentDate by viewModel.currentDate.collectAsStateWithLifecycle()
@@ -297,16 +300,110 @@ fun ExecutingAppShell(
     }
     val parentComposition = rememberCompositionContext()
 
-    LaunchedEffect(initialDeepLinkRoute, settings.onboardingCompleted) {
-        if (settings.onboardingCompleted && initialDeepLinkRoute == "focus") {
-            navController.navigate(Routes.FOCUS)
-        }
-    }
-
     var showQuickHabitSheet by remember { mutableStateOf(false) }
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
     var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
     var showDayClosingSheet by remember { mutableStateOf(false) }
+    var deepLinkStatsTab by remember { mutableStateOf<Int?>(null) }
+    var deepLinkStatsSection by remember { mutableStateOf<String?>(null) }
+    var deepLinkCalendarDateIso by remember { mutableStateOf<String?>(null) }
+    var deepLinkTrackerKey by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(initialDeepLinkRoute, settings.onboardingCompleted) {
+        val route = initialDeepLinkRoute?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (!settings.onboardingCompleted) return@LaunchedEffect
+        val isClassic = settings.appEdition == AppEdition.CLASSIC
+        fun navigateWidgetScreen(target: String) {
+            navController.navigate(target) {
+                popUpTo(PrimaryTab.HOME.route) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+        when {
+            route == "insights/score" -> {
+                deepLinkStatsTab = 0
+                deepLinkStatsSection = "score"
+                if (isClassic) {
+                    navController.navigate(PrimaryTab.STATS.route) {
+                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                } else {
+                    navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
+                }
+            }
+            route == "insights/week" -> {
+                deepLinkStatsTab = 0
+                deepLinkStatsSection = null
+                if (isClassic) {
+                    navController.navigate(PrimaryTab.STATS.route) {
+                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                } else {
+                    navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
+                }
+            }
+            route == "insights/month" -> {
+                deepLinkStatsTab = 1
+                deepLinkStatsSection = null
+                if (isClassic) {
+                    navController.navigate(PrimaryTab.STATS.route) {
+                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                } else {
+                    navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
+                }
+            }
+            route == "tasks" -> {
+                if (isClassic) {
+                    navController.navigate(PrimaryTab.TASKS.route) {
+                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                } else {
+                    navigateWidgetScreen(Routes.WIDGET_TASKS)
+                }
+            }
+            route == "focus" -> navigateWidgetScreen(Routes.FOCUS)
+            route == "add_task" -> showQuickHabitSheet = true
+            route == "calendar" -> {
+                deepLinkCalendarDateIso = null
+                navigateWidgetScreen(Routes.CALENDAR)
+            }
+            route.startsWith("calendar/") -> {
+                deepLinkCalendarDateIso = route.removePrefix("calendar/").takeIf { it.isNotBlank() }
+                navigateWidgetScreen(Routes.CALENDAR)
+            }
+            route == "journal" -> navigateWidgetScreen(Routes.JOURNAL)
+            route == "daily_debrief" -> navigateWidgetScreen(Routes.DAILY_DEBRIEF)
+            route == "goals" -> navigateWidgetScreen(Routes.GOALS)
+            route.startsWith("goal_detail/") -> {
+                val goalId = route.removePrefix("goal_detail/").toLongOrNull()
+                if (goalId != null && (goals.isEmpty() || goals.any { it.goal.id == goalId })) {
+                    navigateWidgetScreen(Routes.goalDetail(goalId))
+                } else {
+                    navigateWidgetScreen(Routes.GOALS)
+                }
+            }
+            route == "trackers" -> {
+                deepLinkTrackerKey = null
+                navigateWidgetScreen(Routes.TRACKERS)
+            }
+            route.startsWith("trackers/") -> {
+                deepLinkTrackerKey = route.removePrefix("trackers/").takeIf { it.isNotBlank() }
+                navigateWidgetScreen(Routes.TRACKERS)
+            }
+            route == "ranks_rewards" -> navigateWidgetScreen(Routes.RANKS_REWARDS)
+            route == "streak_details" -> navigateWidgetScreen(Routes.STREAK_DETAILS)
+        }
+        onConsumeDeepLinkRoute()
+    }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -317,6 +414,7 @@ fun ExecutingAppShell(
             Routes.ONBOARDING,
             Routes.SETTINGS,
             Routes.APPEARANCE_STUDIO,
+            Routes.HOMESCREEN_WIDGETS,
             Routes.FONT_STUDIO,
             Routes.NOTIFICATIONS_SETTINGS,
             Routes.PRIVACY_SECURITY
@@ -1319,8 +1417,107 @@ fun ExecutingAppShell(
                                             onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
                                             onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                             onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                            onUpdateSettings = { viewModel.updateSettings(it) },
+                                            initialPeriodTab = deepLinkStatsTab,
+                                            initialSection = deepLinkStatsSection,
+                                            onConsumeInitialFocus = {
+                                                deepLinkStatsTab = null
+                                                deepLinkStatsSection = null
+                                            }
                                         )
+                                    }
+                                }
+
+                                composable(Routes.WIDGET_INSIGHTS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                                            ExecutingTopBar(
+                                                title = "Insights",
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                            StatsScreen(
+                                                settings = liveSettings,
+                                                activeHabits = liveActiveHabits,
+                                                allHabits = liveAllHabits,
+                                                allLogs = liveAllLogs,
+                                                routines = liveRoutines,
+                                                goals = liveGoals,
+                                                allTasks = liveAllTasks,
+                                                journalEntries = liveJournalEntries,
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                focusSessions = liveFocusSessions,
+                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } },
+                                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                                initialPeriodTab = deepLinkStatsTab,
+                                                initialSection = deepLinkStatsSection,
+                                                onConsumeInitialFocus = {
+                                                    deepLinkStatsTab = null
+                                                    deepLinkStatsSection = null
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                composable(Routes.WIDGET_TASKS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+                                            ExecutingTopBar(
+                                                title = "Tasks & Habits",
+                                                onBack = { navController.popBackStack() }
+                                            )
+                                            TasksScreen(
+                                                activeHabits = liveActiveHabits,
+                                                archivedHabits = liveArchivedHabits,
+                                                allLogs = liveAllLogs,
+                                                goals = liveGoals,
+                                                customTemplates = liveCustomTemplates,
+                                                deletedBuiltInTemplateIds = liveSettings.deletedBuiltInTemplateIds,
+                                                journalEntries = liveJournalEntries,
+                                                trackers = liveTrackers,
+                                                trackerLogs = liveTrackerLogs,
+                                                appLockEnabled = liveSettings.appLockEnabled,
+                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
+                                                onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
+                                                onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
+                                                onSaveTask = { viewModel.saveHabit(it) },
+                                                onDuplicateHabit = { viewModel.duplicateHabit(it) },
+                                                onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
+                                                onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
+                                                onDeleteTask = { viewModel.deleteHabit(it) },
+                                                onReorderHabits = { viewModel.reorderHabits(it) },
+                                                onRolloverTasks = { ids, target -> viewModel.rolloverOnceTasks(ids, target) },
+                                                onApplyTemplateDay = { tpl, dateIso -> viewModel.applyTemplateDay(tpl, dateIso) },
+                                                onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
+                                                onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
+                                                onDeleteBuiltInTemplate = { id ->
+                                                    viewModel.updateSettings { s ->
+                                                        s.copy(deletedBuiltInTemplateIds = s.deletedBuiltInTemplateIds + id)
+                                                    }
+                                                },
+                                                onRestoreDefaultTemplates = {
+                                                    viewModel.updateSettings { s ->
+                                                        s.copy(deletedBuiltInTemplateIds = emptySet())
+                                                    }
+                                                },
+                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
+                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
+                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
+                                                onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
+                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
+                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
+                                                allTasks = liveAllTasks,
+                                                onToggleTask = { viewModel.toggleTask(it) },
+                                                settings = liveSettings,
+                                                onUpdateSettings = { viewModel.updateSettings(it) }
+                                            )
+                                        }
                                     }
                                 }
 
@@ -1425,7 +1622,9 @@ fun ExecutingAppShell(
                                             onDeleteTrackerLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
                                             onOpenJournal = { navController.navigate(Routes.JOURNAL) },
                                             settings = liveSettings,
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                            onUpdateSettings = { viewModel.updateSettings(it) },
+                                            initialDateIso = deepLinkCalendarDateIso,
+                                            onConsumeInitialDate = { deepLinkCalendarDateIso = null }
                                         )
                                     }
                                 }
@@ -1490,7 +1689,9 @@ fun ExecutingAppShell(
                                             onDeleteLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
                                             onUpdateTarget = { t, target -> viewModel.updateTrackerTarget(t, target) },
                                             onSaveCustomTracker = { viewModel.saveCustomTracker(it) },
-                                            onDeleteCustomTracker = { viewModel.deleteCustomTracker(it) }
+                                            onDeleteCustomTracker = { viewModel.deleteCustomTracker(it) },
+                                            initialTrackerKey = deepLinkTrackerKey,
+                                            onConsumeInitialTrackerKey = { deepLinkTrackerKey = null }
                                         )
                                     }
                                 }
@@ -1550,7 +1751,18 @@ fun ExecutingAppShell(
                                             onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
                                             onUpdateSettings = { viewModel.updateSettings(it) },
                                             onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                            onOpenHomescreenWidgets = { navController.navigate(Routes.HOMESCREEN_WIDGETS) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.HOMESCREEN_WIDGETS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        HomescreenWidgetsSettingsScreen(
+                                            settings = liveSettings,
+                                            onBack = { navController.popBackStack() },
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
                                         )
                                     }
                                 }

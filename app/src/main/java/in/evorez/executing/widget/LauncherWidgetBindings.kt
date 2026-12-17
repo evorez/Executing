@@ -14,10 +14,20 @@ import `in`.evorez.executing.ui.components.widgets.WidgetOriginTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 data class LauncherWidgetBinding(
     val kind: UniversalWidgetKind,
     val themeKey: String
+)
+
+data class InstalledLauncherWidgetInfo(
+    val appWidgetId: Int,
+    val providerClassName: String,
+    val providerLabel: String,
+    val config: LauncherWidgetConfig,
+    val isExplicitlyConfigured: Boolean
 )
 
 enum class PinWidgetStatus {
@@ -29,20 +39,50 @@ object LauncherWidgetBindingStore {
     private const val PREFS_NAME = "executing_launcher_widget_bindings"
     private const val KEY_KIND_PREFIX = "kind_"
     private const val KEY_THEME_PREFIX = "theme_"
+    private const val KEY_CONFIG_PREFIX = "config_"
+    private const val KEY_FAVORITE_KINDS = "favorite_kinds"
     private const val KEY_PENDING_KIND = "pending_pin_kind"
     private const val KEY_PENDING_THEME = "pending_pin_theme"
+    private const val KEY_PENDING_CONFIG = "pending_pin_config"
     private const val KEY_PENDING_AT = "pending_pin_at"
 
     const val THEME_ORIGIN = "ORIGIN"
     const val THEME_FOLLOW_APP = "FOLLOW_APP"
 
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
     fun getBinding(context: Context, appWidgetId: Int): LauncherWidgetBinding? {
+        val cfg = getConfig(context, appWidgetId)
+        if (cfg != null) {
+            return LauncherWidgetBinding(kind = cfg.kind, themeKey = cfg.themeKey)
+        }
+        return null
+    }
+
+    fun getConfig(context: Context, appWidgetId: Int): LauncherWidgetConfig? {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return null
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val rawConfig = prefs.getString("$KEY_CONFIG_PREFIX$appWidgetId", null)
+        if (!rawConfig.isNullOrBlank()) {
+            val decoded = runCatching { json.decodeFromString<LauncherWidgetConfig>(rawConfig) }.getOrNull()
+            if (decoded != null) {
+                return decoded.normalized()
+            }
+        }
+        // Backward-compatible migration from legacy kind_ / theme_ keys
         val kindRaw = prefs.getString("$KEY_KIND_PREFIX$appWidgetId", null) ?: return null
         val kind = UniversalWidgetKind.entries.firstOrNull { it.name == kindRaw } ?: return null
         val themeKey = prefs.getString("$KEY_THEME_PREFIX$appWidgetId", THEME_ORIGIN) ?: THEME_ORIGIN
-        return LauncherWidgetBinding(kind = kind, themeKey = themeKey)
+        val migrated = LauncherWidgetConfig.defaultFor(kind = kind, themeKey = themeKey).normalized()
+        runCatching {
+            prefs.edit()
+                .putString("$KEY_CONFIG_PREFIX$appWidgetId", json.encodeToString(migrated))
+                .apply()
+        }
+        return migrated
     }
 
     fun saveBinding(
@@ -52,10 +92,27 @@ object LauncherWidgetBindingStore {
         themeKey: String
     ) {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        val existing = getConfig(context, appWidgetId)
+        val updated = if (existing != null && existing.kind == kind) {
+            existing.copy(themeKey = themeKey)
+        } else {
+            LauncherWidgetConfig.defaultFor(kind = kind, themeKey = themeKey)
+        }
+        saveConfig(context, appWidgetId, updated)
+    }
+
+    fun saveConfig(
+        context: Context,
+        appWidgetId: Int,
+        config: LauncherWidgetConfig
+    ) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        val normalized = config.normalized()
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString("$KEY_KIND_PREFIX$appWidgetId", kind.name)
-            .putString("$KEY_THEME_PREFIX$appWidgetId", themeKey)
+            .putString("$KEY_KIND_PREFIX$appWidgetId", normalized.kind.name)
+            .putString("$KEY_THEME_PREFIX$appWidgetId", normalized.themeKey)
+            .putString("$KEY_CONFIG_PREFIX$appWidgetId", json.encodeToString(normalized))
             .apply()
     }
 
@@ -65,15 +122,25 @@ object LauncherWidgetBindingStore {
         appWidgetIds.forEach { id ->
             editor.remove("$KEY_KIND_PREFIX$id")
             editor.remove("$KEY_THEME_PREFIX$id")
+            editor.remove("$KEY_CONFIG_PREFIX$id")
         }
         editor.apply()
     }
 
     fun recordPendingPin(context: Context, kind: UniversalWidgetKind, themeKey: String) {
+        recordPendingConfigPin(
+            context = context,
+            config = LauncherWidgetConfig.defaultFor(kind = kind, themeKey = themeKey)
+        )
+    }
+
+    fun recordPendingConfigPin(context: Context, config: LauncherWidgetConfig) {
+        val normalized = config.normalized()
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_PENDING_KIND, kind.name)
-            .putString(KEY_PENDING_THEME, themeKey)
+            .putString(KEY_PENDING_KIND, normalized.kind.name)
+            .putString(KEY_PENDING_THEME, normalized.themeKey)
+            .putString(KEY_PENDING_CONFIG, json.encodeToString(normalized))
             .putLong(KEY_PENDING_AT, System.currentTimeMillis())
             .apply()
     }
@@ -83,20 +150,54 @@ object LauncherWidgetBindingStore {
         appWidgetId: Int,
         maxAgeMillis: Long = 30_000L
     ): LauncherWidgetBinding? {
+        val cfg = consumePendingConfigPinIfRecent(context, appWidgetId, maxAgeMillis) ?: return null
+        return LauncherWidgetBinding(kind = cfg.kind, themeKey = cfg.themeKey)
+    }
+
+    fun consumePendingConfigPinIfRecent(
+        context: Context,
+        appWidgetId: Int,
+        maxAgeMillis: Long = 30_000L
+    ): LauncherWidgetConfig? {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return null
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val pinnedAt = prefs.getLong(KEY_PENDING_AT, 0L)
         if (pinnedAt <= 0L || System.currentTimeMillis() - pinnedAt > maxAgeMillis) return null
-        val kindRaw = prefs.getString(KEY_PENDING_KIND, null) ?: return null
-        val kind = UniversalWidgetKind.entries.firstOrNull { it.name == kindRaw } ?: return null
-        val themeKey = prefs.getString(KEY_PENDING_THEME, THEME_ORIGIN) ?: THEME_ORIGIN
+        val rawCfg = prefs.getString(KEY_PENDING_CONFIG, null)
+        val decoded = rawCfg?.let {
+            runCatching { json.decodeFromString<LauncherWidgetConfig>(it) }.getOrNull()
+        } ?: run {
+            val kindRaw = prefs.getString(KEY_PENDING_KIND, null) ?: return null
+            val kind = UniversalWidgetKind.entries.firstOrNull { it.name == kindRaw } ?: return null
+            val themeKey = prefs.getString(KEY_PENDING_THEME, THEME_ORIGIN) ?: THEME_ORIGIN
+            LauncherWidgetConfig.defaultFor(kind = kind, themeKey = themeKey)
+        }
         prefs.edit()
             .remove(KEY_PENDING_KIND)
             .remove(KEY_PENDING_THEME)
+            .remove(KEY_PENDING_CONFIG)
             .remove(KEY_PENDING_AT)
             .apply()
-        saveBinding(context, appWidgetId, kind, themeKey)
-        return LauncherWidgetBinding(kind = kind, themeKey = themeKey)
+        saveConfig(context, appWidgetId, decoded)
+        return decoded.normalized()
+    }
+
+    fun getFavoriteKinds(context: Context): Set<UniversalWidgetKind> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getStringSet(KEY_FAVORITE_KINDS, emptySet()).orEmpty()
+        return raw.mapNotNull { name -> UniversalWidgetKind.entries.firstOrNull { it.name == name } }.toSet()
+    }
+
+    fun toggleFavoriteKind(context: Context, kind: UniversalWidgetKind): Set<UniversalWidgetKind> {
+        val current = getFavoriteKinds(context).toMutableSet()
+        if (!current.add(kind)) {
+            current.remove(kind)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_FAVORITE_KINDS, current.map { it.name }.toSet())
+            .apply()
+        return current
     }
 
     fun resolveEditionForBinding(
@@ -140,6 +241,21 @@ object LauncherWidgetBindingStore {
             else -> null
         }
 
+    fun defaultConfigForProviderClass(providerClassName: String?): LauncherWidgetConfig? =
+        when (providerClassName) {
+            HabitChecklistWidgetReceiver::class.java.name ->
+                LauncherWidgetConfig.defaultFor(UniversalWidgetKind.MOCHI_TOP_PRIORITIES, THEME_FOLLOW_APP)
+            DailyProgressWidgetReceiver::class.java.name ->
+                LauncherWidgetConfig.defaultFor(UniversalWidgetKind.MOCHI_CONSISTENCY_RING, THEME_FOLLOW_APP)
+            TopPrioritiesWidgetReceiver::class.java.name ->
+                LauncherWidgetConfig.defaultFor(UniversalWidgetKind.AURA_TOP_PRIORITIES, THEME_FOLLOW_APP)
+            QuickFocusWidgetReceiver::class.java.name ->
+                LauncherWidgetConfig.defaultFor(UniversalWidgetKind.AURA_FOCUS_DISCIPLINE, THEME_FOLLOW_APP)
+            else -> defaultBindingForProviderClass(providerClassName)?.let {
+                LauncherWidgetConfig.defaultFor(it.kind, it.themeKey)
+            }
+        }
+
     fun receiverClassForOrigin(origin: WidgetOriginTheme): Class<*> = when (origin) {
         WidgetOriginTheme.AURA -> AuraGalleryWidgetReceiver::class.java
         WidgetOriginTheme.MOCHI -> MochiGalleryWidgetReceiver::class.java
@@ -147,6 +263,66 @@ object LauncherWidgetBindingStore {
         WidgetOriginTheme.NEON -> NeonGalleryWidgetReceiver::class.java
         WidgetOriginTheme.LUMINA -> LuminaGalleryWidgetReceiver::class.java
         WidgetOriginTheme.CLASSIC -> ClassicGalleryWidgetReceiver::class.java
+    }
+
+    fun allReceiverClasses(): List<Pair<Class<*>, String>> = listOf(
+        HabitChecklistWidgetReceiver::class.java to "Today's Habits",
+        DailyProgressWidgetReceiver::class.java to "Daily Progress",
+        TopPrioritiesWidgetReceiver::class.java to "Top Priorities",
+        QuickFocusWidgetReceiver::class.java to "Quick Focus",
+        AuraGalleryWidgetReceiver::class.java to "Aura Widget",
+        MochiGalleryWidgetReceiver::class.java to "Mochi Widget",
+        VertexGalleryWidgetReceiver::class.java to "Vertex Widget",
+        NeonGalleryWidgetReceiver::class.java to "Neon Widget",
+        LuminaGalleryWidgetReceiver::class.java to "Lumina Widget",
+        ClassicGalleryWidgetReceiver::class.java to "Classic Widget"
+    )
+
+    fun getInstalledWidgets(context: Context): List<InstalledLauncherWidgetInfo> {
+        val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return emptyList()
+        val result = mutableListOf<InstalledLauncherWidgetInfo>()
+        allReceiverClasses().forEach { (clazz, label) ->
+            val ids = runCatching { manager.getAppWidgetIds(ComponentName(context, clazz)) }.getOrNull()
+                ?: IntArray(0)
+            ids.forEach { widgetId ->
+                val explicit = getConfig(context, widgetId)
+                val effective = explicit ?: defaultConfigForProviderClass(clazz.name)
+                    ?: LauncherWidgetConfig.defaultFor(UniversalWidgetKind.MOCHI_CONSISTENCY_RING)
+                result += InstalledLauncherWidgetInfo(
+                    appWidgetId = widgetId,
+                    providerClassName = clazz.name,
+                    providerLabel = label,
+                    config = effective,
+                    isExplicitlyConfigured = explicit != null
+                )
+            }
+        }
+        return result.sortedBy { it.appWidgetId }
+    }
+
+    fun getInstalledKinds(context: Context): Set<UniversalWidgetKind> =
+        getInstalledWidgets(context).map { it.config.kind }.toSet()
+
+    fun pruneDeletedConfigs(context: Context): Int {
+        val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return 0
+        val activeIds = allReceiverClasses().flatMap { (clazz, _) ->
+            runCatching { manager.getAppWidgetIds(ComponentName(context, clazz)).toList() }.getOrDefault(emptyList())
+        }.toSet()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val staleKeys = prefs.all.keys.filter { key ->
+            val id = when {
+                key.startsWith(KEY_KIND_PREFIX) -> key.removePrefix(KEY_KIND_PREFIX).toIntOrNull()
+                key.startsWith(KEY_THEME_PREFIX) -> key.removePrefix(KEY_THEME_PREFIX).toIntOrNull()
+                key.startsWith(KEY_CONFIG_PREFIX) -> key.removePrefix(KEY_CONFIG_PREFIX).toIntOrNull()
+                else -> null
+            }
+            id != null && id !in activeIds
+        }
+        if (staleKeys.isEmpty()) return 0
+        val editor = prefs.edit()
+        staleKeys.forEach { editor.remove(it) }
+        editor.apply()
+        return staleKeys.size
     }
 }
 
@@ -156,11 +332,19 @@ class LauncherWidgetPinnedReceiver : BroadcastReceiver() {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
+        val configJson = intent.getStringExtra(EXTRA_PIN_CONFIG_JSON)
+        val decodedConfig = configJson?.let {
+            runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<LauncherWidgetConfig>(it) }.getOrNull()
+        }
         val kindRaw = intent.getStringExtra(EXTRA_PIN_KIND)
         val themeKey = intent.getStringExtra(EXTRA_PIN_THEME) ?: LauncherWidgetBindingStore.THEME_ORIGIN
-        val kind = UniversalWidgetKind.entries.firstOrNull { it.name == kindRaw }
-        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && kind != null) {
-            LauncherWidgetBindingStore.saveBinding(context, appWidgetId, kind, themeKey)
+        val kind = decodedConfig?.kind ?: UniversalWidgetKind.entries.firstOrNull { it.name == kindRaw }
+        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            if (decodedConfig != null) {
+                LauncherWidgetBindingStore.saveConfig(context, appWidgetId, decodedConfig)
+            } else if (kind != null) {
+                LauncherWidgetBindingStore.saveBinding(context, appWidgetId, kind, themeKey)
+            }
         }
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -175,6 +359,7 @@ class LauncherWidgetPinnedReceiver : BroadcastReceiver() {
     companion object {
         const val EXTRA_PIN_KIND = "in.evorez.executing.EXTRA_PIN_KIND"
         const val EXTRA_PIN_THEME = "in.evorez.executing.EXTRA_PIN_THEME"
+        const val EXTRA_PIN_CONFIG_JSON = "in.evorez.executing.EXTRA_PIN_CONFIG_JSON"
     }
 }
 
@@ -182,19 +367,40 @@ fun requestPinGalleryLauncherWidget(
     context: Context,
     kind: UniversalWidgetKind,
     themeKey: String
+): PinWidgetStatus = requestPinConfiguredLauncherWidget(
+    context = context,
+    config = LauncherWidgetConfig.defaultFor(kind = kind, themeKey = themeKey)
+)
+
+fun requestPinConfiguredLauncherWidget(
+    context: Context,
+    config: LauncherWidgetConfig
 ): PinWidgetStatus {
-    val manager = AppWidgetManager.getInstance(context)
+    val normalized = config.normalized()
+    val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull()
+        ?: return PinWidgetStatus.UNSUPPORTED
     if (!manager.isRequestPinAppWidgetSupported) {
         return PinWidgetStatus.UNSUPPORTED
     }
-    LauncherWidgetBindingStore.recordPendingPin(context, kind, themeKey)
+    LauncherWidgetBindingStore.recordPendingConfigPin(context, normalized)
+    val edition = when (normalized.themeKey.uppercase()) {
+        "CLASSIC" -> WidgetOriginTheme.CLASSIC
+        "VERTEX" -> WidgetOriginTheme.VERTEX
+        "NEON" -> WidgetOriginTheme.NEON
+        "LUMINA" -> WidgetOriginTheme.LUMINA
+        "MOCHI" -> WidgetOriginTheme.MOCHI
+        "AURA" -> WidgetOriginTheme.AURA
+        else -> normalized.kind.origin
+    }
     val provider = ComponentName(
         context,
-        LauncherWidgetBindingStore.receiverClassForOrigin(kind.origin)
+        LauncherWidgetBindingStore.receiverClassForOrigin(edition)
     )
+    val encodedConfig = Json { encodeDefaults = true }.encodeToString(normalized)
     val callbackIntent = Intent(context, LauncherWidgetPinnedReceiver::class.java).apply {
-        putExtra(LauncherWidgetPinnedReceiver.EXTRA_PIN_KIND, kind.name)
-        putExtra(LauncherWidgetPinnedReceiver.EXTRA_PIN_THEME, themeKey)
+        putExtra(LauncherWidgetPinnedReceiver.EXTRA_PIN_KIND, normalized.kind.name)
+        putExtra(LauncherWidgetPinnedReceiver.EXTRA_PIN_THEME, normalized.themeKey)
+        putExtra(LauncherWidgetPinnedReceiver.EXTRA_PIN_CONFIG_JSON, encodedConfig)
     }
     val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -203,10 +409,11 @@ fun requestPinGalleryLauncherWidget(
     }
     val successCallback = PendingIntent.getBroadcast(
         context,
-        (kind.ordinal * 31 + themeKey.hashCode()) and 0x7FFFFFFF,
+        (normalized.kind.ordinal * 31 + normalized.hashCode()) and 0x7FFFFFFF,
         callbackIntent,
         flags
     )
-    val accepted = manager.requestPinAppWidget(provider, null, successCallback)
+    val accepted = runCatching { manager.requestPinAppWidget(provider, null, successCallback) }
+        .getOrDefault(false)
     return if (accepted) PinWidgetStatus.REQUESTED else PinWidgetStatus.UNSUPPORTED
 }

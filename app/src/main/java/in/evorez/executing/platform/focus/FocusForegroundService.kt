@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import `in`.evorez.executing.MainActivity
 import `in`.evorez.executing.R
+import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.model.FocusModeType
@@ -29,7 +30,11 @@ import kotlinx.coroutines.launch
 class FocusForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var settingsJob: Job? = null
     private var tickerJob: Job? = null
+
+    @Volatile
+    private var latestSettings: AppSettings? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -48,11 +53,25 @@ class FocusForegroundService : Service() {
     }
 
     private fun startTicker() {
+        settingsJob?.cancel()
         tickerJob?.cancel()
+        val prefsRepo = PreferencesRepository(applicationContext)
+
+        settingsJob = serviceScope.launch {
+            prefsRepo.settingsFlow.collect { s ->
+                latestSettings = s
+                if (!s.activeFocusRunning) {
+                    stopTickerAndSelf()
+                }
+            }
+        }
+
         tickerJob = serviceScope.launch {
-            val prefsRepo = PreferencesRepository(applicationContext)
+            if (latestSettings == null) {
+                latestSettings = prefsRepo.getSnapshot()
+            }
             while (isActive) {
-                val s = prefsRepo.getSnapshot()
+                val s = latestSettings ?: prefsRepo.getSnapshot().also { latestSettings = it }
                 if (!s.activeFocusRunning) {
                     stopTickerAndSelf()
                     break
@@ -100,6 +119,7 @@ class FocusForegroundService : Service() {
     }
 
     private fun stopTickerAndSelf() {
+        settingsJob?.cancel()
         tickerJob?.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -122,7 +142,7 @@ class FocusForegroundService : Service() {
 
         fun stop(context: Context) {
             val intent = Intent(context, FocusForegroundService::class.java).apply { action = ACTION_STOP }
-            context.startService(intent)
+            runCatching { context.startService(intent) }
         }
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
@@ -69,7 +70,8 @@ fun SettingsScreen(
     onOpenTemplates: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    onOpenHomescreenWidgets: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -131,8 +133,18 @@ fun SettingsScreen(
                         onUpdateSettings { it.copy(liteMode = v) }
                     }
                     ExecutingHairlineDivider()
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Widgets,
+                        title = "Homescreen Widgets",
+                        value = "Gallery & Pins",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenHomescreenWidgets()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
                     SettingsSwitchRow(
-                        title = "Widget Customization",
+                        title = "In-App Widget Customization",
                         checked = settings.widgetCustomizationEnabled
                     ) { v ->
                         haptics.buttonPress()
@@ -140,7 +152,7 @@ fun SettingsScreen(
                     }
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(
-                        title = "Lock Widget Layout",
+                        title = "Lock In-App Widget Layout",
                         checked = settings.widgetLayoutLocked
                     ) { v ->
                         haptics.buttonPress()

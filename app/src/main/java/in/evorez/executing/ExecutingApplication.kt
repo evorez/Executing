@@ -1,29 +1,34 @@
 package `in`.evorez.executing
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.platform.notifications.NotificationChannels
-import kotlinx.coroutines.CompletableDeferred
+import `in`.evorez.executing.widget.LauncherWidgetVisualRenderer
+import `in`.evorez.executing.widget.WidgetRefreshScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 class ExecutingApplication : Application() {
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     val database: ExecutingDatabase by lazy { ExecutingDatabase.getInstance(this) }
     val preferences: PreferencesRepository by lazy { PreferencesRepository(this) }
     val repository: ExecutingRepository by lazy { ExecutingRepository(database) }
 
     val pendingRestoreRecovery: Deferred<Boolean> by lazy {
-        val journalFile = BackupManager.defaultRestoreJournalFile(this)
-        if (!journalFile.exists()) {
-            CompletableDeferred(false)
-        } else {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).async {
+        appScope.async {
+            val journalFile = BackupManager.defaultRestoreJournalFile(this@ExecutingApplication)
+            if (!journalFile.exists()) {
+                false
+            } else {
                 BackupManager.recoverPendingRestoreIfNeeded(database, preferences, journalFile)
             }
         }
@@ -32,8 +37,24 @@ class ExecutingApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         NotificationChannels.ensureCreated(this)
-        if (BackupManager.defaultRestoreJournalFile(this).exists()) {
-            pendingRestoreRecovery
+        appScope.launch {
+            pendingRestoreRecovery.await()
+            WidgetRefreshScheduler.scheduleNextMidnightRefresh(applicationContext)
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
+            LauncherWidgetVisualRenderer.clearBitmapCache()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        LauncherWidgetVisualRenderer.clearBitmapCache()
     }
 }

@@ -1,4 +1,4 @@
-name: Build EXECUTING Android APK
+name: Verify EXECUTING Release APK
 
 on:
   push:
@@ -6,20 +6,14 @@ on:
       - "main"
       - "arena/**"
   workflow_dispatch:
-    inputs:
-      publish_prerelease:
-        description: "Build release APK and publish a GitHub prerelease"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
-  contents: write
+  contents: read
   actions: read
   issues: write
 
 jobs:
-  build:
+  verify_release:
     runs-on: ubuntu-latest
 
     steps:
@@ -42,43 +36,32 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Cache persistent CI signing keystore (Manual Prerelease Only)
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_prerelease == true
-        uses: actions/cache@v4
-        with:
-          path: ~/.executing-ci
-          key: executing-ci-signing-key-v2
-          restore-keys: |
-            executing-ci-signing-key-v1
-
-      - name: Configure Dedicated Debug Signing
+      - name: Configure Official Release Signing (Secrets Only — Never Generate Replacement Keys)
         env:
-          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
-          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
-          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
-          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
+          REL_KS_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          REL_KS_PW: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          REL_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          REL_KEY_PW: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -n "${ANDROID_DEBUG_KEYSTORE_BASE64:-}" ]; then
-            SIGNING_DIR="$RUNNER_TEMP/debug-signing"
+          if [ -n "${REL_KS_B64:-}" ] && [ -n "${REL_KS_PW:-}" ] && [ -n "${REL_KEY_ALIAS:-}" ]; then
+            SIGNING_DIR="$RUNNER_TEMP/release-signing"
             mkdir -p "$SIGNING_DIR"
             chmod 700 "$SIGNING_DIR"
-            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_DIR/debug.keystore"
-            chmod 600 "$SIGNING_DIR/debug.keystore"
-            STORE_PW="${ANDROID_DEBUG_KEYSTORE_PASSWORD:-android}"
-            KEY_AL="${ANDROID_DEBUG_KEY_ALIAS:-androiddebugkey}"
-            KEY_PW="${ANDROID_DEBUG_KEY_PASSWORD:-$STORE_PW}"
-            echo "::add-mask::$STORE_PW"
+            printf '%s' "$REL_KS_B64" | base64 --decode > "$SIGNING_DIR/release.jks"
+            chmod 600 "$SIGNING_DIR/release.jks"
+            KEY_PW="${REL_KEY_PW:-$REL_KS_PW}"
+            echo "::add-mask::$REL_KS_PW"
             echo "::add-mask::$KEY_PW"
             {
-              echo "EXECUTING_DEBUG_STORE_FILE=$SIGNING_DIR/debug.keystore"
-              echo "EXECUTING_DEBUG_STORE_PASSWORD=$STORE_PW"
-              echo "EXECUTING_DEBUG_KEY_ALIAS=$KEY_AL"
-              echo "EXECUTING_DEBUG_KEY_PASSWORD=$KEY_PW"
+              echo "EXECUTING_RELEASE_STORE_FILE=$SIGNING_DIR/release.jks"
+              echo "EXECUTING_RELEASE_STORE_PASSWORD=$REL_KS_PW"
+              echo "EXECUTING_RELEASE_KEY_ALIAS=$REL_KEY_ALIAS"
+              echo "EXECUTING_RELEASE_KEY_PASSWORD=$KEY_PW"
             } >> "$GITHUB_ENV"
-            echo "Debug signing mode: dedicated-secret (alias: $KEY_AL)"
+            echo "Release signing mode: official-secret (alias: $REL_KEY_ALIAS)"
           else
-            echo "Debug signing mode: ephemeral-runner-default (ANDROID_DEBUG_KEYSTORE_BASE64 not configured; cross-run APK update compatibility requires owner setup of dedicated debug signing secrets)."
+            echo "Release signing mode: unsigned (official release keystore secrets not configured; no replacement production key generated)"
           fi
 
       - name: Cache Robolectric Android runtime jar
@@ -110,44 +93,62 @@ jobs:
           fi
           ls -lh "$DEST"
 
-      - name: Run KSP, Kotlin Compilation, Unit Tests, Lint & Debug APK Assembly
+      - name: Run Release KSP, Release Compilation, Unit Tests, Release Lint & Release APK Assembly
         id: gradle_build
         env:
           ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.home }}/.robolectric-deps
         run: |
           set -o pipefail
-          EXTRA_TASK=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.publish_prerelease }}" = "true" ]; then
-            EXTRA_TASK="assembleRelease"
-          fi
-          gradle kspDebugKotlin compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest lintDebug assembleDebug $EXTRA_TASK --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          gradle kspReleaseKotlin compileReleaseKotlin compileDebugUnitTestKotlin testDebugUnitTest lintRelease assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log
 
-      - name: Clean Up Temporary Debug Signing Keystore
+      - name: Clean Up Temporary Release Signing Keystore
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/debug-signing"
+          rm -rf "$RUNNER_TEMP/release-signing"
 
-      - name: Inspect Debug APK Size, Checksum, Signing Certificate & Room Schemas
-        id: inspect_debug_apk
+      - name: Inspect Release APK, R8 Mapping, Signing Status & Room Schemas
+        id: inspect_release_apk
         run: |
-          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -f "$DEBUG_APK"
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-          ls -lh "$DEBUG_APK"
-          sha256sum "$DEBUG_APK"
-          "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$DEBUG_APK" | tee debug_cert_info.txt
+          RELEASE_SIGNED="app/build/outputs/apk/release/app-release.apk"
+          RELEASE_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ -f "$RELEASE_SIGNED" ]; then
+            APK_PATH="$RELEASE_SIGNED"
+            SIGNED_STATUS="signed"
+          elif [ -f "$RELEASE_UNSIGNED" ]; then
+            APK_PATH="$RELEASE_UNSIGNED"
+            SIGNED_STATUS="unsigned"
+          else
+            echo "No release APK found!"
+            exit 1
+          fi
+          echo "APK_PATH=$APK_PATH" > release_meta.txt
+          echo "SIGNED_STATUS=$SIGNED_STATUS" >> release_meta.txt
+          ls -lh "$APK_PATH"
+          sha256sum "$APK_PATH" | tee release_sha256.txt
+          if [ "$SIGNED_STATUS" = "signed" ]; then
+            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$APK_PATH" | tee release_cert_info.txt
+          else
+            echo "Unsigned release APK (no release keystore secrets configured; no replacement key generated)" > release_cert_info.txt
+          fi
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | head -n 5 | tee release_badging.txt
+          ls -la app/build/outputs/mapping/release/ || true
           ls -la app/schemas/in.evorez.executing.data.db.ExecutingDatabase/ || true
 
-      - name: Upload Verification Debug APK & Reports Artifact (No Public Release)
+      - name: Upload Verification Release APK & Reports Artifact (Private CI Artifact Only — No Public Release)
         uses: actions/upload-artifact@v4
         with:
-          name: executing-phase5l-debug-apk
+          name: executing-phase7-release-apk
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/reports/lint-results-debug.xml
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/reports/lint-results-release.xml
             app/build/test-results/testDebugUnitTest/
-            debug_cert_info.txt
+            release_cert_info.txt
+            release_sha256.txt
+            release_badging.txt
+            release_meta.txt
             app/schemas/
           retention-days: 14
           if-no-files-found: error
@@ -191,13 +192,13 @@ jobs:
           urllib.request.urlopen(req)
           PY
 
-      - name: Report Test, Lint & Debug APK Summary to Commit Comment
+      - name: Report Phase 7 Release Verification Summary to Commit Comment
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import glob, hashlib, json, os, urllib.request, xml.etree.ElementTree as ET
+          import glob, hashlib, os, json, urllib.request, xml.etree.ElementTree as ET
           files = sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml"))
           total_tests = total_fail = total_err = total_skip = 0
           lines = []
@@ -213,8 +214,8 @@ jobs:
 
           lint_errors = lint_warnings = 0
           lint_by_id = {}
-          if os.path.exists("app/build/reports/lint-results-debug.xml"):
-              lroot = ET.parse("app/build/reports/lint-results-debug.xml").getroot()
+          if os.path.exists("app/build/reports/lint-results-release.xml"):
+              lroot = ET.parse("app/build/reports/lint-results-release.xml").getroot()
               for issue in lroot.findall("issue"):
                   sev = issue.attrib.get("severity", "")
                   iid = issue.attrib.get("id", "unknown")
@@ -225,36 +226,32 @@ jobs:
                       lint_warnings += 1
                       lint_by_id[iid] = lint_by_id.get(iid, 0) + 1
 
-          apk_path = "app/build/outputs/apk/debug/app-debug.apk"
-          apk_bytes = open(apk_path, "rb").read()
-          apk_sha = hashlib.sha256(apk_bytes).hexdigest()
-          cert_info = open("debug_cert_info.txt").read().strip() if os.path.exists("debug_cert_info.txt") else "unavailable"
+          meta = {}
+          if os.path.exists("release_meta.txt"):
+              for ln in open("release_meta.txt").read().splitlines():
+                  if "=" in ln:
+                      k, v = ln.split("=", 1)
+                      meta[k] = v
+          apk_path = meta.get("APK_PATH", "")
+          apk_bytes = open(apk_path, "rb").read() if apk_path and os.path.exists(apk_path) else b""
+          apk_sha = hashlib.sha256(apk_bytes).hexdigest() if apk_bytes else "unavailable"
+          cert_info = open("release_cert_info.txt").read().strip() if os.path.exists("release_cert_info.txt") else "unavailable"
+          badging = open("release_badging.txt").read().strip() if os.path.exists("release_badging.txt") else "unavailable"
+          mapping_size = os.path.getsize("app/build/outputs/mapping/release/mapping.txt") if os.path.exists("app/build/outputs/mapping/release/mapping.txt") else 0
           lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
 
           summary = (
-              f"### Phase 5L Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
+              f"### Phase 7 Release APK Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
-              f"- Tasks: `kspDebugKotlin`, `compileDebugKotlin`, `compileDebugUnitTestKotlin`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`\n"
+              f"- Tasks: `kspReleaseKotlin`, `compileReleaseKotlin`, `compileDebugUnitTestKotlin`, `testDebugUnitTest`, `lintRelease`, `assembleRelease`\n"
               f"- Unit tests: **{total_tests}** total (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
-              f"- Android Lint: **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
-              f"- Debug APK (`app-debug.apk`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
+              f"- Android Lint (`lintRelease`): **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
+              f"- Release APK (`{os.path.basename(apk_path)}`, status: `{meta.get('SIGNED_STATUS', 'unknown')}`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
+              f"- R8 Mapping (`mapping.txt`): **{mapping_size} bytes**\n"
+              f"- Badging:\n```\n{badging}\n```\n"
               f"- Signing Cert:\n```\n{cert_info}\n```\n\n"
               + "\n".join(lines)
           )
-          p5_xml = "app/build/test-results/testDebugUnitTest/TEST-in.evorez.executing.Phase5DisciplineExperienceTest.xml"
-          if os.path.exists(p5_xml):
-              p5_root = ET.parse(p5_xml).getroot()
-              p5_cases = []
-              for tc in p5_root.findall("testcase"):
-                  status = "PASSED"
-                  if tc.find("failure") is not None:
-                      status = "FAILED"
-                  elif tc.find("error") is not None:
-                      status = "ERROR"
-                  elif tc.find("skipped") is not None:
-                      status = "SKIPPED"
-                  p5_cases.append(f"- `{tc.attrib.get('name', '')}`: {status} ({tc.attrib.get('time', '0')}s)")
-              summary += "\n\n#### Phase5DisciplineExperienceTest Cases\n" + "\n".join(p5_cases)
           req = urllib.request.Request(
               f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
               data=json.dumps({"body": summary}).encode(),
@@ -267,41 +264,3 @@ jobs:
           )
           urllib.request.urlopen(req)
           PY
-
-      - name: Prepare & Publish Prerelease APK (Manual Dispatch Only)
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_prerelease == true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          RELEASE_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
-          RELEASE_SIGNED_CANDIDATE="app/build/outputs/apk/release/app-release.apk"
-          if [ -f "$RELEASE_SIGNED_CANDIDATE" ]; then
-            cp "$RELEASE_SIGNED_CANDIDATE" EXECUTING-release.apk
-          else
-            SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-            BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-            mkdir -p "$HOME/.executing-ci"
-            KEYSTORE_PATH="$HOME/.executing-ci/ci-release.jks"
-            if [ ! -f "$KEYSTORE_PATH" ]; then
-              keytool -genkeypair -v \
-                -keystore "$KEYSTORE_PATH" \
-                -alias executing-ci \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -storepass executing-ci-pass -keypass executing-ci-pass \
-                -dname "CN=EXECUTING CI, OU=Mobile, O=Evorez, L=Srinagar, ST=JK, C=IN"
-            fi
-            "$BUILD_TOOLS_DIR/zipalign" -p -f 4 "$RELEASE_UNSIGNED" EXECUTING-release-aligned.apk
-            "$BUILD_TOOLS_DIR/apksigner" sign \
-              --ks "$KEYSTORE_PATH" \
-              --ks-key-alias executing-ci \
-              --ks-pass pass:executing-ci-pass \
-              --key-pass pass:executing-ci-pass \
-              --out EXECUTING-release.apk \
-              EXECUTING-release-aligned.apk
-          fi
-          TAG="preview-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" EXECUTING-release.apk \
-            --target "$GITHUB_SHA" \
-            --title "EXECUTING Preview Build #${GITHUB_RUN_NUMBER}" \
-            --notes "Manual release APK build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA})." \
-            --prerelease

@@ -472,7 +472,9 @@ fun CalendarScreen(
     onDeleteTrackerLog: (Long, String) -> Unit,
     onOpenJournal: () -> Unit,
     settings: AppSettings = AppSettings(),
-    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null
+    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null,
+    initialDateIso: String? = null,
+    onConsumeInitialDate: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -500,7 +502,17 @@ fun CalendarScreen(
             journalEntries = journalEntries
         )
     }
-    val calendarController = rememberUniversalCalendarController(initialSelectedDate = today, initialExpanded = false)
+    val calendarController = rememberUniversalCalendarController(
+        initialSelectedDate = initialDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today,
+        initialExpanded = false
+    )
+    LaunchedEffect(initialDateIso) {
+        val parsed = initialDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        if (parsed != null) {
+            calendarController.selectDate(parsed)
+            onConsumeInitialDate()
+        }
+    }
     val currentMonth = calendarController.visibleMonth
     val selectedDate = calendarController.selectedDate
 

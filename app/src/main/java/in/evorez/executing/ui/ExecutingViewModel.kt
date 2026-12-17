@@ -419,7 +419,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         val dateOrZoneChanged = observedToday != _currentDate.value || observedZone != lastObservedZoneId
         val hasExpiryBoundaryCrossed = rewardRecords.value.any { record ->
             record.status == RewardLifecycleStatus.ACTIVE &&
-                (record.expiresAtMillis == null || nowMs >= record.expiresAtMillis)
+                record.expiresAtMillis != null &&
+                nowMs >= record.expiresAtMillis
         }
         if (dateOrZoneChanged || hasExpiryBoundaryCrossed) {
             _nowMillis.value = nowMs
@@ -429,7 +430,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             _currentDate.value = observedToday
             refreshPlatform()
         }
-        val highest = parseIsoDateOrNull(settings.value.streakHighestObservedDateIso)
+        val currentLoaded = loadedSettings.value ?: return
+        val highest = parseIsoDateOrNull(currentLoaded.streakHighestObservedDateIso)
         if (highest == null || observedToday.isAfter(highest)) {
             viewModelScope.launch {
                 prefs.recordObservedDateIfHigher(observedToday.toString())
@@ -1251,6 +1253,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.start(app)
+            launch(Dispatchers.IO) { runCatching { WidgetRefresher.refreshAll(app) } }
         }
     }
 
@@ -1271,6 +1274,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.stop(app)
+            launch(Dispatchers.IO) { runCatching { WidgetRefresher.refreshAll(app) } }
         }
     }
 
@@ -1359,6 +1363,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.stop(app)
+            launch(Dispatchers.IO) { runCatching { WidgetRefresher.refreshAll(app) } }
         }
     }
 

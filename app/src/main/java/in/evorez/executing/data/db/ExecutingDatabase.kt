@@ -68,13 +68,6 @@ abstract class ExecutingDatabase : RoomDatabase() {
                 // Never use fallbackToDestructiveMigration(); add explicit Migration objects in DatabaseMigrations.
                 .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
                 .addCallback(object : Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        CoroutineScope(Dispatchers.IO).launch {
-                            seedBuiltInTrackers(getInstance(context).personalTrackerDao())
-                        }
-                    }
-
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
                         CoroutineScope(Dispatchers.IO).launch {

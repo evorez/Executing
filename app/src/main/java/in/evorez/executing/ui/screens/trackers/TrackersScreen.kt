@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -100,7 +101,9 @@ fun TrackersScreen(
     onDeleteLog: (Long, String) -> Unit,
     onUpdateTarget: (PersonalTrackerEntity, Double?) -> Unit,
     onSaveCustomTracker: (PersonalTrackerEntity) -> Unit,
-    onDeleteCustomTracker: (Long) -> Unit
+    onDeleteCustomTracker: (Long) -> Unit,
+    initialTrackerKey: String? = null,
+    onConsumeInitialTrackerKey: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -118,6 +121,17 @@ fun TrackersScreen(
     var editTargetTracker by remember { mutableStateOf<PersonalTrackerEntity?>(null) }
 
     val logsByTracker = remember(trackerLogs) { trackerLogs.groupBy { it.trackerId } }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(initialTrackerKey, trackers) {
+        val targetKey = initialTrackerKey?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val idx = trackers.indexOfFirst { it.key.equals(targetKey, ignoreCase = true) }
+        if (idx >= 0) {
+            // +1 accounts for the "tracker_controls_header" item
+            listState.animateScrollToItem(idx + 1)
+        }
+        onConsumeInitialTrackerKey()
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -138,6 +152,7 @@ fun TrackersScreen(
         )
 
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)

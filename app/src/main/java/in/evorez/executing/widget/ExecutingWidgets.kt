@@ -3,315 +3,198 @@ package `in`.evorez.executing.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import `in`.evorez.executing.MainActivity
 import `in`.evorez.executing.data.db.ExecutingDatabase
+import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.data.db.MilestoneEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
-import `in`.evorez.executing.domain.engine.AnalyticsCalculator
+import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
+import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
-import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.MoodEmojis
+import `in`.evorez.executing.platform.focus.FocusForegroundService
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
-import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
-import `in`.evorez.executing.ui.theme.selectedAccentIdFor
-import `in`.evorez.executing.ui.theme.vibrancyFor
-import java.time.DayOfWeek
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
-private data class GlanceWidgetPalette(
-    val bg: ColorProvider,
-    val surface: ColorProvider,
-    val chipBg: ColorProvider,
-    val textPrimary: ColorProvider,
-    val textMuted: ColorProvider,
-    val accent: ColorProvider,
-    val brandAccent: ColorProvider,
-    val success: ColorProvider,
-    val editionTag: String,
-    val cornerRadiusDp: Int
-)
-
-private fun resolveGlanceEditionFromSetting(prefs: AppSettings): AppEdition =
-    when (prefs.launcherWidgetTheme.uppercase()) {
-        "CLASSIC" -> AppEdition.CLASSIC
-        "VERTEX" -> AppEdition.VERTEX
-        "NEON" -> AppEdition.NEON
-        "LUMINA" -> AppEdition.LUMINA
-        "MOCHI" -> AppEdition.MOCHI
-        "AURA" -> AppEdition.AURA
-        else -> prefs.appEdition
+object WidgetRefresher {
+    private fun widgetForProviderClassName(className: String?): GlanceAppWidget? = when (className) {
+        HabitChecklistWidgetReceiver::class.java.name -> HabitChecklistWidget()
+        DailyProgressWidgetReceiver::class.java.name -> DailyProgressWidget()
+        TopPrioritiesWidgetReceiver::class.java.name -> TopPrioritiesWidget()
+        QuickFocusWidgetReceiver::class.java.name -> QuickFocusWidget()
+        AuraGalleryWidgetReceiver::class.java.name -> AuraGalleryWidget()
+        MochiGalleryWidgetReceiver::class.java.name -> MochiGalleryWidget()
+        VertexGalleryWidgetReceiver::class.java.name -> VertexGalleryWidget()
+        NeonGalleryWidgetReceiver::class.java.name -> NeonGalleryWidget()
+        LuminaGalleryWidgetReceiver::class.java.name -> LuminaGalleryWidget()
+        ClassicGalleryWidgetReceiver::class.java.name -> ClassicGalleryWidget()
+        else -> null
     }
 
-private fun resolveGlancePalette(
-    context: Context,
-    prefs: AppSettings,
-    editionOverride: AppEdition? = null
-): GlanceWidgetPalette {
-    val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-        Configuration.UI_MODE_NIGHT_YES
-    val isDark = when (prefs.baseAppearance) {
-        BaseAppearance.AMOLED -> true
-        BaseAppearance.WHITE -> false
-        BaseAppearance.SYSTEM -> systemDark
-    }
-    val edition = editionOverride ?: resolveGlanceEditionFromSetting(prefs)
-    val basePalette = when (edition) {
-        AppEdition.CLASSIC -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF0E1014)),
-                surface = ColorProvider(Color(0xFF171A21)),
-                chipBg = ColorProvider(Color(0xFF212632)),
-                textPrimary = ColorProvider(Color(0xFFF3F5F8)),
-                textMuted = ColorProvider(Color(0xFF9EA5B3)),
-                accent = ColorProvider(Color(0xFFF34C55)),
-                brandAccent = ColorProvider(Color(0xFFEF232C)),
-                success = ColorProvider(Color(0xFF42D6A0)),
-                editionTag = "CLASSIC",
-                cornerRadiusDp = 20
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFFFFFFF)),
-                surface = ColorProvider(Color(0xFFF4F5F8)),
-                chipBg = ColorProvider(Color(0xFFE7E9EF)),
-                textPrimary = ColorProvider(Color(0xFF14161D)),
-                textMuted = ColorProvider(Color(0xFF5F6676)),
-                accent = ColorProvider(Color(0xFFE11D48)),
-                brandAccent = ColorProvider(Color(0xFFEF232C)),
-                success = ColorProvider(Color(0xFF059669)),
-                editionTag = "CLASSIC",
-                cornerRadiusDp = 20
-            )
-        }
-        AppEdition.VERTEX -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF0B120B)),
-                surface = ColorProvider(Color(0xFF132013)),
-                chipBg = ColorProvider(Color(0xFF1B2E1B)),
-                textPrimary = ColorProvider(Color(0xFFF1F7F0)),
-                textMuted = ColorProvider(Color(0xFF8FA88D)),
-                accent = ColorProvider(Color(0xFF7CFF1B)),
-                brandAccent = ColorProvider(Color(0xFF7CFF1B)),
-                success = ColorProvider(Color(0xFF7CFF1B)),
-                editionTag = "VERTEX",
-                cornerRadiusDp = 14
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFF7FBF6)),
-                surface = ColorProvider(Color(0xFFEAF4E8)),
-                chipBg = ColorProvider(Color(0xFFD9EBD6)),
-                textPrimary = ColorProvider(Color(0xFF0E180D)),
-                textMuted = ColorProvider(Color(0xFF475845)),
-                accent = ColorProvider(Color(0xFF16A34A)),
-                brandAccent = ColorProvider(Color(0xFF16A34A)),
-                success = ColorProvider(Color(0xFF16A34A)),
-                editionTag = "VERTEX",
-                cornerRadiusDp = 14
-            )
-        }
-        AppEdition.NEON -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF05060A)),
-                surface = ColorProvider(Color(0xFF0D1224)),
-                chipBg = ColorProvider(Color(0xFF161E3A)),
-                textPrimary = ColorProvider(Color(0xFFF6F9FF)),
-                textMuted = ColorProvider(Color(0xFFA2B4D8)),
-                accent = ColorProvider(Color(0xFF00F5D4)),
-                brandAccent = ColorProvider(Color(0xFFFF00B8)),
-                success = ColorProvider(Color(0xFFB5FF00)),
-                editionTag = "NEON",
-                cornerRadiusDp = 14
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFF1F5FF)),
-                surface = ColorProvider(Color(0xFFE5ECFA)),
-                chipBg = ColorProvider(Color(0xFFD5E0F5)),
-                textPrimary = ColorProvider(Color(0xFF0A1228)),
-                textMuted = ColorProvider(Color(0xFF435375)),
-                accent = ColorProvider(Color(0xFF0099B8)),
-                brandAccent = ColorProvider(Color(0xFFC8008F)),
-                success = ColorProvider(Color(0xFF4D9E00)),
-                editionTag = "NEON",
-                cornerRadiusDp = 14
-            )
-        }
-        AppEdition.LUMINA -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF171324)),
-                surface = ColorProvider(Color(0xFF231D36)),
-                chipBg = ColorProvider(Color(0xFF2F2747)),
-                textPrimary = ColorProvider(Color(0xFFFBF7FF)),
-                textMuted = ColorProvider(Color(0xFFB3A9CA)),
-                accent = ColorProvider(Color(0xFF9D87FF)),
-                brandAccent = ColorProvider(Color(0xFFFF8F70)),
-                success = ColorProvider(Color(0xFF34D399)),
-                editionTag = "LUMINA",
-                cornerRadiusDp = 22
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFFFFAF7)),
-                surface = ColorProvider(Color(0xFFF3ECF9)),
-                chipBg = ColorProvider(Color(0xFFE8DCF5)),
-                textPrimary = ColorProvider(Color(0xFF1B1630)),
-                textMuted = ColorProvider(Color(0xFF635A7E)),
-                accent = ColorProvider(Color(0xFF7B61FF)),
-                brandAccent = ColorProvider(Color(0xFFFF7A59)),
-                success = ColorProvider(Color(0xFF10B981)),
-                editionTag = "LUMINA",
-                cornerRadiusDp = 22
-            )
-        }
-        AppEdition.MOCHI -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF18122B)),
-                surface = ColorProvider(Color(0xFF261F42)),
-                chipBg = ColorProvider(Color(0xFF332959)),
-                textPrimary = ColorProvider(Color(0xFFF5F2FF)),
-                textMuted = ColorProvider(Color(0xFFB1A5D1)),
-                accent = ColorProvider(Color(0xFF9E7EFF)),
-                brandAccent = ColorProvider(Color(0xFFB399FF)),
-                success = ColorProvider(Color(0xFF34C77B)),
-                editionTag = "MOCHI",
-                cornerRadiusDp = 26
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFF3EEFC)),
-                surface = ColorProvider(Color(0xFFFAF8FF)),
-                chipBg = ColorProvider(Color(0xFFEBE4FA)),
-                textPrimary = ColorProvider(Color(0xFF231B38)),
-                textMuted = ColorProvider(Color(0xFF756C91)),
-                accent = ColorProvider(Color(0xFF7B5BF2)),
-                brandAccent = ColorProvider(Color(0xFFA68BFF)),
-                success = ColorProvider(Color(0xFF2EC47A)),
-                editionTag = "MOCHI",
-                cornerRadiusDp = 26
-            )
-        }
-        AppEdition.AURA -> if (isDark) {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFF0B0A14)),
-                surface = ColorProvider(Color(0xFF171528)),
-                chipBg = ColorProvider(Color(0xFF221F3B)),
-                textPrimary = ColorProvider(Color(0xFFF4F2FF)),
-                textMuted = ColorProvider(Color(0xFFBBB5DA)),
-                accent = ColorProvider(Color(0xFF8C7EF8)),
-                brandAccent = ColorProvider(Color(0xFFA79CFA)),
-                success = ColorProvider(Color(0xFF34D399)),
-                editionTag = "AURA",
-                cornerRadiusDp = 24
-            )
-        } else {
-            GlanceWidgetPalette(
-                bg = ColorProvider(Color(0xFFF9F8FD)),
-                surface = ColorProvider(Color(0xFFFFFFFF)),
-                chipBg = ColorProvider(Color(0xFFECE9FA)),
-                textPrimary = ColorProvider(Color(0xFF171625)),
-                textMuted = ColorProvider(Color(0xFF6A687E)),
-                accent = ColorProvider(Color(0xFF7364F0)),
-                brandAccent = ColorProvider(Color(0xFF9487F6)),
-                success = ColorProvider(Color(0xFF0E8F63)),
-                editionTag = "AURA",
-                cornerRadiusDp = 24
-            )
+    suspend fun refreshAppWidget(context: Context, appWidgetId: Int) {
+        val appContext = context.applicationContext
+        runCatching {
+            val providerClass = AppWidgetManager.getInstance(appContext)
+                .getAppWidgetInfo(appWidgetId)
+                ?.provider
+                ?.className
+            val widget = widgetForProviderClassName(providerClass)
+            val glanceId = runCatching {
+                GlanceAppWidgetManager(appContext).getGlanceIdBy(appWidgetId)
+            }.getOrNull()
+            when {
+                widget != null && glanceId != null -> widget.update(appContext, glanceId)
+                widget != null -> widget.updateAll(appContext)
+                else -> refreshAll(appContext)
+            }
         }
     }
-    val customAccentId = prefs.selectedAccentIdFor(edition)
-    val editionVibrancy = prefs.vibrancyFor(edition)
-    val hasLegacyClassicOverride = edition == AppEdition.CLASSIC && prefs.accentPalette != AccentPalette.CRIMSON
-    return if (customAccentId != null || kotlin.math.abs(editionVibrancy - 1.0f) >= 0.005f || hasLegacyClassicOverride) {
-        val resolvedAccent = ThemeAccentCatalog.resolveColor(
-            edition = edition,
-            isDark = isDark,
-            selectedId = customAccentId,
-            accentIntensity = editionVibrancy,
-            legacyClassicPalette = prefs.accentPalette
-        )
-        basePalette.copy(
-            accent = ColorProvider(resolvedAccent),
-            brandAccent = ColorProvider(resolvedAccent)
-        )
-    } else {
-        basePalette
+
+    suspend fun refreshAll(context: Context) {
+        val appContext = context.applicationContext
+        runCatching {
+            LauncherWidgetBindingStore.pruneDeletedConfigs(appContext)
+            HabitChecklistWidget().updateAll(appContext)
+            DailyProgressWidget().updateAll(appContext)
+            TopPrioritiesWidget().updateAll(appContext)
+            QuickFocusWidget().updateAll(appContext)
+            AuraGalleryWidget().updateAll(appContext)
+            MochiGalleryWidget().updateAll(appContext)
+            VertexGalleryWidget().updateAll(appContext)
+            NeonGalleryWidget().updateAll(appContext)
+            LuminaGalleryWidget().updateAll(appContext)
+            ClassicGalleryWidget().updateAll(appContext)
+        }
     }
 }
 
-object WidgetRefresher {
-    suspend fun refreshAll(context: Context) {
+object WidgetRefreshScheduler {
+    private const val MIDNIGHT_WORK_NAME = "executing_widget_midnight_refresh"
+
+    fun scheduleNextMidnightRefresh(context: Context, forceReplace: Boolean = false) {
+        val now = LocalDateTime.now()
+        val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay().plusSeconds(15)
+        val delayMs = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(60_000L)
+        val request = OneTimeWorkRequestBuilder<MidnightWidgetRefreshWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .build()
         runCatching {
-            HabitChecklistWidget().updateAll(context)
-            DailyProgressWidget().updateAll(context)
-            TopPrioritiesWidget().updateAll(context)
-            QuickFocusWidget().updateAll(context)
-            AuraGalleryWidget().updateAll(context)
-            MochiGalleryWidget().updateAll(context)
-            VertexGalleryWidget().updateAll(context)
-            NeonGalleryWidget().updateAll(context)
-            LuminaGalleryWidget().updateAll(context)
-            ClassicGalleryWidget().updateAll(context)
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                MIDNIGHT_WORK_NAME,
+                if (forceReplace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                request
+            )
         }
+    }
+}
+
+class MidnightWidgetRefreshWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result {
+        WidgetRefresher.refreshAll(applicationContext)
+        WidgetRefreshScheduler.scheduleNextMidnightRefresh(applicationContext, forceReplace = true)
+        return Result.success()
+    }
+}
+
+private object WidgetMutationGuard {
+    val mutex = Mutex()
+    private val lastTapMs = ConcurrentHashMap<String, Long>()
+
+    fun allowTap(key: String, windowMs: Long = 450L): Boolean {
+        val now = System.currentTimeMillis()
+        val prev = lastTapMs[key]
+        if (prev != null && now - prev < windowMs) return false
+        lastTapMs[key] = now
+        return true
     }
 }
 
 private val KEY_HABIT_ID = ActionParameters.Key<Long>("habit_id")
+private val KEY_TASK_ID = ActionParameters.Key<Long>("task_id")
 private val KEY_TRACKER_ID = ActionParameters.Key<Long>("tracker_id")
+private val KEY_TRACKER_DELTA = ActionParameters.Key<Double>("tracker_delta")
+private val KEY_FOCUS_OP = ActionParameters.Key<String>("focus_op")
 
 class ToggleHabitWidgetAction : ActionCallback {
     override suspend fun onAction(
@@ -320,25 +203,89 @@ class ToggleHabitWidgetAction : ActionCallback {
         parameters: ActionParameters
     ) {
         val habitId = parameters[KEY_HABIT_ID] ?: return
-        val db = ExecutingDatabase.getInstance(context)
-        val prefs = PreferencesRepository(context)
-        val snapshot = prefs.getSnapshot()
-        val highest = snapshot.streakHighestObservedDateIso
-            .takeIf { it.isNotBlank() }
-            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val habit = db.habitDao().getHabit(habitId) ?: return
-        val repo = ExecutingRepository(db)
-        val todayIso = LocalDate.now().toString()
-        val outcome = repo.toggleHabitCompletionGuarded(
-            habit = habit,
-            dateIso = todayIso,
-            highestObservedDate = highest,
-            waterCupSizeMl = snapshot.waterCupSizeMl
-        )
-        if (outcome.applied) {
-            prefs.recordObservedDateIfHigher(todayIso)
+        if (!WidgetMutationGuard.allowTap("habit_$habitId")) return
+        WidgetMutationGuard.mutex.withLock {
+            val db = ExecutingDatabase.getInstance(context)
+            val prefs = PreferencesRepository(context)
+            val snapshot = prefs.getSnapshot()
+            val highest = snapshot.streakHighestObservedDateIso
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val habit = db.habitDao().getHabit(habitId) ?: return@withLock
+            if (habit.isArchived) return@withLock
+            val repo = ExecutingRepository(db)
+            val todayIso = LocalDate.now().toString()
+            val outcome = repo.toggleHabitCompletionGuarded(
+                habit = habit,
+                dateIso = todayIso,
+                highestObservedDate = highest,
+                waterCupSizeMl = snapshot.waterCupSizeMl
+            )
+            if (outcome.applied) {
+                prefs.recordObservedDateIfHigher(todayIso)
+            }
+            WidgetRefresher.refreshAll(context)
         }
-        WidgetRefresher.refreshAll(context)
+    }
+}
+
+class IncrementHabitWidgetAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        val habitId = parameters[KEY_HABIT_ID] ?: return
+        // Micro-guard (50ms) suppresses duplicate system delivery without dropping intentional rapid user taps
+        if (!WidgetMutationGuard.allowTap("habit_inc_$habitId", 50L)) return
+        WidgetMutationGuard.mutex.withLock {
+            val db = ExecutingDatabase.getInstance(context)
+            val prefs = PreferencesRepository(context)
+            val snapshot = prefs.getSnapshot()
+            val highest = snapshot.streakHighestObservedDateIso
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val habit = db.habitDao().getHabit(habitId) ?: return@withLock
+            if (habit.isArchived) return@withLock
+            val repo = ExecutingRepository(db)
+            val todayIso = LocalDate.now().toString()
+            val outcome = repo.incrementHabitValueGuarded(
+                habitId = habitId,
+                dateIso = todayIso,
+                delta = 1.0,
+                highestObservedDate = highest,
+                waterCupSizeMl = snapshot.waterCupSizeMl
+            )
+            if (outcome.applied) {
+                prefs.recordObservedDateIfHigher(todayIso)
+            }
+            WidgetRefresher.refreshAll(context)
+        }
+    }
+}
+
+class ToggleTaskWidgetAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        val taskId = parameters[KEY_TASK_ID] ?: return
+        if (!WidgetMutationGuard.allowTap("task_$taskId")) return
+        WidgetMutationGuard.mutex.withLock {
+            val db = ExecutingDatabase.getInstance(context)
+            val prefs = PreferencesRepository(context)
+            val snapshot = prefs.getSnapshot()
+            val highest = snapshot.streakHighestObservedDateIso
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val task = db.taskDao().getTask(taskId) ?: return@withLock
+            val outcome = ExecutingRepository(db).toggleTaskGuarded(task, highest)
+            if (outcome.allowed) {
+                prefs.recordObservedDateIfHigher(task.dateIso)
+            }
+            WidgetRefresher.refreshAll(context)
+        }
     }
 }
 
@@ -349,24 +296,134 @@ class LogHydrationWidgetAction : ActionCallback {
         parameters: ActionParameters
     ) {
         val trackerId = parameters[KEY_TRACKER_ID] ?: return
-        val db = ExecutingDatabase.getInstance(context)
-        val prefs = PreferencesRepository(context)
-        val snapshot = prefs.getSnapshot()
-        val highest = snapshot.streakHighestObservedDateIso
-            .takeIf { it.isNotBlank() }
-            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val tracker = db.personalTrackerDao().getTracker(trackerId) ?: return
-        val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, snapshot.waterCupSizeMl)
-        val todayIso = LocalDate.now().toString()
-        ExecutingRepository(db).incrementTrackerValueWithLinkedHabits(
-            trackerId = trackerId,
-            dateIso = todayIso,
-            delta = delta,
-            clampToScale = true,
-            highestObservedDate = highest,
-            waterCupSizeMl = snapshot.waterCupSizeMl
-        )
-        WidgetRefresher.refreshAll(context)
+        // Preserve rapid intentional +Cup taps; only filter <50ms duplicate callback delivery
+        if (!WidgetMutationGuard.allowTap("water_$trackerId", 50L)) return
+        WidgetMutationGuard.mutex.withLock {
+            val db = ExecutingDatabase.getInstance(context)
+            val prefs = PreferencesRepository(context)
+            val snapshot = prefs.getSnapshot()
+            val highest = snapshot.streakHighestObservedDateIso
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val tracker = db.personalTrackerDao().getTracker(trackerId) ?: return@withLock
+            val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, snapshot.waterCupSizeMl)
+            val todayIso = LocalDate.now().toString()
+            val outcome = ExecutingRepository(db).incrementTrackerValueWithLinkedHabits(
+                trackerId = trackerId,
+                dateIso = todayIso,
+                delta = delta,
+                clampToScale = true,
+                highestObservedDate = highest,
+                waterCupSizeMl = snapshot.waterCupSizeMl
+            )
+            if (outcome.applied) {
+                prefs.recordObservedDateIfHigher(todayIso)
+            }
+            WidgetRefresher.refreshAll(context)
+        }
+    }
+}
+
+class LogTrackerStepWidgetAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        val trackerId = parameters[KEY_TRACKER_ID] ?: return
+        val delta = parameters[KEY_TRACKER_DELTA] ?: 1.0
+        if (!WidgetMutationGuard.allowTap("tracker_step_$trackerId", 50L)) return
+        WidgetMutationGuard.mutex.withLock {
+            val db = ExecutingDatabase.getInstance(context)
+            val prefs = PreferencesRepository(context)
+            val snapshot = prefs.getSnapshot()
+            val highest = snapshot.streakHighestObservedDateIso
+                .takeIf { it.isNotBlank() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val tracker = db.personalTrackerDao().getTracker(trackerId) ?: return@withLock
+            if (!tracker.isEnabled) return@withLock
+            val todayIso = LocalDate.now().toString()
+            val outcome = ExecutingRepository(db).incrementTrackerValueWithLinkedHabits(
+                trackerId = trackerId,
+                dateIso = todayIso,
+                delta = delta,
+                clampToScale = true,
+                highestObservedDate = highest,
+                waterCupSizeMl = snapshot.waterCupSizeMl
+            )
+            if (outcome.applied) {
+                prefs.recordObservedDateIfHigher(todayIso)
+            }
+            WidgetRefresher.refreshAll(context)
+        }
+    }
+}
+
+class FocusControlWidgetAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        val op = parameters[KEY_FOCUS_OP] ?: "TOGGLE"
+        if (!WidgetMutationGuard.allowTap("focus_$op", 450L)) return
+        WidgetMutationGuard.mutex.withLock {
+            val prefs = PreferencesRepository(context)
+            val cur = prefs.getSnapshot()
+            val now = System.currentTimeMillis()
+            val isTogglePause = op == "PAUSE" || (op == "TOGGLE" && cur.activeFocusRunning)
+            if (isTogglePause) {
+                if (cur.activeFocusRunning) {
+                    val elapsed = FocusTimerEngine.computeElapsedMillis(
+                        isRunning = true,
+                        startEpochMs = cur.activeFocusStartEpochMs,
+                        accumulatedMs = cur.activeFocusAccumulatedMs
+                    )
+                    prefs.update {
+                        it.copy(
+                            activeFocusRunning = false,
+                            activeFocusStartEpochMs = 0L,
+                            activeFocusAccumulatedMs = elapsed
+                        )
+                    }
+                    runCatching { FocusForegroundService.stop(context) }
+                }
+            } else if (op == "RESET") {
+                prefs.update {
+                    it.copy(
+                        activeFocusRunning = false,
+                        activeFocusStartEpochMs = 0L,
+                        activeFocusAccumulatedMs = 0L,
+                        activeFocusSessionAnchorMs = 0L
+                    )
+                }
+                runCatching { FocusForegroundService.stop(context) }
+            } else {
+                val planned = cur.activeFocusPlannedSeconds.takeIf { it > 0 } ?: (25 * 60)
+                val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }
+                    .getOrDefault(FocusModeType.POMODORO)
+                val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }
+                    .getOrDefault(FocusSessionPhase.WORK)
+                prefs.update {
+                    val anchor = if (it.activeFocusAccumulatedMs <= 0L || it.activeFocusSessionAnchorMs <= 0L) {
+                        now
+                    } else {
+                        it.activeFocusSessionAnchorMs
+                    }
+                    it.copy(
+                        activeFocusRunning = true,
+                        activeFocusMode = mode.name,
+                        activeFocusPhase = phase.name,
+                        activeFocusStartEpochMs = now,
+                        activeFocusSessionAnchorMs = anchor,
+                        activeFocusPlannedSeconds = planned,
+                        activeFocusLabel = it.activeFocusLabel.ifBlank { "Deep Focus" }
+                    )
+                }
+                runCatching { FocusForegroundService.start(context) }
+            }
+            WidgetRefresher.refreshAll(context)
+        }
     }
 }
 
@@ -381,7 +438,11 @@ private data class UniversalGlanceSnapshot(
     val allLogsByDate: Map<String, Map<Long, HabitLogEntity>>,
     val todayTasks: List<TaskEntity>,
     val todayBlocks: List<PlannerBlockEntity>,
+    val allGoals: List<GoalEntity>,
+    val milestonesByGoal: Map<Long, List<MilestoneEntity>>,
     val todayJournals: List<JournalEntryEntity>,
+    val trackersByKey: Map<String, PersonalTrackerEntity>,
+    val trackerValuesToday: Map<Long, Double>,
     val todayMood: Int?,
     val hydrationCount: Int,
     val hydrationTarget: Int,
@@ -389,13 +450,16 @@ private data class UniversalGlanceSnapshot(
     val executionScore: Int,
     val scoreDelta: Int,
     val completionPct: Int,
+    val currentStreak: Int,
     val bestStreak: Int,
     val consistency30Pct: Int,
     val weekDayLabels: List<String>,
     val weekDayFractions: List<Float>,
+    val weekTodayIndex: Int,
     val weeklyRatePct: Int,
     val totalCompletedAllTime: Int,
-    val bestTimeLabel: String
+    val bestTimeLabel: String,
+    val rankingState: DisciplineRankingState
 )
 
 private suspend fun loadUniversalGlanceSnapshot(
@@ -408,8 +472,11 @@ private suspend fun loadUniversalGlanceSnapshot(
     val allHabits = db.habitDao().getAllHabits()
     val activeHabits = allHabits.filter { !it.isArchived }
     val allLogs = db.habitLogDao().getAllLogs()
-    val allTasksToday = db.taskDao().getTasksForDate(todayIso)
+    val allTasks = db.taskDao().getAllTasks()
+    val allTasksToday = allTasks.filter { it.dateIso == todayIso }
     val todayBlocks = db.plannerBlockDao().getBlocksForDate(todayIso)
+    val allGoals = db.goalDao().getAllGoals().filter { !it.isArchived }
+    val allMilestones = db.goalDao().getAllMilestones().groupBy { it.goalId }
     val allJournals = db.journalDao().getAllEntries()
     val trackers = db.personalTrackerDao().getAllTrackers()
     val trackerLogs = db.personalTrackerDao().getAllTrackerLogs()
@@ -424,9 +491,12 @@ private suspend fun loadUniversalGlanceSnapshot(
     val completionPct = if (scheduledToday.isEmpty()) 0 else ((completedIds.size * 100f) / scheduledToday.size).roundToInt()
 
     val logsByHabit = allLogs.groupBy { it.habitId }
-    val bestStreak = activeHabits.maxOfOrNull {
+    val currentStreak = activeHabits.maxOfOrNull {
         StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).currentStreak
     } ?: 0
+    val bestStreak = activeHabits.maxOfOrNull {
+        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).bestStreak
+    } ?: currentStreak
     val consistency30Pct = ExecutionStatsCalculator.summarizeRange(
         allHabits, allLogs, today.minusDays(29), today, today
     ).ratePercent ?: 0
@@ -445,23 +515,29 @@ private suspend fun loadUniversalGlanceSnapshot(
     val weekStart = today.with(TemporalAdjusters.previousOrSame(prefs.resolvedFirstDayOfWeek()))
     val weekDays = (0..6).map { weekStart.plusDays(it.toLong()) }
     val weekDayLabels = weekDays.map { it.dayOfWeek.name.take(1) }
+    val weekTodayIndex = weekDays.indexOf(today).coerceIn(0, 6)
     val weekDayFractions = weekDays.map { d ->
-        val dLogs = logsByDate[d.toString()].orEmpty()
-        val sched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
-        if (sched.isEmpty()) 0f
-        else sched.count {
-            HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
-        }.toFloat() / sched.size.toFloat()
+        if (d.isAfter(today)) {
+            0f
+        } else {
+            val dLogs = logsByDate[d.toString()].orEmpty()
+            val sched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
+            if (sched.isEmpty()) 0f
+            else sched.count {
+                HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
+            }.toFloat() / sched.size.toFloat()
+        }
     }
     val thisWeekRate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(6), today, today).ratePercent ?: 0
     val prevWeekRate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(13), today.minusDays(7), today).ratePercent ?: 0
 
+    val trackersByKey = trackers.associateBy { it.key.lowercase() }
+    val todayTrackerLogs = trackerLogs.filter { it.dateIso == todayIso }.associate { it.trackerId to it.value }
+
     val waterTracker = trackers.firstOrNull {
-        it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
-    } ?: trackers.firstOrNull { it.key == "water" }
-    val hydrationRaw = waterTracker?.let { wt ->
-        trackerLogs.firstOrNull { it.trackerId == wt.id && it.dateIso == todayIso }?.value
-    } ?: 0.0
+        it.key == "water" || it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+    }
+    val hydrationRaw = waterTracker?.let { todayTrackerLogs[it.id] } ?: 0.0
     val hydrationCount = if (waterTracker == null) 0 else {
         LinkedTrackerEngine.convertValue(hydrationRaw, waterTracker.unit, "cup", prefs.waterCupSizeMl).roundToInt()
     }
@@ -471,12 +547,20 @@ private suspend fun loadUniversalGlanceSnapshot(
             .roundToInt()
             .coerceAtLeast(1)
     }
-    val moodTracker = trackers.firstOrNull { it.key == "mood" }
+    val moodTracker = trackersByKey["mood"]
     val todayMood = moodTracker?.let { m ->
-        trackerLogs.firstOrNull { it.trackerId == m.id && it.dateIso == todayIso }?.value?.roundToInt()?.coerceIn(1, 5)
+        todayTrackerLogs[m.id]?.roundToInt()?.coerceIn(1, 5)
     }
 
     val bestTimeLabel = ExecutionStatsCalculator.computeBestTimeWindow(allHabits, allLogs, focusSessions) ?: "Building"
+    val rankingState = DisciplineRankingEngine.evaluate(
+        habits = allHabits,
+        logs = allLogs,
+        tasks = allTasks,
+        persistedRawRecords = prefs.rankUnlockRecords,
+        today = today,
+        nowMillis = System.currentTimeMillis()
+    ).state
 
     return UniversalGlanceSnapshot(
         prefs = prefs,
@@ -489,7 +573,11 @@ private suspend fun loadUniversalGlanceSnapshot(
         allLogsByDate = logsByDate,
         todayTasks = allTasksToday,
         todayBlocks = todayBlocks,
+        allGoals = allGoals,
+        milestonesByGoal = allMilestones,
         todayJournals = allJournals.filter { it.dateIso == todayIso },
+        trackersByKey = trackersByKey,
+        trackerValuesToday = todayTrackerLogs,
         todayMood = todayMood,
         hydrationCount = hydrationCount,
         hydrationTarget = hydrationTarget,
@@ -497,55 +585,1897 @@ private suspend fun loadUniversalGlanceSnapshot(
         executionScore = executionScore,
         scoreDelta = thisWeekRate - prevWeekRate,
         completionPct = completionPct,
+        currentStreak = currentStreak,
         bestStreak = bestStreak,
         consistency30Pct = consistency30Pct,
         weekDayLabels = weekDayLabels,
         weekDayFractions = weekDayFractions,
+        weekTodayIndex = weekTodayIndex,
         weeklyRatePct = thisWeekRate,
         totalCompletedAllTime = allLogs.count { it.state == HabitDayState.COMPLETED },
-        bestTimeLabel = bestTimeLabel
+        bestTimeLabel = bestTimeLabel,
+        rankingState = rankingState
     )
 }
 
-private suspend fun resolveWidgetBindingForGlance(
+private suspend fun resolveWidgetConfigForGlance(
     context: Context,
-    glanceId: GlanceId
-): LauncherWidgetBinding? {
+    glanceId: GlanceId,
+    defaultConfig: LauncherWidgetConfig
+): LauncherWidgetConfig {
     val appWidgetId = runCatching {
         GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
     }.getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
-    if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return null
-    return LauncherWidgetBindingStore.getBinding(context, appWidgetId)
-        ?: LauncherWidgetBindingStore.consumePendingPinIfRecent(context, appWidgetId)
+    if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return defaultConfig
+    return LauncherWidgetBindingStore.getConfig(context, appWidgetId)
+        ?: LauncherWidgetBindingStore.consumePendingConfigPinIfRecent(context, appWidgetId)
+        ?: defaultConfig
+}
+
+private fun deepLinkIntent(context: Context, route: String): Intent =
+    Intent(context, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        putExtra("navigate_to", route)
+    }
+
+@Composable
+private fun GlanceWidgetShell(
+    palette: LauncherWidgetPalette,
+    config: LauncherWidgetConfig,
+    sizeTier: LauncherWidgetSizeTier,
+    openRoute: String,
+    context: Context,
+    headerActionText: String? = null,
+    headerActionIntent: Intent? = null,
+    content: @Composable () -> Unit
+) {
+    val spec = LauncherWidgetMetadata.specFor(config.kind)
+    val openIntent = deepLinkIntent(context, openRoute)
+    val centered = spec.supportsAlignment &&
+        LauncherWidgetContentAlignment.fromKey(config.contentAlignment) == LauncherWidgetContentAlignment.CENTER
+    val contentPad = if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 9.dp else 12.dp
+    val showTitleRow = config.showTitle && !config.minimalMode && sizeTier != LauncherWidgetSizeTier.COMPACT_2X1
+
+    @Composable
+    fun PaddedContent(modifier: GlanceModifier) {
+        Column(modifier = modifier.padding(contentPad)) {
+            if (showTitleRow) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openIntent)),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                ) {
+                    if (palette.edition == AppEdition.VERTEX || palette.edition == AppEdition.NEON) {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(6.dp)
+                                .background(ColorProvider(palette.accent))
+                                .cornerRadius(3.dp)
+                        ) {}
+                        Spacer(modifier = GlanceModifier.width(6.dp))
+                    }
+                    Text(
+                        text = spec.displayTitle,
+                        style = TextStyle(
+                            color = ColorProvider(palette.textSecondary),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1,
+                        modifier = if (centered && headerActionText == null) GlanceModifier else GlanceModifier.defaultWeight()
+                    )
+                    if (headerActionText != null) {
+                        Text(
+                            text = headerActionText,
+                            style = TextStyle(
+                                color = ColorProvider(palette.accent),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1,
+                            modifier = if (headerActionIntent != null) {
+                                GlanceModifier.clickable(actionStartActivity(headerActionIntent))
+                            } else {
+                                GlanceModifier
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = GlanceModifier.height(5.dp))
+            }
+            Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                content()
+            }
+        }
+    }
+
+    when {
+        // 0% Fully Transparent: no container surface, fill, or border
+        palette.isFullyTransparent -> {
+            PaddedContent(GlanceModifier.fillMaxSize())
+        }
+        // Solid (>= 96%) with border: crisp 1dp native Glance border box
+        palette.showBorder && palette.backgroundOpacity >= 0.96f -> {
+            Box(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .background(ColorProvider(palette.borderColor))
+                    .cornerRadius(palette.cornerRadiusDp.dp)
+                    .padding(1.dp)
+            ) {
+                PaddedContent(
+                    GlanceModifier
+                        .fillMaxSize()
+                        .background(ColorProvider(palette.bgColor))
+                        .cornerRadius((palette.cornerRadiusDp - 1).coerceAtLeast(6).dp)
+                )
+            }
+        }
+        // Translucent (1%..95%) with border: aspect-matched bitmap surface+hairline border avoids bleed-through
+        palette.showBorder -> {
+            val surfaceBmp = LauncherWidgetVisualRenderer.renderTranslucentSurfaceBitmap(palette, sizeTier)
+            Box(modifier = GlanceModifier.fillMaxSize()) {
+                Image(
+                    provider = ImageProvider(surfaceBmp),
+                    contentDescription = null,
+                    modifier = GlanceModifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
+                )
+                PaddedContent(GlanceModifier.fillMaxSize())
+            }
+        }
+        // Borderless (Solid or Translucent)
+        else -> {
+            PaddedContent(
+                GlanceModifier
+                    .fillMaxSize()
+                    .background(ColorProvider(palette.bgColor))
+                    .cornerRadius(palette.cornerRadiusDp.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Clean 10-segment weighted progress bar for Glance (since Glance Row weights work cleanly per-child).
+ */
+@Composable
+private fun GlanceLinearProgress(
+    fraction: Float,
+    palette: LauncherWidgetPalette,
+    heightDp: Int = 6
+) {
+    val pct = (fraction.coerceIn(0f, 1f) * 100f).roundToInt()
+    val segCount = 10
+    val filledSegs = ((pct + 4) / 10).coerceIn(0, segCount)
+    val radius = if (palette.edition == AppEdition.VERTEX) 2.dp else 99.dp
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .height(heightDp.dp)
+            .background(ColorProvider(palette.trackBg))
+            .cornerRadius(radius),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (i in 0 until segCount) {
+            val active = i < filledSegs
+            Box(
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .fillMaxHeight()
+                    .background(ColorProvider(if (active) palette.accent else palette.trackBg))
+            ) {}
+        }
+    }
 }
 
 @Composable
-private fun GlanceWidgetHeader(
-    title: String,
-    badge: String,
-    palette: GlanceWidgetPalette,
-    openIntent: Intent
+private fun UniversalGlanceWidgetContent(
+    config: LauncherWidgetConfig,
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    context: Context
 ) {
-    Row(
-        modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openIntent)),
-        verticalAlignment = Alignment.CenterVertically
+    val spec = LauncherWidgetMetadata.specFor(config.kind)
+    val sizeTier = LauncherWidgetSizeTier.resolveFromDpSize(LocalSize.current, spec.supportedSizes)
+    val density = LauncherWidgetContentDensity.fromKey(config.contentDensity)
+    val isCompact = density == LauncherWidgetContentDensity.COMPACT ||
+        (density == LauncherWidgetContentDensity.AUTO && sizeTier == LauncherWidgetSizeTier.COMPACT_2X1)
+    val isDetailed = density == LauncherWidgetContentDensity.DETAILED ||
+        sizeTier == LauncherWidgetSizeTier.TALL_2X4 ||
+        sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4
+    val hideDetails = config.hideSensitiveOverride ?: s.prefs.hideSensitiveWidgets
+    val showSecondary = config.showSecondaryInfo && !config.minimalMode
+    val centered = spec.supportsAlignment &&
+        LauncherWidgetContentAlignment.fromKey(config.contentAlignment) == LauncherWidgetContentAlignment.CENTER
+    val trackerOpt = LauncherTrackerOption.fromKey(config.selectedTrackerKey)
+    val selectedGoalForRoute = s.allGoals.firstOrNull { it.id == config.selectedGoalId } ?: s.allGoals.firstOrNull()
+
+    val defaultRoute = when (config.kind) {
+        UniversalWidgetKind.AURA_EXECUTION_SCORE,
+        UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
+        UniversalWidgetKind.AURA_STAT_TRIO,
+        UniversalWidgetKind.NEON_TELEMETRY_STACK,
+        UniversalWidgetKind.LUMINA_BEST_TIME -> "insights/score"
+
+        UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
+        UniversalWidgetKind.VERTEX_WEEK_STRIP,
+        UniversalWidgetKind.NEON_WEEK_MATRIX,
+        UniversalWidgetKind.LUMINA_ENERGY_CURVE -> "insights/week"
+
+        UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> "insights/month"
+
+        UniversalWidgetKind.AURA_FOCUS_DISCIPLINE,
+        UniversalWidgetKind.MOCHI_QUICK_FOCUS -> "focus"
+
+        UniversalWidgetKind.GOALS_PROGRESS ->
+            if (selectedGoalForRoute != null) "goal_detail/${selectedGoalForRoute.id}" else "goals"
+
+        UniversalWidgetKind.JOURNAL_REFLECTION -> "journal"
+        UniversalWidgetKind.CLASSIC_TODAY_INTENTION -> "daily_debrief"
+
+        UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
+        UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE,
+        UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> "calendar/${s.todayIso}"
+
+        UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> "trackers/${trackerOpt.key}"
+        UniversalWidgetKind.STREAK_REWARDS_BADGE -> "ranks_rewards"
+        UniversalWidgetKind.MOCHI_STREAK_FLAME -> "streak_details"
+
+        UniversalWidgetKind.AURA_TOP_PRIORITIES,
+        UniversalWidgetKind.MOCHI_TOP_PRIORITIES,
+        UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
+        UniversalWidgetKind.VERTEX_HERO_RING,
+        UniversalWidgetKind.NEON_PROGRESS_BENTO,
+        UniversalWidgetKind.LUMINA_SUNRISE_RING,
+        UniversalWidgetKind.MOCHI_DAILY_PROGRESS,
+        UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> "tasks"
+    }
+
+    GlanceWidgetShell(
+        palette = palette,
+        config = config,
+        sizeTier = sizeTier,
+        openRoute = defaultRoute,
+        context = context
     ) {
-        Text(
-            text = title,
-            style = TextStyle(color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight()
-        )
-        Spacer(modifier = GlanceModifier.width(6.dp))
+        when (config.kind) {
+            UniversalWidgetKind.AURA_EXECUTION_SCORE,
+            UniversalWidgetKind.VERTEX_EXECUTION_SCORE -> GlanceExecutionScoreContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                isCompact = isCompact,
+                isDetailed = isDetailed && !config.minimalMode,
+                showSecondary = showSecondary,
+                centered = centered,
+                openRoute = defaultRoute,
+                context = context
+            )
+
+            UniversalWidgetKind.AURA_STAT_TRIO,
+            UniversalWidgetKind.NEON_TELEMETRY_STACK -> GlanceStatTrioContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                showSecondary = showSecondary,
+                openRoute = defaultRoute,
+                context = context
+            )
+
+            UniversalWidgetKind.AURA_TOP_PRIORITIES,
+            UniversalWidgetKind.MOCHI_TOP_PRIORITIES -> GlanceChecklistContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                dataSource = LauncherWidgetDataSource.fromKey(config.dataSource),
+                hideDetails = hideDetails,
+                isDetailed = isDetailed && !config.minimalMode,
+                showSecondary = showSecondary,
+                context = context
+            )
+
+            UniversalWidgetKind.AURA_FOCUS_DISCIPLINE,
+            UniversalWidgetKind.MOCHI_QUICK_FOCUS -> GlanceFocusContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                isCompact = isCompact,
+                showSecondary = showSecondary,
+                centered = centered,
+                context = context
+            )
+
+            UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
+            UniversalWidgetKind.VERTEX_HERO_RING,
+            UniversalWidgetKind.NEON_PROGRESS_BENTO,
+            UniversalWidgetKind.LUMINA_SUNRISE_RING,
+            UniversalWidgetKind.MOCHI_DAILY_PROGRESS -> GlanceDailyProgressContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                isCompact = isCompact,
+                showSecondary = showSecondary,
+                centered = centered,
+                context = context
+            )
+
+            UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> GlanceTrackerContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                trackerOption = trackerOpt,
+                showSecondary = showSecondary,
+                openRoute = defaultRoute,
+                context = context
+            )
+
+            UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
+            UniversalWidgetKind.VERTEX_WEEK_STRIP,
+            UniversalWidgetKind.NEON_WEEK_MATRIX,
+            UniversalWidgetKind.LUMINA_ENERGY_CURVE -> GlanceWeeklyContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                isDetailed = isDetailed && !config.minimalMode,
+                showSecondary = showSecondary,
+                openRoute = defaultRoute,
+                context = context
+            )
+
+            UniversalWidgetKind.MOCHI_STREAK_FLAME -> GlanceStreakContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                showSecondary = showSecondary,
+                centered = centered,
+                context = context
+            )
+
+            UniversalWidgetKind.STREAK_REWARDS_BADGE -> GlanceRankRewardsContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                showSecondary = showSecondary,
+                context = context
+            )
+
+            UniversalWidgetKind.GOALS_PROGRESS -> GlanceGoalsContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                selectedGoalId = config.selectedGoalId,
+                hideDetails = hideDetails,
+                showSecondary = showSecondary,
+                context = context
+            )
+
+            UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE,
+            UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
+            UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> GlanceScheduleAgendaContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                isMultiDay = config.kind == UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
+                remindersOnly = config.kind == UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS,
+                hideDetails = hideDetails,
+                context = context
+            )
+
+            UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> GlanceQuickActionsContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                actionIds = config.selectedQuickActions,
+                context = context
+            )
+
+            UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> GlanceMonthlyConsistencyContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                showSecondary = showSecondary,
+                centered = centered,
+                openRoute = defaultRoute,
+                context = context
+            )
+
+            UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
+            UniversalWidgetKind.JOURNAL_REFLECTION -> GlanceJournalIntentionContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                hideDetails = hideDetails || !s.prefs.canShowJournalPreviews(),
+                isIntention = config.kind == UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
+                showSecondary = showSecondary,
+                centered = centered,
+                context = context
+            )
+
+            UniversalWidgetKind.LUMINA_BEST_TIME -> GlancePeakWindowContent(
+                palette = palette,
+                s = s,
+                sizeTier = sizeTier,
+                showSecondary = showSecondary,
+                centered = centered,
+                openRoute = defaultRoute,
+                context = context
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlanceExecutionScoreContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    isCompact: Boolean,
+    isDetailed: Boolean,
+    showSecondary: Boolean,
+    centered: Boolean,
+    openRoute: String,
+    context: Context
+) {
+    val deltaText = if (s.scoreDelta >= 0) "+${s.scoreDelta}" else "${s.scoreDelta}"
+    val deltaColor = if (s.scoreDelta >= 0) palette.success else palette.warning
+    val openIntent = deepLinkIntent(context, openRoute)
+    val ringBmp = LauncherWidgetVisualRenderer.renderProgressRingBitmap(
+        fraction = s.executionScore / 100f,
+        palette = palette,
+        sizePx = 144,
+        centerText = "${s.executionScore}"
+    )
+
+    when (sizeTier) {
+        LauncherWidgetSizeTier.COMPACT_2X1 -> {
+            Row(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = GlanceModifier.defaultWeight(),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                ) {
+                    Text(
+                        text = "${s.executionScore}",
+                        style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                    if (showSecondary) {
+                        Text(
+                            text = "$deltaText vs last wk",
+                            style = TextStyle(color = ColorProvider(deltaColor), fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                            maxLines = 1
+                        )
+                    }
+                }
+                Image(
+                    provider = ImageProvider(ringBmp),
+                    contentDescription = "Execution Score",
+                    modifier = GlanceModifier.size(44.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+
+        LauncherWidgetSizeTier.WIDE_4X1 -> {
+            Row(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${s.executionScore}",
+                    style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 26.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+                Spacer(modifier = GlanceModifier.width(12.dp))
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    if (showSecondary) {
+                        Row(modifier = GlanceModifier.fillMaxWidth()) {
+                            Text(
+                                text = "${s.completedIds.size}/${s.scheduledToday.size} today",
+                                style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                                modifier = GlanceModifier.defaultWeight(),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "$deltaText pts",
+                                style = TextStyle(color = ColorProvider(deltaColor), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = GlanceModifier.height(5.dp))
+                    }
+                    GlanceLinearProgress(s.executionScore / 100f, palette)
+                }
+            }
+        }
+
+        else -> {
+            Column(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+            ) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = GlanceModifier.defaultWeight(),
+                        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "${s.executionScore}",
+                                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 30.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
+                            if (showSecondary) {
+                                Text(
+                                    text = " /100",
+                                    style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        if (!isCompact && showSecondary) {
+                            Text(
+                                text = "$deltaText vs last wk • ${s.currentStreak}d streak",
+                                style = TextStyle(color = ColorProvider(deltaColor), fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    if (sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
+                        Image(
+                            provider = ImageProvider(ringBmp),
+                            contentDescription = "Execution Score Ring",
+                            modifier = GlanceModifier.size(56.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                if ((isDetailed || sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4) && showSecondary) {
+                    val barsBmp = LauncherWidgetVisualRenderer.renderWeeklyBarsBitmap(
+                        fractions = s.weekDayFractions,
+                        todayIndex = s.weekTodayIndex,
+                        palette = palette,
+                        widthPx = 280,
+                        heightPx = if (sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4) 116 else 72
+                    )
+                    Image(
+                        provider = ImageProvider(barsBmp),
+                        contentDescription = "7 day cadence",
+                        modifier = GlanceModifier.fillMaxWidth().height(if (sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4) 84.dp else 48.dp),
+                        contentScale = ContentScale.FillBounds
+                    )
+                } else {
+                    GlanceLinearProgress(s.executionScore / 100f, palette)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceStatTrioContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    showSecondary: Boolean,
+    openRoute: String,
+    context: Context
+) {
+    val openIntent = deepLinkIntent(context, openRoute)
+    val stats = listOf(
+        Triple("Score", "${s.executionScore}", palette.accent),
+        Triple("Streak", "${s.currentStreak}d", palette.warning),
+        Triple("Today", "${s.completedIds.size}/${s.scheduledToday.size}", palette.success)
+    )
+    if (sizeTier == LauncherWidgetSizeTier.SQUARE_2X2) {
+        Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent))) {
+            stats.forEachIndexed { idx, (label, value, col) ->
+                Row(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight()
+                        .background(ColorProvider(palette.surfaceColor))
+                        .cornerRadius(palette.innerRadiusDp.dp)
+                        .padding(horizontal = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(label, style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
+                    Text(value, style = TextStyle(color = ColorProvider(col), fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                }
+                if (idx < stats.lastIndex) Spacer(modifier = GlanceModifier.height(5.dp))
+            }
+        }
+    } else {
+        Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent))) {
+            Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                stats.forEachIndexed { idx, (label, value, col) ->
+                    Column(
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .fillMaxHeight()
+                            .background(ColorProvider(palette.surfaceColor))
+                            .cornerRadius(palette.innerRadiusDp.dp)
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(value, style = TextStyle(color = ColorProvider(col), fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                        if (showSecondary) {
+                            Text(label, style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp), maxLines = 1)
+                        }
+                    }
+                    if (idx < stats.lastIndex) Spacer(modifier = GlanceModifier.width(6.dp))
+                }
+            }
+            if (sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4 && showSecondary) {
+                Spacer(modifier = GlanceModifier.height(10.dp))
+                val barsBmp = LauncherWidgetVisualRenderer.renderWeeklyBarsBitmap(
+                    fractions = s.weekDayFractions,
+                    todayIndex = s.weekTodayIndex,
+                    palette = palette,
+                    widthPx = 280,
+                    heightPx = 110
+                )
+                Image(
+                    provider = ImageProvider(barsBmp),
+                    contentDescription = "Weekly chart",
+                    modifier = GlanceModifier.fillMaxWidth().height(86.dp),
+                    contentScale = ContentScale.FillBounds
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceChecklistContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    dataSource: LauncherWidgetDataSource,
+    hideDetails: Boolean,
+    isDetailed: Boolean,
+    showSecondary: Boolean,
+    context: Context
+) {
+    val openTasksIntent = deepLinkIntent(context, "tasks")
+    val addTaskIntent = deepLinkIntent(context, "add_task")
+    val orderedHabits = when (dataSource) {
+        LauncherWidgetDataSource.TOP_THREE ->
+            s.scheduledToday.filter { it.isTopThree }.ifEmpty { s.scheduledToday }
+        LauncherWidgetDataSource.TIMED ->
+            s.scheduledToday.filter { it.startTimeMinutes != null }.sortedBy { it.startTimeMinutes }
+        LauncherWidgetDataSource.PENDING_FIRST ->
+            s.scheduledToday.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree })
+        LauncherWidgetDataSource.ALL ->
+            s.scheduledToday.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree }.thenBy { it.sortOrder })
+    }
+    val orderedTasks = s.todayTasks.sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenByDescending { it.isTopThree })
+
+    if (hideDetails) {
+        val pendingCount = (s.scheduledToday.size - s.completedIds.size).coerceAtLeast(0) +
+            s.todayTasks.count { !it.isCompleted }
         Box(
             modifier = GlanceModifier
-                .background(palette.chipBg)
-                .cornerRadius(999.dp)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+                .fillMaxSize()
+                .background(ColorProvider(palette.surfaceColor))
+                .cornerRadius(palette.innerRadiusDp.dp)
+                .padding(12.dp)
+                .clickable(actionStartActivity(openTasksIntent)),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Column {
+                Text(
+                    text = "$pendingCount pending today",
+                    style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+                Spacer(modifier = GlanceModifier.height(3.dp))
+                Text(
+                    text = "${s.completedIds.size}/${s.scheduledToday.size} habits done • Tap to unlock",
+                    style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                    maxLines = 1
+                )
+            }
+        }
+        return
+    }
+
+    if (orderedHabits.isEmpty() && orderedTasks.isEmpty()) {
+        Column(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(ColorProvider(palette.surfaceColor))
+                .cornerRadius(palette.innerRadiusDp.dp)
+                .padding(12.dp)
+                .clickable(actionStartActivity(addTaskIntent)),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = badge,
-                style = TextStyle(color = palette.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                text = "Nothing scheduled yet",
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                maxLines = 1
+            )
+            Text(
+                text = "Tap to add a habit or task",
+                style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1
+            )
+        }
+        return
+    }
+
+    val maxPreviewCount = when (sizeTier) {
+        LauncherWidgetSizeTier.WIDE_4X1 -> 1
+        LauncherWidgetSizeTier.SQUARE_2X2 -> 3
+        else -> 14
+    }
+
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+        LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+            items(orderedHabits.take(maxPreviewCount)) { habit ->
+                val done = habit.id in s.completedIds
+                val recorded = s.logsByHabitToday[habit.id] ?: 0.0
+                val isNumeric = habit.type != HabitType.BOOLEAN
+                Row(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .background(ColorProvider(palette.surfaceColor))
+                            .cornerRadius(palette.innerRadiusDp.dp)
+                            .padding(horizontal = 9.dp, vertical = 7.dp)
+                            .clickable(
+                                actionRunCallback<ToggleHabitWidgetAction>(
+                                    actionParametersOf(KEY_HABIT_ID to habit.id)
+                                )
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(17.dp)
+                                .background(ColorProvider(if (done) palette.accent else palette.trackBg))
+                                .cornerRadius(5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (done) {
+                                Text(
+                                    text = "✓",
+                                    style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        }
+                        Spacer(modifier = GlanceModifier.width(8.dp))
+                        Text(
+                            text = habit.name,
+                            style = TextStyle(
+                                color = ColorProvider(if (done) palette.textSecondary else palette.textPrimary),
+                                fontSize = 12.sp,
+                                fontWeight = if (done) FontWeight.Normal else FontWeight.Medium,
+                                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+                            ),
+                            maxLines = 1,
+                            modifier = GlanceModifier.defaultWeight()
+                        )
+                        if (isNumeric && sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
+                            Spacer(modifier = GlanceModifier.width(6.dp))
+                            Text(
+                                text = "${recorded.roundToInt()}/${habit.targetValue.roundToInt()}",
+                                style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    if (isNumeric && sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
+                        Spacer(modifier = GlanceModifier.width(5.dp))
+                        Box(
+                            modifier = GlanceModifier
+                                .background(ColorProvider(palette.accentSoft))
+                                .cornerRadius(palette.innerRadiusDp.dp)
+                                .padding(horizontal = 8.dp, vertical = 7.dp)
+                                .clickable(
+                                    actionRunCallback<IncrementHabitWidgetAction>(
+                                        actionParametersOf(KEY_HABIT_ID to habit.id)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "+1",
+                                style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+            }
+            if (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
+                items(orderedTasks.take(6)) { task ->
+                    Row(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .background(ColorProvider(palette.surfaceColor))
+                            .cornerRadius(palette.innerRadiusDp.dp)
+                            .padding(horizontal = 9.dp, vertical = 7.dp)
+                            .clickable(
+                                actionRunCallback<ToggleTaskWidgetAction>(
+                                    actionParametersOf(KEY_TASK_ID to task.id)
+                                )
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(17.dp)
+                                .background(ColorProvider(if (task.isCompleted) palette.success else palette.trackBg))
+                                .cornerRadius(5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (task.isCompleted) {
+                                Text("✓", style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                            }
+                        }
+                        Spacer(modifier = GlanceModifier.width(8.dp))
+                        Text(
+                            text = task.title,
+                            style = TextStyle(
+                                color = ColorProvider(if (task.isCompleted) palette.textSecondary else palette.textPrimary),
+                                fontSize = 12.sp,
+                                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                            ),
+                            maxLines = 1,
+                            modifier = GlanceModifier.defaultWeight()
+                        )
+                    }
+                }
+            }
+        }
+        val overflowCount = (orderedHabits.size - maxPreviewCount).coerceAtLeast(0)
+        if (isDetailed && showSecondary && sizeTier != LauncherWidgetSizeTier.WIDE_4X1) {
+            Spacer(modifier = GlanceModifier.height(4.dp))
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openTasksIntent)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (overflowCount > 0) "+$overflowCount more • ${s.completedIds.size}/${s.scheduledToday.size} done"
+                    else "${s.completedIds.size}/${s.scheduledToday.size} habits done",
+                    style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
+                    modifier = GlanceModifier.defaultWeight(),
+                    maxLines = 1
+                )
+                Text(
+                    text = "+ Task",
+                    style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                    modifier = GlanceModifier.clickable(actionStartActivity(addTaskIntent))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceFocusContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    isCompact: Boolean,
+    showSecondary: Boolean,
+    centered: Boolean,
+    context: Context
+) {
+    val openFocusIntent = deepLinkIntent(context, "focus")
+    val p = s.prefs
+    val mode = runCatching { FocusModeType.valueOf(p.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+    val planned = p.activeFocusPlannedSeconds.takeIf { it > 0 } ?: (25 * 60)
+    val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+        isRunning = p.activeFocusRunning,
+        startEpochMs = p.activeFocusStartEpochMs,
+        accumulatedMs = p.activeFocusAccumulatedMs
+    )
+    val displaySec = FocusTimerEngine.computeRemainingSeconds(mode, planned, elapsedMs)
+    val formatted = FocusTimerEngine.formatMmSs(displaySec)
+    val label = p.activeFocusLabel.ifBlank {
+        if (p.activeFocusRunning) "Focus Active" else if (p.activeFocusAccumulatedMs > 0L) "Paused" else "25m Focus Sprint"
+    }
+    val statusText = when {
+        p.activeFocusRunning -> "Running"
+        p.activeFocusAccumulatedMs > 0L -> "Paused"
+        else -> "Ready"
+    }
+    val actionText = when {
+        p.activeFocusRunning -> "Pause"
+        p.activeFocusAccumulatedMs > 0L -> "Resume"
+        else -> "Start"
+    }
+
+    when (sizeTier) {
+        LauncherWidgetSizeTier.COMPACT_2X1 -> {
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openFocusIntent)),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                ) {
+                    Text(
+                        text = formatted,
+                        style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                    if (showSecondary) {
+                        Text(
+                            text = statusText,
+                            style = TextStyle(color = ColorProvider(if (p.activeFocusRunning) palette.success else palette.textSecondary), fontSize = 10.sp),
+                            maxLines = 1
+                        )
+                    }
+                }
+                Box(
+                    modifier = GlanceModifier
+                        .background(ColorProvider(palette.accent))
+                        .cornerRadius(99.dp)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                        .clickable(
+                            actionRunCallback<FocusControlWidgetAction>(
+                                actionParametersOf(KEY_FOCUS_OP to "TOGGLE")
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = actionText,
+                        style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+        }
+
+        LauncherWidgetSizeTier.SQUARE_2X2 -> {
+            Column(modifier = GlanceModifier.fillMaxSize()) {
+                Column(
+                    modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openFocusIntent)),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                ) {
+                    if (showSecondary) {
+                        Text(
+                            text = statusText,
+                            style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = formatted,
+                        style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 25.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                    if (showSecondary) {
+                        Text(
+                            text = label,
+                            style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                            maxLines = 1
+                        )
+                    }
+                }
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .background(ColorProvider(palette.accent))
+                        .cornerRadius(palette.innerRadiusDp.dp)
+                        .padding(vertical = 8.dp)
+                        .clickable(
+                            actionRunCallback<FocusControlWidgetAction>(
+                                actionParametersOf(KEY_FOCUS_OP to "TOGGLE")
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = actionText,
+                        style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+        }
+
+        else -> {
+            Row(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openFocusIntent)),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                ) {
+                    if (showSecondary) {
+                        Text(
+                            text = statusText,
+                            style = TextStyle(
+                                color = ColorProvider(if (p.activeFocusRunning) palette.success else palette.accent),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = formatted,
+                        style = TextStyle(
+                            color = ColorProvider(palette.textPrimary),
+                            fontSize = if (isCompact) 22.sp else 28.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                    if (showSecondary) {
+                        Text(
+                            text = label,
+                            style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(modifier = GlanceModifier.width(10.dp))
+                // Active/paused Focus session is protected against accidental one-tap resets on the home screen;
+                // tapping the timer opens Focus Studio for Finish/Discard controls.
+                Box(
+                    modifier = GlanceModifier
+                        .background(ColorProvider(palette.accent))
+                        .cornerRadius(99.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .clickable(
+                            actionRunCallback<FocusControlWidgetAction>(
+                                actionParametersOf(KEY_FOCUS_OP to "TOGGLE")
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = actionText,
+                        style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceDailyProgressContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    isCompact: Boolean,
+    showSecondary: Boolean,
+    centered: Boolean,
+    context: Context
+) {
+    val openIntent = deepLinkIntent(context, "tasks")
+    val done = s.completedIds.size
+    val total = s.scheduledToday.size
+    val remaining = (total - done).coerceAtLeast(0)
+    val frac = s.completionPct / 100f
+    val ringBmp = LauncherWidgetVisualRenderer.renderProgressRingBitmap(
+        fraction = frac,
+        palette = palette,
+        sizePx = 152,
+        centerText = "${s.completionPct}%"
+    )
+    val nextAction = s.scheduledToday.firstOrNull { it.id !in s.completedIds }?.name
+        ?: s.todayTasks.firstOrNull { !it.isCompleted }?.title
+        ?: "All scheduled items complete"
+
+    when (sizeTier) {
+        LauncherWidgetSizeTier.COMPACT_2X1 -> {
+            Row(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = GlanceModifier.defaultWeight(),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                ) {
+                    Text(
+                        text = "$done/$total",
+                        style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                    if (showSecondary) {
+                        Text(
+                            text = "$remaining left",
+                            style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
+                            maxLines = 1
+                        )
+                    }
+                }
+                Image(
+                    provider = ImageProvider(ringBmp),
+                    contentDescription = "Today's progress",
+                    modifier = GlanceModifier.size(44.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+
+        LauncherWidgetSizeTier.SQUARE_2X2 -> {
+            Column(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    provider = ImageProvider(ringBmp),
+                    contentDescription = "Today's progress",
+                    modifier = GlanceModifier.size(64.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(modifier = GlanceModifier.height(6.dp))
+                Text(
+                    text = "$done/$total done",
+                    style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+                if (showSecondary) {
+                    Text(
+                        text = "$remaining remaining",
+                        style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        else -> {
+            Row(
+                modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    provider = ImageProvider(ringBmp),
+                    contentDescription = "Today's progress",
+                    modifier = GlanceModifier.size(if (isCompact) 50.dp else 66.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(modifier = GlanceModifier.width(12.dp))
+                Column(
+                    modifier = GlanceModifier.defaultWeight(),
+                    horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+                ) {
+                    Text(
+                        text = "$done of $total completed",
+                        style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                    Spacer(modifier = GlanceModifier.height(5.dp))
+                    GlanceLinearProgress(frac, palette)
+                    if (showSecondary) {
+                        Spacer(modifier = GlanceModifier.height(5.dp))
+                        Text(
+                            text = if (s.prefs.hideSensitiveWidgets) "$remaining items remaining" else "Next: $nextAction",
+                            style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceTrackerContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    trackerOption: LauncherTrackerOption,
+    showSecondary: Boolean,
+    openRoute: String,
+    context: Context
+) {
+    val openTrackersIntent = deepLinkIntent(context, openRoute)
+    val tracker = s.trackersByKey[trackerOption.key]
+    val rawValue = tracker?.let { s.trackerValuesToday[it.id] } ?: 0.0
+
+    if (trackerOption == LauncherTrackerOption.WATER) {
+        val frac = (s.hydrationCount.toFloat() / s.hydrationTarget.coerceAtLeast(1)).coerceIn(0f, 1f)
+        val vesselBmp = LauncherWidgetVisualRenderer.renderHydrationVesselBitmap(
+            fraction = frac,
+            palette = palette
+        )
+        val cupMl = s.prefs.waterCupSizeMl
+        Row(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
+                Image(
+                    provider = ImageProvider(vesselBmp),
+                    contentDescription = "Hydration progress",
+                    modifier = GlanceModifier.size(width = 36.dp, height = 50.dp).clickable(actionStartActivity(openTrackersIntent)),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(modifier = GlanceModifier.width(10.dp))
+            }
+            Column(modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openTrackersIntent))) {
+                Text(
+                    text = "${s.hydrationCount * cupMl} ml",
+                    style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 17.sp else 20.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+                if (showSecondary) {
+                    Text(
+                        text = "${s.hydrationCount}/${s.hydrationTarget} cups (${cupMl}ml)",
+                        style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
+                        maxLines = 1
+                    )
+                }
+                if (sizeTier == LauncherWidgetSizeTier.STANDARD_4X2) {
+                    Spacer(modifier = GlanceModifier.height(5.dp))
+                    GlanceLinearProgress(frac, palette)
+                }
+            }
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            val tid = s.waterTrackerId
+            Box(
+                modifier = GlanceModifier
+                    .background(ColorProvider(palette.accent))
+                    .cornerRadius(99.dp)
+                    .padding(horizontal = 11.dp, vertical = 7.dp)
+                    .then(
+                        if (tid != null) {
+                            GlanceModifier.clickable(
+                                actionRunCallback<LogHydrationWidgetAction>(
+                                    actionParametersOf(KEY_TRACKER_ID to tid)
+                                )
+                            )
+                        } else {
+                            GlanceModifier.clickable(actionStartActivity(openTrackersIntent))
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("+Cup", style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+            }
+        }
+    } else {
+        val target = tracker?.dailyTarget ?: when (trackerOption) {
+            LauncherTrackerOption.SLEEP -> 8.0
+            else -> 5.0
+        }
+        val stepDelta = when (trackerOption) {
+            LauncherTrackerOption.SLEEP -> 0.5
+            else -> 1.0
+        }
+        val formattedVal = when (trackerOption) {
+            LauncherTrackerOption.SLEEP -> String.format(Locale.US, "%.1f hrs", rawValue)
+            LauncherTrackerOption.MOOD -> if (rawValue > 0) "${MoodEmojis.emojiFor(rawValue.roundToInt())} ${rawValue.roundToInt()}/5" else "Not logged"
+            else -> "${rawValue.roundToInt()}/${target.roundToInt()}"
+        }
+        val frac = (rawValue / target.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+        Row(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openTrackersIntent))) {
+                if (showSecondary) {
+                    Text(
+                        text = trackerOption.label,
+                        style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = formattedVal,
+                    style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+                if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
+                    Spacer(modifier = GlanceModifier.height(5.dp))
+                    GlanceLinearProgress(frac, palette)
+                }
+            }
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            Box(
+                modifier = GlanceModifier
+                    .background(ColorProvider(palette.accent))
+                    .cornerRadius(99.dp)
+                    .padding(horizontal = 11.dp, vertical = 7.dp)
+                    .then(
+                        if (tracker != null) {
+                            GlanceModifier.clickable(
+                                actionRunCallback<LogTrackerStepWidgetAction>(
+                                    actionParametersOf(
+                                        KEY_TRACKER_ID to tracker.id,
+                                        KEY_TRACKER_DELTA to stepDelta
+                                    )
+                                )
+                            )
+                        } else {
+                            GlanceModifier.clickable(actionStartActivity(openTrackersIntent))
+                        }
+                    )
+            ) {
+                Text(
+                    text = if (trackerOption == LauncherTrackerOption.SLEEP) "+0.5h" else "+1",
+                    style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceWeeklyContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    isDetailed: Boolean,
+    showSecondary: Boolean,
+    openRoute: String,
+    context: Context
+) {
+    val openIntent = deepLinkIntent(context, openRoute)
+    val barsBmp = LauncherWidgetVisualRenderer.renderWeeklyBarsBitmap(
+        fractions = s.weekDayFractions,
+        todayIndex = s.weekTodayIndex,
+        palette = palette,
+        widthPx = 300,
+        heightPx = if (sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4) 128 else 80
+    )
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent))) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "${s.weeklyRatePct}% weekly momentum",
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                modifier = GlanceModifier.defaultWeight(),
+                maxLines = 1
+            )
+            if (showSecondary) {
+                Text(
+                    text = "Today",
+                    style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+        Spacer(modifier = GlanceModifier.height(6.dp))
+        Image(
+            provider = ImageProvider(barsBmp),
+            contentDescription = "Weekly chart",
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            contentScale = ContentScale.FillBounds
+        )
+        if ((isDetailed || sizeTier != LauncherWidgetSizeTier.WIDE_4X1) && showSecondary) {
+            Spacer(modifier = GlanceModifier.height(4.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                s.weekDayLabels.forEachIndexed { idx, lbl ->
+                    Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = lbl,
+                            style = TextStyle(
+                                color = ColorProvider(if (idx == s.weekTodayIndex) palette.accent else palette.textSecondary),
+                                fontSize = 10.sp,
+                                fontWeight = if (idx == s.weekTodayIndex) FontWeight.Bold else FontWeight.Normal
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceStreakContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    showSecondary: Boolean,
+    centered: Boolean,
+    context: Context
+) {
+    val openIntent = deepLinkIntent(context, "streak_details")
+    Row(
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = GlanceModifier.defaultWeight(),
+            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+        ) {
+            Text(
+                text = "${s.currentStreak} days",
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 20.sp else 25.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1
+            )
+            if (showSecondary) {
+                Text(
+                    text = "Best ${s.bestStreak}d • ${s.consistency30Pct}% 30d",
+                    style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                    maxLines = 1
+                )
+            }
+        }
+        if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1 && showSecondary) {
+            Box(
+                modifier = GlanceModifier
+                    .background(ColorProvider(palette.accentSoft))
+                    .cornerRadius(99.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "${s.consistency30Pct}%",
+                    style = TextStyle(color = ColorProvider(palette.accent), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceRankRewardsContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    showSecondary: Boolean,
+    context: Context
+) {
+    val openIntent = deepLinkIntent(context, "ranks_rewards")
+    val rState = s.rankingState
+    val rank = rState.highestEarnedRank
+    val nextRank = rState.nextRank
+    val emblemBmp = LauncherWidgetVisualRenderer.renderRankEmblemBitmap(
+        rank = rank,
+        showMaxAura = s.prefs.maxAuraEnabled && !palette.liteMode,
+        sizePx = 128
+    )
+
+    Row(
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            provider = ImageProvider(emblemBmp),
+            contentDescription = rank.title,
+            modifier = GlanceModifier.size(if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 42.dp else 56.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(modifier = GlanceModifier.width(10.dp))
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            Text(
+                text = rank.title,
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 14.sp else 16.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1
+            )
+            if (showSecondary) {
+                if (nextRank != null && sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
+                    Text(
+                        text = "${rState.daysRemainingToNextRank}d to ${nextRank.title}",
+                        style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                        maxLines = 1
+                    )
+                    Spacer(modifier = GlanceModifier.height(5.dp))
+                    GlanceLinearProgress(rState.progressToNextRank, palette)
+                } else {
+                    Text(
+                        text = "${rState.totalGenuineQualifyingDays} qualifying days",
+                        style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceGoalsContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    selectedGoalId: Long?,
+    hideDetails: Boolean,
+    showSecondary: Boolean,
+    context: Context
+) {
+    val goals = s.allGoals
+    val selectedGoal = goals.firstOrNull { it.id == selectedGoalId } ?: goals.firstOrNull()
+    val openGoalsIntent = if (selectedGoal != null) {
+        deepLinkIntent(context, "goal_detail/${selectedGoal.id}")
+    } else {
+        deepLinkIntent(context, "goals")
+    }
+
+    if (selectedGoal == null) {
+        Column(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(ColorProvider(palette.surfaceColor))
+                .cornerRadius(palette.innerRadiusDp.dp)
+                .padding(12.dp)
+                .clickable(actionStartActivity(deepLinkIntent(context, "goals"))),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("No active goals", style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            Text("Tap to create a goal", style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp))
+        }
+        return
+    }
+
+    val milestones = s.milestonesByGoal[selectedGoal.id].orEmpty()
+    val progressFrac = when {
+        milestones.isNotEmpty() -> milestones.count { it.isCompleted }.toFloat() / milestones.size.toFloat()
+        selectedGoal.targetValue != null && selectedGoal.targetValue > 0.0 ->
+            (selectedGoal.currentValue / selectedGoal.targetValue).toFloat().coerceIn(0f, 1f)
+        selectedGoal.isCompleted -> 1f
+        else -> 0f
+    }
+    val pct = (progressFrac * 100f).roundToInt()
+    val nextMilestone = milestones.firstOrNull { !it.isCompleted }?.title
+
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openGoalsIntent))) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (hideDetails) "Active Goal" else selectedGoal.title,
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight()
+            )
+            Text(
+                text = "$pct%",
+                style = TextStyle(color = ColorProvider(palette.accent), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1
+            )
+        }
+        Spacer(modifier = GlanceModifier.height(6.dp))
+        GlanceLinearProgress(progressFrac, palette)
+        if (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && showSecondary) {
+            Spacer(modifier = GlanceModifier.height(6.dp))
+            Text(
+                text = when {
+                    hideDetails -> "Details hidden for privacy"
+                    nextMilestone != null -> "Next: $nextMilestone"
+                    selectedGoal.targetDateIso != null -> "Target ${selectedGoal.targetDateIso}"
+                    else -> "${milestones.count { it.isCompleted }}/${milestones.size} milestones"
+                },
+                style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                maxLines = 1
+            )
+        }
+        if ((sizeTier == LauncherWidgetSizeTier.TALL_2X4 || sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4) && !hideDetails && showSecondary) {
+            Spacer(modifier = GlanceModifier.height(8.dp))
+            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                items(milestones.take(6)) { m ->
+                    Row(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .background(ColorProvider(palette.surfaceColor))
+                            .cornerRadius(palette.innerRadiusDp.dp)
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (m.isCompleted) "✓" else "○",
+                            style = TextStyle(color = ColorProvider(if (m.isCompleted) palette.success else palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(modifier = GlanceModifier.width(7.dp))
+                        Text(
+                            text = m.title,
+                            style = TextStyle(color = ColorProvider(if (m.isCompleted) palette.textSecondary else palette.textPrimary), fontSize = 11.sp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceScheduleAgendaContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    isMultiDay: Boolean,
+    remindersOnly: Boolean,
+    hideDetails: Boolean,
+    context: Context
+) {
+    val openCalendarIntent = deepLinkIntent(context, "calendar/${s.todayIso}")
+    val tomorrowIso = s.today.plusDays(1).toString()
+    val nowMin = LocalTime.now().hour * 60 + LocalTime.now().minute
+
+    if (hideDetails) {
+        val totalCount = s.todayBlocks.size + s.scheduledToday.count { it.startTimeMinutes != null } + s.todayTasks.size
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(ColorProvider(palette.surfaceColor))
+                .cornerRadius(palette.innerRadiusDp.dp)
+                .padding(12.dp)
+                .clickable(actionStartActivity(openCalendarIntent)),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = "$totalCount scheduled items today • Tap to view",
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1
+            )
+        }
+        return
+    }
+
+    data class AgendaRow(val timeLabel: String, val title: String, val done: Boolean, val sortMin: Int, val targetDateIso: String)
+    val rows = buildList {
+        if (remindersOnly) {
+            s.scheduledToday
+                .filter { it.reminderEnabled && it.reminderTimeMinutes != null && it.id !in s.completedIds }
+                .sortedBy { it.reminderTimeMinutes }
+                .forEach { h ->
+                    val rm = h.reminderTimeMinutes ?: 0
+                    add(AgendaRow(formatTime12Hour(rm), h.name, false, rm, s.todayIso))
+                }
+        } else {
+            s.todayBlocks.forEach { b ->
+                add(AgendaRow(formatTime12Hour(b.startMinutes), b.title, b.isCompleted, b.startMinutes, s.todayIso))
+            }
+            s.scheduledToday.filter { it.startTimeMinutes != null }.forEach { h ->
+                val sm = h.startTimeMinutes ?: 0
+                add(AgendaRow(formatTime12Hour(sm), h.name, h.id in s.completedIds, sm, s.todayIso))
+            }
+            if (isMultiDay) {
+                val tomorrow = s.today.plusDays(1)
+                val tomorrowLogs = s.allLogsByDate[tomorrowIso].orEmpty()
+                val tomorrowHabits = HabitScheduleEngine.habitsForDate(s.activeHabits, tomorrowLogs, tomorrow)
+                tomorrowHabits.take(2).forEach { th ->
+                    add(AgendaRow("Tomorrow", th.name, false, 2000 + (th.startTimeMinutes ?: 0), tomorrowIso))
+                }
+            }
+        }
+    }.sortedWith(compareBy<AgendaRow> { it.done }.thenBy { if (it.sortMin < nowMin) 1 else 0 }.thenBy { it.sortMin })
+
+    if (rows.isEmpty()) {
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(ColorProvider(palette.surfaceColor))
+                .cornerRadius(palette.innerRadiusDp.dp)
+                .padding(12.dp)
+                .clickable(actionStartActivity(openCalendarIntent)),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = "Clear schedule ahead • Tap to plan",
+                style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 12.sp),
+                maxLines = 1
+            )
+        }
+        return
+    }
+
+    val limit = when (sizeTier) {
+        LauncherWidgetSizeTier.WIDE_4X1 -> 1
+        LauncherWidgetSizeTier.SQUARE_2X2 -> 2
+        else -> 8
+    }
+
+    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+        items(rows.take(limit)) { row ->
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .background(ColorProvider(palette.surfaceColor))
+                    .cornerRadius(palette.innerRadiusDp.dp)
+                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                    .clickable(actionStartActivity(deepLinkIntent(context, "calendar/${row.targetDateIso}"))),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = row.timeLabel,
+                    style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+                Spacer(modifier = GlanceModifier.width(8.dp))
+                Text(
+                    text = row.title,
+                    style = TextStyle(
+                        color = ColorProvider(if (row.done) palette.textSecondary else palette.textPrimary),
+                        fontSize = 12.sp,
+                        textDecoration = if (row.done) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceQuickActionsContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    actionIds: List<String>,
+    context: Context
+) {
+    val options = actionIds.mapNotNull { LauncherQuickActionOption.fromId(it) }
+        .ifEmpty { LauncherQuickActionOption.DEFAULT_IDS.mapNotNull { LauncherQuickActionOption.fromId(it) } }
+        .take(if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 2 else 4)
+
+    @Composable
+    fun ActionTile(opt: LauncherQuickActionOption, modifier: GlanceModifier) {
+        val mod = if (opt == LauncherQuickActionOption.LOG_WATER && s.waterTrackerId != null) {
+            modifier.clickable(
+                actionRunCallback<LogHydrationWidgetAction>(
+                    actionParametersOf(KEY_TRACKER_ID to s.waterTrackerId)
+                )
+            )
+        } else {
+            modifier.clickable(actionStartActivity(deepLinkIntent(context, opt.route)))
+        }
+        Column(
+            modifier = mod
+                .background(ColorProvider(palette.surfaceColor))
+                .cornerRadius(palette.innerRadiusDp.dp)
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = when (opt) {
+                    LauncherQuickActionOption.ADD_TASK -> "+"
+                    LauncherQuickActionOption.START_FOCUS -> "●"
+                    LauncherQuickActionOption.LOG_WATER -> "💧"
+                    LauncherQuickActionOption.OPEN_JOURNAL -> "✎"
+                    LauncherQuickActionOption.OPEN_CALENDAR -> "📅"
+                },
+                style = TextStyle(color = ColorProvider(palette.accent), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1
+            )
+            Spacer(modifier = GlanceModifier.height(2.dp))
+            Text(
+                text = opt.shortLabel,
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1
+            )
+        }
+    }
+
+    if (sizeTier == LauncherWidgetSizeTier.SQUARE_2X2 && options.size >= 3) {
+        Column(modifier = GlanceModifier.fillMaxSize()) {
+            val rows = options.chunked(2)
+            rows.forEachIndexed { rIdx, pair ->
+                Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    pair.forEachIndexed { cIdx, opt ->
+                        ActionTile(opt, GlanceModifier.defaultWeight().fillMaxHeight())
+                        if (cIdx == 0 && pair.size > 1) Spacer(modifier = GlanceModifier.width(6.dp))
+                    }
+                }
+                if (rIdx == 0 && rows.size > 1) Spacer(modifier = GlanceModifier.height(6.dp))
+            }
+        }
+    } else {
+        Row(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEachIndexed { idx, opt ->
+                ActionTile(opt, GlanceModifier.defaultWeight().fillMaxHeight())
+                if (idx < options.lastIndex) Spacer(modifier = GlanceModifier.width(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlanceMonthlyConsistencyContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    showSecondary: Boolean,
+    centered: Boolean,
+    openRoute: String,
+    context: Context
+) {
+    val openIntent = deepLinkIntent(context, openRoute)
+    val ringBmp = LauncherWidgetVisualRenderer.renderProgressRingBitmap(
+        fraction = s.consistency30Pct / 100f,
+        palette = palette,
+        sizePx = 140,
+        centerText = "${s.consistency30Pct}%"
+    )
+    Row(
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = GlanceModifier.defaultWeight(),
+            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+        ) {
+            Text(
+                text = "${s.consistency30Pct}%",
+                style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 20.sp else 26.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1
+            )
+            if (showSecondary) {
+                Text(
+                    text = "30-day rate • ${s.currentStreak}d streak",
+                    style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                    maxLines = 1
+                )
+            }
+        }
+        if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
+            Image(
+                provider = ImageProvider(ringBmp),
+                contentDescription = "Monthly consistency",
+                modifier = GlanceModifier.size(52.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlanceJournalIntentionContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    hideDetails: Boolean,
+    isIntention: Boolean,
+    showSecondary: Boolean,
+    centered: Boolean,
+    context: Context
+) {
+    val openJournalIntent = deepLinkIntent(context, if (isIntention) "daily_debrief" else "journal")
+    val latest = s.todayJournals.lastOrNull()
+    val headline = when {
+        hideDetails -> "Private Reflection"
+        latest != null && latest.title.isNotBlank() -> latest.title
+        latest != null -> latest.content.take(72)
+        isIntention -> "Set today's intention"
+        else -> "Capture today's debrief"
+    }
+    val subline = when {
+        hideDetails -> "Protected by privacy settings"
+        latest != null -> "${s.todayJournals.size} ${if (s.todayJournals.size == 1) "entry" else "entries"} today"
+        else -> "Tap to write"
+    }
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(ColorProvider(palette.surfaceColor))
+            .cornerRadius(palette.innerRadiusDp.dp)
+            .padding(11.dp)
+            .clickable(actionStartActivity(openJournalIntent)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    ) {
+        Text(
+            text = headline,
+            style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            maxLines = if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 1 else 2
+        )
+        if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1 && showSecondary) {
+            Spacer(modifier = GlanceModifier.height(3.dp))
+            Text(
+                text = subline,
+                style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
                 maxLines = 1
             )
         }
@@ -553,618 +2483,34 @@ private fun GlanceWidgetHeader(
 }
 
 @Composable
-private fun UniversalGlanceWidgetContent(
-    kind: UniversalWidgetKind,
-    palette: GlanceWidgetPalette,
+private fun GlancePeakWindowContent(
+    palette: LauncherWidgetPalette,
     s: UniversalGlanceSnapshot,
+    sizeTier: LauncherWidgetSizeTier,
+    showSecondary: Boolean,
+    centered: Boolean,
+    openRoute: String,
     context: Context
 ) {
-    val openIntent = Intent(context, MainActivity::class.java)
-    val focusIntent = Intent(context, MainActivity::class.java).apply { putExtra("navigate_to", "focus") }
-    val hideDetails = s.prefs.hideSensitiveWidgets
-
+    val openIntent = deepLinkIntent(context, openRoute)
     Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(palette.bg)
-            .cornerRadius(palette.cornerRadiusDp.dp)
-            .padding(14.dp)
-            .clickable(actionStartActivity(openIntent))
+        modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     ) {
-        when (kind) {
-            UniversalWidgetKind.AURA_EXECUTION_SCORE,
-            UniversalWidgetKind.VERTEX_EXECUTION_SCORE -> {
-                val deltaText = if (s.scoreDelta >= 0) "+${s.scoreDelta}% vs 7d" else "${s.scoreDelta}% vs 7d"
-                GlanceWidgetHeader(kind.title, palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${s.executionScore}",
-                        style = TextStyle(color = palette.textPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    Text(
-                        text = "/100",
-                        style = TextStyle(color = palette.textMuted, fontSize = 13.sp)
-                    )
-                    Spacer(modifier = GlanceModifier.defaultWeight())
-                    Box(
-                        modifier = GlanceModifier
-                            .background(palette.surface)
-                            .cornerRadius(999.dp)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = deltaText,
-                            style = TextStyle(color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    s.weekDayFractions.forEachIndexed { idx, frac ->
-                        val active = frac >= 0.5f
-                        Column(
-                            modifier = GlanceModifier.defaultWeight().padding(horizontal = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                modifier = GlanceModifier
-                                    .fillMaxWidth()
-                                    .height(10.dp)
-                                    .background(if (active) palette.accent else palette.surface)
-                                    .cornerRadius(4.dp)
-                            ) {}
-                            Spacer(modifier = GlanceModifier.height(3.dp))
-                            Text(
-                                text = s.weekDayLabels.getOrElse(idx) { "" },
-                                style = TextStyle(color = palette.textMuted, fontSize = 9.sp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            UniversalWidgetKind.AURA_STAT_TRIO,
-            UniversalWidgetKind.NEON_TELEMETRY_STACK -> {
-                GlanceWidgetHeader(kind.title, palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    GlanceMetricTile("${s.bestStreak}d", "STREAK", palette, GlanceModifier.defaultWeight())
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    GlanceMetricTile("${s.consistency30Pct}%", "30D", palette, GlanceModifier.defaultWeight())
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    GlanceMetricTile("${s.completedIds.size}/${s.scheduledToday.size}", "TODAY", palette, GlanceModifier.defaultWeight())
-                }
-            }
-
-            UniversalWidgetKind.AURA_TOP_PRIORITIES,
-            UniversalWidgetKind.MOCHI_TOP_PRIORITIES -> {
-                val top3 = s.scheduledToday.filter { it.isTopThree }.ifEmpty { s.scheduledToday }.take(3)
-                GlanceWidgetHeader(kind.title, "${s.completedIds.size}/${s.scheduledToday.size}", palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                if (hideDetails) {
-                    Text(
-                        text = "${top3.count { it.id in s.completedIds }}/${top3.size} priorities completed",
-                        style = TextStyle(color = palette.textPrimary, fontSize = 13.sp)
-                    )
-                } else if (top3.isEmpty()) {
-                    Text(
-                        text = "Star up to 3 priorities in Tasks.",
-                        style = TextStyle(color = palette.textMuted, fontSize = 12.sp)
-                    )
-                } else {
-                    top3.forEach { habit ->
-                        val done = habit.id in s.completedIds
-                        Row(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .background(palette.surface)
-                                .cornerRadius(12.dp)
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                                .clickable(actionRunCallback<ToggleHabitWidgetAction>(actionParametersOf(KEY_HABIT_ID to habit.id))),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = habit.name,
-                                style = TextStyle(
-                                    color = if (done) palette.textMuted else palette.textPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (done) FontWeight.Normal else FontWeight.Medium
-                                ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                            Text(
-                                text = if (done) "●" else "○",
-                                style = TextStyle(
-                                    color = if (done) palette.success else palette.accent,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
-            UniversalWidgetKind.AURA_FOCUS_DISCIPLINE,
-            UniversalWidgetKind.MOCHI_QUICK_FOCUS -> {
-                GlanceWidgetHeader(kind.title, palette.editionTag, palette, focusIntent)
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .background(palette.surface)
-                        .cornerRadius(14.dp)
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                        .clickable(actionStartActivity(focusIntent)),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = "${s.prefs.defaultPomodoroWorkMin}:00 Focus Sprint",
-                            style = TextStyle(color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = if (s.prefs.disciplineModeEnabled) "Strict Discipline · On" else "Tap to start timer",
-                            style = TextStyle(color = palette.textMuted, fontSize = 11.sp)
-                        )
-                    }
-                    Box(
-                        modifier = GlanceModifier
-                            .background(palette.accent)
-                            .cornerRadius(999.dp)
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "Start",
-                            style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-            }
-
-            UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE -> {
-                val dateFmt = DateTimeFormatter.ofPattern("MMM d · EEE", Locale.ENGLISH)
-                GlanceWidgetHeader(s.today.format(dateFmt), "${s.completionPct}%", palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                if (hideDetails) {
-                    Text(
-                        text = "${s.completedIds.size}/${s.scheduledToday.size} done · ${s.completionPct}%",
-                        style = TextStyle(color = palette.textPrimary, fontSize = 12.sp)
-                    )
-                } else {
-                    s.scheduledToday.take(2).forEach { habit ->
-                        val done = habit.id in s.completedIds
-                        Row(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .background(palette.surface)
-                                .cornerRadius(10.dp)
-                                .padding(horizontal = 9.dp, vertical = 5.dp)
-                                .clickable(actionRunCallback<ToggleHabitWidgetAction>(actionParametersOf(KEY_HABIT_ID to habit.id))),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = habit.name,
-                                style = TextStyle(
-                                    color = if (done) palette.textMuted else palette.textPrimary,
-                                    fontSize = 12.sp
-                                ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                            Text(
-                                text = if (done) "●" else "○",
-                                style = TextStyle(color = if (done) palette.success else palette.textMuted, fontSize = 12.sp)
-                            )
-                        }
-                    }
-                    if (s.todayMood != null || s.todayJournals.isNotEmpty()) {
-                        Spacer(modifier = GlanceModifier.height(4.dp))
-                        val moodPart = s.todayMood?.let { "Mood ${MoodEmojis.emojiFor(it)}" }.orEmpty()
-                        val journalPart = when {
-                            s.todayJournals.isEmpty() -> ""
-                            !s.prefs.canShowJournalPreviews() || s.prefs.hideSensitiveWidgets -> "📝 ${s.todayJournals.size} ${if (s.todayJournals.size == 1) "entry" else "entries"}"
-                            else -> "📝 ${s.todayJournals.first().content}"
-                        }
-                        val combined = listOf(moodPart, journalPart).filter { it.isNotBlank() }.joinToString(" · ")
-                        Text(
-                            text = combined,
-                            style = TextStyle(color = palette.textMuted, fontSize = 11.sp),
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE -> {
-                val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
-                val timed = s.scheduledToday.mapNotNull { h ->
-                    val start = h.startTimeMinutes ?: h.reminderTimeMinutes ?: return@mapNotNull null
-                    Triple(h.name, start, h.id in s.completedIds)
-                }.sortedBy { it.second }.take(3)
-                GlanceWidgetHeader("Timeline", formatTime12Hour(nowMin), palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                if (hideDetails) {
-                    Text(
-                        text = "${timed.size} timed block(s) today",
-                        style = TextStyle(color = palette.textPrimary, fontSize = 12.sp)
-                    )
-                } else if (timed.isEmpty()) {
-                    Text(
-                        text = "No timed habits or blocks today.",
-                        style = TextStyle(color = palette.textMuted, fontSize = 12.sp)
-                    )
-                } else {
-                    timed.forEach { (title, startMin, done) ->
-                        Row(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .background(palette.surface)
-                                .cornerRadius(10.dp)
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = formatTime12Hour(startMin),
-                                style = TextStyle(color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            )
-                            Spacer(modifier = GlanceModifier.width(8.dp))
-                            Text(
-                                text = title,
-                                style = TextStyle(color = if (done) palette.textMuted else palette.textPrimary, fontSize = 12.sp),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                        }
-                    }
-                }
-            }
-
-            UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
-            UniversalWidgetKind.VERTEX_HERO_RING,
-            UniversalWidgetKind.NEON_PROGRESS_BENTO,
-            UniversalWidgetKind.LUMINA_SUNRISE_RING -> {
-                GlanceWidgetHeader(kind.title, palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${s.completionPct}%",
-                        style = TextStyle(color = palette.accent, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(modifier = GlanceModifier.width(10.dp))
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = "${s.completedIds.size} of ${s.scheduledToday.size} completed",
-                            style = TextStyle(color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        )
-                        Text(
-                            text = "${s.bestStreak}d streak · ${s.consistency30Pct}% 30d",
-                            style = TextStyle(color = palette.textMuted, fontSize = 11.sp)
-                        )
-                    }
-                }
-            }
-
-            UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
-            UniversalWidgetKind.VERTEX_WEEK_STRIP,
-            UniversalWidgetKind.NEON_WEEK_MATRIX,
-            UniversalWidgetKind.LUMINA_ENERGY_CURVE -> {
-                GlanceWidgetHeader(kind.title, "${s.weeklyRatePct}% wk", palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    s.weekDayFractions.forEachIndexed { idx, frac ->
-                        val pct = (frac * 100).roundToInt()
-                        Column(
-                            modifier = GlanceModifier.defaultWeight().padding(horizontal = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                modifier = GlanceModifier
-                                    .fillMaxWidth()
-                                    .height(20.dp)
-                                    .background(if (pct >= 80) palette.success else if (pct > 0) palette.accent else palette.surface)
-                                    .cornerRadius(6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (pct > 0) "●" else "·",
-                                    style = TextStyle(
-                                        color = if (pct > 0) ColorProvider(Color.White) else palette.textMuted,
-                                        fontSize = 10.sp
-                                    )
-                                )
-                            }
-                            Spacer(modifier = GlanceModifier.height(3.dp))
-                            Text(
-                                text = s.weekDayLabels.getOrElse(idx) { "" },
-                                style = TextStyle(color = palette.textMuted, fontSize = 9.sp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            UniversalWidgetKind.MOCHI_STREAK_FLAME -> {
-                GlanceWidgetHeader("Streak Flame", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Text(
-                    text = "🔥 ${s.bestStreak} days",
-                    style = TextStyle(color = palette.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                Text(
-                    text = "${s.consistency30Pct}% consistency over 30d",
-                    style = TextStyle(color = palette.textMuted, fontSize = 11.sp)
-                )
-            }
-
-            UniversalWidgetKind.MOCHI_DAILY_PROGRESS -> {
-                GlanceWidgetHeader("Daily Progress", "${s.completionPct}%", palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Text(
-                    text = "${s.completedIds.size}/${s.scheduledToday.size} completed",
-                    style = TextStyle(color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth().height(8.dp).background(palette.surface).cornerRadius(4.dp)) {
-                    val filled = ((s.completionPct / 100f) * 10).roundToInt().coerceIn(0, 10)
-                    for (i in 0 until 10) {
-                        Box(
-                            modifier = GlanceModifier
-                                .defaultWeight()
-                                .height(8.dp)
-                                .background(if (i < filled) palette.accent else palette.surface)
-                        ) {}
-                    }
-                }
-            }
-
-            UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> {
-                GlanceWidgetHeader("Water", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = "${s.hydrationCount} / ${s.hydrationTarget}",
-                            style = TextStyle(color = palette.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = "glasses today",
-                            style = TextStyle(color = palette.textMuted, fontSize = 11.sp)
-                        )
-                    }
-                    val waterId = s.waterTrackerId
-                    if (waterId != null) {
-                        Box(
-                            modifier = GlanceModifier
-                                .background(palette.accent)
-                                .cornerRadius(999.dp)
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                                .clickable(actionRunCallback<LogHydrationWidgetAction>(actionParametersOf(KEY_TRACKER_ID to waterId)))
-                        ) {
-                            Text(
-                                text = "+1",
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                }
-            }
-
-            UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> {
-                val upcoming = s.scheduledToday.filter {
-                    it.id !in s.completedIds && (it.reminderTimeMinutes != null || it.startTimeMinutes != null)
-                }.sortedBy { it.reminderTimeMinutes ?: it.startTimeMinutes ?: Int.MAX_VALUE }.take(3)
-                GlanceWidgetHeader("Upcoming", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                if (hideDetails) {
-                    Text(
-                        text = "${upcoming.size} upcoming reminder(s)",
-                        style = TextStyle(color = palette.textPrimary, fontSize = 12.sp)
-                    )
-                } else if (upcoming.isEmpty()) {
-                    Text(
-                        text = "All scheduled reminders clear.",
-                        style = TextStyle(color = palette.textMuted, fontSize = 12.sp)
-                    )
-                } else {
-                    upcoming.forEach { h ->
-                        val min = h.reminderTimeMinutes ?: h.startTimeMinutes ?: 0
-                        Row(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .background(palette.surface)
-                                .cornerRadius(10.dp)
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = h.name,
-                                style = TextStyle(color = palette.textPrimary, fontSize = 12.sp),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                            Text(
-                                text = formatTime12Hour(min),
-                                style = TextStyle(color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                }
-            }
-
-            UniversalWidgetKind.LUMINA_BEST_TIME -> {
-                GlanceWidgetHeader("Peak Window", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Text(
-                    text = s.bestTimeLabel,
-                    style = TextStyle(color = palette.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                Text(
-                    text = "Optimal execution window · ${s.bestStreak}d streak",
-                    style = TextStyle(color = palette.textMuted, fontSize = 11.sp)
-                )
-            }
-
-            UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> {
-                GlanceWidgetHeader("Quick Actions", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    Box(
-                        modifier = GlanceModifier
-                            .defaultWeight()
-                            .background(palette.surface)
-                            .cornerRadius(12.dp)
-                            .padding(vertical = 8.dp)
-                            .clickable(actionStartActivity(focusIntent)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Focus",
-                            style = TextStyle(color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        )
-                    }
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    Box(
-                        modifier = GlanceModifier
-                            .defaultWeight()
-                            .background(palette.surface)
-                            .cornerRadius(12.dp)
-                            .padding(vertical = 8.dp)
-                            .clickable(actionStartActivity(openIntent)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Tasks",
-                            style = TextStyle(color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        )
-                    }
-                    val waterId = s.waterTrackerId
-                    if (waterId != null) {
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                        Box(
-                            modifier = GlanceModifier
-                                .defaultWeight()
-                                .background(palette.accent)
-                                .cornerRadius(12.dp)
-                                .padding(vertical = 8.dp)
-                                .clickable(actionRunCallback<LogHydrationWidgetAction>(actionParametersOf(KEY_TRACKER_ID to waterId))),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+Water",
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                }
-            }
-
-            UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> {
-                GlanceWidgetHeader("Monthly Consistency", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    GlanceMetricTile("${s.consistency30Pct}%", "30D RATE", palette, GlanceModifier.defaultWeight())
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    GlanceMetricTile("${s.bestStreak}d", "STREAK", palette, GlanceModifier.defaultWeight())
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    GlanceMetricTile("${s.totalCompletedAllTime}", "TOTAL", palette, GlanceModifier.defaultWeight())
-                }
-            }
-
-            UniversalWidgetKind.CLASSIC_TODAY_INTENTION -> {
-                val intention = s.prefs.todayIntention.takeIf {
-                    it.isNotBlank() && s.prefs.todayIntentionDateIso == s.todayIso
-                } ?: "Less intention. More execution."
-                GlanceWidgetHeader("Today's Intention", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Text(
-                    text = if (hideDetails) "Daily intention set" else intention,
-                    style = TextStyle(color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                    maxLines = 2
-                )
-            }
-
-            UniversalWidgetKind.GOALS_PROGRESS -> {
-                val doneTasks = s.todayTasks.count { it.isCompleted }
-                GlanceWidgetHeader("Goals & Tasks", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    GlanceMetricTile("${s.completionPct}%", "HABITS", palette, GlanceModifier.defaultWeight())
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    GlanceMetricTile("$doneTasks/${s.todayTasks.size}", "TASKS", palette, GlanceModifier.defaultWeight())
-                }
-            }
-
-            UniversalWidgetKind.JOURNAL_REFLECTION -> {
-                val latestEntry = s.todayJournals.firstOrNull()
-                GlanceWidgetHeader("Journal Reflection", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Text(
-                    text = when {
-                        hideDetails -> "${s.todayJournals.size} reflection(s) logged today"
-                        latestEntry != null && latestEntry.content.isNotBlank() -> latestEntry.content.trim()
-                        else -> "Capture a quick reflection for today."
-                    },
-                    style = TextStyle(color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    maxLines = 2
-                )
-            }
-
-            UniversalWidgetKind.STREAK_REWARDS_BADGE -> {
-                GlanceWidgetHeader("Streaks & Rewards", palette.editionTag, palette, openIntent)
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    GlanceMetricTile("${s.bestStreak}d", "STREAK", palette, GlanceModifier.defaultWeight())
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    GlanceMetricTile("${s.totalCompletedAllTime}", "COMPLETED", palette, GlanceModifier.defaultWeight())
-                }
-            }
+        Text(
+            text = s.bestTimeLabel,
+            style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = if (sizeTier == LauncherWidgetSizeTier.COMPACT_2X1) 15.sp else 18.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1
+        )
+        if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1 && showSecondary) {
+            Spacer(modifier = GlanceModifier.height(3.dp))
+            Text(
+                text = "Highest completion window",
+                style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
+                maxLines = 1
+            )
         }
-    }
-}
-
-@Composable
-private fun GlanceMetricTile(
-    value: String,
-    label: String,
-    palette: GlanceWidgetPalette,
-    modifier: GlanceModifier
-) {
-    Column(
-        modifier = modifier
-            .background(palette.surface)
-            .cornerRadius(12.dp)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = value,
-            style = TextStyle(color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1
-        )
-        Text(
-            text = label,
-            style = TextStyle(color = palette.textMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1
-        )
     }
 }
 
@@ -1172,17 +2518,29 @@ open class ThemedGalleryGlanceWidget(
     private val defaultKind: UniversalWidgetKind,
     private val defaultThemeKey: String = LauncherWidgetBindingStore.THEME_ORIGIN
 ) : GlanceAppWidget() {
+
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(
+            DpSize(110.dp, 56.dp),
+            DpSize(110.dp, 110.dp),
+            DpSize(220.dp, 56.dp),
+            DpSize(220.dp, 110.dp),
+            DpSize(110.dp, 200.dp),
+            DpSize(220.dp, 200.dp)
+        )
+    )
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = PreferencesRepository(context).getSnapshot()
-        val binding = resolveWidgetBindingForGlance(context, id)
-        val kind = binding?.kind ?: defaultKind
-        val themeKey = binding?.themeKey ?: defaultThemeKey
-        val edition = LauncherWidgetBindingStore.resolveEditionForBinding(themeKey, kind, prefs)
-        val palette = resolveGlancePalette(context, prefs, editionOverride = edition)
+        val defaultConfig = LauncherWidgetConfig.defaultFor(defaultKind, defaultThemeKey)
+        val config = resolveWidgetConfigForGlance(context, id, defaultConfig)
+        val edition = LauncherWidgetBindingStore.resolveEditionForBinding(config.themeKey, config.kind, prefs)
+        val isDark = LauncherWidgetVisualRenderer.resolveDarkMode(context, config, prefs)
+        val palette = LauncherWidgetVisualRenderer.resolvePalette(edition, isDark, config, prefs)
         val snapshot = loadUniversalGlanceSnapshot(context, prefs)
         provideContent {
             UniversalGlanceWidgetContent(
-                kind = kind,
+                config = config,
                 palette = palette,
                 s = snapshot,
                 context = context
@@ -1220,368 +2578,30 @@ class LuminaGalleryWidgetReceiver : BaseGalleryWidgetReceiver(LuminaGalleryWidge
 class ClassicGalleryWidget : ThemedGalleryGlanceWidget(UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY)
 class ClassicGalleryWidgetReceiver : BaseGalleryWidgetReceiver(ClassicGalleryWidget())
 
-class HabitChecklistWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = PreferencesRepository(context).getSnapshot()
-        val binding = resolveWidgetBindingForGlance(context, id)
-        if (binding != null) {
-            val edition = LauncherWidgetBindingStore.resolveEditionForBinding(binding.themeKey, binding.kind, prefs)
-            val palette = resolveGlancePalette(context, prefs, editionOverride = edition)
-            val snapshot = loadUniversalGlanceSnapshot(context, prefs)
-            provideContent {
-                UniversalGlanceWidgetContent(binding.kind, palette, snapshot, context)
-            }
-            return
-        }
-        val db = ExecutingDatabase.getInstance(context)
-        val palette = resolveGlancePalette(context, prefs)
-        val today = LocalDate.now()
-        val todayIso = today.toString()
-        val logsByHabit = db.habitLogDao().getLogsForDate(todayIso).associateBy { it.habitId }
-        val habits = HabitScheduleEngine.habitsForDate(db.habitDao().getAllHabits(), logsByHabit, today)
+class HabitChecklistWidget : ThemedGalleryGlanceWidget(
+    defaultKind = UniversalWidgetKind.MOCHI_TOP_PRIORITIES,
+    defaultThemeKey = LauncherWidgetBindingStore.THEME_FOLLOW_APP
+)
 
-        provideContent {
-            HabitChecklistContent(
-                habits = habits.take(5),
-                logsByHabit = logsByHabit.mapValues { it.value.recordedValue ?: 0.0 },
-                completedIds = logsByHabit.filterValues { it.state == HabitDayState.COMPLETED }.keys,
-                hideDetails = prefs.hideSensitiveWidgets,
-                palette = palette,
-                context = context
-            )
-        }
-    }
-}
+class HabitChecklistWidgetReceiver : BaseGalleryWidgetReceiver(HabitChecklistWidget())
 
-@Composable
-private fun HabitChecklistContent(
-    habits: List<HabitEntity>,
-    logsByHabit: Map<Long, Double>,
-    completedIds: Set<Long>,
-    hideDetails: Boolean,
-    palette: GlanceWidgetPalette,
-    context: Context
-) {
-    val openIntent = Intent(context, MainActivity::class.java)
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(palette.bg)
-            .cornerRadius(palette.cornerRadiusDp.dp)
-            .padding(14.dp)
-    ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openIntent)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "E",
-                    style = TextStyle(color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                )
-                Text(
-                    text = "X",
-                    style = TextStyle(color = palette.brandAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                )
-                Text(
-                    text = "ECUTING",
-                    style = TextStyle(color = palette.textPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                )
-            }
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(
-                text = "${habits.count { it.id in completedIds }}/${habits.size}",
-                style = TextStyle(color = palette.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            )
-        }
-        Spacer(modifier = GlanceModifier.height(8.dp))
-        if (habits.isEmpty()) {
-            Text(
-                text = "No tasks scheduled today.",
-                style = TextStyle(color = palette.textMuted, fontSize = 13.sp)
-            )
-        } else if (hideDetails) {
-            Text(
-                text = "${habits.count { it.id in completedIds }} of ${habits.size} tasks completed today.",
-                style = TextStyle(color = palette.textPrimary, fontSize = 13.sp)
-            )
-            Spacer(modifier = GlanceModifier.height(6.dp))
-            Text(
-                text = "Tap to open workspace",
-                style = TextStyle(color = palette.textMuted, fontSize = 11.sp),
-                modifier = GlanceModifier.clickable(actionStartActivity(openIntent))
-            )
-        } else {
-            habits.forEach { habit ->
-                val done = habit.id in completedIds
-                val progressText = if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                    val v = (logsByHabit[habit.id] ?: 0.0).toInt()
-                    " · $v/${habit.targetValue.toInt()}"
-                } else ""
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(vertical = 3.dp)
-                        .background(palette.surface)
-                        .cornerRadius(12.dp)
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
-                        .clickable(actionRunCallback<ToggleHabitWidgetAction>(actionParametersOf(KEY_HABIT_ID to habit.id))),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${habit.name}$progressText",
-                        style = TextStyle(
-                            color = if (done) palette.textMuted else palette.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = if (done) FontWeight.Normal else FontWeight.Medium
-                        ),
-                        maxLines = 1,
-                        modifier = GlanceModifier.defaultWeight()
-                    )
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Text(
-                        text = if (done) "●" else "○",
-                        style = TextStyle(
-                            color = if (done) palette.success else palette.textMuted,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
+class DailyProgressWidget : ThemedGalleryGlanceWidget(
+    defaultKind = UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
+    defaultThemeKey = LauncherWidgetBindingStore.THEME_FOLLOW_APP
+)
 
-class HabitChecklistWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = HabitChecklistWidget()
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        LauncherWidgetBindingStore.removeBindings(context, appWidgetIds)
-    }
-}
+class DailyProgressWidgetReceiver : BaseGalleryWidgetReceiver(DailyProgressWidget())
 
-class DailyProgressWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = PreferencesRepository(context).getSnapshot()
-        val binding = resolveWidgetBindingForGlance(context, id)
-        if (binding != null) {
-            val edition = LauncherWidgetBindingStore.resolveEditionForBinding(binding.themeKey, binding.kind, prefs)
-            val palette = resolveGlancePalette(context, prefs, editionOverride = edition)
-            val snapshot = loadUniversalGlanceSnapshot(context, prefs)
-            provideContent {
-                UniversalGlanceWidgetContent(binding.kind, palette, snapshot, context)
-            }
-            return
-        }
-        val db = ExecutingDatabase.getInstance(context)
-        val palette = resolveGlancePalette(context, prefs)
-        val today = LocalDate.now()
-        val habits = db.habitDao().getActiveHabits()
-        val logsTodayList = db.habitLogDao().getLogsForDate(today.toString())
-        val todaySummary = AnalyticsCalculator.completionSummaryForRange(habits, logsTodayList, today, today, today)
-        val completed = todaySummary.completedCount
-        val scheduledCount = todaySummary.scheduledCount
-        val pct = todaySummary.ratePercent
-        val allLogs = db.habitLogDao().getAllLogs().groupBy { it.habitId }
-        val topStreak = habits.maxOfOrNull {
-            StreakCalculator.calculate(it, allLogs[it.id].orEmpty(), today).currentStreak
-        } ?: 0
+class TopPrioritiesWidget : ThemedGalleryGlanceWidget(
+    defaultKind = UniversalWidgetKind.AURA_TOP_PRIORITIES,
+    defaultThemeKey = LauncherWidgetBindingStore.THEME_FOLLOW_APP
+)
 
-        val openIntent = Intent(context, MainActivity::class.java)
-        provideContent {
-            Column(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .background(palette.bg)
-                    .cornerRadius(palette.cornerRadiusDp.dp)
-                    .padding(14.dp)
-                    .clickable(actionStartActivity(openIntent)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "TODAY · ${palette.editionTag}",
-                    style = TextStyle(color = palette.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = GlanceModifier.height(4.dp))
-                Text(
-                    text = pct?.let { "$it%" } ?: "No Data",
-                    style = TextStyle(color = palette.textPrimary, fontSize = if (pct != null) 30.sp else 20.sp, fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                Text(
-                    text = if (scheduledCount == 0) "No tasks today · ${topStreak}d streak" else "$completed/$scheduledCount tasks · ${topStreak}d streak",
-                    style = TextStyle(color = palette.textMuted, fontSize = 12.sp)
-                )
-            }
-        }
-    }
-}
+class TopPrioritiesWidgetReceiver : BaseGalleryWidgetReceiver(TopPrioritiesWidget())
 
-class DailyProgressWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = DailyProgressWidget()
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        LauncherWidgetBindingStore.removeBindings(context, appWidgetIds)
-    }
-}
+class QuickFocusWidget : ThemedGalleryGlanceWidget(
+    defaultKind = UniversalWidgetKind.AURA_FOCUS_DISCIPLINE,
+    defaultThemeKey = LauncherWidgetBindingStore.THEME_FOLLOW_APP
+)
 
-class TopPrioritiesWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = PreferencesRepository(context).getSnapshot()
-        val binding = resolveWidgetBindingForGlance(context, id)
-        if (binding != null) {
-            val edition = LauncherWidgetBindingStore.resolveEditionForBinding(binding.themeKey, binding.kind, prefs)
-            val palette = resolveGlancePalette(context, prefs, editionOverride = edition)
-            val snapshot = loadUniversalGlanceSnapshot(context, prefs)
-            provideContent {
-                UniversalGlanceWidgetContent(binding.kind, palette, snapshot, context)
-            }
-            return
-        }
-        val db = ExecutingDatabase.getInstance(context)
-        val palette = resolveGlancePalette(context, prefs)
-        val today = LocalDate.now()
-        val todayIso = today.toString()
-        val nowMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-        val todayLogsMap = db.habitLogDao().getLogsForDate(todayIso).associateBy { it.habitId }
-        val activeHabits = HabitScheduleEngine.habitsForDate(db.habitDao().getAllHabits(), todayLogsMap, today)
-        val completedIds = todayLogsMap
-            .filterValues { it.state == HabitDayState.COMPLETED }
-            .keys
-            .toSet()
-        val top3 = activeHabits.filter { it.isTopThree }.take(3)
-        val nextTimed = activeHabits
-            .filter {
-                val s = it.startTimeMinutes ?: return@filter false
-                it.id !in completedIds && (s + it.durationMinutes) >= nowMinutes
-            }
-            .minByOrNull { it.startTimeMinutes!! }
-        val openIntent = Intent(context, MainActivity::class.java)
-
-        provideContent {
-            Column(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .background(palette.bg)
-                    .cornerRadius(palette.cornerRadiusDp.dp)
-                    .padding(14.dp)
-                    .clickable(actionStartActivity(openIntent))
-            ) {
-                Text(
-                    text = "TOP 3 PRIORITIES",
-                    style = TextStyle(color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                if (prefs.hideSensitiveWidgets) {
-                    Text(
-                        text = "${top3.count { it.id in completedIds }}/${top3.size} priorities complete",
-                        style = TextStyle(color = palette.textPrimary, fontSize = 13.sp)
-                    )
-                } else if (top3.isEmpty()) {
-                    Text(
-                        text = "No priorities starred for today.",
-                        style = TextStyle(color = palette.textMuted, fontSize = 12.sp)
-                    )
-                } else {
-                    top3.forEach { t ->
-                        val isDone = t.id in completedIds
-                        Row(
-                            modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = t.name,
-                                style = TextStyle(
-                                    color = if (isDone) palette.textMuted else palette.textPrimary,
-                                    fontSize = 12.sp
-                                ),
-                                maxLines = 1,
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                            Text(
-                                text = if (isDone) "●" else "○",
-                                style = TextStyle(
-                                    color = if (isDone) palette.success else palette.textMuted,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                    }
-                }
-                if (nextTimed != null && nextTimed.startTimeMinutes != null && !prefs.hideSensitiveWidgets) {
-                    Spacer(modifier = GlanceModifier.height(6.dp))
-                    Text(
-                        text = "Next: ${formatTime12Hour(nextTimed.startTimeMinutes)} ${nextTimed.name}",
-                        style = TextStyle(color = palette.textMuted, fontSize = 11.sp),
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-class TopPrioritiesWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = TopPrioritiesWidget()
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        LauncherWidgetBindingStore.removeBindings(context, appWidgetIds)
-    }
-}
-
-class QuickFocusWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = PreferencesRepository(context).getSnapshot()
-        val binding = resolveWidgetBindingForGlance(context, id)
-        if (binding != null) {
-            val edition = LauncherWidgetBindingStore.resolveEditionForBinding(binding.themeKey, binding.kind, prefs)
-            val palette = resolveGlancePalette(context, prefs, editionOverride = edition)
-            val snapshot = loadUniversalGlanceSnapshot(context, prefs)
-            provideContent {
-                UniversalGlanceWidgetContent(binding.kind, palette, snapshot, context)
-            }
-            return
-        }
-        val palette = resolveGlancePalette(context, prefs)
-        val intent = Intent(context, MainActivity::class.java).apply {
-            putExtra("navigate_to", "focus")
-        }
-        provideContent {
-            Row(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .background(palette.bg)
-                    .cornerRadius(palette.cornerRadiusDp.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clickable(actionStartActivity(intent)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "●",
-                    style = TextStyle(color = palette.accent, fontSize = 16.sp)
-                )
-                Spacer(modifier = GlanceModifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "Start Focus Mode",
-                        style = TextStyle(color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        text = "Less intention. More execution.",
-                        style = TextStyle(color = palette.textMuted, fontSize = 11.sp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-class QuickFocusWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = QuickFocusWidget()
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        LauncherWidgetBindingStore.removeBindings(context, appWidgetIds)
-    }
-}
+class QuickFocusWidgetReceiver : BaseGalleryWidgetReceiver(QuickFocusWidget())

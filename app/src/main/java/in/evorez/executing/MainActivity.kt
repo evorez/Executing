@@ -1,5 +1,6 @@
 package `in`.evorez.executing
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -44,6 +45,7 @@ class MainActivity : FragmentActivity() {
 
     private val viewModel: ExecutingViewModel by viewModels()
     private var lockError by mutableStateOf<String?>(null)
+    private var deepLinkRouteState by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,7 +55,7 @@ class MainActivity : FragmentActivity() {
         )
         requestHighestRefreshRate()
 
-        val deepLinkRoute = intent?.getStringExtra("navigate_to")
+        deepLinkRouteState = intent?.getStringExtra("navigate_to")
 
         setContent {
             val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
@@ -128,10 +130,20 @@ class MainActivity : FragmentActivity() {
                 } else {
                     ExecutingAppShell(
                         viewModel = viewModel,
-                        initialDeepLinkRoute = deepLinkRoute
+                        initialDeepLinkRoute = deepLinkRouteState,
+                        onConsumeDeepLinkRoute = { deepLinkRouteState = null }
                     )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val route = intent.getStringExtra("navigate_to")
+        if (!route.isNullOrBlank()) {
+            deepLinkRouteState = route
         }
     }
 

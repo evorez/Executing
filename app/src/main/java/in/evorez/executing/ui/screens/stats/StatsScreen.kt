@@ -151,7 +151,10 @@ fun StatsScreen(
     onOpenTrackers: () -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
     onUpdateScoreWeights: (ExecutionScoreWeights) -> Unit,
-    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null
+    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null,
+    initialPeriodTab: Int? = null,
+    initialSection: String? = null,
+    onConsumeInitialFocus: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -179,11 +182,25 @@ fun StatsScreen(
     }
 
     // 0 = Week, 1 = Month, 2 = Year
-    var periodTab by remember { mutableIntStateOf(0) }
+    var periodTab by remember { mutableIntStateOf(initialPeriodTab?.coerceIn(0, 2) ?: 0) }
     var periodOffset by remember { mutableIntStateOf(0) }
     var showWeightDialog by remember { mutableStateOf(false) }
     var showScoreInfoDialog by remember { mutableStateOf(false) }
     var moreInsightsExpanded by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(initialPeriodTab, initialSection) {
+        if (initialPeriodTab != null || initialSection != null) {
+            initialPeriodTab?.let {
+                periodTab = it.coerceIn(0, 2)
+                periodOffset = 0
+            }
+            if (initialSection == "score") {
+                moreInsightsExpanded = true
+                statsListState.animateScrollToItem(4)
+            }
+            onConsumeInitialFocus()
+        }
+    }
 
     val firstDayOfWeek = settings.resolvedFirstDayOfWeek()
     val (rangeStart, rangeEnd, rangeLabel) = remember(periodTab, periodOffset, today, firstDayOfWeek) {
