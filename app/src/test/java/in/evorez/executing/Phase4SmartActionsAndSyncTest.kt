@@ -1006,7 +1006,7 @@ class Phase4SmartActionsAndSyncTest {
         assertThat(db.plannerBlockDao().getAllBlocks().single().title).isEqualTo("Block 1")
 
         // 2. Genuine legacy Room-v1 backup (no unified habit keys) warns user and migrates legacy tasks/blocks
-        val legacyV1Data = """{"habits":[{"id":5,"name":"Water","startDateIso":"2026-12-01","linkedTrackerId":999}],"tasks":[{"id":12,"title":"Legacy Task","dateIso":"2026-12-01","isTopThree":true,"isCompleted":true}],"plannerBlocks":[{"id":15,"title":"Legacy Block","dateIso":"2026-12-01","startMinutes":540,"endMinutes":600,"isCompleted":false}],"settings":{"onboardingCompleted":true}}"""
+        val legacyV1Data = """{"habits":[{"id":5,"name":"Water","startDateIso":"2026-12-01","linkedGoalId":999}],"tasks":[{"id":12,"title":"Legacy Task","dateIso":"2026-12-01","isTopThree":true,"isCompleted":true}],"plannerBlocks":[{"id":15,"title":"Legacy Block","dateIso":"2026-12-01","startMinutes":540,"endMinutes":600,"isCompleted":false}],"settings":{"onboardingCompleted":true}}"""
         val legacyV1Sha = MessageDigest.getInstance("SHA-256")
             .digest(legacyV1Data.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
@@ -1020,15 +1020,16 @@ class Phase4SmartActionsAndSyncTest {
         assertThat(BackupManager.restoreFromJson(legacyV1Json, db, prefs).isSuccess).isTrue()
         val migratedHabits = db.habitDao().getAllHabits()
         assertThat(migratedHabits.map { it.name }).containsExactly("Water", "Legacy Block", "Legacy Task")
-        assertThat(migratedHabits.first { it.name == "Water" }.linkedTrackerId).isNull()
+        assertThat(migratedHabits.first { it.name == "Water" }.linkedGoalId).isNull()
     }
 
     @Test
     fun `restoreFromJson rolls back all DB tables and relationships when preferences replace fails`() = runTest {
+        val fixedRepo = ExecutingRepository(db, clock = FixedExecutingClock(LocalDate.of(2026, 12, 11)))
         ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
         val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
-        val originalGoalId = repo.saveGoal(GoalEntity(title = "Original Goal"), milestoneTitles = listOf("Milestone A"))
-        val originalHabitId = repo.saveHabit(
+        val originalGoalId = fixedRepo.saveGoal(GoalEntity(title = "Original Goal"), milestoneTitles = listOf("Milestone A"))
+        val originalHabitId = fixedRepo.saveHabit(
             HabitEntity(
                 name = "Original Linked Habit",
                 type = HabitType.NUMERICAL,
@@ -1039,8 +1040,9 @@ class Phase4SmartActionsAndSyncTest {
                 linkedTrackerId = waterTracker.id
             )
         )
-        repo.logHabitValueGuarded(db.habitDao().getHabit(originalHabitId)!!, "2026-12-11", 1.25, waterCupSizeMl = 250)
-        val originalTaskId = repo.saveTask(
+        val logOutcome = fixedRepo.logHabitValueGuarded(db.habitDao().getHabit(originalHabitId)!!, "2026-12-11", 1.25, waterCupSizeMl = 250)
+        assertThat(logOutcome.applied).isTrue()
+        val originalTaskId = fixedRepo.saveTask(
             TaskEntity(
                 title = "Original Top Priority",
                 notes = "Must survive rollback",
@@ -1050,7 +1052,7 @@ class Phase4SmartActionsAndSyncTest {
                 linkedGoalId = originalGoalId
             )
         )
-        val originalBlockId = repo.savePlannerBlock(
+        val originalBlockId = fixedRepo.savePlannerBlock(
             PlannerBlockEntity(
                 title = "Original Block",
                 dateIso = "2026-12-11",
@@ -1105,9 +1107,10 @@ class Phase4SmartActionsAndSyncTest {
 
     @Test
     fun `changing water cup size preserves historical hydration volume and paused focus anchor prevents duplicates`() = runTest {
+        val fixedRepo = ExecutingRepository(db, clock = FixedExecutingClock(LocalDate.of(2026, 12, 10)))
         ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
         val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
-        val habitId = repo.saveHabit(
+        val habitId = fixedRepo.saveHabit(
             HabitEntity(
                 name = "Drink Water",
                 type = HabitType.NUMERICAL,
@@ -1122,7 +1125,7 @@ class Phase4SmartActionsAndSyncTest {
         val day1Iso = "2026-12-09"
         repeat(2) {
             val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(waterTracker, waterCupSizeMl = 200)
-            repo.incrementTrackerValueWithLinkedHabits(waterTracker.id, day1Iso, delta, waterCupSizeMl = 200)
+            fixedRepo.incrementTrackerValueWithLinkedHabits(waterTracker.id, day1Iso, delta, waterCupSizeMl = 200)
         }
         assertThat(db.personalTrackerDao().getLog(waterTracker.id, day1Iso)?.value).isWithin(0.001).of(0.4)
         assertThat(db.habitLogDao().getLog(habitId, day1Iso)?.recordedValue).isWithin(0.01).of(400.0)
@@ -1131,7 +1134,7 @@ class Phase4SmartActionsAndSyncTest {
         prefs.update { it.copy(waterCupSizeMl = 500) }
         val day2Iso = "2026-12-10"
         val delta500 = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(waterTracker, waterCupSizeMl = prefs.getSnapshot().waterCupSizeMl)
-        repo.incrementTrackerValueWithLinkedHabits(waterTracker.id, day2Iso, delta500, waterCupSizeMl = 500)
+        fixedRepo.incrementTrackerValueWithLinkedHabits(waterTracker.id, day2Iso, delta500, waterCupSizeMl = 500)
 
         assertThat(db.personalTrackerDao().getLog(waterTracker.id, day1Iso)?.value).isWithin(0.001).of(0.4)
         assertThat(db.habitLogDao().getLog(habitId, day1Iso)?.recordedValue).isWithin(0.01).of(400.0)
@@ -1173,7 +1176,7 @@ class Phase4SmartActionsAndSyncTest {
             )
         ).isFalse()
 
-        val focusHabitId = repo.saveHabit(
+        val focusHabitId = fixedRepo.saveHabit(
             HabitEntity(name = "Deep Reading", type = HabitType.DURATION, targetValue = 30.0, unit = "min", startDateIso = day2Iso)
         )
         val session = FocusSessionEntity(
@@ -1187,8 +1190,8 @@ class Phase4SmartActionsAndSyncTest {
             completed = true,
             linkedHabitId = focusHabitId
         )
-        assertThat(repo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true)).isTrue()
-        assertThat(repo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true)).isFalse()
+        assertThat(fixedRepo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true)).isTrue()
+        assertThat(fixedRepo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true)).isFalse()
         assertThat(db.focusSessionDao().getAllSessions().count { it.startedAtMillis == stableAnchorMs }).isEqualTo(1)
         assertThat(db.habitLogDao().getLog(focusHabitId, day2Iso)?.recordedValue).isWithin(0.01).of(25.0)
     }

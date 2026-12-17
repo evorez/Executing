@@ -76,12 +76,20 @@ object LinkedTrackerEngine {
         if (!isHabitTypeCompatible(habit.type)) return false
         val hUnit = parseUnit(effectiveHabitUnit(habit))
         val tUnit = parseUnit(tracker.unit)
-        // If both specify known physical dimensions, they must match dimensions
-        if (hUnit.dimension != CanonicalUnitDimension.NONE &&
-            tUnit.dimension != CanonicalUnitDimension.NONE &&
-            hUnit.dimension != tUnit.dimension
-        ) {
-            return false
+        val rawHabitUnit = effectiveHabitUnit(habit).trim().lowercase(Locale.US)
+        val rawTrackerUnit = tracker.unit.trim().lowercase(Locale.US)
+        if (tUnit.dimension != CanonicalUnitDimension.NONE) {
+            if (hUnit.dimension != tUnit.dimension) {
+                val allowBlankDuration = rawHabitUnit.isBlank() &&
+                    habit.type == HabitType.DURATION &&
+                    tUnit.dimension == CanonicalUnitDimension.DURATION
+                if (!allowBlankDuration) return false
+            }
+        } else if (rawHabitUnit.isNotBlank() && rawTrackerUnit.isNotBlank() && rawHabitUnit != rawTrackerUnit) {
+            val scaleAliases = setOf("/ 5", "/5", "/ 10", "/10", "score", "rating", "level", "pts", "points")
+            if (!(rawHabitUnit in scaleAliases && rawTrackerUnit in scaleAliases)) {
+                return false
+            }
         }
         // Sleep / Screen time work cleanly with DURATION or NUMERICAL; mood/energy/water work with NUMERICAL
         return when (tracker.key) {
