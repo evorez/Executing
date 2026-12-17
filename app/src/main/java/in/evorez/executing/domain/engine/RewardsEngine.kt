@@ -482,7 +482,7 @@ object RewardsEngine {
                 entitlementTier = def.entitlementTier,
                 durationDays = def.durationDays,
                 status = RewardLifecycleStatus.LOCKED,
-                updatedAtMillis = nowMillis
+                updatedAtMillis = 0L
             )
             ResolvedRewardItem(def, rec)
         }

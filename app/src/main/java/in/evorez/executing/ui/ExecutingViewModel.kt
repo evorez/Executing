@@ -62,7 +62,9 @@ import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
@@ -197,21 +199,24 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             authority = ProductionEntitlementAuthority,
             nowMillis = nowMs
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntitlementState())
+    }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntitlementState())
 
     val rewardsSnapshot: StateFlow<RewardsEngineSnapshot> = combine(
         rewardRecords,
         _nowMillis
     ) { records, nowMs ->
         RewardsEngine.buildSnapshot(records, nowMs)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
+    }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
 
     val isMaxAuraActive: StateFlow<Boolean> = combine(
         rewardsSnapshot,
         settings
     ) { snapshot, currentSettings ->
         snapshot.hasMaxAuraHolderCosmetic && currentSettings.maxAuraEnabled
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val streakIntelligence: StateFlow<StreakIntelligenceSummary> = combine(
         allHabits,
@@ -249,7 +254,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         val selectedId = currentSettings.featuredBadgeRankId.trim()
         if (selectedId.isEmpty()) null
         else currentRanking.unlockedBadges.firstOrNull { it.rank.id == selectedId }?.rank
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _pendingRankCelebrationQueue = MutableStateFlow<List<DisciplineRank>>(emptyList())
     val pendingRankCelebrationQueue: StateFlow<List<DisciplineRank>> = _pendingRankCelebrationQueue.asStateFlow()
@@ -407,10 +413,18 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refreshCurrentDate() {
-        _nowMillis.value = clock.nowMillis()
+        val nowMs = clock.nowMillis()
         val observedZone = clock.zoneId()
         val observedToday = clock.today()
-        if (observedToday != _currentDate.value || observedZone != lastObservedZoneId) {
+        val dateOrZoneChanged = observedToday != _currentDate.value || observedZone != lastObservedZoneId
+        val hasExpiryBoundaryCrossed = rewardRecords.value.any { record ->
+            record.status == RewardLifecycleStatus.ACTIVE &&
+                (record.expiresAtMillis == null || nowMs >= record.expiresAtMillis)
+        }
+        if (dateOrZoneChanged || hasExpiryBoundaryCrossed) {
+            _nowMillis.value = nowMs
+        }
+        if (dateOrZoneChanged) {
             lastObservedZoneId = observedZone
             _currentDate.value = observedToday
             refreshPlatform()

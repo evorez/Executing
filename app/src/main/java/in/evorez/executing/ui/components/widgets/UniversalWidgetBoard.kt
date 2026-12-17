@@ -2356,7 +2356,13 @@ private fun UniversalWidgetMochiContent(
                         if (renderEdition == AppEdition.MOCHI) {
                             MochiClayWeeklyChart(dayValues = metrics.weekDayFractions, chartHeight = if (compact) 74.dp else 98.dp)
                         } else {
-                            val labels = listOf("M", "T", "W", "T", "F", "S", "S")
+                            val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+                            val labels = remember(firstDayOfWeek) {
+                                (0..6).map { offset ->
+                                    firstDayOfWeek.plus(offset.toLong())
+                                        .getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
+                                }
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2608,7 +2614,13 @@ private fun UniversalWidgetVertexNeonLuminaContent(
 
         UniversalWidgetKind.VERTEX_WEEK_STRIP,
         UniversalWidgetKind.NEON_WEEK_MATRIX -> {
-            val labels = listOf("M", "T", "W", "T", "F", "S", "S")
+            val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+            val labels = remember(firstDayOfWeek) {
+                (0..6).map { offset ->
+                    firstDayOfWeek.plus(offset.toLong())
+                        .getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showTitle) {
                     Text(

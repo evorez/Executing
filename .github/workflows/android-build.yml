@@ -42,7 +42,8 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Cache persistent CI signing keystore
+      - name: Cache persistent CI signing keystore (Manual Prerelease Only)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_prerelease == true
         uses: actions/cache@v4
         with:
           path: ~/.executing-ci
@@ -50,11 +51,34 @@ jobs:
           restore-keys: |
             executing-ci-signing-key-v1
 
-      - name: Restore persistent debug signing keystore
+      - name: Configure Dedicated Debug Signing
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          ANDROID_DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: |
-          mkdir -p "$HOME/.executing-ci" "$HOME/.android"
-          if [ -f "$HOME/.executing-ci/debug.keystore" ]; then
-            cp "$HOME/.executing-ci/debug.keystore" "$HOME/.android/debug.keystore"
+          set -euo pipefail
+          if [ -n "${ANDROID_DEBUG_KEYSTORE_BASE64:-}" ]; then
+            SIGNING_DIR="$RUNNER_TEMP/debug-signing"
+            mkdir -p "$SIGNING_DIR"
+            chmod 700 "$SIGNING_DIR"
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_DIR/debug.keystore"
+            chmod 600 "$SIGNING_DIR/debug.keystore"
+            STORE_PW="${ANDROID_DEBUG_KEYSTORE_PASSWORD:-android}"
+            KEY_AL="${ANDROID_DEBUG_KEY_ALIAS:-androiddebugkey}"
+            KEY_PW="${ANDROID_DEBUG_KEY_PASSWORD:-$STORE_PW}"
+            echo "::add-mask::$STORE_PW"
+            echo "::add-mask::$KEY_PW"
+            {
+              echo "EXECUTING_DEBUG_STORE_FILE=$SIGNING_DIR/debug.keystore"
+              echo "EXECUTING_DEBUG_STORE_PASSWORD=$STORE_PW"
+              echo "EXECUTING_DEBUG_KEY_ALIAS=$KEY_AL"
+              echo "EXECUTING_DEBUG_KEY_PASSWORD=$KEY_PW"
+            } >> "$GITHUB_ENV"
+            echo "Debug signing mode: dedicated-secret (alias: $KEY_AL)"
+          else
+            echo "Debug signing mode: ephemeral-runner-default (ANDROID_DEBUG_KEYSTORE_BASE64 not configured; cross-run APK update compatibility requires owner setup of dedicated debug signing secrets)."
           fi
 
       - name: Cache Robolectric Android runtime jar
@@ -97,9 +121,11 @@ jobs:
             EXTRA_TASK="assembleRelease"
           fi
           gradle kspDebugKotlin compileDebugKotlin compileDebugUnitTestKotlin testDebugUnitTest lintDebug assembleDebug $EXTRA_TASK --no-daemon --console=plain 2>&1 | tee gradle_build.log
-          if [ ! -f "$HOME/.executing-ci/debug.keystore" ] && [ -f "$HOME/.android/debug.keystore" ]; then
-            cp "$HOME/.android/debug.keystore" "$HOME/.executing-ci/debug.keystore"
-          fi
+
+      - name: Clean Up Temporary Debug Signing Keystore
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/debug-signing"
 
       - name: Inspect Debug APK Size, Checksum, Signing Certificate & Room Schemas
         id: inspect_debug_apk
@@ -116,10 +142,11 @@ jobs:
       - name: Upload Verification Debug APK & Reports Artifact (No Public Release)
         uses: actions/upload-artifact@v4
         with:
-          name: executing-phase4k-debug-apk
+          name: executing-phase5l-debug-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/reports/lint-results-debug.xml
+            app/build/test-results/testDebugUnitTest/
             debug_cert_info.txt
             app/schemas/
           retention-days: 14
@@ -205,7 +232,7 @@ jobs:
           lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
 
           summary = (
-              f"### Phase 4K Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
+              f"### Phase 5L Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
               f"- Tasks: `kspDebugKotlin`, `compileDebugKotlin`, `compileDebugUnitTestKotlin`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`\n"
               f"- Unit tests: **{total_tests}** total (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
@@ -214,6 +241,20 @@ jobs:
               f"- Signing Cert:\n```\n{cert_info}\n```\n\n"
               + "\n".join(lines)
           )
+          p5_xml = "app/build/test-results/testDebugUnitTest/TEST-in.evorez.executing.Phase5DisciplineExperienceTest.xml"
+          if os.path.exists(p5_xml):
+              p5_root = ET.parse(p5_xml).getroot()
+              p5_cases = []
+              for tc in p5_root.findall("testcase"):
+                  status = "PASSED"
+                  if tc.find("failure") is not None:
+                      status = "FAILED"
+                  elif tc.find("error") is not None:
+                      status = "ERROR"
+                  elif tc.find("skipped") is not None:
+                      status = "SKIPPED"
+                  p5_cases.append(f"- `{tc.attrib.get('name', '')}`: {status} ({tc.attrib.get('time', '0')}s)")
+              summary += "\n\n#### Phase5DisciplineExperienceTest Cases\n" + "\n".join(p5_cases)
           req = urllib.request.Request(
               f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
               data=json.dumps({"body": summary}).encode(),

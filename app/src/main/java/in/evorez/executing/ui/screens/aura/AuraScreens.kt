@@ -3006,7 +3006,12 @@ private fun AuraInsightsTab(
         if (moreInsightsExpanded) {
             // Habit Heatmap · Last 30 Days
             item {
-                val dayLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                val dayLabels = remember(firstDayOfWeek) {
+                    (0 until 7).map { offset ->
+                        firstDayOfWeek.plus(offset.toLong())
+                            .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                    }
+                }
                 AuraCard(cornerRadius = 22.dp) {
                     Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                         Row(

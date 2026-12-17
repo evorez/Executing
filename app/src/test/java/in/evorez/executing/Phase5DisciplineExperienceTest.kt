@@ -617,5 +617,9 @@ class Phase5DisciplineExperienceTest {
         assertThat(stale.exists()).isFalse()
         assertThat(active.exists()).isTrue()
         tempDir.deleteRecursively()
+
+        // Snapshot equality across different clock ticks when records are unchanged
+        assertThat(RewardsEngine.buildSnapshot(emptyList(), 1_000L))
+            .isEqualTo(RewardsEngine.buildSnapshot(emptyList(), 999_999L))
     }
 }

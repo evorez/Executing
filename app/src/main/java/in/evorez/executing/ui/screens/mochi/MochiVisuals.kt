@@ -1295,12 +1295,20 @@ fun MochiBouncingDots(
 @Composable
 fun MochiClayWeeklyChart(
     dayValues: List<Float>,
-    dayLabels: List<String> = listOf("M", "T", "W", "T", "F", "S", "S"),
+    dayLabels: List<String> = emptyList(),
     modifier: Modifier = Modifier,
     chartHeight: Dp = 128.dp
 ) {
     val palette = LocalMochiColors.current
     val resolved = ExecutingTheme.resolved
+    val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
+    val resolvedDayLabels = remember(dayLabels, firstDayOfWeek) {
+        if (dayLabels.isNotEmpty()) dayLabels
+        else (0..6).map { offset ->
+            firstDayOfWeek.plus(offset.toLong())
+                .getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault())
+        }
+    }
     val safeValues = remember(dayValues) {
         (0..6).map { idx -> dayValues.getOrElse(idx) { 0f }.coerceIn(0f, 1f) }
     }
@@ -1399,7 +1407,7 @@ fun MochiClayWeeklyChart(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = dayLabels.getOrElse(idx) { "" },
+                        text = resolvedDayLabels.getOrElse(idx) { "" },
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.inkSecondary
                     )
