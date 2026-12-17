@@ -237,5 +237,14 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE habits ADD COLUMN linkedTrackerId INTEGER DEFAULT NULL REFERENCES personal_trackers(id) ON DELETE SET NULL"
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_habits_linkedTrackerId` ON `habits` (`linkedTrackerId`)")
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

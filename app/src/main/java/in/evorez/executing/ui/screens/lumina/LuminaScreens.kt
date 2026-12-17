@@ -145,7 +145,9 @@ import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -161,7 +163,10 @@ import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
+import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalDismissSnackbar
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.UniversalCalendarStyle
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
@@ -303,7 +308,8 @@ fun LuminaEditionRoot(
             } ?: trackers.firstOrNull()
             if (water != null) {
                 val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
-                onLogTrackerValue(water.id, todayIso, cur + 1.0)
+                val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(water, settings.waterCupSizeMl)
+                onLogTrackerValue(water.id, todayIso, cur + delta)
             }
         },
         onToggleDiscipline = {
@@ -391,6 +397,10 @@ fun LuminaEditionRoot(
                             LuminaCreateHabitScreen(
                                 initial = editingHabit,
                                 defaultDateIso = selectedDateIso,
+                                trackers = trackers,
+                                habitLogs = allLogs,
+                                trackerLogs = trackerLogs,
+                                waterCupSizeMl = settings.waterCupSizeMl,
                                 onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                                 onBack = {
                                     showCreateHabit = false
@@ -696,6 +706,32 @@ private fun LuminaTodayTab(
     }
 
     val listState = rememberLazyListState()
+    val phase4Actions = LocalPhase4Actions.current
+    val smartNextRecommendation = remember(
+        settings.showSmartNextAction,
+        settings.showDayClosingPrompt,
+        settings.dismissedNextActionDateIso,
+        settings.dismissedNextActionKey,
+        settings.dayClosingCompletedDateIso,
+        settings.waterCupSizeMl,
+        activeHabits,
+        allLogs,
+        allTasks,
+        widgetCtx.data.allBlocks,
+        widgetCtx.data.trackers,
+        today
+    ) {
+        if (!settings.showSmartNextAction) null
+        else SmartNextActionEngine.recommend(
+            today = today,
+            habits = activeHabits,
+            habitLogs = allLogs,
+            tasks = allTasks,
+            blocks = widgetCtx.data.allBlocks,
+            trackers = widgetCtx.data.trackers,
+            settings = settings
+        )
+    }
 
     LazyColumn(
         state = listState,
@@ -923,6 +959,17 @@ private fun LuminaTodayTab(
             }
         }
 
+        if (smartNextRecommendation != null && phase4Actions != null) {
+            item(key = "lumina_smart_next_action") {
+                SmartNextActionCard(
+                    recommendation = smartNextRecommendation,
+                    onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
+                    onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                )
+            }
+        }
+
         item(key = "lumina_home_middle_widgets") {
             LuminaWidgetSlot(
                 ctx = widgetCtx,
@@ -1009,11 +1056,33 @@ private fun LuminaTodayTab(
                                                     StreakCalculator.calculate(habit, allLogs, today).currentStreak
                                                 }
                                                 val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+                                                val curRecVal = selectedLogsMap[habit.id]?.recordedValue ?: 0.0
                                                 LuminaCompactHabitRow(
                                                     habit = habit,
                                                     isDone = false,
                                                     streakDays = hStreak,
                                                     canComplete = canCompleteSel,
+                                                    trailingExtra = if (canCompleteSel && phase4Actions != null &&
+                                                        (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                                                    ) {
+                                                        {
+                                                            HabitSmartQuickActionPill(
+                                                                habit = habit,
+                                                                currentRecordedValue = curRecVal,
+                                                                linkedTracker = null,
+                                                                waterCupSizeMl = settings.waterCupSizeMl,
+                                                                onIncrement = { delta ->
+                                                                    phase4Actions.incrementHabitQuickly(habit, selectedDateIso, delta)
+                                                                },
+                                                                onLaunchFocus = {
+                                                                    phase4Actions.launchFocusForHabit(habit, curRecVal)
+                                                                },
+                                                                onOpenQuickLog = {
+                                                                    phase4Actions.openQuickLogForHabit(habit, selectedDateIso)
+                                                                }
+                                                            )
+                                                        }
+                                                    } else null,
                                                     onClick = { onOpenHabitDetail(habit.id) },
                                                     onCheck = {
                                                         if (!canCompleteSel) return@LuminaCompactHabitRow

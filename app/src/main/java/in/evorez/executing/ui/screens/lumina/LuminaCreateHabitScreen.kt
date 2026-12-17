@@ -72,13 +72,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkConflictSummary
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import `in`.evorez.executing.ui.components.inferHabitIconKey
@@ -123,6 +130,10 @@ private val LuminaSwatches = listOf(
 fun LuminaCreateHabitScreen(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    habitLogs: List<HabitLogEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    waterCupSizeMl: Int = 250,
     onEnsureRemindersEnabled: () -> Unit = {},
     onBack: () -> Unit,
     onSave: (HabitEntity) -> Unit
@@ -225,6 +236,9 @@ fun LuminaCreateHabitScreen(
             initial?.colorKey?.takeIf { key -> LuminaSwatches.any { it.first == key } } ?: "violet"
         )
     }
+    var linkedTrackerId by remember(initial) { mutableStateOf(initial?.linkedTrackerId) }
+    var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
+    val phase4Actions = LocalPhase4Actions.current
 
     val visual = luminaHabitVisual(iconKey, colorKey)
     val selectedColor = LuminaSwatches.firstOrNull { it.first == colorKey }?.second ?: palette.violet
@@ -1079,6 +1093,45 @@ fun LuminaCreateHabitScreen(
             }
         }
 
+        if (goalType != LuminaGoalType.NONE && trackers.isNotEmpty()) {
+            val probeType = if (goalType == LuminaGoalType.DURATION) HabitType.DURATION else HabitType.NUMERICAL
+            val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = defaultDateIso))
+                .copy(type = probeType, unit = unit)
+            val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+            if (compatible.isNotEmpty()) {
+                item {
+                    LuminaGlassCard(cornerRadius = 20.dp) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Link to Personal Tracker", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text("Optional · Sync logs while keeping separate goals.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                                    val selected = linkedTrackerId == tr?.id
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) palette.violetSoft else palette.cardSoft,
+                                        border = BorderStroke(1.dp, if (selected) palette.violet else palette.cardBorder),
+                                        modifier = Modifier.clickable {
+                                            haptics.buttonPress()
+                                            linkedTrackerId = tr?.id
+                                            if (tr != null && unit.isBlank()) unit = tr.unit
+                                        }
+                                    ) {
+                                        Text(
+                                            text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) palette.violet else palette.inkSecondary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Schedule Summary Card (matches 1167.png lavender summary card)
         item {
             LuminaGlassCard(
@@ -1159,6 +1212,8 @@ fun LuminaCreateHabitScreen(
                                 else -> initial?.frequencyTarget ?: 1
                             }
                         }
+                        val resolvedTrackerId = if (goalType == LuminaGoalType.NONE) null else linkedTrackerId
+                        val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
                         val base = initial ?: HabitEntity(name = title.trim().ifEmpty { "Deep Work" }, startDateIso = defaultDateIso)
                         val entity = base.copy(
                             name = title.trim().ifEmpty { "Deep Work" },
@@ -1182,10 +1237,29 @@ fun LuminaCreateHabitScreen(
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
-                            notes = notes.trim()
+                            notes = notes.trim(),
+                            linkedTrackerId = resolvedTrackerId
                         )
                         if (reminderEnabled) onEnsureRemindersEnabled()
-                        onSave(entity)
+                        val conflict = if (initial != null &&
+                            selectedTracker != null &&
+                            initial.linkedTrackerId != selectedTracker.id &&
+                            phase4Actions != null
+                        ) {
+                            LinkedTrackerEngine.detectLinkConflict(
+                                habit = entity,
+                                tracker = selectedTracker,
+                                habitLogs = habitLogs,
+                                trackerLogs = trackerLogs,
+                                dateIso = LocalDate.now().toString(),
+                                waterCupSizeMl = waterCupSizeMl
+                            )
+                        } else null
+                        if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            pendingLinkConflict = Triple(entity, selectedTracker, conflict)
+                        } else {
+                            onSave(entity)
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -1242,6 +1316,25 @@ fun LuminaCreateHabitScreen(
                 }
                 showReminderTimePicker = false
             }
+        )
+    }
+
+    pendingLinkConflict?.let { (candidateHabit, selectedTracker, conflict) ->
+        TrackerLinkConflictDialog(
+            habitName = candidateHabit.name,
+            trackerName = selectedTracker.name,
+            conflict = conflict,
+            onSelectStrategy = { strategy ->
+                pendingLinkConflict = null
+                onSave(candidateHabit.copy(linkedTrackerId = null))
+                phase4Actions?.linkHabitToTracker?.invoke(
+                    candidateHabit.id,
+                    selectedTracker.id,
+                    strategy,
+                    conflict.dateIso
+                )
+            },
+            onDismiss = { pendingLinkConflict = null }
         )
     }
 }

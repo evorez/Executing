@@ -37,6 +37,7 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.formatFriendlyDateWithDay
@@ -84,6 +85,7 @@ fun DailyDebriefScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
+                val phase4Actions = LocalPhase4Actions.current
                 ExecutingCard(elevated = true) {
                     Text("TODAY'S ACTUAL EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(4.dp))
@@ -92,6 +94,16 @@ fun DailyDebriefScreen(
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         color = colors.textPrimary
                     )
+                    if (phase4Actions != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { phase4Actions.openDayClosing() },
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Day Closing & Tomorrow Top 3", color = colors.accent)
+                        }
+                    }
                 }
             }
 

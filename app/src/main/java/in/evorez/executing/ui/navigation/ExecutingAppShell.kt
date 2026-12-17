@@ -42,8 +42,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,16 +89,21 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.withResetAppearance
+import `in`.evorez.executing.domain.engine.DayClosingEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.SmartNextKind
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.FontChoice
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.JournalFontStyle
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -105,6 +112,11 @@ import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.ui.components.CompletionCelebrationOverlay
 import `in`.evorez.executing.ui.components.CompletionCelebrationPolicy
+import `in`.evorez.executing.ui.components.DayClosingSheet
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.Phase4Actions
+import `in`.evorez.executing.ui.components.QuickLogBottomSheet
+import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.RankUnlockCelebrationOverlay
 import `in`.evorez.executing.ui.components.StreakMilestonePolicy
 import `in`.evorez.executing.ui.components.LocalAllowTaskSharedElements
@@ -133,7 +145,6 @@ import `in`.evorez.executing.ui.screens.planner.GoalDetailScreen
 import `in`.evorez.executing.ui.screens.planner.GoalsScreen
 import `in`.evorez.executing.ui.screens.rewards.PremiumPlansScreen
 import `in`.evorez.executing.ui.screens.rewards.RanksAndRewardsScreen
-import `in`.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import `in`.evorez.executing.ui.screens.tasks.TasksScreen
 import `in`.evorez.executing.ui.screens.templates.TemplatesScreen
 import `in`.evorez.executing.ui.screens.settings.AboutScreen
@@ -289,6 +300,8 @@ fun ExecutingAppShell(
 
     var showQuickHabitSheet by remember { mutableStateOf(false) }
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
+    var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
+    var showDayClosingSheet by remember { mutableStateOf(false) }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -324,6 +337,22 @@ fun ExecutingAppShell(
         viewModel.messages.collectLatest { msg ->
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == null || currentRoute in snackbarSuppressedRoutes) return@LaunchedEffect
+        viewModel.undoEvents.collectLatest { undo ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val res = snackbarHostState.showSnackbar(
+                message = undo.label,
+                actionLabel = "Undo",
+                withDismissAction = true,
+                duration = SnackbarDuration.Short
+            )
+            if (res == SnackbarResult.ActionPerformed) {
+                viewModel.performUndo(undo)
+            }
         }
     }
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
@@ -710,6 +739,84 @@ fun ExecutingAppShell(
                         )
                     }
 
+                    val phase4Actions = remember(viewModel, navController, celebrationTodayIso) {
+                        Phase4Actions(
+                            openQuickLogForHabit = { habit, dateIso ->
+                                quickNumericRequest = habit to dateIso
+                            },
+                            openQuickLogForTracker = { tracker, dateIso ->
+                                quickTrackerRequest = tracker to dateIso
+                            },
+                            incrementHabitQuickly = { habit, dateIso, delta ->
+                                viewModel.incrementHabitQuickly(habit, dateIso, delta)
+                            },
+                            incrementTrackerQuickly = { trackerId, dateIso, delta ->
+                                viewModel.incrementTrackerQuickly(trackerId, dateIso, delta)
+                            },
+                            launchFocusForHabit = { habit, currentRecorded ->
+                                viewModel.prepareFocusForHabit(habit, currentRecorded)
+                                navController.navigate(Routes.FOCUS) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            openDayClosing = {
+                                showDayClosingSheet = true
+                            },
+                            dismissSmartNextAction = { key ->
+                                viewModel.dismissSmartNextAction(key)
+                            },
+                            executeSmartNextAction = { rec ->
+                                when (rec.kind) {
+                                    SmartNextKind.HABIT -> {
+                                        val h = rec.habit ?: return@Phase4Actions
+                                        when (h.type) {
+                                            HabitType.DURATION -> {
+                                                viewModel.prepareFocusForHabit(h, rec.currentValue)
+                                                navController.navigate(Routes.FOCUS) {
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                            HabitType.NUMERICAL -> {
+                                                val step = LinkedTrackerEngine.quickStepForHabit(
+                                                    h,
+                                                    rec.linkedTracker,
+                                                    settingsState.value.waterCupSizeMl
+                                                )
+                                                viewModel.incrementHabitQuickly(h, currentDateState.value.toString(), step)
+                                            }
+                                            HabitType.BOOLEAN, HabitType.AVOIDANCE -> {
+                                                viewModel.toggleHabit(h, currentDateState.value.toString())
+                                            }
+                                        }
+                                    }
+                                    SmartNextKind.TASK -> rec.task?.let { viewModel.toggleTask(it) }
+                                    SmartNextKind.PLANNER_BLOCK -> rec.block?.let { viewModel.togglePlannerBlock(it) }
+                                    SmartNextKind.DAY_CLOSING -> showDayClosingSheet = true
+                                }
+                            },
+                            openSmartNextDetails = { rec ->
+                                when (rec.kind) {
+                                    SmartNextKind.HABIT -> rec.habit?.let { h ->
+                                        if (h.type == HabitType.NUMERICAL) {
+                                            quickNumericRequest = h to currentDateState.value.toString()
+                                        } else {
+                                            navController.navigate(Routes.habitDetail(h.id))
+                                        }
+                                    }
+                                    SmartNextKind.TASK -> navController.navigate(Routes.CALENDAR)
+                                    SmartNextKind.PLANNER_BLOCK -> navController.navigate(Routes.CALENDAR)
+                                    SmartNextKind.DAY_CLOSING -> showDayClosingSheet = true
+                                }
+                            },
+                            linkHabitToTracker = { habitId, trackerId, strategy, refDateIso ->
+                                viewModel.linkHabitToTracker(habitId, trackerId, strategy, refDateIso)
+                            },
+                            unlinkHabitFromTracker = { habitId ->
+                                viewModel.unlinkHabitFromTracker(habitId)
+                            }
+                        )
+                    }
+
                     SharedTransitionLayout {
                         CompositionLocalProvider(
                             LocalExecutingColors provides liveColors,
@@ -721,7 +828,8 @@ fun ExecutingAppShell(
                             LocalDismissSnackbar provides dismissSnackbar,
                             LocalSharedTransitionScope provides this,
                             LocalAllowTaskSharedElements provides allowTaskSharedElements,
-                            LocalUniversalWidgetSession provides widgetSession
+                            LocalUniversalWidgetSession provides widgetSession,
+                            LocalPhase4Actions provides phase4Actions
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1086,9 +1194,7 @@ fun ExecutingAppShell(
                                                 onToggleHabit = { viewModel.toggleHabit(it) },
                                                 onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
                                                 onLogHabitDelta = { h, delta ->
-                                                    val todayIso = LocalDate.now().toString()
-                                                    val cur = liveAllLogs.firstOrNull { it.habitId == h.id && it.dateIso == todayIso }?.recordedValue ?: 0.0
-                                                    viewModel.logHabitValue(h, todayIso, cur + delta)
+                                                    viewModel.incrementHabitQuickly(h, currentDateState.value.toString(), delta)
                                                 },
                                                 onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
                                                 onOpenHabitCreator = { showQuickHabitSheet = true },
@@ -1209,6 +1315,8 @@ fun ExecutingAppShell(
                                             habit = habit,
                                             logs = hLogs,
                                             goals = liveGoals,
+                                            trackers = liveTrackers,
+                                            trackerLogs = liveTrackerLogs,
                                             onBack = { navController.popBackStack() },
                                             onToggleDate = { h, d -> viewModel.toggleHabit(h, d) },
                                             onLogValueDate = { h, d, v -> viewModel.logHabitValue(h, d, v) },
@@ -1981,6 +2089,10 @@ fun ExecutingAppShell(
             goals = goals,
             defaultScheduleType = ScheduleType.DAILY,
             defaultTopThree = false,
+            trackers = trackers,
+            habitLogs = allLogs,
+            trackerLogs = trackerLogs,
+            waterCupSizeMl = settings.waterCupSizeMl,
             onDismiss = {
                 showQuickHabitSheet = false
             },
@@ -1993,14 +2105,102 @@ fun ExecutingAppShell(
     }
 
     quickNumericRequest?.let { (habit, targetDateIso) ->
-        val cur = allLogs.firstOrNull { it.habitId == habit.id && it.dateIso == targetDateIso }?.recordedValue ?: 0.0
-        NumericHabitLogDialog(
-            habit = habit,
-            currentValue = cur,
+        val linkedTracker = habit.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+        QuickLogBottomSheet(
+            target = QuickLogTarget.HabitTarget(
+                habit = habit,
+                logs = allLogs,
+                linkedTracker = linkedTracker
+            ),
+            initialDateIso = targetDateIso,
+            waterCupSizeMl = settings.waterCupSizeMl,
             onDismiss = { quickNumericRequest = null },
-            onSave = { v ->
-                viewModel.logHabitValue(habit, targetDateIso, v)
-                quickNumericRequest = null
+            onSaveHabitValue = { h, dIso, v, note ->
+                viewModel.logHabitValue(h, dIso, v, note)
+            },
+            onSaveTrackerValue = { tId, dIso, v, note ->
+                viewModel.logTrackerValue(tId, dIso, v, note)
+            },
+            onLaunchFocusForHabit = { h, curVal ->
+                viewModel.prepareFocusForHabit(h, curVal)
+                navController.navigate(Routes.FOCUS) {
+                    launchSingleTop = true
+                }
+            }
+        )
+    }
+
+    quickTrackerRequest?.let { (tracker, targetDateIso) ->
+        val linkedCount = activeHabits.count { it.linkedTrackerId == tracker.id }
+        QuickLogBottomSheet(
+            target = QuickLogTarget.TrackerTarget(
+                tracker = tracker,
+                logs = trackerLogs,
+                linkedHabitsCount = linkedCount
+            ),
+            initialDateIso = targetDateIso,
+            waterCupSizeMl = settings.waterCupSizeMl,
+            onDismiss = { quickTrackerRequest = null },
+            onSaveHabitValue = { h, dIso, v, note ->
+                viewModel.logHabitValue(h, dIso, v, note)
+            },
+            onSaveTrackerValue = { tId, dIso, v, note ->
+                viewModel.logTrackerValue(tId, dIso, v, note)
+            },
+            onClearTrackerLog = { tId, dIso ->
+                viewModel.deleteTrackerLog(tId, dIso)
+            }
+        )
+    }
+
+    if (showDayClosingSheet) {
+        val summary = remember(
+            currentDate,
+            allHabits,
+            allLogs,
+            allTasks,
+            focusSessions,
+            trackers,
+            trackerLogs,
+            journalEntries
+        ) {
+            DayClosingEngine.buildSummary(
+                today = currentDate,
+                habits = allHabits,
+                habitLogs = allLogs,
+                tasks = allTasks,
+                focusSessions = focusSessions,
+                trackers = trackers,
+                trackerLogs = trackerLogs,
+                journalEntries = journalEntries
+            )
+        }
+        DayClosingSheet(
+            summary = summary,
+            onDismiss = { showDayClosingSheet = false },
+            onSaveDebriefAndClose = { reflectionText, moodLevel, tomorrowTopThree, replaceExistingTopThree, rolloverOnceIds, rolloverTaskIds ->
+                if (reflectionText.isNotBlank() || moodLevel != null) {
+                    viewModel.saveDailyDebrief(
+                        dateIso = summary.dateIso,
+                        wentWell = reflectionText,
+                        struggled = "",
+                        learned = "",
+                        improveTomorrow = "",
+                        moodLevel = moodLevel
+                    )
+                }
+                if (replaceExistingTopThree || tomorrowTopThree.isNotEmpty()) {
+                    viewModel.saveTomorrowTopThree(
+                        tomorrowIso = summary.tomorrowIso,
+                        titles = tomorrowTopThree,
+                        replaceExisting = replaceExistingTopThree
+                    )
+                }
+                if (rolloverOnceIds.isNotEmpty() || rolloverTaskIds.isNotEmpty()) {
+                    viewModel.rolloverDayClosingSelection(rolloverOnceIds, rolloverTaskIds, summary.tomorrowIso)
+                }
+                viewModel.markDayClosingCompleted(summary.dateIso)
+                showDayClosingSheet = false
             }
         )
     }

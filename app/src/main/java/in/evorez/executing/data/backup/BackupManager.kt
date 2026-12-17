@@ -28,6 +28,8 @@ import `in`.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.security.MessageDigest
 
 @Serializable
@@ -142,7 +144,14 @@ object BackupManager {
             return BackupValidationResult.Invalid("Backup integrity check failed (missing checksum). Existing data was left untouched.")
         }
         val computedHash = sha256(canonicalJson.encodeToString(envelope.data))
-        if (!computedHash.equals(envelope.checksumSha256, ignoreCase = true)) {
+        val rawDataCompactHash = runCatching {
+            val rootObj = Json.parseToJsonElement(rawJson).jsonObject
+            val dataObj = rootObj["data"]?.jsonObject
+            if (dataObj != null) sha256(canonicalJson.encodeToString(JsonObject.serializer(), dataObj)) else null
+        }.getOrNull()
+        val checksumMatches = computedHash.equals(envelope.checksumSha256, ignoreCase = true) ||
+            (rawDataCompactHash != null && rawDataCompactHash.equals(envelope.checksumSha256, ignoreCase = true))
+        if (!checksumMatches) {
             return BackupValidationResult.Invalid("Backup integrity check failed (checksum mismatch). Existing data was left untouched.")
         }
 
@@ -151,8 +160,39 @@ object BackupManager {
         if (habitIds.size != habitIds.distinct().size) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate habit IDs). Existing data was left untouched.")
         }
-        if (d.habitLogs.any { it.dateIso.isBlank() }) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (missing log date). Existing data was left untouched.")
+        val trackerIds = d.personalTrackers.map { it.id }
+        if (trackerIds.size != trackerIds.distinct().size) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate tracker IDs). Existing data was left untouched.")
+        }
+        val trackerKeys = d.personalTrackers.map { it.key.trim() }
+        if (trackerKeys.any { it.isEmpty() } || trackerKeys.size != trackerKeys.distinct().size) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (invalid or duplicate tracker keys). Existing data was left untouched.")
+        }
+        if (d.goals.map { it.id }.let { it.size != it.distinct().size }) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate goal IDs). Existing data was left untouched.")
+        }
+        if (d.routines.map { it.id }.let { it.size != it.distinct().size }) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate routine IDs). Existing data was left untouched.")
+        }
+        if (d.habitLogs.any { it.dateIso.isBlank() } ||
+            d.trackerLogs.any { it.dateIso.isBlank() } ||
+            d.tasks.any { it.dateIso.isBlank() } ||
+            d.plannerBlocks.any { it.dateIso.isBlank() } ||
+            d.journalEntries.any { it.dateIso.isBlank() } ||
+            d.focusSessions.any { it.dateIso.isBlank() }
+        ) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (missing date). Existing data was left untouched.")
+        }
+        val hasInvalidNumbers = d.habits.any { !it.targetValue.isFinite() || it.targetValue < 0.0 } ||
+            d.habitLogs.any { !it.recordedValue.isFinite() || it.recordedValue < 0.0 } ||
+            d.personalTrackers.any {
+                !it.minScale.isFinite() || !it.maxScale.isFinite() || !it.step.isFinite() ||
+                    (it.dailyTarget != null && !it.dailyTarget.isFinite())
+            } ||
+            d.trackerLogs.any { !it.value.isFinite() || it.value < 0.0 } ||
+            d.goals.any { !it.currentValue.isFinite() || (it.targetValue != null && !it.targetValue.isFinite()) }
+        if (hasInvalidNumbers) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (invalid numeric value). Existing data was left untouched.")
         }
         return BackupValidationResult.Valid(
             envelope = envelope,
@@ -273,11 +313,28 @@ object BackupManager {
 
                 // Insert parent tables first to satisfy foreign key constraints
                 body.goals.forEach { db.goalDao().insertGoal(it) }
-                if (body.milestones.isNotEmpty()) db.goalDao().insertMilestones(body.milestones)
-                if (body.habits.isNotEmpty()) db.habitDao().insertAll(body.habits)
-                if (body.habitLogs.isNotEmpty()) db.habitLogDao().insertAll(body.habitLogs)
+                val validGoalIds = db.goalDao().getAllGoals().map { it.id }.toSet()
+                val validMilestones = body.milestones.filter { it.goalId in validGoalIds }
+                if (validMilestones.isNotEmpty()) db.goalDao().insertMilestones(validMilestones)
+                body.personalTrackers.forEach { db.personalTrackerDao().upsertTracker(it) }
+                ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
+                val validTrackerIds = db.personalTrackerDao().getAllTrackers().map { it.id }.toSet()
+                val sanitizedHabits = body.habits.map { h ->
+                    h.copy(
+                        linkedTrackerId = h.linkedTrackerId?.takeIf { it in validTrackerIds },
+                        linkedGoalId = h.linkedGoalId?.takeIf { it in validGoalIds }
+                    )
+                }
+                if (sanitizedHabits.isNotEmpty()) db.habitDao().insertAll(sanitizedHabits)
+                val validHabitIds = db.habitDao().getAllHabits().map { it.id }.toSet()
+                val validHabitLogs = body.habitLogs.filter { it.habitId in validHabitIds }
+                if (validHabitLogs.isNotEmpty()) db.habitLogDao().insertAll(validHabitLogs)
                 body.routines.forEach { db.routineDao().insertRoutine(it) }
-                if (body.routineCrossRefs.isNotEmpty()) db.routineDao().insertCrossRefs(body.routineCrossRefs)
+                val validRoutineIds = db.routineDao().getAllRoutines().map { it.id }.toSet()
+                val validCrossRefs = body.routineCrossRefs.filter {
+                    it.routineId in validRoutineIds && it.habitId in validHabitIds
+                }
+                if (validCrossRefs.isNotEmpty()) db.routineDao().insertCrossRefs(validCrossRefs)
                 // Migrate legacy v1 blocks/tasks into unified habits if present in older backups
                 val existingHabitsById = db.habitDao().getAllHabits().associateBy { it.id }.toMutableMap()
                 var nextOrder = (existingHabitsById.values.maxOfOrNull { it.sortOrder } ?: -1) + 1
@@ -355,14 +412,19 @@ object BackupManager {
                     }
                 }
                 if (body.journalEntries.isNotEmpty()) db.journalDao().insertAll(body.journalEntries)
-                body.personalTrackers.forEach { db.personalTrackerDao().upsertTracker(it) }
-                if (body.trackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(body.trackerLogs)
-                if (body.focusSessions.isNotEmpty()) db.focusSessionDao().insertAll(body.focusSessions)
+                val validTrackerLogs = body.trackerLogs.filter { it.trackerId in validTrackerIds }
+                if (validTrackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(validTrackerLogs)
+                val finalHabitIds = db.habitDao().getAllHabits().map { it.id }.toSet()
+                val sanitizedFocusSessions = body.focusSessions.map { s ->
+                    s.copy(
+                        linkedHabitId = s.linkedHabitId?.takeIf { it in finalHabitIds },
+                        linkedGoalId = s.linkedGoalId?.takeIf { it in validGoalIds }
+                    )
+                }
+                if (sanitizedFocusSessions.isNotEmpty()) db.focusSessionDao().insertAll(sanitizedFocusSessions)
                 if (body.customTemplates.isNotEmpty()) db.customTemplateDao().insertAll(body.customTemplates)
                 if (body.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(body.reviewRecords)
                 if (sanitizedRewards.isNotEmpty()) db.rewardDao().upsertAll(sanitizedRewards)
-
-                ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
             }
             val restoredHasSyncUri = body.settings.cloudSyncUri.isNotBlank()
             val sanitizedSettings = body.settings.copy(
@@ -377,8 +439,11 @@ object BackupManager {
                 runCatching {
                     db.withTransaction {
                         db.clearAllTables()
+                        // Insert parent tables first to satisfy foreign keys on rollback
                         preRestoreSnapshot.goals.forEach { db.goalDao().insertGoal(it) }
                         if (preRestoreSnapshot.milestones.isNotEmpty()) db.goalDao().insertMilestones(preRestoreSnapshot.milestones)
+                        preRestoreSnapshot.personalTrackers.forEach { db.personalTrackerDao().upsertTracker(it) }
+                        ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
                         if (preRestoreSnapshot.habits.isNotEmpty()) db.habitDao().insertAll(preRestoreSnapshot.habits)
                         if (preRestoreSnapshot.habitLogs.isNotEmpty()) db.habitLogDao().insertAll(preRestoreSnapshot.habitLogs)
                         preRestoreSnapshot.routines.forEach { db.routineDao().insertRoutine(it) }
@@ -386,13 +451,11 @@ object BackupManager {
                         if (preRestoreSnapshot.tasks.isNotEmpty()) db.taskDao().insertAll(preRestoreSnapshot.tasks)
                         if (preRestoreSnapshot.plannerBlocks.isNotEmpty()) db.plannerBlockDao().insertAll(preRestoreSnapshot.plannerBlocks)
                         if (preRestoreSnapshot.journalEntries.isNotEmpty()) db.journalDao().insertAll(preRestoreSnapshot.journalEntries)
-                        preRestoreSnapshot.personalTrackers.forEach { db.personalTrackerDao().upsertTracker(it) }
                         if (preRestoreSnapshot.trackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(preRestoreSnapshot.trackerLogs)
                         if (preRestoreSnapshot.focusSessions.isNotEmpty()) db.focusSessionDao().insertAll(preRestoreSnapshot.focusSessions)
                         if (preRestoreSnapshot.customTemplates.isNotEmpty()) db.customTemplateDao().insertAll(preRestoreSnapshot.customTemplates)
                         if (preRestoreSnapshot.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(preRestoreSnapshot.reviewRecords)
                         if (preRestoreSnapshot.rewards.isNotEmpty()) db.rewardDao().upsertAll(preRestoreSnapshot.rewards)
-                        ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
                     }
                 }
                 throw prefsErr

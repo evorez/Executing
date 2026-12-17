@@ -51,6 +51,7 @@ import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.AccentPalette
@@ -321,13 +322,19 @@ class ToggleHabitWidgetAction : ActionCallback {
         val habitId = parameters[KEY_HABIT_ID] ?: return
         val db = ExecutingDatabase.getInstance(context)
         val prefs = PreferencesRepository(context)
-        val highest = prefs.getSnapshot().streakHighestObservedDateIso
+        val snapshot = prefs.getSnapshot()
+        val highest = snapshot.streakHighestObservedDateIso
             .takeIf { it.isNotBlank() }
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val habit = db.habitDao().getHabit(habitId) ?: return
         val repo = ExecutingRepository(db)
         val todayIso = LocalDate.now().toString()
-        val outcome = repo.toggleHabitCompletionGuarded(habit, todayIso, highest)
+        val outcome = repo.toggleHabitCompletionGuarded(
+            habit = habit,
+            dateIso = todayIso,
+            highestObservedDate = highest,
+            waterCupSizeMl = snapshot.waterCupSizeMl
+        )
         if (outcome.applied) {
             prefs.recordObservedDateIfHigher(todayIso)
         }
@@ -343,9 +350,22 @@ class LogHydrationWidgetAction : ActionCallback {
     ) {
         val trackerId = parameters[KEY_TRACKER_ID] ?: return
         val db = ExecutingDatabase.getInstance(context)
+        val prefs = PreferencesRepository(context)
+        val snapshot = prefs.getSnapshot()
+        val highest = snapshot.streakHighestObservedDateIso
+            .takeIf { it.isNotBlank() }
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val tracker = db.personalTrackerDao().getTracker(trackerId) ?: return
+        val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, snapshot.waterCupSizeMl)
         val todayIso = LocalDate.now().toString()
-        val current = db.personalTrackerDao().getLog(trackerId, todayIso)?.value ?: 0.0
-        ExecutingRepository(db).logTrackerValue(trackerId, todayIso, current + 1.0)
+        ExecutingRepository(db).incrementTrackerValueWithLinkedHabits(
+            trackerId = trackerId,
+            dateIso = todayIso,
+            delta = delta,
+            clampToScale = true,
+            highestObservedDate = highest,
+            waterCupSizeMl = snapshot.waterCupSizeMl
+        )
         WidgetRefresher.refreshAll(context)
     }
 }
@@ -439,8 +459,17 @@ private suspend fun loadUniversalGlanceSnapshot(
     val waterTracker = trackers.firstOrNull {
         it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
     } ?: trackers.firstOrNull { it.key == "water" }
+    val hydrationRaw = waterTracker?.let { wt ->
+        trackerLogs.firstOrNull { it.trackerId == wt.id && it.dateIso == todayIso }?.value
+    } ?: 0.0
     val hydrationCount = if (waterTracker == null) 0 else {
-        trackerLogs.firstOrNull { it.trackerId == waterTracker.id && it.dateIso == todayIso }?.value?.toInt() ?: 0
+        LinkedTrackerEngine.convertValue(hydrationRaw, waterTracker.unit, "cup", prefs.waterCupSizeMl).roundToInt()
+    }
+    val hydrationTarget = if (waterTracker == null) 8 else {
+        val targetInUnit = waterTracker.dailyTarget ?: 2.5
+        LinkedTrackerEngine.convertValue(targetInUnit, waterTracker.unit, "cup", prefs.waterCupSizeMl)
+            .roundToInt()
+            .coerceAtLeast(1)
     }
     val moodTracker = trackers.firstOrNull { it.key == "mood" }
     val todayMood = moodTracker?.let { m ->
@@ -463,7 +492,7 @@ private suspend fun loadUniversalGlanceSnapshot(
         todayJournals = allJournals.filter { it.dateIso == todayIso },
         todayMood = todayMood,
         hydrationCount = hydrationCount,
-        hydrationTarget = 8,
+        hydrationTarget = hydrationTarget,
         waterTrackerId = waterTracker?.id,
         executionScore = executionScore,
         scoreDelta = thisWeekRate - prevWeekRate,

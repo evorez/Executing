@@ -126,7 +126,9 @@ import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -142,7 +144,10 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
+import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalDismissSnackbar
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.UniversalCalendarStyle
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
@@ -322,7 +327,8 @@ fun MochiEditionRoot(
                 val cur = trackerLogs.firstOrNull {
                     it.trackerId == water.id && it.dateIso == todayIso
                 }?.value ?: 0.0
-                onLogTrackerValue(water.id, todayIso, cur + 1.0)
+                val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(water, settings.waterCupSizeMl)
+                onLogTrackerValue(water.id, todayIso, cur + delta)
             } else {
                 onOpenTrackers()
             }
@@ -430,6 +436,10 @@ fun MochiEditionRoot(
                             MochiCreateHabitScreen(
                                 initial = editingHabit,
                                 defaultDateIso = selectedDateIso,
+                                trackers = trackers,
+                                habitLogs = allLogs,
+                                trackerLogs = trackerLogs,
+                                waterCupSizeMl = settings.waterCupSizeMl,
                                 onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                                 onBack = {
                                     showCreateHabit = false
@@ -806,6 +816,32 @@ private fun MochiHabitsTab(
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
     var showTimelineView by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val phase4Actions = LocalPhase4Actions.current
+    val smartNextRecommendation = remember(
+        settings.showSmartNextAction,
+        settings.showDayClosingPrompt,
+        settings.dismissedNextActionDateIso,
+        settings.dismissedNextActionKey,
+        settings.dayClosingCompletedDateIso,
+        settings.waterCupSizeMl,
+        activeHabits,
+        allLogs,
+        allTasks,
+        widgetCtx.data.allBlocks,
+        widgetCtx.data.trackers,
+        today
+    ) {
+        if (!settings.showSmartNextAction) null
+        else SmartNextActionEngine.recommend(
+            today = today,
+            habits = activeHabits,
+            habitLogs = allLogs,
+            tasks = allTasks,
+            blocks = widgetCtx.data.allBlocks,
+            trackers = widgetCtx.data.trackers,
+            settings = settings
+        )
+    }
     val mochiTimelineStyle = remember(palette) {
         UniversalTimelineStyle(
             accent = palette.purpleBottom,
@@ -1007,6 +1043,17 @@ private fun MochiHabitsTab(
                     sectionTitle = "Inside Feed",
                     lazyListState = listState,
                     showHeaderWhenEmpty = false
+                )
+            }
+        }
+
+        if (smartNextRecommendation != null && phase4Actions != null) {
+            item(key = "mochi_smart_next_action") {
+                SmartNextActionCard(
+                    recommendation = smartNextRecommendation,
+                    onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
+                    onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
                 )
             }
         }
@@ -1333,6 +1380,29 @@ private fun MochiHabitRowCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            val p4 = LocalPhase4Actions.current
+            val appSettings = ExecutingTheme.settings
+            if (canComplete && !isCompleted && p4 != null &&
+                (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+            ) {
+                val dIso = log?.dateIso ?: LocalDate.now().toString()
+                HabitSmartQuickActionPill(
+                    habit = habit,
+                    currentRecordedValue = log?.recordedValue ?: 0.0,
+                    linkedTracker = null,
+                    waterCupSizeMl = appSettings.waterCupSizeMl,
+                    onIncrement = { delta ->
+                        p4.incrementHabitQuickly(habit, dIso, delta)
+                    },
+                    onLaunchFocus = {
+                        p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
+                    },
+                    onOpenQuickLog = {
+                        p4.openQuickLogForHabit(habit, dIso)
+                    }
+                )
             }
 
             if (canComplete) {

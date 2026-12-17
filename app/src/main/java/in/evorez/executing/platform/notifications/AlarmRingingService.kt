@@ -110,7 +110,8 @@ class AlarmRingingService : Service() {
                         runCatching {
                             val db = ExecutingDatabase.getInstance(applicationContext)
                             val prefs = PreferencesRepository(applicationContext)
-                            val highest = prefs.getSnapshot().streakHighestObservedDateIso
+                            val snapshot = prefs.getSnapshot()
+                            val highest = snapshot.streakHighestObservedDateIso
                                 .takeIf { it.isNotBlank() }
                                 ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                             val habit = db.habitDao().getHabit(payload.habitId)
@@ -121,7 +122,8 @@ class AlarmRingingService : Service() {
                                     dateIso = targetDateIso,
                                     state = HabitDayState.COMPLETED,
                                     value = habit.targetValue.coerceAtLeast(1.0),
-                                    highestObservedDate = highest
+                                    highestObservedDate = highest,
+                                    waterCupSizeMl = snapshot.waterCupSizeMl
                                 )
                                 if (outcome.applied) {
                                     prefs.recordObservedDateIfHigher(LocalDate.now().toString())

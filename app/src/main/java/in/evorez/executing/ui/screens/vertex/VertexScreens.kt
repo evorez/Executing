@@ -152,7 +152,9 @@ import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.HabitStatsSummary
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -169,7 +171,10 @@ import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
+import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalDismissSnackbar
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.UniversalCalendarStyle
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
@@ -359,7 +364,8 @@ fun VertexEditionRoot(
             } ?: trackers.firstOrNull()
             if (water != null) {
                 val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == vertexTodayIso }?.value ?: 0.0
-                onLogTrackerValue(water.id, vertexTodayIso, cur + 1.0)
+                val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(water, settings.waterCupSizeMl)
+                onLogTrackerValue(water.id, vertexTodayIso, cur + delta)
                 haptics.habitCheck(true)
             }
         },
@@ -705,6 +711,10 @@ fun VertexEditionRoot(
                 initial = editingHabit,
                 defaultDateIso = creatorDefaultDateIso,
                 defaultScheduleType = creatorDefaultSchedule,
+                trackers = trackers,
+                habitLogs = allLogs,
+                trackerLogs = trackerLogs,
+                waterCupSizeMl = settings.waterCupSizeMl,
                 onDismiss = {
                     showCreatorSheet = false
                     editingHabit = null
@@ -823,8 +833,34 @@ private fun VertexHomeTab(
 ) {
     val palette = LocalVertexColors.current
     val haptics = LocalExecutingHaptics.current
+    val phase4Actions = LocalPhase4Actions.current
     val todayIso = remember(today) { today.toString() }
     val todayLogs = logsByDate[todayIso].orEmpty()
+    val smartNextRecommendation = remember(
+        settings.showSmartNextAction,
+        settings.showDayClosingPrompt,
+        settings.dismissedNextActionDateIso,
+        settings.dismissedNextActionKey,
+        settings.dayClosingCompletedDateIso,
+        settings.waterCupSizeMl,
+        activeHabits,
+        widgetCtx.data.allLogs,
+        widgetCtx.data.allTasks,
+        widgetCtx.data.allBlocks,
+        widgetCtx.data.trackers,
+        today
+    ) {
+        if (!settings.showSmartNextAction) null
+        else SmartNextActionEngine.recommend(
+            today = today,
+            habits = activeHabits,
+            habitLogs = widgetCtx.data.allLogs,
+            tasks = widgetCtx.data.allTasks,
+            blocks = widgetCtx.data.allBlocks,
+            trackers = widgetCtx.data.trackers,
+            settings = settings
+        )
+    }
 
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -947,6 +983,17 @@ private fun VertexHomeTab(
                         }
                     }
                 }
+            }
+        }
+
+        if (smartNextRecommendation != null && phase4Actions != null) {
+            item(key = "vertex_smart_next_action") {
+                SmartNextActionCard(
+                    recommendation = smartNextRecommendation,
+                    onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
+                    onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                )
             }
         }
 
@@ -1317,6 +1364,29 @@ private fun VertexHabitRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+
+        val p4 = LocalPhase4Actions.current
+        val appSettings = ExecutingTheme.settings
+        if (canComplete && !isCompleted && p4 != null &&
+            (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+        ) {
+            val todayIso = LocalDate.now().toString()
+            HabitSmartQuickActionPill(
+                habit = habit,
+                currentRecordedValue = log?.recordedValue ?: 0.0,
+                linkedTracker = null,
+                waterCupSizeMl = appSettings.waterCupSizeMl,
+                onIncrement = { delta ->
+                    p4.incrementHabitQuickly(habit, log?.dateIso ?: todayIso, delta)
+                },
+                onLaunchFocus = {
+                    p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
+                },
+                onOpenQuickLog = {
+                    p4.openQuickLogForHabit(habit, log?.dateIso ?: todayIso)
+                }
+            )
         }
 
         if (showDetails && streak > 0) {

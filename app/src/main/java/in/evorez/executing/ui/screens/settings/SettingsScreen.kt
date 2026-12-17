@@ -158,6 +158,51 @@ fun SettingsScreen(
                         haptics.buttonPress()
                         onUpdateSettings { it.copy(showGreetings = v) }
                     }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Smart Next Action",
+                        checked = settings.showSmartNextAction
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showSmartNextAction = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Day Closing Suggestions",
+                        checked = settings.showDayClosingPrompt
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showDayClosingPrompt = v) }
+                    }
+                    if (settings.showDayClosingPrompt) {
+                        ExecutingHairlineDivider()
+                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                            Text(
+                                text = "Day Closing Prompt Time",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(
+                                    18 * 60 to "6 PM",
+                                    19 * 60 to "7 PM",
+                                    20 * 60 to "8 PM",
+                                    21 * 60 to "9 PM",
+                                    22 * 60 to "10 PM"
+                                ).forEach { (mins, label) ->
+                                    `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                        label = label,
+                                        selected = settings.dayClosingReminderMinutes == mins,
+                                        onClick = {
+                                            haptics.segmentSwitch()
+                                            onUpdateSettings { it.copy(dayClosingReminderMinutes = mins) }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -256,6 +301,27 @@ fun SettingsScreen(
                                     onClick = {
                                         haptics.segmentSwitch()
                                         onUpdateSettings { it.copy(weekStartDay = dayVal) }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    ExecutingHairlineDivider()
+                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                        Text(
+                            text = "Water Cup Size",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(200, 250, 300, 350, 500).forEach { ml ->
+                                `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                    label = "${ml}ml",
+                                    selected = settings.waterCupSizeMl == ml,
+                                    onClick = {
+                                        haptics.segmentSwitch()
+                                        onUpdateSettings { it.copy(waterCupSizeMl = ml) }
                                     }
                                 )
                             }

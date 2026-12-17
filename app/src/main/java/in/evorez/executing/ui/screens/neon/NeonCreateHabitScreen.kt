@@ -67,12 +67,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.domain.engine.LinkConflictSummary
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import `in`.evorez.executing.ui.components.inferHabitIconKey
@@ -118,6 +125,10 @@ fun NeonCreateHabitScreen(
     currentStreak: Int = 0,
     defaultDateIso: String = LocalDate.now().toString(),
     bottomClearance: Dp = 104.dp,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    habitLogs: List<HabitLogEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    waterCupSizeMl: Int = 250,
     onCancelEdit: (() -> Unit)? = null,
     onEnsureRemindersEnabled: (() -> Unit)? = null,
     onSave: (HabitEntity) -> Unit
@@ -193,6 +204,9 @@ fun NeonCreateHabitScreen(
     var selectedColorKey by remember(initial) {
         mutableStateOf(initial?.colorKey?.takeIf { k -> NeonSwatches.any { it.first == k } } ?: "cyan")
     }
+    var linkedTrackerId by remember(initial) { mutableStateOf(initial?.linkedTrackerId) }
+    var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
+    val phase4Actions = LocalPhase4Actions.current
 
     val activeSwatch = NeonSwatches.firstOrNull { it.first == selectedColorKey }?.second ?: palette.cyan
     val previewScheduleLabel = remember(initial, scheduleChoice, scheduleModified) {
@@ -779,6 +793,45 @@ fun NeonCreateHabitScreen(
             }
         }
 
+        if (goalType != NeonGoalType.NONE && trackers.isNotEmpty()) {
+            val probeType = if (goalType == NeonGoalType.DURATION) HabitType.DURATION else HabitType.NUMERICAL
+            val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = defaultDateIso))
+                .copy(type = probeType, unit = unit)
+            val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+            if (compatible.isNotEmpty()) {
+                item {
+                    NeonGlassCard(cornerRadius = 16.dp) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Link to Personal Tracker", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text("Keep habit & tracker synced automatically.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                                    val active = linkedTrackerId == tr?.id
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (active) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
+                                        border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
+                                        modifier = Modifier.clickable {
+                                            haptics.buttonPress()
+                                            linkedTrackerId = tr?.id
+                                            if (tr != null && unit.isBlank()) unit = tr.unit
+                                        }
+                                    ) {
+                                        Text(
+                                            text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (active) palette.cyan else palette.inkPrimary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Gradient CTA button (+ Create Habit)
         item {
             val enabled = title.trim().isNotEmpty()
@@ -829,6 +882,8 @@ fun NeonCreateHabitScreen(
                             scheduleModified && (scheduleChoice == NeonScheduleChoice.TODAY || scheduleChoice == NeonScheduleChoice.YEARLY) -> defaultDateIso
                             else -> initial.startDateIso
                         }
+                        val resolvedTrackerId = if (goalType == NeonGoalType.NONE) null else linkedTrackerId
+                        val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
                         val base = initial ?: HabitEntity(
                             name = trimmed,
                             category = selectedCategory,
@@ -843,29 +898,48 @@ fun NeonCreateHabitScreen(
                             durationMinutes = if (mappedType == HabitType.DURATION) targetValue else 30,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            linkedTrackerId = resolvedTrackerId
                         )
                         if (reminderEnabled) onEnsureRemindersEnabled?.invoke()
-                        onSave(
-                            base.copy(
-                                name = trimmed,
-                                category = selectedCategory,
-                                iconKey = resolvedIconKey,
-                                colorKey = selectedColorKey,
-                                type = mappedType,
-                                targetValue = resolvedTarget,
-                                unit = resolvedUnit,
-                                durationMinutes = if (mappedType == HabitType.DURATION) targetValue else base.durationMinutes,
-                                scheduleType = resolvedScheduleType,
-                                intervalDays = resolvedInterval,
-                                frequencyTarget = resolvedFrequencyTarget,
-                                startDateIso = resolvedStartDate,
-                                startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
-                                reminderEnabled = reminderEnabled,
-                                reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                                reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
-                            )
+                        val candidateHabit = base.copy(
+                            name = trimmed,
+                            category = selectedCategory,
+                            iconKey = resolvedIconKey,
+                            colorKey = selectedColorKey,
+                            type = mappedType,
+                            targetValue = resolvedTarget,
+                            unit = resolvedUnit,
+                            durationMinutes = if (mappedType == HabitType.DURATION) targetValue else base.durationMinutes,
+                            scheduleType = resolvedScheduleType,
+                            intervalDays = resolvedInterval,
+                            frequencyTarget = resolvedFrequencyTarget,
+                            startDateIso = resolvedStartDate,
+                            startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
+                            reminderEnabled = reminderEnabled,
+                            reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            linkedTrackerId = resolvedTrackerId
                         )
+                        val conflict = if (initial != null &&
+                            selectedTracker != null &&
+                            initial.linkedTrackerId != selectedTracker.id &&
+                            phase4Actions != null
+                        ) {
+                            LinkedTrackerEngine.detectLinkConflict(
+                                habit = candidateHabit,
+                                tracker = selectedTracker,
+                                habitLogs = habitLogs,
+                                trackerLogs = trackerLogs,
+                                dateIso = LocalDate.now().toString(),
+                                waterCupSizeMl = waterCupSizeMl
+                            )
+                        } else null
+                        if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            pendingLinkConflict = Triple(candidateHabit, selectedTracker, conflict)
+                        } else {
+                            onSave(candidateHabit)
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -920,6 +994,25 @@ fun NeonCreateHabitScreen(
                 }
                 showTimePicker = false
             }
+        )
+    }
+
+    pendingLinkConflict?.let { (candidateHabit, selectedTracker, conflict) ->
+        TrackerLinkConflictDialog(
+            habitName = candidateHabit.name,
+            trackerName = selectedTracker.name,
+            conflict = conflict,
+            onSelectStrategy = { strategy ->
+                pendingLinkConflict = null
+                onSave(candidateHabit.copy(linkedTrackerId = null))
+                phase4Actions?.linkHabitToTracker?.invoke(
+                    candidateHabit.id,
+                    selectedTracker.id,
+                    strategy,
+                    conflict.dateIso
+                )
+            },
+            onDismiss = { pendingLinkConflict = null }
         )
     }
 }

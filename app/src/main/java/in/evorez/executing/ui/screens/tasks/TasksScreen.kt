@@ -152,7 +152,9 @@ import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import `in`.evorez.executing.ui.components.UniversalTimelineModeToggle
@@ -1148,6 +1150,10 @@ fun TasksScreen(
             defaultScheduleType = sheetDefaultSchedule,
             defaultStartMinutes = sheetDefaultStartMin,
             defaultTopThree = editingTask?.isTopThree ?: false,
+            trackers = trackers,
+            habitLogs = allLogs,
+            trackerLogs = trackerLogs,
+            waterCupSizeMl = settings.waterCupSizeMl,
             onDismiss = {
                 showTaskSheet = false
                 editingTask = null
@@ -1163,17 +1169,25 @@ fun TasksScreen(
     }
 
     numericDialogHabit?.let { habit ->
-        val cur = logsByHabit[habit.id]?.firstOrNull { it.dateIso == numericDialogDateIso }?.recordedValue ?: 0.0
-        NumericHabitLogDialog(
-            habit = habit,
-            currentValue = cur,
-            onDismiss = { numericDialogHabit = null },
-            onSave = { v ->
-                haptics.saveSuccess()
-                onLogHabitValue(habit, numericDialogDateIso, v)
+        val p4 = LocalPhase4Actions.current
+        if (p4 != null) {
+            LaunchedEffect(habit.id, numericDialogDateIso) {
+                p4.openQuickLogForHabit(habit, numericDialogDateIso)
                 numericDialogHabit = null
             }
-        )
+        } else {
+            val cur = logsByHabit[habit.id]?.firstOrNull { it.dateIso == numericDialogDateIso }?.recordedValue ?: 0.0
+            NumericHabitLogDialog(
+                habit = habit,
+                currentValue = cur,
+                onDismiss = { numericDialogHabit = null },
+                onSave = { v ->
+                    haptics.saveSuccess()
+                    onLogHabitValue(habit, numericDialogDateIso, v)
+                    numericDialogHabit = null
+                }
+            )
+        }
     }
 
     deleteConfirmHabit?.let { habit ->
@@ -2060,6 +2074,26 @@ private fun TasksScreenHabitRowInner(
                     contentDescription = "Notification",
                     tint = Color(0xFF60A5FA),
                     modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            val p4 = LocalPhase4Actions.current
+            val appSettings = ExecutingTheme.settings
+            if (!done && !showArchived && canCompleteDate && p4 != null &&
+                (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+            ) {
+                HabitSmartQuickActionPill(
+                    habit = habit,
+                    currentRecordedValue = selLog?.recordedValue ?: 0.0,
+                    linkedTracker = null,
+                    waterCupSizeMl = appSettings.waterCupSizeMl,
+                    onIncrement = { delta ->
+                        p4.incrementHabitQuickly(habit, selectedIso, delta)
+                    },
+                    onLaunchFocus = {
+                        p4.launchFocusForHabit(habit, selLog?.recordedValue ?: 0.0)
+                    },
+                    onOpenQuickLog = onOpenNumeric
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }

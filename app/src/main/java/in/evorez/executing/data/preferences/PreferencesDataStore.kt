@@ -172,6 +172,16 @@ data class AppSettings(
     val celebratedRankIds: Set<String> = emptySet(),
     // Phase 2C: Full daily completion celebration shown at most once per qualifying date
     val lastCelebratedAllDoneDateIso: String = "",
+    // Phase 4: Smart Quick Actions, Linked Trackers, Focus Guard & Day Closing
+    val waterCupSizeMl: Int = 250,
+    val showSmartNextAction: Boolean = true,
+    val showDayClosingPrompt: Boolean = true,
+    val dayClosingReminderMinutes: Int = 19 * 60,
+    val dismissedNextActionDateIso: String = "",
+    val dismissedNextActionKeys: Set<String> = emptySet(),
+    val dayClosingCompletedDateIso: String = "",
+    val lastCreditedFocusStartEpochMs: Long = 0L,
+    val activeFocusSessionAnchorMs: Long = 0L,
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
@@ -294,6 +304,15 @@ class PreferencesRepository(private val context: Context) {
         val RANK_UNLOCK_RECORDS = stringPreferencesKey("rank_unlock_records")
         val CONSUMED_REWARD_CLAIMS = stringPreferencesKey("consumed_reward_claims")
         val CELEBRATED_RANK_IDS = stringPreferencesKey("celebrated_rank_ids")
+        val WATER_CUP_SIZE_ML = intPreferencesKey("water_cup_size_ml")
+        val SHOW_SMART_NEXT_ACTION = booleanPreferencesKey("show_smart_next_action")
+        val SHOW_DAY_CLOSING_PROMPT = booleanPreferencesKey("show_day_closing_prompt")
+        val DAY_CLOSING_REMINDER_MINUTES = intPreferencesKey("day_closing_reminder_minutes")
+        val DISMISSED_NEXT_ACTION_DATE = stringPreferencesKey("dismissed_next_action_date")
+        val DISMISSED_NEXT_ACTION_KEYS = stringPreferencesKey("dismissed_next_action_keys")
+        val DAY_CLOSING_COMPLETED_DATE = stringPreferencesKey("day_closing_completed_date")
+        val LAST_CREDITED_FOCUS_START_MS = longPreferencesKey("last_credited_focus_start_ms")
+        val AF_SESSION_ANCHOR_MS = longPreferencesKey("af_session_anchor_ms")
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
         val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
@@ -447,6 +466,15 @@ class PreferencesRepository(private val context: Context) {
             consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
             celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS]),
             lastCelebratedAllDoneDateIso = p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] ?: "",
+            waterCupSizeMl = (p[Keys.WATER_CUP_SIZE_ML] ?: 250).coerceIn(50, 1000),
+            showSmartNextAction = p[Keys.SHOW_SMART_NEXT_ACTION] ?: true,
+            showDayClosingPrompt = p[Keys.SHOW_DAY_CLOSING_PROMPT] ?: true,
+            dayClosingReminderMinutes = (p[Keys.DAY_CLOSING_REMINDER_MINUTES] ?: (19 * 60)).coerceIn(0, 1439),
+            dismissedNextActionDateIso = p[Keys.DISMISSED_NEXT_ACTION_DATE] ?: "",
+            dismissedNextActionKeys = parseStringSet(p[Keys.DISMISSED_NEXT_ACTION_KEYS]),
+            dayClosingCompletedDateIso = p[Keys.DAY_CLOSING_COMPLETED_DATE] ?: "",
+            lastCreditedFocusStartEpochMs = p[Keys.LAST_CREDITED_FOCUS_START_MS] ?: 0L,
+            activeFocusSessionAnchorMs = p[Keys.AF_SESSION_ANCHOR_MS] ?: 0L,
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
             lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L
@@ -620,6 +648,15 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.CONSUMED_REWARD_CLAIMS] = s.consumedRewardClaims.sorted().joinToString(",")
         p[Keys.CELEBRATED_RANK_IDS] = s.celebratedRankIds.sorted().joinToString(",")
         p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] = s.lastCelebratedAllDoneDateIso
+        p[Keys.WATER_CUP_SIZE_ML] = s.waterCupSizeMl.coerceIn(50, 1000)
+        p[Keys.SHOW_SMART_NEXT_ACTION] = s.showSmartNextAction
+        p[Keys.SHOW_DAY_CLOSING_PROMPT] = s.showDayClosingPrompt
+        p[Keys.DAY_CLOSING_REMINDER_MINUTES] = s.dayClosingReminderMinutes.coerceIn(0, 1439)
+        p[Keys.DISMISSED_NEXT_ACTION_DATE] = s.dismissedNextActionDateIso
+        p[Keys.DISMISSED_NEXT_ACTION_KEYS] = s.dismissedNextActionKeys.sorted().joinToString(",")
+        p[Keys.DAY_CLOSING_COMPLETED_DATE] = s.dayClosingCompletedDateIso
+        p[Keys.LAST_CREDITED_FOCUS_START_MS] = s.lastCreditedFocusStartEpochMs
+        p[Keys.AF_SESSION_ANCHOR_MS] = s.activeFocusSessionAnchorMs
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
         p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis

@@ -27,6 +27,7 @@ import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -633,7 +634,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         if (habitId > 0) {
                             val db = ExecutingDatabase.getInstance(context)
                             val prefs = PreferencesRepository(context)
-                            val highest = prefs.getSnapshot().streakHighestObservedDateIso
+                            val snapshot = prefs.getSnapshot()
+                            val highest = snapshot.streakHighestObservedDateIso
                                 .takeIf { it.isNotBlank() }
                                 ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                             val habit = db.habitDao().getHabit(habitId) ?: return@launch
@@ -644,11 +646,13 @@ class NotificationActionReceiver : BroadcastReceiver() {
                                 dateIso = todayIso,
                                 state = HabitDayState.COMPLETED,
                                 value = habit.targetValue.coerceAtLeast(1.0),
-                                highestObservedDate = highest
+                                highestObservedDate = highest,
+                                waterCupSizeMl = snapshot.waterCupSizeMl
                             )
                             if (outcome.applied) {
                                 prefs.recordObservedDateIfHigher(todayIso)
                             }
+                            WidgetRefresher.refreshAll(context)
                         }
                     }
                     ACTION_SNOOZE -> {

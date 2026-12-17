@@ -72,9 +72,15 @@ data class MilestoneEntity(
             parentColumns = ["id"],
             childColumns = ["linkedGoalId"],
             onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = PersonalTrackerEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["linkedTrackerId"],
+            onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("linkedGoalId"), Index("isArchived"), Index("sortOrder")]
+    indices = [Index("linkedGoalId"), Index("linkedTrackerId"), Index("isArchived"), Index("sortOrder")]
 )
 data class HabitEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -102,6 +108,7 @@ data class HabitEntity(
     val isTopThree: Boolean = false,
     val notes: String = "",
     val linkedGoalId: Long? = null,
+    val linkedTrackerId: Long? = null,
     val sortOrder: Int = 0,
     val isArchived: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis()

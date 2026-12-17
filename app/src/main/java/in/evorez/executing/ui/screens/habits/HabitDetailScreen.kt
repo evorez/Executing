@@ -43,11 +43,15 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
@@ -70,6 +74,8 @@ fun HabitDetailScreen(
     habit: HabitEntity?,
     logs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
     onBack: () -> Unit,
     onToggleDate: (HabitEntity, String) -> Unit,
     onLogValueDate: (HabitEntity, String, Double) -> Unit,
@@ -94,6 +100,8 @@ fun HabitDetailScreen(
     val stats = remember(habit, logs, today) { StreakCalculator.calculate(habit, logs, today) }
     val logsByDate = remember(logs) { logs.associateBy { it.dateIso } }
     val todayState = HabitScheduleEngine.resolveDayState(habit, today, logsByDate[todayIso], today)
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
 
     var showEdit by remember { mutableStateOf(false) }
     var showNumericDialog by remember { mutableStateOf(false) }
@@ -192,7 +200,11 @@ fun HabitDetailScreen(
                         Button(
                             onClick = {
                                 if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                    showNumericDialog = true
+                                    if (phase4Actions != null) {
+                                        phase4Actions.openQuickLogForHabit(habit, todayIso)
+                                    } else {
+                                        showNumericDialog = true
+                                    }
                                 } else {
                                     onToggleDate(habit, todayIso)
                                 }
@@ -206,12 +218,47 @@ fun HabitDetailScreen(
                         ) {
                             Text(if (todayState == HabitDayState.COMPLETED) "Completed Today" else "Log Today")
                         }
+                        if (habit.type == HabitType.DURATION && phase4Actions != null && todayState != HabitDayState.COMPLETED) {
+                            OutlinedButton(
+                                onClick = {
+                                    val recorded = logsByDate[todayIso]?.recordedValue ?: 0.0
+                                    phase4Actions.launchFocusForHabit(habit, recorded)
+                                },
+                                modifier = Modifier.height(46.dp),
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
+                                Text("Focus", color = colors.accent)
+                            }
+                        }
                         OutlinedButton(
                             onClick = { onSetExplicitState(habit, todayIso, HabitDayState.INTENTIONALLY_SKIPPED) },
                             modifier = Modifier.height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
                             Text("Skip Rest", color = colors.textSecondary)
+                        }
+                    }
+                    if (habit.linkedTrackerId != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Linked to Personal Tracker",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent
+                            )
+                            Text(
+                                text = "Unlink",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.clickable {
+                                    phase4Actions?.unlinkHabitFromTracker?.invoke(habit.id)
+                                        ?: onSaveHabit(habit.copy(linkedTrackerId = null))
+                                }
+                            )
                         }
                     }
                 }
@@ -335,6 +382,10 @@ fun HabitDetailScreen(
         TaskEditorSheet(
             initial = habit,
             goals = goals,
+            trackers = trackers,
+            habitLogs = logs,
+            trackerLogs = trackerLogs,
+            waterCupSizeMl = appSettings.waterCupSizeMl,
             onDismiss = { showEdit = false },
             onSave = { updated ->
                 onSaveHabit(updated)

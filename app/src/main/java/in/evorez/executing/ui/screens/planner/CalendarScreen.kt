@@ -97,6 +97,7 @@ import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
 import `in`.evorez.executing.ui.components.UniversalJournalPillChip
@@ -475,6 +476,7 @@ fun CalendarScreen(
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
+    val phase4Actions = LocalPhase4Actions.current
     val today = rememberCurrentLocalDate()
     val calListState = rememberLazyListState()
     var plannerWidgetEditMode by rememberSaveable { mutableStateOf(false) }
@@ -571,6 +573,14 @@ fun CalendarScreen(
             subtitle = "${currentMonth.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${currentMonth.year}",
             onBack = onBack,
             actions = {
+                if (phase4Actions != null) {
+                    TextButton(onClick = {
+                        haptics.buttonPress()
+                        phase4Actions.openDayClosing()
+                    }) {
+                        Text("Close Day", color = colors.accent, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
                 UniversalJournalPillChip(
                     style = plannerJournalStyle,
                     onClick = onOpenJournal,
@@ -1179,7 +1189,11 @@ fun CalendarScreen(
                                         IconButton(
                                             onClick = {
                                                 haptics.buttonPress()
-                                                trackerEdit = tracker
+                                                if (phase4Actions != null) {
+                                                    phase4Actions.openQuickLogForTracker(tracker, selIso)
+                                                } else {
+                                                    trackerEdit = tracker
+                                                }
                                             },
                                             modifier = Modifier.size(32.dp)
                                         ) {

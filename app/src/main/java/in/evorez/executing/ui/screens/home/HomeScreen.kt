@@ -106,7 +106,9 @@ import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -125,8 +127,11 @@ import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
 import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
+import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.TaskIconTile
 import `in`.evorez.executing.ui.components.executingTextFieldColors
@@ -483,13 +488,40 @@ fun HomeScreen(
     }
     val logHydrationClassic: () -> Unit = {
         val water = trackers.firstOrNull {
-            it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
+            it.key == "water" || it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
         } ?: trackers.firstOrNull()
         if (water != null) {
             val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
-            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+            val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(water, settings.waterCupSizeMl)
+            onLogTrackerValue(water.id, todayIso, cur + delta)
             haptics.habitCheck(true)
         }
+    }
+    val phase4Actions = LocalPhase4Actions.current
+    val smartNextRecommendation = remember(
+        settings.showSmartNextAction,
+        settings.showDayClosingPrompt,
+        settings.dismissedNextActionDateIso,
+        settings.dismissedNextActionKey,
+        settings.dayClosingCompletedDateIso,
+        settings.waterCupSizeMl,
+        activeHabits,
+        allLogs,
+        allTasks,
+        allBlocks,
+        trackers,
+        today
+    ) {
+        if (!settings.showSmartNextAction) null
+        else SmartNextActionEngine.recommend(
+            today = today,
+            habits = activeHabits,
+            habitLogs = allLogs,
+            tasks = allTasks,
+            blocks = allBlocks,
+            trackers = trackers,
+            settings = settings
+        )
     }
 
     LazyColumn(
@@ -688,6 +720,17 @@ fun HomeScreen(
                 }
             }
 
+            if (smartNextRecommendation != null && phase4Actions != null) {
+                item(key = "smart_next_action_card") {
+                    SmartNextActionCard(
+                        recommendation = smartNextRecommendation,
+                        onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
+                        onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
+                        onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                    )
+                }
+            }
+
             if (topThreeTasks.isNotEmpty()) {
                 item(key = "top_3_section") {
                     ExecutingCard {
@@ -762,6 +805,28 @@ fun HomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
+                                    if (!isDone && phase4Actions != null &&
+                                        (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
+                                    ) {
+                                        val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+                                        val curVal = log?.recordedValue ?: 0.0
+                                        HabitSmartQuickActionPill(
+                                            habit = task,
+                                            currentRecordedValue = curVal,
+                                            linkedTracker = linkedTr,
+                                            waterCupSizeMl = settings.waterCupSizeMl,
+                                            onIncrement = { delta ->
+                                                phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
+                                            },
+                                            onLaunchFocus = {
+                                                phase4Actions.launchFocusForHabit(task, curVal)
+                                            },
+                                            onOpenQuickLog = {
+                                                phase4Actions.openQuickLogForHabit(task, today.toString())
+                                            }
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
                                     Box(
                                         modifier = Modifier
                                             .size(28.dp)
@@ -1026,6 +1091,28 @@ fun HomeScreen(
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.weight(1f)
                                                     )
+                                                    if (phase4Actions != null &&
+                                                        (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
+                                                    ) {
+                                                        val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+                                                        val curVal = todayLogsMap[task.id]?.recordedValue ?: 0.0
+                                                        HabitSmartQuickActionPill(
+                                                            habit = task,
+                                                            currentRecordedValue = curVal,
+                                                            linkedTracker = linkedTr,
+                                                            waterCupSizeMl = settings.waterCupSizeMl,
+                                                            onIncrement = { delta ->
+                                                                phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
+                                                            },
+                                                            onLaunchFocus = {
+                                                                phase4Actions.launchFocusForHabit(task, curVal)
+                                                            },
+                                                            onOpenQuickLog = {
+                                                                phase4Actions.openQuickLogForHabit(task, today.toString())
+                                                            }
+                                                        )
+                                                        Spacer(modifier = Modifier.width(6.dp))
+                                                    }
                                                     Box(
                                                         modifier = Modifier
                                                             .size(28.dp)

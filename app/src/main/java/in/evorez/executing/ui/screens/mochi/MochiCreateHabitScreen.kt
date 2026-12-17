@@ -56,7 +56,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkConflictSummary
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitScheduleSpec
 import `in`.evorez.executing.domain.model.HabitType
@@ -64,6 +69,8 @@ import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -93,6 +100,10 @@ private enum class MochiFreqTab(val label: String) {
 fun MochiCreateHabitScreen(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    habitLogs: List<HabitLogEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    waterCupSizeMl: Int = 250,
     onEnsureRemindersEnabled: () -> Unit,
     onBack: () -> Unit,
     onSave: (HabitEntity) -> Unit
@@ -167,6 +178,9 @@ fun MochiCreateHabitScreen(
         mutableIntStateOf(initial?.reminderTimeMinutes ?: (20 * 60)) // 08:00 PM matching reference
     }
     var isTopThree by rememberSaveable(initial?.id) { mutableStateOf(initial?.isTopThree ?: false) }
+    var linkedTrackerId by rememberSaveable(initial?.id) { mutableStateOf(initial?.linkedTrackerId) }
+    var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
+    val phase4Actions = LocalPhase4Actions.current
     var showTimePicker by remember { mutableStateOf(false) }
 
     val notifPerm = rememberNotificationPermissionController { updater ->
@@ -624,6 +638,37 @@ fun MochiCreateHabitScreen(
                 )
             }
 
+            if ((habitType == HabitType.NUMERICAL || habitType == HabitType.DURATION) && trackers.isNotEmpty()) {
+                val probeHabit = (initial ?: HabitEntity(name = name.ifBlank { "Probe" }, startDateIso = defaultDateIso))
+                    .copy(type = habitType, unit = unit)
+                val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+                if (compatible.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Link to Personal Tracker (Optional)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.inkPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                            MochiPillToggle(
+                                label = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                selected = linkedTrackerId == tr?.id,
+                                onClick = {
+                                    haptics.segmentSwitch()
+                                    linkedTrackerId = tr?.id
+                                    if (tr != null && unit.isBlank()) unit = tr.unit
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(18.dp))
 
             // 6. Full-width purple gradient CTA button
@@ -729,7 +774,28 @@ fun MochiCreateHabitScreen(
                             `in`.evorez.executing.ui.components.inferHabitIconKey(name.trim(), category, "")
                         }
                     )
-                    onSave(entity)
+                        val resolvedTrackerId = if (habitType == HabitType.NUMERICAL || habitType == HabitType.DURATION) linkedTrackerId else null
+                        val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+                        val finalEntity = entity.copy(linkedTrackerId = resolvedTrackerId)
+                        val conflict = if (initial != null &&
+                            selectedTracker != null &&
+                            initial.linkedTrackerId != selectedTracker.id &&
+                            phase4Actions != null
+                        ) {
+                            LinkedTrackerEngine.detectLinkConflict(
+                                habit = finalEntity,
+                                tracker = selectedTracker,
+                                habitLogs = habitLogs,
+                                trackerLogs = trackerLogs,
+                                dateIso = LocalDate.now().toString(),
+                                waterCupSizeMl = waterCupSizeMl
+                            )
+                        } else null
+                        if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            pendingLinkConflict = Triple(finalEntity, selectedTracker, conflict)
+                        } else {
+                            onSave(finalEntity)
+                        }
                 }
             )
         }
@@ -769,6 +835,25 @@ fun MochiCreateHabitScreen(
                 }
                 showTimePicker = false
             }
+        )
+    }
+
+    pendingLinkConflict?.let { (candidateHabit, selectedTracker, conflict) ->
+        TrackerLinkConflictDialog(
+            habitName = candidateHabit.name,
+            trackerName = selectedTracker.name,
+            conflict = conflict,
+            onSelectStrategy = { strategy ->
+                pendingLinkConflict = null
+                onSave(candidateHabit.copy(linkedTrackerId = null))
+                phase4Actions?.linkHabitToTracker?.invoke(
+                    candidateHabit.id,
+                    selectedTracker.id,
+                    strategy,
+                    conflict.dateIso
+                )
+            },
+            onDismiss = { pendingLinkConflict = null }
         )
     }
 }

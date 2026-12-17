@@ -35,11 +35,26 @@ interface HabitDao {
     @Query("SELECT * FROM habits WHERE (reminderEnabled = 1 OR reminderMode != 'NONE') AND isArchived = 0")
     suspend fun getHabitsWithReminders(): List<HabitEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(habit: HabitEntity): Long
+    @Query("SELECT * FROM habits WHERE linkedTrackerId = :trackerId AND isArchived = 0")
+    suspend fun getHabitsLinkedToTracker(trackerId: Long): List<HabitEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(habits: List<HabitEntity>): List<Long>
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(habit: HabitEntity): Long
+
+    @Transaction
+    suspend fun insert(habit: HabitEntity): Long {
+        if (habit.id > 0L && getHabit(habit.id) != null) {
+            update(habit)
+            return habit.id
+        }
+        val inserted = insertIgnore(habit)
+        if (inserted != -1L) return inserted
+        update(habit)
+        return habit.id
+    }
+
+    @Transaction
+    suspend fun insertAll(habits: List<HabitEntity>): List<Long> = habits.map { insert(it) }
 
     @Update
     suspend fun update(habit: HabitEntity)
@@ -80,11 +95,34 @@ interface HabitLogDao {
     @Query("SELECT * FROM habit_logs WHERE habitId = :habitId AND dateIso = :dateIso LIMIT 1")
     suspend fun getLog(habitId: Long, dateIso: String): HabitLogEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(log: HabitLogEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLogIgnore(log: HabitLogEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(logs: List<HabitLogEntity>)
+    @Update
+    suspend fun updateLog(log: HabitLogEntity)
+
+    @Transaction
+    suspend fun upsert(log: HabitLogEntity): Long {
+        val existing = if (log.id > 0L) getLog(log.habitId, log.dateIso) ?: return insertLogIgnore(log) else getLog(log.habitId, log.dateIso)
+        return if (existing != null) {
+            updateLog(log.copy(id = existing.id))
+            existing.id
+        } else {
+            val inserted = insertLogIgnore(log)
+            if (inserted != -1L) inserted else {
+                val fallback = getLog(log.habitId, log.dateIso)
+                if (fallback != null) {
+                    updateLog(log.copy(id = fallback.id))
+                    fallback.id
+                } else -1L
+            }
+        }
+    }
+
+    @Transaction
+    suspend fun insertAll(logs: List<HabitLogEntity>) {
+        logs.forEach { upsert(it) }
+    }
 
     @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND dateIso = :dateIso")
     suspend fun deleteForHabitOnDate(habitId: Long, dateIso: String)
@@ -105,8 +143,23 @@ interface RoutineDao {
     @Query("SELECT * FROM routine_habit_cross_ref ORDER BY routineId ASC, orderIndex ASC")
     suspend fun getAllCrossRefs(): List<RoutineHabitCrossRef>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertRoutine(routine: RoutineEntity): Long
+    @Query("SELECT * FROM routines WHERE id = :id LIMIT 1")
+    suspend fun getRoutine(id: Long): RoutineEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRoutineIgnore(routine: RoutineEntity): Long
+
+    @Transaction
+    suspend fun insertRoutine(routine: RoutineEntity): Long {
+        if (routine.id > 0L && getRoutine(routine.id) != null) {
+            updateRoutine(routine)
+            return routine.id
+        }
+        val inserted = insertRoutineIgnore(routine)
+        if (inserted != -1L) return inserted
+        updateRoutine(routine)
+        return routine.id
+    }
 
     @Update
     suspend fun updateRoutine(routine: RoutineEntity)
@@ -148,8 +201,23 @@ interface GoalDao {
     @Query("SELECT * FROM milestones ORDER BY sortOrder ASC, id ASC")
     suspend fun getAllMilestones(): List<MilestoneEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertGoal(goal: GoalEntity): Long
+    @Query("SELECT * FROM goals WHERE id = :id LIMIT 1")
+    suspend fun getGoal(id: Long): GoalEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertGoalIgnore(goal: GoalEntity): Long
+
+    @Transaction
+    suspend fun insertGoal(goal: GoalEntity): Long {
+        if (goal.id > 0L && getGoal(goal.id) != null) {
+            updateGoal(goal)
+            return goal.id
+        }
+        val inserted = insertGoalIgnore(goal)
+        if (inserted != -1L) return inserted
+        updateGoal(goal)
+        return goal.id
+    }
 
     @Update
     suspend fun updateGoal(goal: GoalEntity)
@@ -187,11 +255,28 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE dateIso = :dateIso ORDER BY isTopThree DESC, priorityOrder ASC, id ASC")
     suspend fun getTasksForDate(dateIso: String): List<TaskEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(task: TaskEntity): Long
+    @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
+    suspend fun getTask(id: Long): TaskEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(tasks: List<TaskEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(task: TaskEntity): Long
+
+    @Transaction
+    suspend fun insert(task: TaskEntity): Long {
+        if (task.id > 0L && getTask(task.id) != null) {
+            update(task)
+            return task.id
+        }
+        val inserted = insertIgnore(task)
+        if (inserted != -1L) return inserted
+        update(task)
+        return task.id
+    }
+
+    @Transaction
+    suspend fun insertAll(tasks: List<TaskEntity>) {
+        tasks.forEach { insert(it) }
+    }
 
     @Update
     suspend fun update(task: TaskEntity)
@@ -220,11 +305,28 @@ interface PlannerBlockDao {
     @Query("SELECT * FROM planner_blocks WHERE reminderEnabled = 1 AND dateIso >= :fromIso")
     suspend fun getUpcomingReminderBlocks(fromIso: String): List<PlannerBlockEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(block: PlannerBlockEntity): Long
+    @Query("SELECT * FROM planner_blocks WHERE id = :id LIMIT 1")
+    suspend fun getBlock(id: Long): PlannerBlockEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(blocks: List<PlannerBlockEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(block: PlannerBlockEntity): Long
+
+    @Transaction
+    suspend fun insert(block: PlannerBlockEntity): Long {
+        if (block.id > 0L && getBlock(block.id) != null) {
+            update(block)
+            return block.id
+        }
+        val inserted = insertIgnore(block)
+        if (inserted != -1L) return inserted
+        update(block)
+        return block.id
+    }
+
+    @Transaction
+    suspend fun insertAll(blocks: List<PlannerBlockEntity>) {
+        blocks.forEach { insert(it) }
+    }
 
     @Update
     suspend fun update(block: PlannerBlockEntity)
@@ -271,6 +373,12 @@ interface PersonalTrackerDao {
     @Query("SELECT * FROM personal_trackers")
     suspend fun getAllTrackers(): List<PersonalTrackerEntity>
 
+    @Query("SELECT * FROM personal_trackers WHERE id = :id LIMIT 1")
+    suspend fun getTracker(id: Long): PersonalTrackerEntity?
+
+    @Query("SELECT * FROM personal_trackers WHERE key = :key LIMIT 1")
+    suspend fun getTrackerByKey(key: String): PersonalTrackerEntity?
+
     @Query("SELECT * FROM tracker_logs WHERE dateIso = :dateIso")
     fun observeLogsForDate(dateIso: String): Flow<List<TrackerLogEntity>>
 
@@ -283,8 +391,22 @@ interface PersonalTrackerDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTrackerIgnore(tracker: PersonalTrackerEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertTracker(tracker: PersonalTrackerEntity): Long
+    @Transaction
+    suspend fun upsertTracker(tracker: PersonalTrackerEntity): Long {
+        val existingById = if (tracker.id > 0L) getTracker(tracker.id) else null
+        val existing = existingById ?: getTrackerByKey(tracker.key)
+        if (existing != null) {
+            updateTracker(tracker.copy(id = existing.id))
+            return existing.id
+        }
+        val inserted = insertTrackerIgnore(tracker)
+        if (inserted != -1L) return inserted
+        val fallback = getTrackerByKey(tracker.key)
+        return if (fallback != null) {
+            updateTracker(tracker.copy(id = fallback.id))
+            fallback.id
+        } else -1L
+    }
 
     @Update
     suspend fun updateTracker(tracker: PersonalTrackerEntity)
@@ -292,11 +414,34 @@ interface PersonalTrackerDao {
     @Query("DELETE FROM personal_trackers WHERE id = :id AND isBuiltIn = 0")
     suspend fun deleteCustomTracker(id: Long)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertLog(log: TrackerLogEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLogIgnore(log: TrackerLogEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertLogs(logs: List<TrackerLogEntity>)
+    @Update
+    suspend fun updateLog(log: TrackerLogEntity)
+
+    @Transaction
+    suspend fun upsertLog(log: TrackerLogEntity): Long {
+        val existing = getLog(log.trackerId, log.dateIso)
+        return if (existing != null) {
+            updateLog(log.copy(id = existing.id))
+            existing.id
+        } else {
+            val inserted = insertLogIgnore(log)
+            if (inserted != -1L) inserted else {
+                val fallback = getLog(log.trackerId, log.dateIso)
+                if (fallback != null) {
+                    updateLog(log.copy(id = fallback.id))
+                    fallback.id
+                } else -1L
+            }
+        }
+    }
+
+    @Transaction
+    suspend fun insertLogs(logs: List<TrackerLogEntity>) {
+        logs.forEach { upsertLog(it) }
+    }
 
     @Query("SELECT * FROM tracker_logs WHERE trackerId = :trackerId AND dateIso = :dateIso LIMIT 1")
     suspend fun getLog(trackerId: Long, dateIso: String): TrackerLogEntity?
@@ -321,6 +466,9 @@ interface FocusSessionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(sessions: List<FocusSessionEntity>)
+
+    @Query("SELECT COUNT(*) FROM focus_sessions WHERE startedAtMillis = :startedAtMillis AND phase = :phase")
+    suspend fun countByStartAndPhase(startedAtMillis: Long, phase: `in`.evorez.executing.domain.model.FocusSessionPhase): Int
 
     @Query("DELETE FROM focus_sessions WHERE id = :id")
     suspend fun delete(id: Long)

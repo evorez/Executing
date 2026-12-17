@@ -65,6 +65,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.domain.engine.LinkConflictSummary
+import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
@@ -86,6 +92,10 @@ fun TaskEditorSheet(
     defaultScheduleType: ScheduleType = ScheduleType.DAILY,
     defaultStartMinutes: Int? = null,
     defaultTopThree: Boolean = false,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    habitLogs: List<HabitLogEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    waterCupSizeMl: Int = 250,
     onDismiss: () -> Unit,
     onEnsureRemindersEnabled: (() -> Unit)? = null,
     onSave: (HabitEntity) -> Unit
@@ -138,6 +148,9 @@ fun TaskEditorSheet(
     var unit by remember(initial) { mutableStateOf(initial?.unit.orEmpty()) }
     var description by remember(initial) { mutableStateOf(initial?.description.orEmpty()) }
     var linkedGoalId by remember(initial) { mutableStateOf(initial?.linkedGoalId) }
+    var linkedTrackerId by remember(initial) { mutableStateOf(initial?.linkedTrackerId) }
+    var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
+    val phase4Actions = LocalPhase4Actions.current
 
     var showTimePicker by remember { mutableStateOf(false) }
 
@@ -526,6 +539,38 @@ fun TaskEditorSheet(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+
+                        if (trackers.isNotEmpty()) {
+                            val probeHabit = (initial ?: HabitEntity(name = name.ifBlank { "Probe" }, startDateIso = startDateIso))
+                                .copy(type = type, unit = unit)
+                            val compatibleTrackers = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+                            if (compatibleTrackers.isNotEmpty()) {
+                                Text("LINK TO TRACKER (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ExecutingPillChip("None", linkedTrackerId == null, { linkedTrackerId = null })
+                                    compatibleTrackers.forEach { tr ->
+                                        ExecutingPillChip(
+                                            label = "${tr.name} (${tr.unit})",
+                                            selected = linkedTrackerId == tr.id,
+                                            onClick = {
+                                                linkedTrackerId = tr.id
+                                                if (unit.isBlank()) unit = tr.unit
+                                            }
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Independent targets stay intact; logs stay synced with unit conversion.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                    } else {
+                        linkedTrackerId = null
                     }
 
                     OutlinedTextField(
@@ -578,29 +623,52 @@ fun TaskEditorSheet(
                             category = category,
                             currentKey = initial?.iconKey ?: ""
                         )
-                        onSave(
-                            base.copy(
-                                name = name.trim(),
-                                description = description.trim(),
-                                category = category,
-                                iconKey = resolvedIconKey,
-                                type = resolvedType,
-                                targetValue = target,
-                                unit = if (resolvedType == HabitType.BOOLEAN) "" else unit.trim(),
-                                scheduleType = scheduleType,
-                                scheduleDaysMask = if (mask == 0) 0b1111111 else mask,
-                                intervalDays = if (scheduleType == ScheduleType.HOURLY) hourlyIntervalHours else base.intervalDays,
-                                frequencyTarget = frequencyTarget,
-                                startDateIso = if (scheduleType == ScheduleType.ONCE || scheduleType == ScheduleType.YEARLY || initial == null) startDateIso else base.startDateIso,
-                                startTimeMinutes = effectiveStartTime,
-                                durationMinutes = durationMinutes,
-                                reminderEnabled = reminderMode != ReminderMode.NONE && effectiveReminderTime != null,
-                                reminderTimeMinutes = effectiveReminderTime,
-                                reminderMode = reminderMode,
-                                isTopThree = isTopThree,
-                                linkedGoalId = linkedGoalId
-                            )
+                        val resolvedTrackerId = if (resolvedType == HabitType.NUMERICAL || resolvedType == HabitType.DURATION) linkedTrackerId else null
+                        val candidateHabit = base.copy(
+                            name = name.trim(),
+                            description = description.trim(),
+                            category = category,
+                            iconKey = resolvedIconKey,
+                            type = resolvedType,
+                            targetValue = target,
+                            unit = if (resolvedType == HabitType.BOOLEAN) "" else unit.trim(),
+                            scheduleType = scheduleType,
+                            scheduleDaysMask = if (mask == 0) 0b1111111 else mask,
+                            intervalDays = if (scheduleType == ScheduleType.HOURLY) hourlyIntervalHours else base.intervalDays,
+                            frequencyTarget = frequencyTarget,
+                            startDateIso = if (scheduleType == ScheduleType.ONCE || scheduleType == ScheduleType.YEARLY || initial == null) startDateIso else base.startDateIso,
+                            startTimeMinutes = effectiveStartTime,
+                            durationMinutes = durationMinutes,
+                            reminderEnabled = reminderMode != ReminderMode.NONE && effectiveReminderTime != null,
+                            reminderTimeMinutes = effectiveReminderTime,
+                            reminderMode = reminderMode,
+                            isTopThree = isTopThree,
+                            linkedGoalId = linkedGoalId,
+                            linkedTrackerId = resolvedTrackerId
                         )
+
+                        val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+                        val todayIso = LocalDate.now().toString()
+                        val conflict = if (initial != null &&
+                            selectedTracker != null &&
+                            initial.linkedTrackerId != selectedTracker.id &&
+                            phase4Actions != null
+                        ) {
+                            LinkedTrackerEngine.detectLinkConflict(
+                                habit = candidateHabit,
+                                tracker = selectedTracker,
+                                habitLogs = habitLogs,
+                                trackerLogs = trackerLogs,
+                                dateIso = todayIso,
+                                waterCupSizeMl = waterCupSizeMl
+                            )
+                        } else null
+
+                        if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            pendingLinkConflict = Triple(candidateHabit, selectedTracker, conflict)
+                        } else {
+                            onSave(candidateHabit)
+                        }
                     }
                 },
                 enabled = name.isNotBlank(),
@@ -655,6 +723,26 @@ fun TaskEditorSheet(
                 }
                 showTimePicker = false
             }
+        )
+    }
+
+    pendingLinkConflict?.let { (candidateHabit, selectedTracker, conflict) ->
+        TrackerLinkConflictDialog(
+            habitName = candidateHabit.name,
+            trackerName = selectedTracker.name,
+            conflict = conflict,
+            onSelectStrategy = { strategy ->
+                pendingLinkConflict = null
+                // Save habit without overwriting link, then apply explicit transactional link + resolution
+                onSave(candidateHabit.copy(linkedTrackerId = null))
+                phase4Actions?.linkHabitToTracker?.invoke(
+                    candidateHabit.id,
+                    selectedTracker.id,
+                    strategy,
+                    conflict.dateIso
+                )
+            },
+            onDismiss = { pendingLinkConflict = null }
         )
     }
 }

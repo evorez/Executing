@@ -57,6 +57,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.domain.engine.LinkConflictSummary
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitType
@@ -64,6 +69,8 @@ import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -116,6 +123,10 @@ fun VertexTaskCreatorSheet(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
     defaultScheduleType: ScheduleType = ScheduleType.DAILY,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    habitLogs: List<HabitLogEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
+    waterCupSizeMl: Int = 250,
     onDismiss: () -> Unit,
     onEnsureRemindersEnabled: (() -> Unit)? = null,
     onSave: (HabitEntity) -> Unit
@@ -140,6 +151,9 @@ fun VertexTaskCreatorSheet(
     var selectedColorKey by remember(initial) {
         mutableStateOf(initial?.colorKey ?: VertexSwatches.first().key)
     }
+    var linkedTrackerId by remember(initial) { mutableStateOf(initial?.linkedTrackerId) }
+    var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
+    val phase4Actions = LocalPhase4Actions.current
     var goalKind by remember(initial) {
         mutableStateOf(
             when (initial?.type) {
@@ -731,6 +745,46 @@ fun VertexTaskCreatorSheet(
                 }
             }
 
+            if (goalKind != VertexGoalKind.NONE && trackers.isNotEmpty()) {
+                val probeType = if (goalKind == VertexGoalKind.DURATION) HabitType.DURATION else HabitType.NUMERICAL
+                val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = selectedDateIso))
+                    .copy(type = probeType, unit = initial?.unit.orEmpty())
+                val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+                if (compatible.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Link to Personal Tracker (Optional)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                                val selected = linkedTrackerId == tr?.id
+                                Surface(
+                                    modifier = Modifier.clickable {
+                                        haptics.buttonPress()
+                                        linkedTrackerId = tr?.id
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) palette.accentSoft else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (selected) palette.accent else palette.cardBorder)
+                                ) {
+                                    Text(
+                                        text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) palette.accent else palette.inkSecondary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Button(
                 onClick = {
                     val trimmed = title.trim()
@@ -778,6 +832,9 @@ fun VertexTaskCreatorSheet(
                         } else {
                             initial.startDateIso
                         }
+                        val resolvedTrackerId = if (goalKind == VertexGoalKind.NONE) null else linkedTrackerId
+                        val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+                        val finalUnit = if (resolvedUnit.isBlank() && selectedTracker != null) selectedTracker.unit else resolvedUnit
                         val base = initial ?: HabitEntity(
                             name = trimmed,
                             category = resolvedCategory,
@@ -785,36 +842,55 @@ fun VertexTaskCreatorSheet(
                             colorKey = selectedColorKey,
                             type = mappedType,
                             targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
-                            unit = resolvedUnit,
+                            unit = finalUnit,
                             scheduleType = resolvedScheduleType,
                             startDateIso = resolvedStartDate,
                             startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             durationMinutes = if (mappedType == HabitType.DURATION) targetValue else 30,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            linkedTrackerId = resolvedTrackerId
                         )
                         if (reminderEnabled) onEnsureRemindersEnabled?.invoke()
-                        onSave(
-                            base.copy(
-                                name = trimmed,
-                                category = resolvedCategory,
-                                iconKey = resolvedIconKey,
-                                colorKey = selectedColorKey,
-                                type = mappedType,
-                                targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
-                                unit = resolvedUnit,
-                                durationMinutes = if (mappedType == HabitType.DURATION) targetValue else base.durationMinutes,
-                                scheduleType = resolvedScheduleType,
-                                intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
-                                frequencyTarget = resolvedFrequencyTarget,
-                                startDateIso = resolvedStartDate,
-                                startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
-                                reminderEnabled = reminderEnabled,
-                                reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                                reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
-                            )
+                        val candidateHabit = base.copy(
+                            name = trimmed,
+                            category = resolvedCategory,
+                            iconKey = resolvedIconKey,
+                            colorKey = selectedColorKey,
+                            type = mappedType,
+                            targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
+                            unit = finalUnit,
+                            durationMinutes = if (mappedType == HabitType.DURATION) targetValue else base.durationMinutes,
+                            scheduleType = resolvedScheduleType,
+                            intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
+                            frequencyTarget = resolvedFrequencyTarget,
+                            startDateIso = resolvedStartDate,
+                            startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
+                            reminderEnabled = reminderEnabled,
+                            reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                            reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            linkedTrackerId = resolvedTrackerId
                         )
+                        val conflict = if (initial != null &&
+                            selectedTracker != null &&
+                            initial.linkedTrackerId != selectedTracker.id &&
+                            phase4Actions != null
+                        ) {
+                            LinkedTrackerEngine.detectLinkConflict(
+                                habit = candidateHabit,
+                                tracker = selectedTracker,
+                                habitLogs = habitLogs,
+                                trackerLogs = trackerLogs,
+                                dateIso = LocalDate.now().toString(),
+                                waterCupSizeMl = waterCupSizeMl
+                            )
+                        } else null
+                        if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            pendingLinkConflict = Triple(candidateHabit, selectedTracker, conflict)
+                        } else {
+                            onSave(candidateHabit)
+                        }
                     }
                 },
                 enabled = title.trim().isNotEmpty(),
@@ -876,6 +952,25 @@ fun VertexTaskCreatorSheet(
                 }
                 showTimePicker = false
             }
+        )
+    }
+
+    pendingLinkConflict?.let { (candidateHabit, selectedTracker, conflict) ->
+        TrackerLinkConflictDialog(
+            habitName = candidateHabit.name,
+            trackerName = selectedTracker.name,
+            conflict = conflict,
+            onSelectStrategy = { strategy ->
+                pendingLinkConflict = null
+                onSave(candidateHabit.copy(linkedTrackerId = null))
+                phase4Actions?.linkHabitToTracker?.invoke(
+                    candidateHabit.id,
+                    selectedTracker.id,
+                    strategy,
+                    conflict.dateIso
+                )
+            },
+            onDismiss = { pendingLinkConflict = null }
         )
     }
 }

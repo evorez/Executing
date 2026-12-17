@@ -113,7 +113,9 @@ import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -127,6 +129,9 @@ import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
+import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.TaskLongPressOptionsDialog
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
@@ -291,7 +296,8 @@ fun AuraEditionRoot(
         } ?: trackers.firstOrNull()
         if (water != null) {
             val cur = trackerLogs.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
-            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+            val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(water, settings.waterCupSizeMl)
+            onLogTrackerValue(water.id, todayIso, cur + delta)
             haptics.habitCheck(true)
         }
     }
@@ -545,6 +551,10 @@ fun AuraEditionRoot(
             defaultDateIso = selectedDateIso,
             defaultScheduleType = ScheduleType.DAILY,
             defaultTopThree = editorDefaultTopThree,
+            trackers = trackers,
+            habitLogs = allLogs,
+            trackerLogs = trackerLogs,
+            waterCupSizeMl = settings.waterCupSizeMl,
             onDismiss = {
                 showHabitEditor = false
                 editingHabit = null
@@ -805,6 +815,29 @@ private fun AuraHomeTab(
 ) {
     val palette = LocalAuraColors.current
     val listState = rememberLazyListState()
+    val phase4Actions = LocalPhase4Actions.current
+    val today = rememberCurrentLocalDate()
+    val smartNextRecommendation = remember(
+        settings.showSmartNextAction,
+        settings.showDayClosingPrompt,
+        settings.dismissedNextActionDateIso,
+        settings.dismissedNextActionKey,
+        settings.dayClosingCompletedDateIso,
+        settings.waterCupSizeMl,
+        widgetCtx.data,
+        today
+    ) {
+        if (!settings.showSmartNextAction) null
+        else SmartNextActionEngine.recommend(
+            today = today,
+            habits = widgetCtx.data.activeHabits,
+            habitLogs = widgetCtx.data.allLogs,
+            tasks = widgetCtx.data.allTasks,
+            blocks = widgetCtx.data.allBlocks,
+            trackers = widgetCtx.data.trackers,
+            settings = settings
+        )
+    }
 
     val greetingLabel = remember {
         when (LocalTime.now().hour) {
@@ -860,6 +893,17 @@ private fun AuraHomeTab(
                         color = palette.inkSecondary
                     )
                 }
+            }
+        }
+
+        if (smartNextRecommendation != null && phase4Actions != null) {
+            item(key = "aura_smart_next_action") {
+                SmartNextActionCard(
+                    recommendation = smartNextRecommendation,
+                    onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
+                    onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                )
             }
         }
 
@@ -1352,6 +1396,32 @@ private fun AuraHabitMatrixCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val p4 = LocalPhase4Actions.current
+                    val appSettings = ExecutingTheme.settings
+                    val selIso = selectedDate.toString()
+                    val selLog = logsByDateAndHabit[selIso]?.get(habit.id)
+                    val selDone = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) == HabitDayState.COMPLETED
+                    if (!selDone && p4 != null &&
+                        HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today) &&
+                        (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                    ) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        HabitSmartQuickActionPill(
+                            habit = habit,
+                            currentRecordedValue = selLog?.recordedValue ?: 0.0,
+                            linkedTracker = null,
+                            waterCupSizeMl = appSettings.waterCupSizeMl,
+                            onIncrement = { delta ->
+                                p4.incrementHabitQuickly(habit, selIso, delta)
+                            },
+                            onLaunchFocus = {
+                                p4.launchFocusForHabit(habit, selLog?.recordedValue ?: 0.0)
+                            },
+                            onOpenQuickLog = {
+                                p4.openQuickLogForHabit(habit, selIso)
+                            }
+                        )
+                    }
                 }
             }
 

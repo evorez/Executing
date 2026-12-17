@@ -109,7 +109,15 @@ fun FocusScreen(
     var selectedPhase by remember(settings.activeFocusPhase) {
         mutableStateOf(runCatching { FocusSessionPhase.valueOf(settings.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK))
     }
-    var customMinutes by remember { mutableIntStateOf(settings.defaultPomodoroWorkMin) }
+    var customMinutes by remember(settings.activeFocusPlannedSeconds, settings.activeFocusLinkedHabitId, settings.defaultPomodoroWorkMin) {
+        val prefilledMin = (settings.activeFocusPlannedSeconds / 60).coerceIn(1, 180)
+        val initialMin = if (settings.activeFocusLinkedHabitId > 0L && settings.activeFocusPlannedSeconds > 0) {
+            prefilledMin
+        } else {
+            settings.defaultPomodoroWorkMin
+        }
+        mutableIntStateOf(initialMin)
+    }
     var linkedHabitId by remember(settings.activeFocusLinkedHabitId) {
         mutableStateOf(settings.activeFocusLinkedHabitId.takeIf { it > 0 })
     }
@@ -159,7 +167,9 @@ fun FocusScreen(
     }
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var autoFinishDispatchedForEpoch by remember(settings.activeFocusStartEpochMs) { mutableStateOf(false) }
+    var autoFinishDispatchedForEpoch by remember(settings.activeFocusSessionAnchorMs, settings.activeFocusStartEpochMs) {
+        mutableStateOf(false)
+    }
     LaunchedEffect(settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
         while (settings.activeFocusRunning) {
             nowMs = System.currentTimeMillis()

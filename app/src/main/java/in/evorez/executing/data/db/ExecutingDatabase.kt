@@ -48,7 +48,7 @@ abstract class ExecutingDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 3
+        const val CURRENT_VERSION = 4
 
         @Volatile
         private var INSTANCE: ExecutingDatabase? = null

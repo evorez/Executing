@@ -26,6 +26,8 @@ import `in`.evorez.executing.domain.engine.EntitlementResolver
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutingClock
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
 import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
 import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
@@ -36,6 +38,7 @@ import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.engine.RewardVerificationProvider
 import `in`.evorez.executing.domain.engine.RewardsEngine
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
+import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.JournalStyle
@@ -51,6 +54,20 @@ import java.time.LocalDate
 data class HabitMutationOutcome(
     val applied: Boolean,
     val previousLog: HabitLogEntity? = null,
+    val newRecordedValue: Double = 0.0,
+    val linkedTrackerId: Long? = null,
+    val previousTrackerLog: TrackerLogEntity? = null,
+    val previousSiblingHabitLogs: Map<Long, HabitLogEntity?> = emptyMap(),
+    val blockReason: HabitScheduleEngine.CompletionDateBlockReason = HabitScheduleEngine.CompletionDateBlockReason.ALLOWED
+)
+
+data class TrackerMutationOutcome(
+    val applied: Boolean,
+    val trackerId: Long,
+    val dateIso: String,
+    val newTrackerValue: Double = 0.0,
+    val previousTrackerLog: TrackerLogEntity? = null,
+    val previousHabitLogs: Map<Long, HabitLogEntity?> = emptyMap(),
     val blockReason: HabitScheduleEngine.CompletionDateBlockReason = HabitScheduleEngine.CompletionDateBlockReason.ALLOWED
 )
 
@@ -82,15 +99,47 @@ class ExecutingRepository(
     fun observeLogsForHabit(habitId: Long): Flow<List<HabitLogEntity>> = habitLogDao.observeLogsForHabit(habitId)
     fun observeAllLogs(): Flow<List<HabitLogEntity>> = habitLogDao.observeAllLogs()
 
-    suspend fun saveHabit(habit: HabitEntity): Long {
+    suspend fun saveHabit(
+        habit: HabitEntity,
+        syncTrackerOnNewLinkDateIso: String? = null,
+        waterCupSizeMl: Int = 250
+    ): Long {
         val normalizedReminder = normalizeHabitForSave(habit)
-        return if (normalizedReminder.id == 0L) {
+        val savedId = if (normalizedReminder.id == 0L) {
             val nextOrder = habitDao.getActiveHabits().size
             habitDao.insert(normalizedReminder.copy(sortOrder = nextOrder))
         } else {
             habitDao.update(normalizedReminder)
             normalizedReminder.id
         }
+        val trackerId = normalizedReminder.linkedTrackerId
+        if (normalizedReminder.id == 0L && trackerId != null && !syncTrackerOnNewLinkDateIso.isNullOrBlank()) {
+            val savedHabit = habitDao.getHabit(savedId)
+            val parsedDate = runCatching { LocalDate.parse(syncTrackerOnNewLinkDateIso) }.getOrNull()
+            if (savedHabit != null && parsedDate != null &&
+                LinkedTrackerEngine.shouldSyncHabitCompletionOnDate(savedHabit, parsedDate) &&
+                HabitScheduleEngine.checkCompletionEligibility(syncTrackerOnNewLinkDateIso, clock.today(), null).allowed
+            ) {
+                val tracker = trackerDao.getTracker(trackerId)
+                val tLog = trackerDao.getLog(trackerId, syncTrackerOnNewLinkDateIso)
+                if (tracker != null && tLog != null && tLog.value > 0.0) {
+                    val hVal = LinkedTrackerEngine.trackerValueToHabitValue(tLog.value, tracker, savedHabit, waterCupSizeMl)
+                    val state = HabitScheduleEngine.evaluateLogState(savedHabit, hVal)
+                    if (state != HabitDayState.PENDING) {
+                        habitLogDao.upsert(
+                            HabitLogEntity(
+                                habitId = savedHabit.id,
+                                dateIso = syncTrackerOnNewLinkDateIso,
+                                state = state,
+                                recordedValue = hVal,
+                                updatedAtMillis = clock.nowMillis()
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return savedId
     }
 
     companion object {
@@ -144,29 +193,33 @@ class ExecutingRepository(
 
     /**
      * Toggles a boolean/avoidance habit or logs an exact state, enforcing Today/Yesterday eligibility
-     * at the repository layer. Returns [HabitMutationOutcome] with the previous log for Undo.
+     * at the repository layer and keeping any linked tracker + sibling habits in sync.
+     * Returns [HabitMutationOutcome] with the previous log(s) for Undo.
      */
     suspend fun toggleHabitCompletionGuarded(
         habit: HabitEntity,
         dateIso: String,
-        highestObservedDate: LocalDate? = null
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
     ): HabitMutationOutcome {
         val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate)
         if (!eligibility.allowed) {
             return HabitMutationOutcome(applied = false, blockReason = eligibility.reason)
         }
-        val prev = db.withTransaction {
-            val existing = habitLogDao.getLog(habit.id, dateIso)
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+        return db.withTransaction {
+            val freshHabit = habitDao.getHabit(habit.id) ?: habit
+            val existing = habitLogDao.getLog(freshHabit.id, dateIso)
             val isCurrentlyDone = existing?.state == HabitDayState.COMPLETED
             val nextState = if (isCurrentlyDone) HabitDayState.PENDING else HabitDayState.COMPLETED
-            val nextValue = if (isCurrentlyDone) 0.0 else habit.targetValue.coerceAtLeast(1.0)
-            if (nextState == HabitDayState.PENDING) {
-                habitLogDao.deleteForHabitOnDate(habit.id, dateIso)
+            val nextValue = if (isCurrentlyDone) 0.0 else freshHabit.targetValue.coerceAtLeast(1.0)
+            if (nextState == HabitDayState.PENDING && existing?.note.isNullOrBlank()) {
+                habitLogDao.deleteForHabitOnDate(freshHabit.id, dateIso)
             } else {
                 habitLogDao.upsert(
                     HabitLogEntity(
                         id = existing?.id ?: 0,
-                        habitId = habit.id,
+                        habitId = freshHabit.id,
                         dateIso = dateIso,
                         state = nextState,
                         recordedValue = nextValue,
@@ -175,9 +228,22 @@ class ExecutingRepository(
                     )
                 )
             }
-            existing
+            val (prevTrackerLog, prevSiblingLogs) = syncLinkedTrackerFromHabitInTx(
+                habit = freshHabit,
+                dateIso = dateIso,
+                parsedDate = parsedDate,
+                habitValue = nextValue,
+                waterCupSizeMl = waterCupSizeMl
+            )
+            HabitMutationOutcome(
+                applied = true,
+                previousLog = existing,
+                newRecordedValue = nextValue,
+                linkedTrackerId = freshHabit.linkedTrackerId,
+                previousTrackerLog = prevTrackerLog,
+                previousSiblingHabitLogs = prevSiblingLogs
+            )
         }
-        return HabitMutationOutcome(applied = true, previousLog = prev)
     }
 
     suspend fun toggleHabitCompletion(
@@ -185,39 +251,166 @@ class ExecutingRepository(
         dateIso: String
     ): HabitLogEntity? = toggleHabitCompletionGuarded(habit, dateIso).previousLog
 
+    suspend fun incrementHabitValueGuarded(
+        habitId: Long,
+        dateIso: String,
+        delta: Double,
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
+    ): HabitMutationOutcome {
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate)
+        if (!eligibility.allowed) {
+            return HabitMutationOutcome(applied = false, blockReason = eligibility.reason)
+        }
+        val safeDelta = if (delta.isFinite()) delta else 0.0
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+        return db.withTransaction {
+            val habit = habitDao.getHabit(habitId)
+                ?: return@withTransaction HabitMutationOutcome(applied = false)
+            val existing = habitLogDao.getLog(habit.id, dateIso)
+            val nextValue = LinkedTrackerEngine.roundClean(((existing?.recordedValue ?: 0.0) + safeDelta).coerceAtLeast(0.0))
+            logHabitValueInTx(
+                habit = habit,
+                dateIso = dateIso,
+                parsedDate = parsedDate,
+                sanitized = nextValue,
+                note = "",
+                existing = existing,
+                waterCupSizeMl = waterCupSizeMl
+            )
+        }
+    }
+
     suspend fun logHabitValueGuarded(
         habit: HabitEntity,
         dateIso: String,
         value: Double,
         note: String = "",
-        highestObservedDate: LocalDate? = null
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
     ): HabitMutationOutcome {
         val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate)
         if (!eligibility.allowed) {
             return HabitMutationOutcome(applied = false, blockReason = eligibility.reason)
         }
         val sanitized = if (value.isFinite()) value.coerceAtLeast(0.0) else 0.0
-        val prev = db.withTransaction {
-            val existing = habitLogDao.getLog(habit.id, dateIso)
-            val state = HabitScheduleEngine.evaluateLogState(habit, sanitized)
-            if (state == HabitDayState.PENDING && note.isBlank()) {
-                habitLogDao.deleteForHabitOnDate(habit.id, dateIso)
-            } else {
-                habitLogDao.upsert(
-                    HabitLogEntity(
-                        id = existing?.id ?: 0,
-                        habitId = habit.id,
-                        dateIso = dateIso,
-                        state = state,
-                        recordedValue = sanitized,
-                        note = note.ifBlank { existing?.note.orEmpty() },
-                        updatedAtMillis = clock.nowMillis()
-                    )
-                )
-            }
-            existing
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+        return db.withTransaction {
+            val freshHabit = habitDao.getHabit(habit.id) ?: habit
+            val existing = habitLogDao.getLog(freshHabit.id, dateIso)
+            logHabitValueInTx(
+                habit = freshHabit,
+                dateIso = dateIso,
+                parsedDate = parsedDate,
+                sanitized = sanitized,
+                note = note,
+                existing = existing,
+                waterCupSizeMl = waterCupSizeMl
+            )
         }
-        return HabitMutationOutcome(applied = true, previousLog = prev)
+    }
+
+    private suspend fun logHabitValueInTx(
+        habit: HabitEntity,
+        dateIso: String,
+        parsedDate: LocalDate?,
+        sanitized: Double,
+        note: String,
+        existing: HabitLogEntity?,
+        waterCupSizeMl: Int
+    ): HabitMutationOutcome {
+        val state = HabitScheduleEngine.evaluateLogState(habit, sanitized)
+        if (state == HabitDayState.PENDING && note.isBlank() && existing?.note.isNullOrBlank()) {
+            habitLogDao.deleteForHabitOnDate(habit.id, dateIso)
+        } else {
+            habitLogDao.upsert(
+                HabitLogEntity(
+                    id = existing?.id ?: 0,
+                    habitId = habit.id,
+                    dateIso = dateIso,
+                    state = state,
+                    recordedValue = sanitized,
+                    note = note.ifBlank { existing?.note.orEmpty() },
+                    updatedAtMillis = clock.nowMillis()
+                )
+            )
+        }
+
+        val (prevTrackerLog, prevSiblingLogs) = syncLinkedTrackerFromHabitInTx(
+            habit = habit,
+            dateIso = dateIso,
+            parsedDate = parsedDate,
+            habitValue = sanitized,
+            waterCupSizeMl = waterCupSizeMl
+        )
+
+        return HabitMutationOutcome(
+            applied = true,
+            previousLog = existing,
+            newRecordedValue = sanitized,
+            linkedTrackerId = habit.linkedTrackerId,
+            previousTrackerLog = prevTrackerLog,
+            previousSiblingHabitLogs = prevSiblingLogs
+        )
+    }
+
+    private suspend fun syncLinkedTrackerFromHabitInTx(
+        habit: HabitEntity,
+        dateIso: String,
+        parsedDate: LocalDate?,
+        habitValue: Double,
+        waterCupSizeMl: Int
+    ): Pair<TrackerLogEntity?, Map<Long, HabitLogEntity?>> {
+        val trackerId = habit.linkedTrackerId ?: return null to emptyMap()
+        val tracker = trackerDao.getTracker(trackerId) ?: return null to emptyMap()
+        val prevTrackerLog = trackerDao.getLog(tracker.id, dateIso)
+        val trackerValue = LinkedTrackerEngine.habitValueToTrackerValue(
+            habitValue = habitValue,
+            habit = habit,
+            tracker = tracker,
+            waterCupSizeMl = waterCupSizeMl
+        )
+        if (trackerValue <= 0.0 && prevTrackerLog?.note.isNullOrBlank()) {
+            trackerDao.deleteLog(tracker.id, dateIso)
+        } else {
+            trackerDao.upsertLog(
+                TrackerLogEntity(
+                    id = prevTrackerLog?.id ?: 0,
+                    trackerId = tracker.id,
+                    dateIso = dateIso,
+                    value = trackerValue,
+                    note = prevTrackerLog?.note.orEmpty(),
+                    updatedAtMillis = clock.nowMillis()
+                )
+            )
+        }
+        val prevSiblingLogs = linkedMapOf<Long, HabitLogEntity?>()
+        if (parsedDate != null) {
+            habitDao.getHabitsLinkedToTracker(tracker.id)
+                .filter { it.id != habit.id && LinkedTrackerEngine.shouldSyncHabitCompletionOnDate(it, parsedDate) }
+                .forEach { sibling ->
+                    val sibExisting = habitLogDao.getLog(sibling.id, dateIso)
+                    prevSiblingLogs[sibling.id] = sibExisting
+                    val sibVal = LinkedTrackerEngine.trackerValueToHabitValue(trackerValue, tracker, sibling, waterCupSizeMl)
+                    val sibState = HabitScheduleEngine.evaluateLogState(sibling, sibVal)
+                    if (sibState == HabitDayState.PENDING && sibExisting?.note.isNullOrBlank()) {
+                        habitLogDao.deleteForHabitOnDate(sibling.id, dateIso)
+                    } else {
+                        habitLogDao.upsert(
+                            HabitLogEntity(
+                                id = sibExisting?.id ?: 0,
+                                habitId = sibling.id,
+                                dateIso = dateIso,
+                                state = sibState,
+                                recordedValue = sibVal,
+                                note = sibExisting?.note.orEmpty(),
+                                updatedAtMillis = clock.nowMillis()
+                            )
+                        )
+                    }
+                }
+        }
+        return prevTrackerLog to prevSiblingLogs
     }
 
     suspend fun logHabitValue(
@@ -232,16 +425,19 @@ class ExecutingRepository(
         dateIso: String,
         state: HabitDayState,
         value: Double = 0.0,
-        highestObservedDate: LocalDate? = null
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
     ): HabitMutationOutcome {
         val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate)
         if (!eligibility.allowed) {
             return HabitMutationOutcome(applied = false, blockReason = eligibility.reason)
         }
         val sanitized = if (value.isFinite()) value.coerceAtLeast(0.0) else 0.0
-        val prev = db.withTransaction {
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+        return db.withTransaction {
+            val habit = habitDao.getHabit(habitId)
             val existing = habitLogDao.getLog(habitId, dateIso)
-            if (state == HabitDayState.PENDING) {
+            if (state == HabitDayState.PENDING && existing?.note.isNullOrBlank()) {
                 habitLogDao.deleteForHabitOnDate(habitId, dateIso)
             } else {
                 habitLogDao.upsert(
@@ -250,15 +446,37 @@ class ExecutingRepository(
                         habitId = habitId,
                         dateIso = dateIso,
                         state = state,
-                        recordedValue = sanitized,
+                        recordedValue = if (state == HabitDayState.PENDING) 0.0 else sanitized,
                         note = existing?.note.orEmpty(),
                         updatedAtMillis = clock.nowMillis()
                     )
                 )
             }
-            existing
+            var prevTrackerLog: TrackerLogEntity? = null
+            var prevSiblingLogs: Map<Long, HabitLogEntity?> = emptyMap()
+            if (habit != null && habit.linkedTrackerId != null &&
+                (state == HabitDayState.COMPLETED || state == HabitDayState.PENDING)
+            ) {
+                val syncedVal = if (state == HabitDayState.PENDING) 0.0 else sanitized
+                val synced = syncLinkedTrackerFromHabitInTx(
+                    habit = habit,
+                    dateIso = dateIso,
+                    parsedDate = parsedDate,
+                    habitValue = syncedVal,
+                    waterCupSizeMl = waterCupSizeMl
+                )
+                prevTrackerLog = synced.first
+                prevSiblingLogs = synced.second
+            }
+            HabitMutationOutcome(
+                applied = true,
+                previousLog = existing,
+                newRecordedValue = if (state == HabitDayState.PENDING) 0.0 else sanitized,
+                linkedTrackerId = habit?.linkedTrackerId,
+                previousTrackerLog = prevTrackerLog,
+                previousSiblingHabitLogs = prevSiblingLogs
+            )
         }
-        return HabitMutationOutcome(applied = true, previousLog = prev)
     }
 
     suspend fun setHabitExplicitState(
@@ -272,7 +490,10 @@ class ExecutingRepository(
         habitId: Long,
         dateIso: String,
         previous: HabitLogEntity?,
-        highestObservedDate: LocalDate? = null
+        highestObservedDate: LocalDate? = null,
+        linkedTrackerId: Long? = null,
+        previousTrackerLog: TrackerLogEntity? = null,
+        previousSiblingHabitLogs: Map<Long, HabitLogEntity?> = emptyMap()
     ): Boolean {
         if (!HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate).allowed) {
             return false
@@ -283,6 +504,20 @@ class ExecutingRepository(
             } else {
                 habitLogDao.upsert(previous)
             }
+            if (linkedTrackerId != null) {
+                if (previousTrackerLog == null) {
+                    trackerDao.deleteLog(linkedTrackerId, dateIso)
+                } else {
+                    trackerDao.upsertLog(previousTrackerLog)
+                }
+            }
+            previousSiblingHabitLogs.forEach { (sibId, prevSib) ->
+                if (prevSib == null) {
+                    habitLogDao.deleteForHabitOnDate(sibId, dateIso)
+                } else {
+                    habitLogDao.upsert(prevSib)
+                }
+            }
         }
         return true
     }
@@ -291,12 +526,14 @@ class ExecutingRepository(
         habitId: Long,
         dateIso: String,
         minutesCompleted: Int,
-        highestObservedDate: LocalDate? = null
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
     ): Boolean {
         if (minutesCompleted <= 0) return false
         if (!HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate).allowed) {
             return false
         }
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
         db.withTransaction {
             val habit = habitDao.getHabit(habitId) ?: return@withTransaction
             val existing = habitLogDao.getLog(habitId, dateIso)
@@ -315,6 +552,24 @@ class ExecutingRepository(
                             updatedAtMillis = clock.nowMillis()
                         )
                     )
+                    val trackerId = habit.linkedTrackerId
+                    if (trackerId != null && (parsedDate == null || LinkedTrackerEngine.shouldSyncHabitCompletionOnDate(habit, parsedDate))) {
+                        val tracker = trackerDao.getTracker(trackerId)
+                        if (tracker != null) {
+                            val prevT = trackerDao.getLog(tracker.id, dateIso)
+                            val trackerVal = LinkedTrackerEngine.habitValueToTrackerValue(total, habit, tracker, waterCupSizeMl)
+                            trackerDao.upsertLog(
+                                TrackerLogEntity(
+                                    id = prevT?.id ?: 0,
+                                    trackerId = tracker.id,
+                                    dateIso = dateIso,
+                                    value = trackerVal,
+                                    note = prevT?.note.orEmpty(),
+                                    updatedAtMillis = clock.nowMillis()
+                                )
+                            )
+                        }
+                    }
                 }
                 HabitType.BOOLEAN -> {
                     habitLogDao.upsert(
@@ -333,6 +588,89 @@ class ExecutingRepository(
             }
         }
         return true
+    }
+
+    /**
+     * Records a Focus session once (idempotent by startedAtMillis + phase) and credits any linked
+     * habit exclusively on WORK sessions (never on breaks).
+     */
+    suspend fun recordFocusSessionAndCreditHabitOnce(
+        session: FocusSessionEntity,
+        updateLinkedHabit: Boolean,
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
+    ): Boolean {
+        return db.withTransaction {
+            val alreadyRecorded = focusDao.countByStartAndPhase(session.startedAtMillis, session.phase) > 0
+            if (alreadyRecorded) {
+                return@withTransaction false
+            }
+            focusDao.insert(session)
+            val hid = session.linkedHabitId
+            if (updateLinkedHabit &&
+                hid != null &&
+                hid > 0L &&
+                session.phase == FocusSessionPhase.WORK &&
+                HabitScheduleEngine.checkCompletionEligibility(session.dateIso, clock.today(), highestObservedDate).allowed
+            ) {
+                val mins = (session.elapsedSeconds / 60).coerceAtLeast(1)
+                val habit = habitDao.getHabit(hid)
+                if (habit != null) {
+                    val existing = habitLogDao.getLog(hid, session.dateIso)
+                    val parsedDate = runCatching { LocalDate.parse(session.dateIso) }.getOrNull()
+                    when (habit.type) {
+                        HabitType.DURATION -> {
+                            val total = (existing?.recordedValue ?: 0.0) + mins.toDouble()
+                            val nextState = HabitScheduleEngine.evaluateLogState(habit, total)
+                            habitLogDao.upsert(
+                                HabitLogEntity(
+                                    id = existing?.id ?: 0,
+                                    habitId = habit.id,
+                                    dateIso = session.dateIso,
+                                    state = nextState,
+                                    recordedValue = total,
+                                    note = existing?.note.orEmpty(),
+                                    updatedAtMillis = clock.nowMillis()
+                                )
+                            )
+                            val trackerId = habit.linkedTrackerId
+                            if (trackerId != null && (parsedDate == null || LinkedTrackerEngine.shouldSyncHabitCompletionOnDate(habit, parsedDate))) {
+                                val tracker = trackerDao.getTracker(trackerId)
+                                if (tracker != null) {
+                                    val prevT = trackerDao.getLog(tracker.id, session.dateIso)
+                                    val trackerVal = LinkedTrackerEngine.habitValueToTrackerValue(total, habit, tracker, waterCupSizeMl)
+                                    trackerDao.upsertLog(
+                                        TrackerLogEntity(
+                                            id = prevT?.id ?: 0,
+                                            trackerId = tracker.id,
+                                            dateIso = session.dateIso,
+                                            value = trackerVal,
+                                            note = prevT?.note.orEmpty(),
+                                            updatedAtMillis = clock.nowMillis()
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        HabitType.BOOLEAN -> {
+                            habitLogDao.upsert(
+                                HabitLogEntity(
+                                    id = existing?.id ?: 0,
+                                    habitId = habit.id,
+                                    dateIso = session.dateIso,
+                                    state = HabitDayState.COMPLETED,
+                                    recordedValue = 1.0,
+                                    note = existing?.note.orEmpty(),
+                                    updatedAtMillis = clock.nowMillis()
+                                )
+                            )
+                        }
+                        HabitType.NUMERICAL, HabitType.AVOIDANCE -> Unit
+                    }
+                }
+            }
+            true
+        }
     }
 
     // --- Routines ---
@@ -388,7 +726,14 @@ class ExecutingRepository(
     fun observeUnfinishedPastTasks(todayIso: String): Flow<List<TaskEntity>> = taskDao.observeUnfinishedPastTasks(todayIso)
     fun observeAllTasks(): Flow<List<TaskEntity>> = taskDao.observeAllTasks()
 
-    suspend fun saveTask(task: TaskEntity): Long = taskDao.insert(task)
+    suspend fun saveTask(task: TaskEntity): Long {
+        return if (task.id == 0L) {
+            taskDao.insert(task)
+        } else {
+            taskDao.update(task)
+            task.id
+        }
+    }
 
     suspend fun toggleTaskGuarded(
         task: TaskEntity,
@@ -434,8 +779,140 @@ class ExecutingRepository(
         plannerDao.observeBlocksBetween(startIso, endIso)
     fun observeAllBlocks(): Flow<List<PlannerBlockEntity>> = plannerDao.observeAllBlocks()
 
-    suspend fun savePlannerBlock(block: PlannerBlockEntity): Long = plannerDao.insert(block)
+    suspend fun savePlannerBlock(block: PlannerBlockEntity): Long {
+        return if (block.id == 0L) {
+            plannerDao.insert(block)
+        } else {
+            plannerDao.update(block)
+            block.id
+        }
+    }
     suspend fun deletePlannerBlock(id: Long) = plannerDao.delete(id)
+
+    suspend fun togglePlannerBlock(block: PlannerBlockEntity): Boolean {
+        val parsed = runCatching { LocalDate.parse(block.dateIso) }.getOrNull() ?: return false
+        if (parsed.isAfter(clock.today())) return false
+        plannerDao.update(block.copy(isCompleted = !block.isCompleted))
+        return true
+    }
+
+    /**
+     * Explicit Day Closing rollover: moves only user-selected unfinished ONCE habits and Tasks
+     * to [targetDateIso]. Deduplicates against items already on [targetDateIso], never
+     * auto-transfers, and never marks future items complete.
+     */
+    suspend fun rolloverDayClosingSelection(
+        onceHabitIds: List<Long>,
+        taskIds: List<Long>,
+        targetDateIso: String
+    ) {
+        val targetDate = runCatching { LocalDate.parse(targetDateIso) }.getOrNull() ?: return
+        val today = clock.today()
+        if (targetDate.isBefore(today)) return
+        val todayIso = today.toString()
+        db.withTransaction {
+            val existingOnceNamesOnTarget = habitDao.getActiveHabits()
+                .filter { it.scheduleType == ScheduleType.ONCE && it.startDateIso == targetDateIso }
+                .map { it.name.trim().lowercase() }
+                .toMutableSet()
+
+            onceHabitIds.distinct().forEach { hid ->
+                val h = habitDao.getHabit(hid) ?: return@forEach
+                val normName = h.name.trim().lowercase()
+                if (!h.isArchived &&
+                    h.scheduleType == ScheduleType.ONCE &&
+                    h.startDateIso <= todayIso &&
+                    h.startDateIso < targetDateIso &&
+                    existingOnceNamesOnTarget.add(normName)
+                ) {
+                    habitDao.update(h.copy(startDateIso = targetDateIso))
+                }
+            }
+            if (taskIds.isNotEmpty()) {
+                val allTasks = taskDao.getAllTasks()
+                val allTasksById = allTasks.associateBy { it.id }
+                val existingOpenTitlesOnTarget = allTasks
+                    .filter { !it.isCompleted && it.dateIso == targetDateIso }
+                    .map { it.title.trim().lowercase() }
+                    .toMutableSet()
+
+                taskIds.distinct().forEach { tid ->
+                    val t = allTasksById[tid] ?: return@forEach
+                    val normTitle = t.title.trim().lowercase()
+                    if (!t.isCompleted &&
+                        t.dateIso <= todayIso &&
+                        t.dateIso < targetDateIso &&
+                        existingOpenTitlesOnTarget.add(normTitle)
+                    ) {
+                        taskDao.update(t.copy(dateIso = targetDateIso))
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Saves tomorrow's Top 3 priorities without silently overwriting existing priorities.
+     * - When [replaceExisting] is false, preserves all existing Top-3 tasks on [tomorrowIso]
+     *   and appends non-duplicate [titles] up to 3 total.
+     * - When [replaceExisting] is true (explicit user edits in Day Closing), preserves existing
+     *   task metadata for matching titles and updates priority order cleanly.
+     */
+    suspend fun saveTomorrowTopThree(
+        tomorrowIso: String,
+        titles: List<String>,
+        replaceExisting: Boolean = false
+    ) {
+        val cleaned = titles.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(3)
+        db.withTransaction {
+            val existing = taskDao.getAllTasks()
+                .filter { it.dateIso == tomorrowIso && it.isTopThree }
+                .sortedWith(compareBy<TaskEntity> { it.priorityOrder }.thenBy { it.id })
+
+            if (!replaceExisting) {
+                val existingNorm = existing.map { it.title.trim().lowercase() }.toMutableSet()
+                var nextOrder = (existing.maxOfOrNull { it.priorityOrder } ?: -1) + 1
+                var count = existing.size
+                cleaned.forEach { title ->
+                    if (count < 3 && existingNorm.add(title.lowercase())) {
+                        taskDao.insert(
+                            TaskEntity(
+                                title = title,
+                                dateIso = tomorrowIso,
+                                isTopThree = true,
+                                priorityOrder = nextOrder++,
+                                isCompleted = false
+                            )
+                        )
+                        count++
+                    }
+                }
+                return@withTransaction
+            }
+
+            val existingByNorm = existing.associateBy { it.title.trim().lowercase() }
+            val desiredNorms = cleaned.map { it.lowercase() }.toSet()
+            existing.filter { it.title.trim().lowercase() !in desiredNorms }
+                .forEach { taskDao.delete(it.id) }
+
+            cleaned.forEachIndexed { idx, title ->
+                val match = existingByNorm[title.lowercase()]
+                if (match != null) {
+                    taskDao.update(match.copy(title = title, priorityOrder = idx))
+                } else {
+                    taskDao.insert(
+                        TaskEntity(
+                            title = title,
+                            dateIso = tomorrowIso,
+                            isTopThree = true,
+                            priorityOrder = idx,
+                            isCompleted = false
+                        )
+                    )
+                }
+            }
+        }
+    }
 
     // --- Journal & Daily Debrief ---
     fun observeAllJournalEntries(): Flow<List<JournalEntryEntity>> = journalDao.observeAllEntries()
@@ -491,22 +968,333 @@ class ExecutingRepository(
     suspend fun saveCustomTracker(tracker: PersonalTrackerEntity): Long = trackerDao.upsertTracker(tracker)
     suspend fun deleteCustomTracker(id: Long) = trackerDao.deleteCustomTracker(id)
 
-    suspend fun logTrackerValue(trackerId: Long, dateIso: String, value: Double, note: String = "") {
-        val existing = trackerDao.getLog(trackerId, dateIso)
-        trackerDao.upsertLog(
-            TrackerLogEntity(
-                id = existing?.id ?: 0,
-                trackerId = trackerId,
-                dateIso = dateIso,
-                value = value,
-                note = note.ifBlank { existing?.note.orEmpty() },
-                updatedAtMillis = System.currentTimeMillis()
-            )
+    suspend fun logTrackerValue(
+        trackerId: Long,
+        dateIso: String,
+        value: Double,
+        note: String = "",
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
+    ) {
+        logTrackerValueWithLinkedHabits(
+            trackerId = trackerId,
+            dateIso = dateIso,
+            value = value,
+            note = note,
+            highestObservedDate = highestObservedDate,
+            waterCupSizeMl = waterCupSizeMl
         )
     }
 
+    suspend fun incrementTrackerValueWithLinkedHabits(
+        trackerId: Long,
+        dateIso: String,
+        delta: Double,
+        clampToScale: Boolean = true,
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
+    ): TrackerMutationOutcome {
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+            ?: return TrackerMutationOutcome(
+                applied = false,
+                trackerId = trackerId,
+                dateIso = dateIso,
+                blockReason = HabitScheduleEngine.CompletionDateBlockReason.INVALID_DATE_FORMAT
+            )
+        if (parsedDate.isAfter(clock.today())) {
+            return TrackerMutationOutcome(
+                applied = false,
+                trackerId = trackerId,
+                dateIso = dateIso,
+                blockReason = HabitScheduleEngine.CompletionDateBlockReason.FUTURE_DATE
+            )
+        }
+        val safeDelta = if (delta.isFinite()) delta else 0.0
+        return db.withTransaction {
+            val tracker = trackerDao.getTracker(trackerId)
+                ?: return@withTransaction TrackerMutationOutcome(
+                    applied = false,
+                    trackerId = trackerId,
+                    dateIso = dateIso
+                )
+            val prevTrackerLog = trackerDao.getLog(trackerId, dateIso)
+            val baseVal = prevTrackerLog?.value ?: tracker.minScale
+            val rawNext = LinkedTrackerEngine.roundClean(baseVal + safeDelta)
+            val nextVal = if (clampToScale) {
+                rawNext.coerceIn(tracker.minScale.coerceAtLeast(0.0), tracker.maxScale.coerceAtLeast(tracker.minScale))
+            } else {
+                rawNext.coerceAtLeast(0.0)
+            }
+            logTrackerValueInTx(
+                tracker = tracker,
+                dateIso = dateIso,
+                parsedDate = parsedDate,
+                clampedValue = nextVal,
+                note = "",
+                prevTrackerLog = prevTrackerLog,
+                highestObservedDate = highestObservedDate,
+                waterCupSizeMl = waterCupSizeMl
+            )
+        }
+    }
+
+    suspend fun logTrackerValueWithLinkedHabits(
+        trackerId: Long,
+        dateIso: String,
+        value: Double,
+        note: String = "",
+        highestObservedDate: LocalDate? = null,
+        waterCupSizeMl: Int = 250
+    ): TrackerMutationOutcome {
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+            ?: return TrackerMutationOutcome(
+                applied = false,
+                trackerId = trackerId,
+                dateIso = dateIso,
+                blockReason = HabitScheduleEngine.CompletionDateBlockReason.INVALID_DATE_FORMAT
+            )
+        if (parsedDate.isAfter(clock.today())) {
+            return TrackerMutationOutcome(
+                applied = false,
+                trackerId = trackerId,
+                dateIso = dateIso,
+                blockReason = HabitScheduleEngine.CompletionDateBlockReason.FUTURE_DATE
+            )
+        }
+        val sanitized = if (value.isFinite()) value.coerceAtLeast(0.0) else 0.0
+
+        return db.withTransaction {
+            val tracker = trackerDao.getTracker(trackerId)
+                ?: return@withTransaction TrackerMutationOutcome(
+                    applied = false,
+                    trackerId = trackerId,
+                    dateIso = dateIso
+                )
+            val prevTrackerLog = trackerDao.getLog(trackerId, dateIso)
+            val clampedValue = sanitized.coerceIn(0.0, tracker.maxScale.coerceAtLeast(sanitized))
+            logTrackerValueInTx(
+                tracker = tracker,
+                dateIso = dateIso,
+                parsedDate = parsedDate,
+                clampedValue = clampedValue,
+                note = note,
+                prevTrackerLog = prevTrackerLog,
+                highestObservedDate = highestObservedDate,
+                waterCupSizeMl = waterCupSizeMl
+            )
+        }
+    }
+
+    private suspend fun logTrackerValueInTx(
+        tracker: PersonalTrackerEntity,
+        dateIso: String,
+        parsedDate: LocalDate,
+        clampedValue: Double,
+        note: String,
+        prevTrackerLog: TrackerLogEntity?,
+        highestObservedDate: LocalDate?,
+        waterCupSizeMl: Int
+    ): TrackerMutationOutcome {
+        if (clampedValue <= 0.0 && note.isBlank() && prevTrackerLog?.note.isNullOrBlank()) {
+            trackerDao.deleteLog(tracker.id, dateIso)
+        } else {
+            trackerDao.upsertLog(
+                TrackerLogEntity(
+                    id = prevTrackerLog?.id ?: 0,
+                    trackerId = tracker.id,
+                    dateIso = dateIso,
+                    value = clampedValue,
+                    note = note.ifBlank { prevTrackerLog?.note.orEmpty() },
+                    updatedAtMillis = clock.nowMillis()
+                )
+            )
+        }
+
+        val prevHabitLogs = linkedMapOf<Long, HabitLogEntity?>()
+        val canSyncHabitLogs = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate).allowed
+        if (canSyncHabitLogs) {
+            habitDao.getHabitsLinkedToTracker(tracker.id).forEach { linkedHabit ->
+                // Rest-day rule: never fabricate a habit completion on a non-scheduled / rest day
+                if (LinkedTrackerEngine.shouldSyncHabitCompletionOnDate(linkedHabit, parsedDate)) {
+                    val existingHLog = habitLogDao.getLog(linkedHabit.id, dateIso)
+                    prevHabitLogs[linkedHabit.id] = existingHLog
+                    val habitVal = LinkedTrackerEngine.trackerValueToHabitValue(
+                        trackerValue = clampedValue,
+                        tracker = tracker,
+                        habit = linkedHabit,
+                        waterCupSizeMl = waterCupSizeMl
+                    )
+                    val nextState = HabitScheduleEngine.evaluateLogState(linkedHabit, habitVal)
+                    if (nextState == HabitDayState.PENDING && existingHLog?.note.isNullOrBlank()) {
+                        habitLogDao.deleteForHabitOnDate(linkedHabit.id, dateIso)
+                    } else {
+                        habitLogDao.upsert(
+                            HabitLogEntity(
+                                id = existingHLog?.id ?: 0,
+                                habitId = linkedHabit.id,
+                                dateIso = dateIso,
+                                state = nextState,
+                                recordedValue = habitVal,
+                                note = existingHLog?.note.orEmpty(),
+                                updatedAtMillis = clock.nowMillis()
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        return TrackerMutationOutcome(
+            applied = true,
+            trackerId = tracker.id,
+            dateIso = dateIso,
+            newTrackerValue = clampedValue,
+            previousTrackerLog = prevTrackerLog,
+            previousHabitLogs = prevHabitLogs
+        )
+    }
+
+    suspend fun deleteTrackerLogWithLinkedHabits(
+        trackerId: Long,
+        dateIso: String,
+        highestObservedDate: LocalDate? = null
+    ): TrackerMutationOutcome {
+        val parsedDate = runCatching { LocalDate.parse(dateIso) }.getOrNull()
+            ?: return TrackerMutationOutcome(applied = false, trackerId = trackerId, dateIso = dateIso)
+        return db.withTransaction {
+            val prevTrackerLog = trackerDao.getLog(trackerId, dateIso)
+            trackerDao.deleteLog(trackerId, dateIso)
+
+            val prevHabitLogs = linkedMapOf<Long, HabitLogEntity?>()
+            val canSyncHabitLogs = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate).allowed
+            if (canSyncHabitLogs) {
+                habitDao.getHabitsLinkedToTracker(trackerId).forEach { linkedHabit ->
+                    if (LinkedTrackerEngine.shouldSyncHabitCompletionOnDate(linkedHabit, parsedDate)) {
+                        val existingHLog = habitLogDao.getLog(linkedHabit.id, dateIso)
+                        prevHabitLogs[linkedHabit.id] = existingHLog
+                        habitLogDao.deleteForHabitOnDate(linkedHabit.id, dateIso)
+                    }
+                }
+            }
+            TrackerMutationOutcome(
+                applied = true,
+                trackerId = trackerId,
+                dateIso = dateIso,
+                previousTrackerLog = prevTrackerLog,
+                previousHabitLogs = prevHabitLogs
+            )
+        }
+    }
+
     suspend fun deleteTrackerLog(trackerId: Long, dateIso: String) {
-        trackerDao.deleteLog(trackerId, dateIso)
+        deleteTrackerLogWithLinkedHabits(trackerId, dateIso)
+    }
+
+    suspend fun restoreTrackerAndHabitLogs(
+        outcome: TrackerMutationOutcome,
+        highestObservedDate: LocalDate? = null
+    ): Boolean {
+        if (!outcome.applied) return false
+        db.withTransaction {
+            if (outcome.previousTrackerLog == null) {
+                trackerDao.deleteLog(outcome.trackerId, outcome.dateIso)
+            } else {
+                trackerDao.upsertLog(outcome.previousTrackerLog)
+            }
+            if (HabitScheduleEngine.checkCompletionEligibility(outcome.dateIso, clock.today(), highestObservedDate).allowed) {
+                outcome.previousHabitLogs.forEach { (habitId, prevLog) ->
+                    if (prevLog == null) {
+                        habitLogDao.deleteForHabitOnDate(habitId, outcome.dateIso)
+                    } else {
+                        habitLogDao.upsert(prevLog)
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    suspend fun linkHabitToTracker(
+        habitId: Long,
+        trackerId: Long,
+        strategy: LinkResolutionStrategy,
+        referenceDateIso: String = clock.today().toString(),
+        waterCupSizeMl: Int = 250
+    ): Boolean {
+        val parsedDate = runCatching { LocalDate.parse(referenceDateIso) }.getOrNull() ?: clock.today()
+        return db.withTransaction {
+            val habit = habitDao.getHabit(habitId) ?: return@withTransaction false
+            val tracker = trackerDao.getTracker(trackerId) ?: return@withTransaction false
+            if (!LinkedTrackerEngine.isHabitCompatibleWithTracker(habit, tracker)) {
+                return@withTransaction false
+            }
+            val updatedHabit = habit.copy(linkedTrackerId = trackerId)
+            habitDao.update(updatedHabit)
+
+            val hLog = habitLogDao.getLog(habitId, referenceDateIso)
+            val tLog = trackerDao.getLog(trackerId, referenceDateIso)
+            val hVal = hLog?.takeIf { it.recordedValue > 0.0 || it.state == HabitDayState.COMPLETED }?.recordedValue
+            val tVal = tLog?.takeIf { it.value > 0.0 }?.value
+
+            if (hVal != null || tVal != null) {
+                val (resolvedH, resolvedT) = LinkedTrackerEngine.resolveConflictValues(
+                    habit = updatedHabit,
+                    tracker = tracker,
+                    habitValue = hVal,
+                    trackerValue = tVal,
+                    strategy = strategy,
+                    waterCupSizeMl = waterCupSizeMl
+                )
+                if (resolvedT > 0.0) {
+                    trackerDao.upsertLog(
+                        TrackerLogEntity(
+                            id = tLog?.id ?: 0,
+                            trackerId = trackerId,
+                            dateIso = referenceDateIso,
+                            value = resolvedT.coerceIn(0.0, tracker.maxScale.coerceAtLeast(resolvedT)),
+                            note = tLog?.note.orEmpty(),
+                            updatedAtMillis = clock.nowMillis()
+                        )
+                    )
+                } else if (tLog != null && tLog.note.isBlank()) {
+                    trackerDao.deleteLog(trackerId, referenceDateIso)
+                }
+
+                if (LinkedTrackerEngine.shouldSyncHabitCompletionOnDate(updatedHabit, parsedDate) &&
+                    HabitScheduleEngine.checkCompletionEligibility(referenceDateIso, clock.today(), null).allowed
+                ) {
+                    val state = HabitScheduleEngine.evaluateLogState(updatedHabit, resolvedH)
+                    if (state == HabitDayState.PENDING && hLog?.note.isNullOrBlank()) {
+                        habitLogDao.deleteForHabitOnDate(habitId, referenceDateIso)
+                    } else {
+                        habitLogDao.upsert(
+                            HabitLogEntity(
+                                id = hLog?.id ?: 0,
+                                habitId = habitId,
+                                dateIso = referenceDateIso,
+                                state = state,
+                                recordedValue = resolvedH,
+                                note = hLog?.note.orEmpty(),
+                                updatedAtMillis = clock.nowMillis()
+                            )
+                        )
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    /**
+     * Unlinks a habit from its personal tracker while preserving all historical habit & tracker logs.
+     */
+    suspend fun unlinkHabitFromTracker(habitId: Long): Boolean {
+        return db.withTransaction {
+            val habit = habitDao.getHabit(habitId) ?: return@withTransaction false
+            if (habit.linkedTrackerId == null) return@withTransaction true
+            habitDao.update(habit.copy(linkedTrackerId = null))
+            true
+        }
     }
 
     suspend fun updateTracker(tracker: PersonalTrackerEntity) {

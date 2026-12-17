@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -69,6 +70,7 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
@@ -102,6 +104,8 @@ fun TrackersScreen(
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
     val today = rememberCurrentLocalDate()
     var selectedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
     val selectedDate = remember(selectedDateIso, today) {
@@ -362,7 +366,11 @@ fun TrackersScreen(
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable {
                                             haptics.buttonPress()
-                                            directInputTracker = tracker
+                                            if (phase4Actions != null) {
+                                                phase4Actions.openQuickLogForTracker(tracker, selectedDateIso)
+                                            } else {
+                                                directInputTracker = tracker
+                                            }
                                         }
                                         .padding(end = 8.dp)
                                 ) {
@@ -414,15 +422,29 @@ fun TrackersScreen(
                                     }
                                     StepCircleButton("–") {
                                         haptics.buttonPress()
-                                        val base = persistedVal ?: tracker.minScale
-                                        val next = (base - tracker.step).coerceIn(tracker.minScale, tracker.maxScale)
-                                        onLogValue(tracker.id, selectedDateIso, next)
+                                        val delta = if (tracker.key == "water") {
+                                            LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, appSettings.waterCupSizeMl)
+                                        } else tracker.step
+                                        if (phase4Actions != null) {
+                                            phase4Actions.incrementTrackerQuickly(tracker.id, selectedDateIso, -delta)
+                                        } else {
+                                            val base = persistedVal ?: tracker.minScale
+                                            val next = (base - delta).coerceIn(tracker.minScale, tracker.maxScale)
+                                            onLogValue(tracker.id, selectedDateIso, next)
+                                        }
                                     }
                                     StepCircleButton("+") {
                                         haptics.buttonPress()
-                                        val base = persistedVal ?: tracker.minScale
-                                        val next = (base + tracker.step).coerceIn(tracker.minScale, tracker.maxScale)
-                                        onLogValue(tracker.id, selectedDateIso, next)
+                                        val delta = if (tracker.key == "water") {
+                                            LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, appSettings.waterCupSizeMl)
+                                        } else tracker.step
+                                        if (phase4Actions != null) {
+                                            phase4Actions.incrementTrackerQuickly(tracker.id, selectedDateIso, delta)
+                                        } else {
+                                            val base = persistedVal ?: tracker.minScale
+                                            val next = (base + delta).coerceIn(tracker.minScale, tracker.maxScale)
+                                            onLogValue(tracker.id, selectedDateIso, next)
+                                        }
                                     }
                                 }
                             }
@@ -449,6 +471,14 @@ fun TrackersScreen(
                             )
                         }
 
+                        if (tracker.key == "water") {
+                            Text(
+                                text = "Quick step: 1 cup (${appSettings.waterCupSizeMl} ml) · Adjustable in Settings",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textTertiary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(6.dp))
                         TrackerPeriodChart(
                             tracker = tracker,
@@ -457,7 +487,9 @@ fun TrackersScreen(
                             period = chartPeriod,
                             onRequestLog = {
                                 haptics.buttonPress()
-                                if (isMood) {
+                                if (phase4Actions != null) {
+                                    phase4Actions.openQuickLogForTracker(tracker, selectedDateIso)
+                                } else if (isMood) {
                                     onLogValue(tracker.id, selectedDateIso, 4.0)
                                 } else {
                                     directInputTracker = tracker
