@@ -817,11 +817,12 @@ private fun MochiHabitsTab(
     var showTimelineView by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val phase4Actions = LocalPhase4Actions.current
+    val nowMinutes = remember(today) { java.time.LocalTime.now().let { it.hour * 60 + it.minute } }
     val smartNextRecommendation = remember(
         settings.showSmartNextAction,
         settings.showDayClosingPrompt,
         settings.dismissedNextActionDateIso,
-        settings.dismissedNextActionKey,
+        settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
         activeHabits,
@@ -829,11 +830,13 @@ private fun MochiHabitsTab(
         allTasks,
         widgetCtx.data.allBlocks,
         widgetCtx.data.trackers,
-        today
+        today,
+        nowMinutes
     ) {
         if (!settings.showSmartNextAction) null
-        else SmartNextActionEngine.recommend(
+        else SmartNextActionEngine.recommendNext(
             today = today,
+            nowMinutes = nowMinutes,
             habits = activeHabits,
             habitLogs = allLogs,
             tasks = allTasks,
@@ -1053,7 +1056,7 @@ private fun MochiHabitsTab(
                     recommendation = smartNextRecommendation,
                     onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
                     onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
-                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                 )
             }
         }
@@ -1390,17 +1393,18 @@ private fun MochiHabitRowCard(
                 val dIso = log?.dateIso ?: LocalDate.now().toString()
                 HabitSmartQuickActionPill(
                     habit = habit,
-                    currentRecordedValue = log?.recordedValue ?: 0.0,
+                    log = log,
                     linkedTracker = null,
                     waterCupSizeMl = appSettings.waterCupSizeMl,
-                    onIncrement = { delta ->
+                    onToggleBoolean = onCheckToggle,
+                    onQuickIncrement = { delta ->
                         p4.incrementHabitQuickly(habit, dIso, delta)
-                    },
-                    onLaunchFocus = {
-                        p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
                     },
                     onOpenQuickLog = {
                         p4.openQuickLogForHabit(habit, dIso)
+                    },
+                    onLaunchFocus = {
+                        p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
                     }
                 )
             }

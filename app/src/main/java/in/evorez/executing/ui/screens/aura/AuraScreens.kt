@@ -817,19 +817,22 @@ private fun AuraHomeTab(
     val listState = rememberLazyListState()
     val phase4Actions = LocalPhase4Actions.current
     val today = rememberCurrentLocalDate()
+    val nowMinutes = remember(today) { LocalTime.now().let { it.hour * 60 + it.minute } }
     val smartNextRecommendation = remember(
         settings.showSmartNextAction,
         settings.showDayClosingPrompt,
         settings.dismissedNextActionDateIso,
-        settings.dismissedNextActionKey,
+        settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
         widgetCtx.data,
-        today
+        today,
+        nowMinutes
     ) {
         if (!settings.showSmartNextAction) null
-        else SmartNextActionEngine.recommend(
+        else SmartNextActionEngine.recommendNext(
             today = today,
+            nowMinutes = nowMinutes,
             habits = widgetCtx.data.activeHabits,
             habitLogs = widgetCtx.data.allLogs,
             tasks = widgetCtx.data.allTasks,
@@ -902,7 +905,7 @@ private fun AuraHomeTab(
                     recommendation = smartNextRecommendation,
                     onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
                     onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
-                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                 )
             }
         }
@@ -1408,17 +1411,18 @@ private fun AuraHabitMatrixCard(
                         Spacer(modifier = Modifier.height(6.dp))
                         HabitSmartQuickActionPill(
                             habit = habit,
-                            currentRecordedValue = selLog?.recordedValue ?: 0.0,
+                            log = selLog,
                             linkedTracker = null,
                             waterCupSizeMl = appSettings.waterCupSizeMl,
-                            onIncrement = { delta ->
+                            onToggleBoolean = { onToggleHabitOnDate(habit, selectedDate) },
+                            onQuickIncrement = { delta ->
                                 p4.incrementHabitQuickly(habit, selIso, delta)
-                            },
-                            onLaunchFocus = {
-                                p4.launchFocusForHabit(habit, selLog?.recordedValue ?: 0.0)
                             },
                             onOpenQuickLog = {
                                 p4.openQuickLogForHabit(habit, selIso)
+                            },
+                            onLaunchFocus = {
+                                p4.launchFocusForHabit(habit, selLog?.recordedValue ?: 0.0)
                             }
                         )
                     }

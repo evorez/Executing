@@ -498,11 +498,12 @@ fun HomeScreen(
         }
     }
     val phase4Actions = LocalPhase4Actions.current
+    val nowMinutes = remember(today) { java.time.LocalTime.now().let { it.hour * 60 + it.minute } }
     val smartNextRecommendation = remember(
         settings.showSmartNextAction,
         settings.showDayClosingPrompt,
         settings.dismissedNextActionDateIso,
-        settings.dismissedNextActionKey,
+        settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
         activeHabits,
@@ -510,11 +511,13 @@ fun HomeScreen(
         allTasks,
         allBlocks,
         trackers,
-        today
+        today,
+        nowMinutes
     ) {
         if (!settings.showSmartNextAction) null
-        else SmartNextActionEngine.recommend(
+        else SmartNextActionEngine.recommendNext(
             today = today,
+            nowMinutes = nowMinutes,
             habits = activeHabits,
             habitLogs = allLogs,
             tasks = allTasks,
@@ -726,7 +729,7 @@ fun HomeScreen(
                         recommendation = smartNextRecommendation,
                         onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
                         onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
-                        onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                        onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                     )
                 }
             }
@@ -812,17 +815,18 @@ fun HomeScreen(
                                         val curVal = log?.recordedValue ?: 0.0
                                         HabitSmartQuickActionPill(
                                             habit = task,
-                                            currentRecordedValue = curVal,
+                                            log = log,
                                             linkedTracker = linkedTr,
                                             waterCupSizeMl = settings.waterCupSizeMl,
-                                            onIncrement = { delta ->
+                                            onToggleBoolean = { onToggleHabit(task, today.toString()) },
+                                            onQuickIncrement = { delta ->
                                                 phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
-                                            },
-                                            onLaunchFocus = {
-                                                phase4Actions.launchFocusForHabit(task, curVal)
                                             },
                                             onOpenQuickLog = {
                                                 phase4Actions.openQuickLogForHabit(task, today.toString())
+                                            },
+                                            onLaunchFocus = {
+                                                phase4Actions.launchFocusForHabit(task, curVal)
                                             }
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -1098,17 +1102,18 @@ fun HomeScreen(
                                                         val curVal = todayLogsMap[task.id]?.recordedValue ?: 0.0
                                                         HabitSmartQuickActionPill(
                                                             habit = task,
-                                                            currentRecordedValue = curVal,
+                                                            log = todayLogsMap[task.id],
                                                             linkedTracker = linkedTr,
                                                             waterCupSizeMl = settings.waterCupSizeMl,
-                                                            onIncrement = { delta ->
+                                                            onToggleBoolean = { onToggleHabit(task, today.toString()) },
+                                                            onQuickIncrement = { delta ->
                                                                 phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
-                                                            },
-                                                            onLaunchFocus = {
-                                                                phase4Actions.launchFocusForHabit(task, curVal)
                                                             },
                                                             onOpenQuickLog = {
                                                                 phase4Actions.openQuickLogForHabit(task, today.toString())
+                                                            },
+                                                            onLaunchFocus = {
+                                                                phase4Actions.launchFocusForHabit(task, curVal)
                                                             }
                                                         )
                                                         Spacer(modifier = Modifier.width(6.dp))

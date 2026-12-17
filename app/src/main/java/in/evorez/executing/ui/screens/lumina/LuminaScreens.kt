@@ -707,11 +707,12 @@ private fun LuminaTodayTab(
 
     val listState = rememberLazyListState()
     val phase4Actions = LocalPhase4Actions.current
+    val nowMinutes = remember(today) { LocalTime.now().let { it.hour * 60 + it.minute } }
     val smartNextRecommendation = remember(
         settings.showSmartNextAction,
         settings.showDayClosingPrompt,
         settings.dismissedNextActionDateIso,
-        settings.dismissedNextActionKey,
+        settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
         activeHabits,
@@ -719,11 +720,13 @@ private fun LuminaTodayTab(
         allTasks,
         widgetCtx.data.allBlocks,
         widgetCtx.data.trackers,
-        today
+        today,
+        nowMinutes
     ) {
         if (!settings.showSmartNextAction) null
-        else SmartNextActionEngine.recommend(
+        else SmartNextActionEngine.recommendNext(
             today = today,
+            nowMinutes = nowMinutes,
             habits = activeHabits,
             habitLogs = allLogs,
             tasks = allTasks,
@@ -965,7 +968,7 @@ private fun LuminaTodayTab(
                     recommendation = smartNextRecommendation,
                     onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
                     onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
-                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                 )
             }
         }
@@ -1068,17 +1071,18 @@ private fun LuminaTodayTab(
                                                         {
                                                             HabitSmartQuickActionPill(
                                                                 habit = habit,
-                                                                currentRecordedValue = curRecVal,
+                                                                log = selectedLogsMap[habit.id],
                                                                 linkedTracker = null,
                                                                 waterCupSizeMl = settings.waterCupSizeMl,
-                                                                onIncrement = { delta ->
+                                                                onToggleBoolean = { onToggleHabit(habit, selectedDateIso) },
+                                                                onQuickIncrement = { delta ->
                                                                     phase4Actions.incrementHabitQuickly(habit, selectedDateIso, delta)
-                                                                },
-                                                                onLaunchFocus = {
-                                                                    phase4Actions.launchFocusForHabit(habit, curRecVal)
                                                                 },
                                                                 onOpenQuickLog = {
                                                                     phase4Actions.openQuickLogForHabit(habit, selectedDateIso)
+                                                                },
+                                                                onLaunchFocus = {
+                                                                    phase4Actions.launchFocusForHabit(habit, curRecVal)
                                                                 }
                                                             )
                                                         }
@@ -1292,6 +1296,7 @@ private fun LuminaCompactHabitRow(
     isDone: Boolean,
     streakDays: Int = 0,
     canComplete: Boolean = true,
+    trailingExtra: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
     onCheck: () -> Unit
 ) {
@@ -1325,6 +1330,7 @@ private fun LuminaCompactHabitRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
+        trailingExtra?.invoke()
         if (canComplete) {
             Box(
                 modifier = Modifier

@@ -2084,16 +2084,17 @@ private fun TasksScreenHabitRowInner(
             ) {
                 HabitSmartQuickActionPill(
                     habit = habit,
-                    currentRecordedValue = selLog?.recordedValue ?: 0.0,
+                    log = selLog,
                     linkedTracker = null,
                     waterCupSizeMl = appSettings.waterCupSizeMl,
-                    onIncrement = { delta ->
-                        p4.incrementHabitQuickly(habit, selectedIso, delta)
+                    onToggleBoolean = { onToggleDone(!done) },
+                    onQuickIncrement = { delta ->
+                        p4.incrementHabitQuickly(habit, selectedDate.toString(), delta)
                     },
+                    onOpenQuickLog = onOpenNumeric,
                     onLaunchFocus = {
                         p4.launchFocusForHabit(habit, selLog?.recordedValue ?: 0.0)
-                    },
-                    onOpenQuickLog = onOpenNumeric
+                    }
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }

@@ -836,11 +836,12 @@ private fun VertexHomeTab(
     val phase4Actions = LocalPhase4Actions.current
     val todayIso = remember(today) { today.toString() }
     val todayLogs = logsByDate[todayIso].orEmpty()
+    val nowMinutes = remember(today) { java.time.LocalTime.now().let { it.hour * 60 + it.minute } }
     val smartNextRecommendation = remember(
         settings.showSmartNextAction,
         settings.showDayClosingPrompt,
         settings.dismissedNextActionDateIso,
-        settings.dismissedNextActionKey,
+        settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
         activeHabits,
@@ -848,11 +849,13 @@ private fun VertexHomeTab(
         widgetCtx.data.allTasks,
         widgetCtx.data.allBlocks,
         widgetCtx.data.trackers,
-        today
+        today,
+        nowMinutes
     ) {
         if (!settings.showSmartNextAction) null
-        else SmartNextActionEngine.recommend(
+        else SmartNextActionEngine.recommendNext(
             today = today,
+            nowMinutes = nowMinutes,
             habits = activeHabits,
             habitLogs = widgetCtx.data.allLogs,
             tasks = widgetCtx.data.allTasks,
@@ -992,7 +995,7 @@ private fun VertexHomeTab(
                     recommendation = smartNextRecommendation,
                     onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
                     onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
-                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.dismissKey) }
+                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                 )
             }
         }
@@ -1374,17 +1377,18 @@ private fun VertexHabitRow(
             val todayIso = LocalDate.now().toString()
             HabitSmartQuickActionPill(
                 habit = habit,
-                currentRecordedValue = log?.recordedValue ?: 0.0,
+                log = log,
                 linkedTracker = null,
                 waterCupSizeMl = appSettings.waterCupSizeMl,
-                onIncrement = { delta ->
+                onToggleBoolean = onCheck,
+                onQuickIncrement = { delta ->
                     p4.incrementHabitQuickly(habit, log?.dateIso ?: todayIso, delta)
-                },
-                onLaunchFocus = {
-                    p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
                 },
                 onOpenQuickLog = {
                     p4.openQuickLogForHabit(habit, log?.dateIso ?: todayIso)
+                },
+                onLaunchFocus = {
+                    p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
                 }
             )
         }
